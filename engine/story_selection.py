@@ -1,0 +1,74 @@
+"""Optional story proposals returned alongside continuous highlight candidates."""
+import json
+
+from .content import CATEGORIES
+from .editorial import clean_fields
+from .story import TimelineMap
+from .timeline import seconds, validate
+
+VERSION = "story-proposals-v1"
+TEXT = ("title","summary","hook","rationale","narrativeStructure")
+EVIDENCE = ("speech","visual","audioEvent")
+LAYOUTS = ("full-frame","center","fit","track","split")
+
+
+def configure(schema, budget):
+    fields = {key:{"type":"string"} for key in TEXT}
+    fields["category"] = {"type":"string","enum":[*CATEGORIES,"unknown"]}
+    fields["intendedDurationSeconds"] = {"type":"number"}
+    segment = {key:{"type":"string"} for key in ("purpose","rationale",*EVIDENCE)}
+    segment.update(startSeconds={"type":"number"},endSeconds={"type":"number"},
+                   layout={"type":"string","enum":list(LAYOUTS)},
+                   captionNeed={"type":"string","enum":["useful","optional","off","unknown"]})
+    fields["segments"] = {"type":"array","minItems":2,"maxItems":5,"items":{
+        "type":"object","properties":segment,"required":["startSeconds","endSeconds","purpose","rationale","layout","captionNeed"]}}
+    schema["properties"]["stories"] = {"type":"array","maxItems":budget,"items":{
+        "type":"object","properties":fields,"required":list(fields)}}
+
+
+def proposals(text, args, bounds, source, mode):
+    data = json.loads(text).get("stories",[])
+    if not isinstance(data,list):
+        return [],1
+    accepted = []
+    signatures = set()
+    for item in data:
+        try:
+            story = clean_fields(item,TEXT)
+            if len(story)!=len(TEXT) or item.get("category") not in (*CATEGORIES,"unknown"):
+                raise ValueError("Incomplete story")
+            segments = item.get("segments")
+            if not isinstance(segments,list) or not 2<=len(segments)<=5:
+                raise ValueError("A proposed story needs two to five cuts")
+            story["category"] = item["category"]
+            story["segments"] = []
+            signature = []
+            for index, segment in enumerate(segments,1):
+                start, end = seconds(segment.get("startSeconds")), seconds(segment.get("endSeconds"))
+                if not bounds[0]<=start<end<=bounds[1] or any(max(start,a)<min(end,b) for a,b in signature):
+                    raise ValueError("Proposed cuts overlap or exceed the inspected source")
+                annotations = clean_fields(segment,("purpose","rationale"))
+                if len(annotations)!=2:
+                    raise ValueError("Each cut needs an editorial purpose and rationale")
+                layout = segment.get("layout")
+                evidence = clean_fields(segment,("speech",) if mode=="transcript" else EVIDENCE)
+                captions = segment.get("captionNeed")
+                if captions not in ("useful","optional","off","unknown"):
+                    captions = "unknown"
+                signature.append((start,end))
+                story["segments"].append(dict(
+                    annotations,id=f"cut-{index}",sourceVideoId=source,startSeconds=start,endSeconds=end,
+                    framing={"mode":layout if layout in LAYOUTS else "full-frame"},
+                    captionRecommendation=captions,evidence=evidence))
+            key = tuple(signature)
+            validate({"version":3,"youtubeId":source,"clips":[story]},args.duration,args.min_duration,args.max_duration)
+            if key in signatures:
+                continue
+            signatures.add(key)
+            story["intendedDurationSeconds"] = float(TimelineMap(story["segments"],30).duration)
+            accepted.append(story)
+        except (AttributeError,KeyError,TypeError,ValueError):
+            continue
+        if len(accepted)==min(2,args.clips):
+            break
+    return accepted,len(data)-len(accepted)

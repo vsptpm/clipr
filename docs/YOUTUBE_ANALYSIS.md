@@ -10,15 +10,20 @@ Use the duration shown by the player or authorised YouTube metadata. Provide the
 
 | Mode | Input and purpose |
 | --- | --- |
-| `auto` | Provisional default. Uses qualifying captions first, then low-resolution native analysis when captions are unavailable. |
+| `auto` | Uses title, description and permitted captions as category hints. Selects transcript-first for speech-led projects with qualifying captions, hybrid for other captioned projects, or sparse native video for picture-led or sound-led projects and when captions are unavailable. |
 | `transcript` | Uses Gemini 3.1 Flash Lite and timestamped SRT/VTT via `--captions` or authorised YouTube retrieval via `--youtube-captions`. |
 | `agentic` | Uses Hydrogen or 3.8 Flash with an Interactions API YouTube video part and `processing: "agentic"`. Requires linked processing call and result steps before accepting recommendations. |
 | `low` | Static native analysis with low resolution and 0.25 frames per second. |
+| `visual-first` / `audio-visual` | Explicit editorial strategy overrides. Both use the sparse native YouTube video input, with instructions tailored to the strategy. |
 | `static` | Provider-default static processing as a benchmark baseline. |
 | `segment` | Low-resolution static processing with source-time clipping offsets. |
 | `hybrid` | Flash Lite transcript ranking with a capped number of native visual checks and cached stage results. [Editorial quality workflow](EDITORIAL_QUALITY.md) |
 
-The model returns timestamps, title, hook, summary, editorial score, rationale, layout, caption style, description and hashtags together. Local validation discards invalid timestamps, invalid metadata and substantial overlaps without another AI call. Transcript excerpts are opt-in and come from the authorised captions. Recommendations remain estimates until reviewed. Each cached result is keyed by video ID, available version, model, prompt revision, input mode, language, transcript or video scope, and editorial preferences.
+Use `--source-title` and `--source-description` for known metadata, or `--content-category` to override the category. `--mode auto --segment START END` selects the supplied interval. Reports record the route rationale and local category evidence. Caption coverage measures qualifying cues. Actual speech density and other unaudited signals remain unknown until there is model observation or separate verification.
+
+The model returns timestamps, title, hook, summary, editorial score, rationale, layout, caption style, description and hashtags together. The multimodal contract adds optional evidence and editing direction to the same response. Adaptive scores retain their component weights and both scores are AI editorial estimates. Transcript excerpts are opt-in and come from authorised captions. Local validation discards invalid timestamps, invalid metadata and substantial overlaps without another AI call. Cache identity includes video ID, available version, model, prompt revision, input mode, language, transcript or video scope, and editorial preferences. Multimodal requests also include the content strategy and editorial schema version.
+
+Add `--story` to request optional multi-cut recommendations alongside continuous highlights. Stories use a separate cache revision and are available in the JSON report for Studio import. Individual cuts must be inside the inspected scope and the proposed cuts may not overlap. Review all retained evidence and narrative continuity before approval. A story can be omitted when a continuous clip works better. [Story timeline workflow](STORY_TIMELINE.md)
 
 The quota ledger reserves the full input video duration for each native request, including a bounded segment or an unsuccessful request. Provider-side duration usage is unavailable in the response. The local safety margin applies to the documented eight-hour daily allowance. Reservations share the project and model rate limits. Full static analysis can exceed the local token envelope for long videos. Re-running the same successful request reads the cache. [Free-tier and input limits](https://aistudio.google.com/docs/video-understanding#youtube) · [Gemini rate limits](https://aistudio.google.com/docs/rate-limits)
 

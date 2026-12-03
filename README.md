@@ -1,12 +1,14 @@
 # Clipr
 
+Clipr is a general-purpose YouTube-to-Shorts/Reels editor. Phase 4 expands highlight selection beyond speech to use visual action, sound and story evidence across varied content. [Resume development](docs/WORK_LOG.md) · [Phase 4 plan](docs/PHASE_4_PLAN.md)
+
 Clipr Studio provides project setup, candidate review, a short-form editor and a persistent local rendering queue. [Start Studio locally](docs/STUDIO.md)
 
 Start with a public YouTube URL through `python -m engine youtube`. The command returns structured recommendations, measured usage and an optional embedded review sheet. [YouTube analysis and preview](docs/YOUTUBE_ANALYSIS.md)
 
-Use `python -m engine process` for caption-first projects. It reuses creator or automatic subtitle tracks, can select highlights from timestamped transcripts, and supports optional local transcription and audio alignment. See the [caption-first walkthrough and benchmark format](docs/CAPTION_PIPELINE.md).
+Use `python -m engine process` to render a reviewed timeline. It can reuse creator or automatic subtitle tracks and supports optional local transcription and audio alignment. See the [caption workflow and benchmark format](docs/CAPTION_PIPELINE.md).
 
-Clipr turns authorised long-form speech videos into vertical clips. The first working slice is an offline Python CLI for inspecting local MP4/MOV media and rendering a hand-edited timeline. It needs Python 3.10+ and FFmpeg/FFprobe with libx264, libass and the scale filter's reset_sar option. Tested with Python 3.14.3 and FFmpeg 8.1.2. No Python packages or API credentials are needed.
+The offline Python CLI can inspect authorised MP4/MOV media and render a hand-edited timeline. It needs Python 3.10+ and FFmpeg/FFprobe with libx264, libass and the scale filter's reset_sar option. Tested with Python 3.14.3 and FFmpeg 8.1.2. The offline quickstart needs only those tools.
 
 ## Try the renderer
 

@@ -8,13 +8,14 @@ from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from engine.captions import language_tag, parse
+from engine.content import CATEGORIES
 from engine.media import INPUT, probe, run
 from engine.routing import Router, load_settings
-from engine.timeline import validate
+from engine.timeline import migrate_highlight, story_mapping, validate
 from engine.youtube import video_id
 from .store import database, root, enqueue, transition, record_candidates
 
@@ -38,10 +39,19 @@ class Config(BaseModel):
     count: int = Field(5,ge=1,le=10)
     minimum: int = Field(15,ge=1,le=180)
     maximum: int = Field(60,ge=1,le=180)
-    mode: Literal["auto","transcript","low","hybrid"] = "auto"
+    mode: Literal["auto","transcript","low","hybrid","visual-first","audio-visual"] = "auto"
+    content_category: str | None = None
+    output_mode: Literal["highlight","story"] = "highlight"
     language: str = Field("en",max_length=16)
     caption: Literal["minimal","karaoke","bold","dynamic"] = "karaoke"
     instructions: str = Field("",max_length=2000)
+
+    @field_validator("content_category")
+    @classmethod
+    def validate_content_category(cls, value):
+        if value is not None and value not in CATEGORIES:
+            raise ValueError("Unsupported content category")
+        return value
 
 
 class ProjectInput(BaseModel):
@@ -114,13 +124,16 @@ def project(key: str):
         info["clips"] = []
         for clip in db.execute("SELECT * FROM clips WHERE project=? ORDER BY rowid",(key,)):
             cues = []
+            segment_cues = {}
             if clip["media"]:
                 rendered = (root()/"jobs"/clip["media"]).with_name("timeline.json")
                 if rendered.is_file():
-                    cues = json.loads(rendered.read_text(encoding="utf-8"))["clips"][0].get("captions",[])
+                    timeline = json.loads(rendered.read_text(encoding="utf-8"))["clips"][0]
+                    cues = timeline.get("captions",[])
+                    segment_cues = {s["id"]:s["captions"] for s in timeline.get("segments",[]) if s.get("captions")}
             info["clips"].append(dict(id=clip["id"],candidate=json.loads(clip["candidate"]),timeline=json.loads(clip["edit"]),
                                       decision=clip["decision"],revision=clip["revision"],hasMedia=bool(clip["media"]),
-                                      generatedCaptions=cues))
+                                      generatedCaptions=cues,generatedSegmentCaptions=segment_cues))
         info["jobs"] = [dict(j) for j in db.execute(
             """SELECT jobs.id,kind,state,stage,detail,attempt,due AS retryAt FROM jobs
                LEFT JOIN job_schedule ON job_schedule.job=jobs.id
@@ -148,6 +161,16 @@ def poster(key: str):
         finally:
             temporary.unlink(missing_ok=True)
     return FileResponse(target,media_type="image/jpeg")
+
+
+@app.get("/api/projects/{key}/source")
+def source_video(key: str):
+    with database() as db:
+        row = required(db,"projects",key)
+        if not row["source"]:
+            raise HTTPException(404,"Attach the matching local video")
+        path = root()/"assets"/key/row["source"]
+    return FileResponse(path,media_type="video/mp4",headers={"Cache-Control":"no-store"})
 
 
 @app.post("/api/projects/{key}/assets")
@@ -207,7 +230,11 @@ def edit(key: str, body: Edit):
         clip = required(db,"clips",key)
         project_row = required(db,"projects",clip["project"])
         try:
-            validate({"version":2,"clips":[body.timeline]},project_row["duration"],1,180)
+            version = 3 if "segments" in body.timeline else 2
+            validate({"version":version,"youtubeId":project_row["video"],"clips":[body.timeline]},
+                     project_row["duration"],1,180)
+            if version==3:
+                body.timeline["mapping"] = story_mapping(body.timeline,project_row["duration"],project_row["video"]).describe()
         except (TypeError,ValueError) as exc:
             raise HTTPException(422,str(exc)) from exc
         unchanged = body.timeline==json.loads(clip["edit"])
@@ -218,12 +245,26 @@ def edit(key: str, body: Edit):
     return {"saved":True}
 
 
+@app.post("/api/projects/{key}/story-map")
+def preview_story(key: str, timeline: dict):
+    with database() as db:
+        row = required(db,"projects",key)
+        try:
+            if "segments" not in timeline:
+                validate({"version":2,"clips":[timeline]},row["duration"],1,180)
+                timeline = migrate_highlight(timeline,row["video"])
+            timeline["mapping"] = story_mapping(timeline,row["duration"],row["video"]).describe()
+            return timeline
+        except (KeyError,TypeError,ValueError) as exc:
+            raise HTTPException(422,str(exc)) from exc
+
+
 @app.post("/api/projects/{key}/analysis",status_code=202)
 def analysis(key: str, body: Consent):
     with database() as db:
         row = required(db,"projects",key)
         try:
-            return {"job":enqueue(db,key,"analysis",dict(video=row["video"],duration=row["duration"],
+            return {"job":enqueue(db,key,"analysis",dict(video=row["video"],duration=row["duration"],title=row["title"],
                                       subtitles=row["subtitles"],config=json.loads(row["config"])))}
         except sqlite3.IntegrityError as exc:
             raise HTTPException(409,"Analysis is already active") from exc

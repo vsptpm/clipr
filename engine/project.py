@@ -13,6 +13,7 @@ from .metrics import evaluate, peak_memory, ResourceSampler
 from .providers import Cache, SubtitleFileProvider, WhisperCaptionProvider, WordAlignmentProvider, YouTubeCaptionProvider
 from .selection import analysis_input, select
 from .timeline import seconds, validate
+from .story import source_annotations, timecode
 from .youtube import VIDEO_ID
 from .routing import Deferred, Router, digest
 from .providers import file_id
@@ -28,7 +29,7 @@ def arguments(cmd):
     cmd.add_argument("--youtube-id")
     cmd.add_argument("--whisper-model",type=Path)
     cmd.add_argument("--align-model",type=Path)
-    cmd.add_argument("--framing",choices=("center","fit","track","split","auto"),default=None)
+    cmd.add_argument("--framing",choices=("center","fit","track","split","auto","full-frame"),default=None)
     cmd.add_argument("--tracking-fallback",choices=("center","fit"),default="center")
     cmd.add_argument("--normalise-audio",action="store_true")
     cmd.add_argument("--reference",type=Path)
@@ -51,7 +52,6 @@ def _process(args,resources):
     duration = meta["duration"]
     if not 0 < args.min_coverage <= 1:
         raise ValueError("Coverage must be in (0, 1]")
-    cache = Cache(args.cache)
     root = args.output.resolve()
     root.mkdir(parents=True,exist_ok=True)
     job_key = getattr(args,"job_key",None)
@@ -70,16 +70,23 @@ def _process(args,resources):
             raise ValueError("Local source duration differs from the reviewed YouTube video")
     stats = dict(localTranscribedSeconds=0.0, transcriptionWallSeconds=0.0,
                  geminiTokens=dict(input=0,output=0,total=0), warnings=[],renders=[])
+    planned = validate(plan,duration,args.min_duration,args.max_duration) if plan is not None else None
+    needs_captions = planned is None or any(
+        "captions" not in segment and segment.get("captionsEnabled",True)
+        for clip in planned for segment in clip.get("segments",[clip])
+    )
+    cache = Cache(args.cache)
     with closing(cache.db), tempfile.TemporaryDirectory(dir=root) as tmp:
         work = Path(tmp)
         batch = work / "batch"
         batch.mkdir()
         providers: list[CaptionProvider] = []
-        for automatic, files in [(False,args.subtitles),(True,args.auto_subtitles)]:
-            for lang,path in files:
-                providers.append(SubtitleFileProvider(Path(path),lang,automatic,cache))
-        if args.youtube_id:
-            providers.append(YouTubeCaptionProvider(args.youtube_id,args.language,cache,stats["warnings"]))
+        if needs_captions:
+            for automatic, files in [(False,args.subtitles),(True,args.auto_subtitles)]:
+                for lang,path in files:
+                    providers.append(SubtitleFileProvider(Path(path),lang,automatic,cache))
+            if args.youtube_id:
+                providers.append(YouTubeCaptionProvider(args.youtube_id,args.language,cache,stats["warnings"]))
         tracks = []
         for provider in providers:
             try:
@@ -108,11 +115,13 @@ def _process(args,resources):
                 with closing(router.db):
                     router.enqueue(key,payload,exc)
                 raise Deferred(f"Project queued ({key[:12]}): {exc}",exc.until) from None
-        clips = validate(plan,duration,args.min_duration,args.max_duration)
+        clips = planned if planned is not None else validate(plan,duration,args.min_duration,args.max_duration)
         whisper = WhisperCaptionProvider(source,args.whisper_model,args.language,work,cache,stats)
         aligner = WordAlignmentProvider(source,args.align_model,work,cache)
         reused = eligible = 0
-        for i,c in enumerate(clips,1):
+
+        def caption_clip(c, label):
+            nonlocal reused, eligible
             a,b = c["startSeconds"],c["endSeconds"]
             if "captions" not in c:
                 eligible += 1
@@ -126,17 +135,22 @@ def _process(args,resources):
                 if track is None:
                     # Partial captions still have editorial value.
                     track = choose(tracks,args.language,a,b,0)
-                    stats["warnings"].append(f"Clip {i} needs caption review")
+                    stats["warnings"].append(f"{label} needs caption review")
                 c["captions"] = project(track,a,b) if track else []
             for cap in c["captions"]:
                 if args.align_model and meta["hasAudio"]:
                     cap["words"] = aligner.align(cap,a,args.language)
                     if not cap["words"]:
-                        stats["warnings"].append(f"Clip {i} has an unaligned cue")
-            validate(plan,duration,args.min_duration,args.max_duration)
+                        stats["warnings"].append(f"{label} has an unaligned cue")
+
+        def frame_clip(c, label):
             if getattr(args,"normalise_audio",False):
                 c["normaliseAudio"] = True
             framing = getattr(args,"framing",None)
+            if "sourceVideoId" in c and not framing:
+                selected = c.get("framing",{})
+                if selected.get("mode") in ("track","auto") and not selected.get("keyframes"):
+                    framing = selected["mode"]
             tracking_started = time.monotonic()
             if framing in ("track","auto"):
                 split = {} if framing=="auto" else None
@@ -146,23 +160,52 @@ def _process(args,resources):
                 elif split:
                     c["framing"] = split
                 else:
-                    c["framing"] = dict(mode=args.tracking_fallback)
-                    stats["warnings"].append(f"Clip {i}: {warning}")
+                    c["framing"] = dict(mode="full-frame" if "sourceVideoId" in c else args.tracking_fallback)
+                    stats["warnings"].append(f"{label}: {warning}")
             elif framing:
                 c["framing"] = dict(mode=framing)
-            tracking_seconds = time.monotonic()-tracking_started if framing in ("track","auto") else 0
+            return time.monotonic()-tracking_started if framing in ("track","auto") else 0
+
+        for i,c in enumerate(clips,1):
+            story = "segments" in c
+            tracking_seconds = 0
+            preparation_started = time.monotonic()
+            for segment in c["segments"] if story else [c]:
+                if story:
+                    label = f"Clip {i} segment {segment['id']}"
+                    if "captions" not in segment and segment.get("captionsEnabled",True):
+                        temporary = {key:segment[key] for key in ("startSeconds","endSeconds")}
+                        caption_clip(temporary,label)
+                        segment["captions"] = source_annotations(temporary["captions"],segment["startSeconds"])
+                    original_keys = segment.get("framing",{}).get("keyframes")
+                    tracking_seconds += frame_clip(segment,label)
+                    if not original_keys and (points := segment.get("framing",{}).get("keyframes")):
+                        segment["framing"]["keyframes"] = [
+                            [float(timecode(segment["startSeconds"])+timecode(at)),centre] for at,centre in points
+                        ]
+                else:
+                    caption_clip(c,f"Clip {i}")
+                    tracking_seconds = frame_clip(c,f"Clip {i}")
+            validate(plan,duration,args.min_duration,args.max_duration)
+            preparation_seconds = time.monotonic()-preparation_started
             output = batch/f"clip-{i:02}.mp4"
+            render_work = work/f"render-{i:02}"
+            render_work.mkdir()
             render_started = time.monotonic()
-            render(source,meta,c,output,work)
+            details = render(source,meta,c,output,render_work) or {}
             render_seconds = time.monotonic()-render_started
-            item = rendered_streams(output)
+            item = details.pop("streamStats") if story else rendered_streams(output)
+            if story:
+                c["mapping"] = details["mapping"]
             points = (c.get("framing") or {}).get("keyframes",[])
             speed = [abs(y-x)/(b-a) for (a,x),(b,y) in zip(points,points[1:])]
-            stats["renders"].append(dict(item,framing=(c.get("framing") or {}).get("mode","center"),
+            stats["renders"].append(dict(item,**details,framing="per-segment" if story else (c.get("framing") or {}).get("mode","center"),
                                          renderSeconds=render_seconds,trackingSeconds=tracking_seconds,
+                                         preparationSeconds=preparation_seconds,
                                          maxNormalisedCropSpeed=max(speed,default=None)))
         stats.update(reusedClips=reused,eligibleClips=eligible,captionReuseRate=reused/eligible if eligible else None,
-                     quality=evaluate(clips,json.loads(args.reference.read_text(encoding="utf-8-sig"))) if args.reference else None,
+                     quality=evaluate(clips,json.loads(args.reference.read_text(encoding="utf-8-sig")))
+                     if args.reference and all("segments" not in clip for clip in clips) else None,
                      elapsedSeconds=time.monotonic()-wall,pythonCpuSeconds=time.process_time()-cpu,
                      pythonPeakRssBytes=peak_memory())
         stats["sampledTreeCpuSeconds"] = sum(resources.cpu.values()) if resources.peak else None

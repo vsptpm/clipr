@@ -62,9 +62,11 @@ class StudioTests(unittest.TestCase):
             project = client.post("/api/projects",json=payload).json()
             route = "/api/projects/"+project["id"]
             candidate = dict(title="Studio render check",startSeconds=0.5,endSeconds=2,
-                             editorialScore=82,rationale="Fixture candidate")
+                             editorialScore=82,rationale="Fixture candidate",
+                             editingRecommendation={"layout":"full-frame"})
             self.assertEqual(client.post(route+"/candidates",json=dict(videoId=video_id,clips=[candidate])).status_code,200)
             clip = client.get(route).json()["clips"][0]
+            self.assertEqual(clip["timeline"]["framing"],{"mode":"full-frame"})
             clip_route = "/api/clips/"+clip["id"]
             self.assertEqual(client.post(clip_route+"/render",json={"consent":True}).status_code,409)
             source = Path(tmp)/"test.mp4"
@@ -89,4 +91,29 @@ class StudioTests(unittest.TestCase):
             media = client.get(clip_route+"/media",headers={"Range":"bytes=0-31"})
             self.assertEqual(media.status_code,206)
             self.assertIn(b"ftyp",media.content)
+            self.assertEqual(client.get(route+"/cache").json()["entries"],0)
+            story = client.post(route+"/story-map",json=summary["clips"][0]["timeline"]).json()
+            first = story["segments"][0]
+            first["captions"] = [{"start":.6,"end":1.0,"text":"Corrected caption"}]
+            second = dict(first,id="second",startSeconds=2,endSeconds=3,captionsEnabled=False,
+                          framing={"mode":"full-frame"})
+            story["segments"] = [second,first]
+            mapped = client.post(route+"/story-map",json=story)
+            self.assertEqual(mapped.status_code,200,mapped.text)
+            self.assertEqual(mapped.json()["mapping"]["segments"][1]["outputStartSeconds"],1)
+            updated = client.patch(clip_route,json=dict(decision="approved",revision=summary["clips"][0]["revision"],timeline=story))
+            self.assertEqual(updated.status_code,200,updated.text)
+            self.assertEqual(client.get(route+"/source",headers={"Range":"bytes=0-31"}).status_code,206)
+            story_job = client.post(clip_route+"/render",json={"consent":True}).json()["job"]
+            self.assertEqual(claim()["id"],story_job)
+            work(once=True)
+            self.assertEqual(client.get(route).json()["jobs"][0]["state"],"failed")
+            self.assertEqual(client.get(clip_route+"/media").status_code,404)
+            resumed = client.post("/api/jobs/"+story_job+"/retry")
+            self.assertEqual(resumed.status_code,202,resumed.text)
+            work(once=True)
+            exported = client.get(route).json()
+            self.assertEqual(exported["jobs"][0]["state"],"completed",exported["jobs"][0])
+            self.assertEqual(exported["clips"][0]["timeline"]["segments"][1]["captions"],first["captions"])
+            self.assertEqual(client.get(clip_route+"/media",headers={"Range":"bytes=0-31"}).status_code,206)
             self.assertEqual(client.get(route+"/cache").json()["entries"],0)

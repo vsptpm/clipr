@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
-from engine.timeline import validate
+from engine.timeline import story_mapping, validate
 
 
 def root():
@@ -83,15 +83,37 @@ def record_candidates(db, project, report):
     row = db.execute("SELECT * FROM projects WHERE id=?",(project,)).fetchone()
     if report.get("videoId")!=row["video"] or not isinstance(report.get("clips"),list):
         raise ValueError("Analysis must contain clips for this YouTube video")
-    if not report["clips"]:
-        return
-    candidates = validate(dict(version=1,clips=report["clips"]),row["duration"],1,180)
-    old = [json.loads(entry["candidate"]) for entry in db.execute("SELECT candidate FROM clips WHERE project=?",(project,))]
+    stories = report.get("stories",[])
+    if not isinstance(stories,list) or any(not isinstance(story,dict) or "segments" not in story for story in stories):
+        raise ValueError("Invalid story candidates")
+    candidates = []
+    for version, entries in ((1,report["clips"]),(3,stories)):
+        if entries:
+            candidates.extend(validate(dict(version=version,youtubeId=row["video"],clips=entries),row["duration"],1,180))
+
+    def signature(candidate):
+        if "segments" in candidate:
+            return tuple((s["startSeconds"],s["endSeconds"],s.get("playbackSpeed",1)) for s in candidate["segments"])
+        return ((candidate["startSeconds"],candidate["endSeconds"],1),)
+
+    old = {signature(json.loads(entry["candidate"])) for entry in db.execute(
+        "SELECT candidate FROM clips WHERE project=?",(project,))}
+    template = json.loads(row["config"])["caption"]
     for candidate in candidates:
-        if any((c["startSeconds"],c["endSeconds"])==(candidate["startSeconds"],candidate["endSeconds"]) for c in old):
+        key = signature(candidate)
+        if key in old:
             continue
-        idea = dict(candidate)
-        edit = {key:candidate[key] for key in ("title","startSeconds","endSeconds")}
-        edit["captionAppearance"] = {"template":json.loads(row["config"])["caption"]}
+        old.add(key)
+        if "segments" in candidate:
+            edit = dict(title=candidate["title"],output=candidate.get("output",{}),segments=[
+                dict(segment,captionAppearance={"template":template,**segment.get("captionAppearance",{})})
+                for segment in candidate["segments"]])
+            edit["mapping"] = story_mapping(edit,row["duration"],row["video"]).describe()
+        else:
+            edit = {field:candidate[field] for field in ("title","startSeconds","endSeconds")}
+            edit["captionAppearance"] = {"template":template}
+            recommendation = candidate.get("editingRecommendation")
+            if isinstance(recommendation,dict) and recommendation.get("layout") in ("full-frame","fit","center","track","split"):
+                edit["framing"] = {"mode":recommendation["layout"]}
         db.execute("INSERT INTO clips VALUES(?,?,?,?,'pending',1,NULL)",
-                   (uuid4().hex,project,json.dumps(idea),json.dumps(edit)))
+                   (uuid4().hex,project,json.dumps(candidate),json.dumps(edit)))

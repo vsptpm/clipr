@@ -26,10 +26,12 @@ def main():
             tokens = [url,"--duration",str(fixture["duration"]),"--mode",mode,"--output",str(output),
                       "--language",fixture.get("language","en"),"--confirm-analysis"]
             for field, option in (("version","--version"),("min_duration","--min-duration"),("clips","--clips"),
-                                  ("min_coverage","--min-coverage"),("preferences","--preferences")):
+                                  ("min_coverage","--min-coverage"),("preferences","--preferences"),
+                                  ("title","--source-title"),("description","--source-description"),
+                                  ("category_override","--content-category")):
                 if field in fixture:
                     tokens.extend([option,str(fixture[field])])
-            if mode in ("transcript","hybrid") and fixture.get("captions"):
+            if mode in ("auto","transcript","hybrid") and fixture.get("captions"):
                 tokens.extend(["--captions",str(flags.manifest.parent/fixture["captions"])])
             if mode=="segment" and fixture.get("segment"):
                 tokens.extend(["--segment",*map(str,fixture["segment"])])

@@ -2,6 +2,12 @@
 
 Updated December 3, 2026.
 
+## Phase 4 · general-purpose multimodal editing
+
+Version 3 story timelines add ordered cuts and per-segment layout, captions, playback speed and audio normalisation. Studio supports migrating a highlight, trimming and reordering cuts, editing captions, previewing the source sequence and exporting approved revisions. Both two-cut orders passed decoded media checks using local footage, with zero additional Gemini or transcription calls. The editing foundation is available. Live multimodal validation is pending after the duration deferral and transcript HTTP 503s. [Timeline workflow](STORY_TIMELINE.md) · [Verification and benchmarks](BENCHMARKS.md)
+
+Clipr now uses available title and caption hints for category-aware routing. Studio offers category and mode overrides in advanced analysis settings. Versioned Gemini responses can carry speech, picture and sound evidence, adaptive AI scores and editable layout recommendations. Full-frame export preserves the original composition inside the vertical canvas and passed a Windows FFmpeg check on an authorised educational clip. All 25 Windows tests and the Studio production build passed. Provider behaviour for the new prompt and independent editorial quality remain unverified. [Resume from the handoff](WORK_LOG.md) · [Phase 4 delivery plan](PHASE_4_PLAN.md)
+
 ## Phase 3 · professional editing and Studio
 
 The initial Studio connects a Next.js dashboard and editor to FastAPI, a SQLite job queue and the existing engine. It supports project creation, source attachment, analysis import and execution, candidate decisions, timeline edits, export jobs, cancellation, retry and playback. The engine supports four caption templates, pose-independent split controls, and automatic layout with confidence fallbacks.
@@ -18,7 +24,7 @@ Remaining work includes independent ratings and source-timestamp annotations, re
 
 The standalone YouTube command provides transcript-first, native agentic and low-resolution analysis, plus static and segment comparisons. It returns editorial metadata and per-request token, latency and duration reservation data. The embedded review sheet supports trim adjustment and exports approved clips. Fifteen automated tests passed.
 
-The 12-minute open-movie trial produced three transcript-first candidates, three low-resolution candidates and one bounded-segment candidate that passed numerical validation. Repeating the bounded request used the cache. Both advanced agentic models returned HTTP 503. The roughly 30- and 60-minute comparisons need rights-cleared public fixtures. Verified agentic execution and independent editorial, timing and transcript assessments remain pending. [YouTube analysis](YOUTUBE_ANALYSIS.md) · [Benchmarks](BENCHMARKS.md)
+The 12-minute open-movie trial produced three transcript-first candidates, three low-resolution candidates and one bounded-segment candidate that passed numerical validation. Repeating the bounded request used the cache. Both advanced agentic models returned HTTP 503. Later benchmarks include a completed 31-minute low-resolution analysis and a 59-minute comparison affected by provider and local quota limits. Independent editorial, timing and transcript assessments remain pending. [YouTube analysis](YOUTUBE_ANALYSIS.md) · [Benchmarks](BENCHMARKS.md)
 
 ## Working now
 
@@ -27,7 +33,6 @@ The 12-minute open-movie trial produced three transcript-first candidates, three
 - Flash Lite selected two clip intervals from a synthetic transcript and rendered both. It reused captions for both clips, ran zero local transcription and used 87 input plus 92 output tokens in one request. Project defaults are 60 minutes maximum source duration and five requested clips.
 - The production Files API path also selected and rendered one synthetic clip with Flash Lite. It used 165 input plus 56 output tokens in one request. The output probe confirmed 1080 × 1920 H.264 video with AAC audio.
 - Repeating the transcript project hit the selection cache and rendered both clips with zero Gemini tokens.
-- Twelve tests passed, including live FFmpeg output, cache reuse, shared quota limits, simulated HTTP 429 and 503 behavior, and persistence of deferred work.
 
 ## Live capability results
 
@@ -45,10 +50,9 @@ Gemini 3 Flash, Gemini Decision 1 and Gemini 3.5 Transcribe Live had no matching
 
 ## Pending work
 
-1. Compare Hydrogen and 3.8 Flash on the same authorised long-form footage with static and agentic processing. Record tokens, latency, editorial quality and validation failures.
-2. Retry Gemma text evaluation and verify additional fallback models. Confirm separate Live API availability before evaluating Transcribe Live.
-3. Review highlights against real speech footage. Add richer editorial scoring and refine trim edges with speech timing.
-4. Benchmark Whisper and forced alignment on annotated English, Malayalam, Hindi and mixed speech. Verify YouTube caption retrieval with an editable video and account OAuth token.
-5. Add face tracking, an always-running queue worker, the private API and editor. Verify the target host before deployment.
+1. Validate optional story recommendations against real sources and independent ratings. Extend subject-aware framing beyond full-frame preservation.
+2. Verify new editing and story outputs on a balanced, rights-cleared dataset with independent ratings.
+3. Benchmark Whisper and forced alignment on annotated English, Malayalam, Hindi and mixed speech. Verify authorised YouTube caption retrieval and cross-platform performance.
+4. Revisit advanced provider modes when quota and capability checks allow comparable tests. Validate host limits, isolation and authentication before any deployment.
 
 [Architecture](ARCHITECTURE.md) · [Quota policy, privacy and SDK commands](COST_ANALYSIS.md) · [Implementation plan](IMPLEMENTATION_PLAN.md)

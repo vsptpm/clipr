@@ -2,11 +2,14 @@
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
+import time
 from pathlib import Path
 from .routing import slot
 from .caption_styles import settings, header, bgr
+from .timeline import story_mapping
 
 INPUT = ["-protocol_whitelist", "file", "-f", "mov"]
 
@@ -39,9 +42,7 @@ def ass_time(seconds):
     return f"{hours}:{minutes:02}:{ticks // 100:02}.{ticks % 100:02}"
 
 
-@slot("render")
-def render(source: Path, meta, clip, output, work):
-    threads = str(max(1, min(8, int(os.getenv("CLIPR_THREADS", "2")))))
+def video_filters(clip, work, prefix=""):
     filters = "scale=1080:1920:force_original_aspect_ratio=increase:reset_sar=1,crop=1080:1920,setsar=1,fps=30"
     framing = clip.get("framing") or {}
     output_settings = clip.get("output",{})
@@ -50,6 +51,9 @@ def render(source: Path, meta, clip, output, work):
                    "crop=270:480,boxblur=12:2,scale=1080:1920[back];"
                    "[fg]scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1[front];"
                    "[back][front]overlay=(W-w)/2:(H-h)/2,setsar=1,fps=30")
+    elif framing.get("mode")=="full-frame":
+        filters = ("scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1,"
+                   "pad=1080:1920:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30")
     elif framing.get("mode")=="track" and framing.get("keyframes"):
         from .reframe import crop_expression
         offset = crop_expression(framing["keyframes"])
@@ -63,10 +67,13 @@ def render(source: Path, meta, clip, output, work):
     elif "centre" in framing:
         filters = filters.replace("crop=1080:1920",f"crop=1080:1920:x='clip(iw*{framing['centre']}-ow/2,0,iw-ow)'")
     filters = filters.replace("fps=30",f"fps={output_settings.get('fps',30)}")
+    if prefix:
+        filters = re.sub(r"\[([a-z]+)\]",lambda match:f"[{prefix}{match[1]}]",filters)
     if clip.get("captions"):
         style = settings(clip.get("captionAppearance"))
         lines = [line for caption in clip["captions"] for line in caption_lines(caption,style)]
-        (work / "captions.ass").write_text(header(style) + "\n".join(lines), encoding="utf-8")
+        filename = f"{prefix}captions.ass"
+        (work / filename).write_text(header(style) + "\n".join(lines), encoding="utf-8")
         fonts = os.getenv("CLIPR_FONT_DIR")
         if fonts:
             local_fonts = work/"fonts"
@@ -74,18 +81,77 @@ def render(source: Path, meta, clip, output, work):
             for font in Path(fonts).iterdir():
                 if font.is_file() and font.suffix.lower() in (".ttf",".otf",".ttc"):
                     shutil.copyfile(font,local_fonts/font.name)
-            filters += ",ass=filename=captions.ass:shaping=complex:fontsdir=fonts"
+            filters += f",ass=filename={filename}:shaping=complex:fontsdir=fonts"
         else:
-            filters += ",ass=filename=captions.ass:shaping=complex"
+            filters += f",ass=filename={filename}:shaping=complex"
     if output_settings.get("width")==720:
         filters += ",scale=720:1280"
+    return filters
+
+
+def encoder(threads, output_settings):
+    return ["-c:v","libx264","-threads",threads,"-preset","veryfast","-crf",str(output_settings.get("crf",21)),
+            "-pix_fmt","yuv420p","-c:a","aac","-movflags","+faststart"]
+
+
+@slot("render")
+def render(source: Path, meta, clip, output, work):
+    threads = str(max(1, min(8, int(os.getenv("CLIPR_THREADS", "2")))))
+    if "segments" in clip:
+        return render_story(source,meta,clip,output,work,threads)
+    filters = video_filters(clip,work)
     run(["ffmpeg", "-nostdin", "-v", "error", "-n", "-threads", threads, "-ss", str(clip["startSeconds"]),
          *INPUT, "-i", str(source), "-t", str(clip["endSeconds"] - clip["startSeconds"]),
          "-map", f"0:{meta['videoStream']}", "-map", "0:a:0?", "-map_metadata", "-1", "-filter_threads", threads,
-         "-vf", filters, "-c:v", "libx264", "-threads", threads, "-preset", "veryfast", "-crf", str(output_settings.get("crf",21)),
-         "-pix_fmt", "yuv420p", "-c:a", "aac",
+         "-vf", filters, *encoder(threads,clip.get("output",{})),
          *(["-af","loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000"] if clip.get("normaliseAudio") and meta["hasAudio"] else []),
-         "-movflags", "+faststart", str(output)], cwd=work)
+         str(output)], cwd=work)
+
+
+def render_story(source, meta, clip, output, work, threads):
+    mapping = story_mapping(clip,meta["duration"])
+    options = clip.get("output",{})
+    inputs, graph, video, audio = [], [], [], []
+    for index, segment in enumerate(clip["segments"]):
+        cut = mapping.cuts[segment["id"]]
+        duration = float(cut.source_end-cut.source_start)
+        speed = float(cut.speed)
+        inputs.extend(["-threads",threads,"-ss",str(float(cut.source_start)),"-t",str(duration),
+                       *INPUT,"-i",str(source)])
+        prefix = f"s{index}"
+        captions = list(cut.captions(segment.get("captions",[]))) if segment.get("captionsEnabled",True) else []
+        framed = dict(segment,output=options,framing=cut.framing(segment.get("framing",{"mode":"full-frame"})),
+                      captions=captions)
+        filters = video_filters(framed,work,prefix)
+        video.append(f"[v{index}]")
+        graph.append(f"[{index}:{meta['videoStream']}]setpts=(PTS-STARTPTS)/{speed:.12f},{filters},"
+                     f"tpad=stop_mode=clone:stop={cut.frames},trim=end_frame={cut.frames},"
+                     f"setpts=PTS-STARTPTS{video[-1]}")
+        if meta["hasAudio"]:
+            samples = cut.frames * (48000//mapping.fps)
+            loudness = ",loudnorm=I=-16:TP=-1.5:LRA=11" if segment.get("normaliseAudio") else ""
+            tempo = f",atempo={speed:.12f}" if cut.speed!=1 else ""
+            audio.append(f"[a{index}]")
+            graph.append(f"[{index}:a:0]aresample=48000,asetpts=PTS-STARTPTS{tempo}{loudness},"
+                         f"aformat=sample_rates=48000,apad,atrim=end_sample={samples},asetpts=N/SR/TB{audio[-1]}")
+    count = len(video)
+    graph.append(f"{''.join(video)}concat=n={count}:v=1:a=0,setpts=N/({mapping.fps}*TB)[picture]")
+    if audio:
+        graph.append(f"{''.join(audio)}concat=n={count}:v=0:a=1,asetpts=N/SR/TB[sound]")
+    encode_started = time.monotonic()
+    run(["ffmpeg","-nostdin","-v","error","-n",*inputs,"-filter_complex_threads",threads,
+         "-filter_complex",";".join(graph),"-map","[picture]",*(["-map","[sound]"] if audio else []),
+         "-map_metadata","-1","-r",str(mapping.fps),*encoder(threads,options),str(output)],cwd=work)
+    verify_started = time.monotonic()
+    info = rendered_streams(output)
+    tolerance = 1/mapping.fps
+    if (info["frameCount"]!=mapping.frames or abs(info["videoDurationSeconds"]-float(mapping.duration))>tolerance or
+            audio and (info["audioDurationSeconds"] is None or info["avDurationDifferenceSeconds"]>tolerance
+                       or info["avStartOffsetSeconds"]>tolerance)):
+        raise ValueError("Story export does not match the planned frame count or audio/video timing")
+    return dict(mapping=mapping.describe(),streamStats=info,filterGraphSeconds=verify_started-encode_started,
+                verificationSeconds=time.monotonic()-verify_started,temporaryBytes=sum(
+        p.stat().st_size for p in work.rglob("*") if p.is_file() and output.parent not in p.parents))
 
 
 def rendered_streams(output):
@@ -95,7 +161,7 @@ def rendered_streams(output):
     audio = streams.get("audio")
     video_duration = float(video["duration"])
     audio_duration = float(audio["duration"]) if audio and "duration" in audio else None
-    return dict(width=video["width"],height=video["height"],
+    return dict(width=video["width"],height=video["height"],frameCount=int(video["nb_frames"]) if video.get("nb_frames","").isdigit() else None,
                 videoDurationSeconds=video_duration,audioDurationSeconds=audio_duration,
                 avDurationDifferenceSeconds=abs(video_duration-audio_duration) if audio_duration is not None else None,
                 avStartOffsetSeconds=abs(float(video["start_time"])-float(audio["start_time"])) if audio else None,

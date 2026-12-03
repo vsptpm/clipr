@@ -1,5 +1,34 @@
 # Benchmark record
 
+## Phase 4 · two-cut stories
+
+The deterministic Windows test generates original footage with red and blue sections and distinct 440 Hz and 880 Hz tones. Each export has two one-second cuts. The test decodes both orders and checks the colours, audio frequencies, caption pixels, preserved corrected cue text, immutable source hash, output frames and source bounds. Both exports have 60 frames at 30 fps. The A/V comparison allows at most one output frame (33.3 ms). Separate cases cover a silent source, fractional speed, mixed framing, mixed-script cue data, source repeats and overlap. The Studio regression covers interrupted worker state, retry and playback through a byte-range request. No Gemini or transcription is needed.
+
+The local EduWiki comparison used source intervals 131–141 s and 157–169 s, with full-frame and centre-crop layouts, on an Intel Core i5-1345U (10 cores, 12 logical processors, 15.7 GiB detected RAM). FFmpeg 8.1.2 used libx264 veryfast, CRF 21, two configured encoder threads, 1080 × 1920, 30 fps and AAC. Captions were disabled for this benchmark. Both story outputs contained 660 frames and 22.0 s of picture and audio, with zero measured stream start offset. The source and source labels are the same in both orders. [EduWiki source and licence](https://commons.wikimedia.org/wiki/File:EduWiki_2023_Wikipedia_as_a_learning_tool.webm)
+
+| Method | Total wall | Encode and join wall | Sampled tree CPU | Peak tree RAM | Intermediate media | Output bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Single filtergraph, original order | 3.46 s | 3.30 s | 11.81 CPU-s | 344,952,832 B | 0 B | 787,948 |
+| Single filtergraph, reversed | 3.41 s | 3.24 s | 11.78 CPU-s | 344,231,936 B | 0 B | 788,733 |
+| Individual encodes then concat remux | 3.26 s | 3.02 s | 9.98 CPU-s before remux | 323,174,400 B before remux | 783,552 B | 782,341 |
+
+The separate-encode comparison had a 21 ms stream start offset and 21 ms A/V duration difference after remux. The single filtergraph creates no intermediate MP4s and encodes an uninterrupted AAC stream. It skips tempo processing at normal speed. Output verification took 0.08–0.10 s. These are single-machine, single-run measurements. All three used zero Gemini calls and zero local transcription. Analysis cache metrics are inapplicable to supplied timelines.
+
+A decoded greyscale sample two seconds into each EduWiki cut matched the corresponding independently encoded source range within 0.2 mean absolute grey levels in both output orders. The alternative range differed by about 114 levels. Original audio order was verified separately by the deterministic tone test.
+
+### Live story schema attempts
+
+| Input | Requests and result | Tokens |
+| --- | --- | --- |
+| EduWiki YouTube segment, 90–270 s | Zero requests. Local shared YouTube duration allowance deferred the run until December 4, 2026 at 13:30 IST. | 0 |
+| *Tears of Steel* permitted captions | Two attempts on Gemini 3.1 Flash Lite, including one bounded retry, each returned HTTP 503. | Provider did not report tokens |
+
+The live attempts produced no editorial results. The benchmark remains open for education, travel, food and gaming and for independently comparing picture, speech and sound evidence with the source. Matching YouTube and reuse records are available for [New York drone footage](https://commons.wikimedia.org/wiki/File:Flight_over_mid_Manhattan_New_York.webm), [dragon-fruit halwa](https://commons.wikimedia.org/wiki/File:Delicious_Dragon_Fruit_Halwa_Making_-_Halwa_recipe.webm) and [0 A.D. gameplay](https://commons.wikimedia.org/wiki/File:Let%27s_Play_0_AD.webm). The halwa Commons entry is awaiting independent licence review, and the gameplay YouTube URL needs an availability check.
+
+## Phase 4 · local full-frame check
+
+On Windows, Clipr rerendered the existing authorised EduWiki cut from 131 to 169 seconds using `--framing full-frame`. Encoding took 4.20 s of 4.38 s total wall time. Sampled process-tree RSS peaked at 288,731,136 bytes and sampled CPU was 15.03 CPU-seconds. The 1080 × 1920 MP4 was 1,180,746 bytes. Container video and audio each started at zero and lasted 38.0 s. Gemini and local speech recognition were unused. This is one run on an existing cut. Slide readability and editorial quality still need independent review. A separate synthetic regression checked both left and right source-edge markers in the exported pixels. [EduWiki source and licence](https://commons.wikimedia.org/wiki/File:EduWiki_2023_Wikipedia_as_a_learning_tool.webm)
+
 ## Phase 3 · Studio export
 
 The approved bridge scene in Blender Foundation's CC BY *Tears of Steel* used cached YouTube-native candidates and the publisher's 720p archive version. Clipr measured 734.17 seconds against the 734-second project. The cut ran from 30.8 to 45.0 seconds. The Studio worker rendered a manually positioned two-person split with the Dynamic emphasis template and reused six published caption cues. No new Gemini requests or local transcription ran. [Blender source release](https://mango.blender.org/production/tears-of-steel-download-watch/) · [YouTube version](https://www.youtube.com/watch?v=OHOpb2fS-cM) · [Subtitle archive](https://mirror.freedif.org/blender/demo/movies/ToS/subtitles/)

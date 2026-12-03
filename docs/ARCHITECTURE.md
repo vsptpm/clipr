@@ -16,6 +16,10 @@ After approval, each clip independently resolves its best available caption trac
 
 The Gemini router combines exact IDs returned by the official SDK, successful capability probes and ordered model profiles. The SQLite state under `storage/ai/` persists the catalogue, probe history, quota reservations and actual token usage, selection results and deferred projects. Analysis and rendering use separate cross-process SQLite locks. Completed analysis is cached before rendering. Deferred projects can resume through `python -m engine resume` with the original source and settings. See [account evidence and operating limits](COST_ANALYSIS.md).
 
-A later FastAPI process will enqueue work in SQLite WAL. A separate worker will claim jobs and persist stage results for retries. The Next.js client will read status events and edit timelines through the API.
+## Phase 4 extension points
+
+The local classifier uses supplied metadata and permitted captions before automatic routing. The router records which evidence selected the strategy. The existing Gemini request and quota path carry the versioned evidence, editorial direction and optional story proposals. Picture and audio observations remain separate from local content hints. Studio maps supported layout recommendations into editable timeline data, and FFmpeg can preserve the complete source frame. [Phase 4 implementation plan](PHASE_4_PLAN.md)
+
+Version 3 adds ordered cuts to the highlight timeline. Source annotations stay anchored to the immutable source. The shared frame mapping produces output bounds for Studio and FFmpeg and identifies repeated footage by segment ID. The worker snapshots the approved revision as before. It assembles independently framed cuts and sample-trimmed audio in one encode, then publishes only after validation. Version 1 and 2 exports remain supported. [Story timeline schema and workflow](STORY_TIMELINE.md)
 
 See [scope and directory ownership](PROJECT_STRUCTURE_AND_SCOPE.md) and [processing constraints](VIDEO_PROCESSING.md).

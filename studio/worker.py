@@ -67,13 +67,20 @@ def execute(job):
                         "--clips",str(config["count"]),"--min-duration",str(config["minimum"]),
                         "--max-duration",str(config["maximum"]),"--preferences",config["instructions"],
                         "--language",config["language"],"--confirm-analysis","--output",str(report)])
+        if title := payload.get("title"):
+            command.extend(["--source-title",title])
+        if category := config.get("content_category"):
+            command.extend(["--content-category",category])
+        if config.get("output_mode")=="story":
+            command.append("--story")
         if source_caption:
             command.extend(["--captions",str(source_caption)])
         else:
             command.append("--youtube-captions")
     else:
         plan = folder/"timeline.json"
-        plan.write_text(json.dumps(dict(version=2,youtubeId=payload["video"],sourceDurationSeconds=payload["duration"],
+        version = 3 if "segments" in payload["timeline"] else 2
+        plan.write_text(json.dumps(dict(version=version,youtubeId=payload["video"],sourceDurationSeconds=payload["duration"],
                                         sourceReference={"asset":payload["source"],"project":project},
                                         clips=[payload["timeline"]]),ensure_ascii=False),encoding="utf-8")
         command.extend(["process","--input",str(assets/payload["source"]),"--timeline",str(plan),
@@ -126,10 +133,14 @@ def execute(job):
                 detail = "See the local worker log for this job"
             transition(db,key,"failed","failed",detail)
             return
+        completion_detail = ""
         if kind=="analysis":
             if analysis is None:
                 raise ValueError("Analysis produced no report")
             record_candidates(db,project,analysis)
+            route = analysis.get("analysisRoute",{})
+            if route.get("strategy") and route.get("reason"):
+                completion_detail = f"{route['strategy'].replace('-', ' ').capitalize()} · {route['reason']}"
         else:
             result = next(folder.glob("run-*/clip-01.mp4"))
             published = db.execute("UPDATE clips SET media=? WHERE id=? AND revision=? AND decision='approved'",
@@ -137,7 +148,7 @@ def execute(job):
             if not published.rowcount:
                 transition(db,key,"completed","completed","Saved an earlier revision; render the current edit to publish it")
                 return
-        transition(db,key,"completed","completed")
+        transition(db,key,"completed","completed",completion_detail)
 
 
 def work(once=False):

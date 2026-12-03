@@ -55,7 +55,9 @@ def main():
         batch = work / "batch"
         batch.mkdir()
         for i, clip in enumerate(clips, 1):
-            render(source, meta, clip, batch / f"clip-{i:02}.mp4", work)
+            details = render(source, meta, clip, batch / f"clip-{i:02}.mp4", work)
+            if details:
+                clip["mapping"] = details["mapping"]
         report = dict(source=source.name, metadata=meta, elapsedSeconds=round(time.monotonic()-started, 3),
                       outputBytes=sum(p.stat().st_size for p in batch.glob("*.mp4")))
         (batch / "timeline.json").write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")

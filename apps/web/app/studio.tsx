@@ -2,19 +2,24 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Clapperboard, Film, PanelsTopLeft, Plus, Scissors, CirclePlay, Captions } from "lucide-react";
+import { StoryEditor, StoryPlayback, type StoryTimeline } from "./story-editor";
 
 type Style = "minimal" | "karaoke" | "bold" | "dynamic";
 type Cue = { start: number; end: number; text: string };
 type Timeline = {
   title: string; startSeconds: number; endSeconds: number; captions?: Cue[];
   captionAppearance?: { template: Style; size?: number; position?: string; font?: string; color?: string; activeColor?: string; stroke?: number; shadow?: number; wrap?: string };
-  framing?: { mode: "center" | "fit" | "split" | "track" | "auto"; centre?: number; left?: number; right?: number };
+  framing?: { mode: "center" | "fit" | "split" | "track" | "auto" | "full-frame"; centre?: number; left?: number; right?: number };
   output?: { width: number; height: number; fps: number; crf?: number };
   normaliseAudio?: boolean;
 };
 type Clip = {
-  id: string; candidate: Timeline & { editorialScore?: number; rationale?: string };
-  timeline: Timeline; decision: string; revision: number; hasMedia: boolean; generatedCaptions: Cue[];
+  id: string; candidate: Timeline & {
+    editorialScore?: number; rationale?: string;
+    multimodalEvidence?: Partial<Record<"speech" | "visual" | "audioEvent", string>>;
+  };
+  timeline: Timeline | StoryTimeline; decision: string; revision: number; hasMedia: boolean;
+  generatedCaptions: Cue[]; generatedSegmentCaptions: Record<string,Cue[]>;
 };
 type Job = { id: string; kind: string; state: string; stage: string; detail: string; retryAt?: number };
 type Project = {
@@ -26,11 +31,16 @@ type Project = {
 const styles: [Style, string][] = [
   ["minimal", "Minimal"], ["karaoke", "Karaoke"], ["bold", "Bold creator"], ["dynamic", "Dynamic emphasis"],
 ];
+const categories = [
+  "daily-vlog", "lifestyle", "travel", "education", "gaming", "beauty", "food", "tech",
+  "product-review", "reaction", "comedy", "behind-the-scenes", "podcast", "interview", "mixed",
+];
 
-async function request<T>(path: string, method = "GET", body?: object): Promise<T> {
+async function request<T>(path: string, method = "GET", body?: object, signal?: AbortSignal): Promise<T> {
   const isForm = body instanceof FormData;
   const response = await fetch("/api/" + path, {
     method,
+    signal,
     cache: "no-store",
     headers: body && !isForm ? { "Content-Type": "application/json" } : undefined,
     body: isForm ? body : body ? JSON.stringify(body) : undefined,
@@ -63,6 +73,9 @@ export default function Studio() {
   const [loading, setLoading] = useState(true);
   const latestRequest = useRef(0);
   const preview = detail?.clips.find((clip) => clip.id===previewId);
+  const projectId = detail?.id;
+  const mapStory = useCallback((story: Timeline | StoryTimeline, signal?: AbortSignal) =>
+    request<StoryTimeline>("projects/"+projectId+"/story-map","POST",story,signal),[projectId]);
 
   const refresh = useCallback(async () => {
     const sequence = ++latestRequest.current;
@@ -100,6 +113,14 @@ export default function Studio() {
     finally { setWorking(false); }
   }
 
+  function saveTimeline(timeline: Timeline | StoryTimeline) {
+    return act(async () => {
+      if (!editing) return;
+      await request("clips/"+editing.id,"PATCH",{revision:editing.revision,timeline,decision:editing.decision});
+      setEditing(null);
+    });
+  }
+
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -109,7 +130,8 @@ export default function Studio() {
         config: {
           count: Number(form.get("count")), minimum: Number(form.get("minimum")), maximum: Number(form.get("maximum")),
           mode: form.get("mode"), language: form.get("language"), caption: form.get("caption"),
-          instructions: form.get("instructions"),
+          instructions: form.get("instructions"), content_category: form.get("content_category") || null,
+          output_mode: form.get("output_mode"),
         },
       });
       setSelected(project.id);
@@ -162,7 +184,14 @@ export default function Studio() {
               <label>Requested clips<input name="count" type="number" min="1" max="10" defaultValue="5"/></label>
               <label>Minimum clip duration<input name="minimum" type="number" min="1" max="180" defaultValue="15"/></label>
               <label>Maximum clip duration<input name="maximum" type="number" min="1" max="180" defaultValue="60"/></label>
-              <label>Analysis mode<select name="mode"><option value="auto">Automatic</option><option value="transcript">Transcript</option><option value="hybrid">Hybrid</option><option value="low">Low-resolution video</option></select></label>
+              <label>Output<select name="output_mode"><option value="highlight">Continuous highlights</option>
+                <option value="story">Highlights and story suggestions</option></select></label>
+              <details><summary>Advanced analysis settings</summary>
+                <label>Content category<select name="content_category"><option value="">Detect automatically</option>
+                  {categories.map((category) => <option key={category} value={category}>{category.replaceAll("-", " ")}</option>)}
+                </select></label>
+                <label>Analysis mode<select name="mode"><option value="auto">Automatic</option><option value="transcript">Transcript-first</option><option value="hybrid">Hybrid</option><option value="visual-first">Visual-first</option><option value="audio-visual">Audio and visual</option></select></label>
+              </details>
               <label>Language<select name="language"><option value="en">English</option><option value="ml">Malayalam</option><option value="hi">Hindi</option></select></label>
               <label>Caption template<select name="caption">{styles.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
               <label className="wide">Editorial instructions<textarea name="instructions" placeholder="Optional" maxLength={2000}/></label>
@@ -186,11 +215,16 @@ export default function Studio() {
             <section>
               {editing ? <>
                 <button className="button back" onClick={() => setEditing(null)}>Back to clips</button>
-                <Editor key={editing.id+editing.revision} clip={editing} duration={detail.duration} busy={working}
-                  onSave={(timeline) => act(async () => {
-                    await request("clips/"+editing.id,"PATCH",{revision:editing.revision,timeline,decision:editing.decision});
-                    setEditing(null);
-                  })}/>
+                {"segments" in editing.timeline ?
+                  <StoryEditor key={editing.id+editing.revision} initial={editing.timeline} duration={detail.duration}
+                    source={detail.hasSource ? "/api/projects/"+detail.id+"/source" : undefined}
+                    existingCaptions={editing.generatedSegmentCaptions} mapStory={mapStory} onSave={saveTimeline} busy={working}/> :
+                  <Editor key={editing.id+editing.revision} initial={editing.timeline} generatedCaptions={editing.generatedCaptions}
+                    duration={detail.duration} busy={working} onSave={saveTimeline}
+                    onStory={(draft) => act(async () => {
+                      const timeline = await mapStory(draft);
+                      setEditing({...editing,timeline});
+                    })}/>}
               </> : <>
               <div className="panel assets"><h2>Source assets</h2><Asset project={detail} kind="source" onUpload={(form) => act(() => request("projects/"+detail.id+"/assets","POST",form))}/><Asset project={detail} kind="subtitles" onUpload={(form) => act(() => request("projects/"+detail.id+"/assets","POST",form))}/></div>
               <div className="sectionHead"><h2>Generated clips</h2></div>
@@ -206,9 +240,15 @@ export default function Studio() {
                 <button disabled={working}>Import candidates</button>
               </form>
               {detail.clips.length ? detail.clips.map((clip) => <article className="panel candidate" key={clip.id}>
-                <small>{timestamp(clip.timeline.startSeconds)} – {timestamp(clip.timeline.endSeconds)} · {clip.decision}</small>
+                <small>{"segments" in clip.timeline ? `${clip.timeline.segments.length} segments` :
+                  `${timestamp(clip.timeline.startSeconds)} – ${timestamp(clip.timeline.endSeconds)}`} · {clip.decision}</small>
                 <h3>{clip.timeline.title}</h3>
                 <p>{clip.candidate.rationale}</p>
+                {clip.candidate.multimodalEvidence ? <details><summary>AI selection evidence</summary>
+                  {clip.candidate.multimodalEvidence.speech ? <p>Speech · {clip.candidate.multimodalEvidence.speech}</p> : null}
+                  {clip.candidate.multimodalEvidence.visual ? <p>Picture · {clip.candidate.multimodalEvidence.visual}</p> : null}
+                  {clip.candidate.multimodalEvidence.audioEvent ? <p>Sound · {clip.candidate.multimodalEvidence.audioEvent}</p> : null}
+                </details> : null}
                 {typeof clip.candidate.editorialScore==="number" ? <p className="score">AI editorial score {clip.candidate.editorialScore}/100</p> : null}
                 <div className="actions"><button onClick={() => {setPreview(clip.id); setEditing(null);}}>Preview</button>
                 <button onClick={() => {setEditing(clip); setPreview(clip.id);}}>Edit</button>
@@ -220,7 +260,10 @@ export default function Studio() {
             <section>
               {preview ? <div className="panel preview"><h2>{preview.timeline.title}</h2>
                 {preview.hasMedia ? <video className="vertical" key={preview.id+preview.revision} src={"/api/clips/"+preview.id+"/media"} controls playsInline preload="metadata"/> :
-                  <iframe title="Source segment" allowFullScreen src={"https://www.youtube.com/embed/"+detail.video+"?start="+Math.floor(preview.timeline.startSeconds)+"&end="+Math.ceil(preview.timeline.endSeconds)}/>}
+                  "segments" in preview.timeline ? (detail.hasSource && preview.timeline.mapping ?
+                    <StoryPlayback key={preview.id+preview.revision} source={"/api/projects/"+detail.id+"/source"} mapping={preview.timeline.mapping}/> :
+                    <p>Attach the matching local video to preview the story sequence.</p>) :
+                    <iframe title="Source segment" allowFullScreen src={"https://www.youtube.com/embed/"+detail.video+"?start="+Math.floor(preview.timeline.startSeconds)+"&end="+Math.ceil(preview.timeline.endSeconds)}/>}
                 <button className="primary" disabled={working || !detail.hasSource || preview.decision!=="approved"}
                   onClick={() => void act(() => request("clips/"+preview.id+"/render","POST",{consent:true}))}>Export MP4</button>
                 {preview.hasMedia ? <a className="button download" href={"/api/clips/"+preview.id+"/media"} download>Download MP4</a> : null}
@@ -258,8 +301,11 @@ function Asset({ project, kind, onUpload }: { project: Project; kind: "source" |
   </form>;
 }
 
-function Editor({ clip, duration, busy, onSave }: { clip: Clip; duration: number; busy: boolean; onSave: (timeline: Timeline) => Promise<void> }) {
-  const [draft, setDraft] = useState(clip.timeline);
+function Editor({ initial, generatedCaptions, duration, busy, onSave, onStory }: {
+  initial: Timeline; generatedCaptions: Cue[]; duration: number; busy: boolean;
+  onSave: (timeline: Timeline) => Promise<void>; onStory: (timeline: Timeline) => Promise<void>;
+}) {
+  const [draft, setDraft] = useState(initial);
   const [invalid, setInvalid] = useState("");
   const change = (patch: Partial<Timeline>) => setDraft((old) => ({...old,...patch}));
   const appearance = draft.captionAppearance || {template:"karaoke" as const};
@@ -269,11 +315,10 @@ function Editor({ clip, duration, busy, onSave }: { clip: Clip; duration: number
     change({ captions: draft.captions?.map((cue,i) => i===index ? { ...cue,...patch } : cue) });
   }
   const span = draft.endSeconds-draft.startSeconds;
-  return <form className="panel editor" onSubmit={(event) => {
-    event.preventDefault();
-    const changedTrim = draft.startSeconds!==clip.timeline.startSeconds || draft.endSeconds!==clip.timeline.endSeconds;
-    const offset = draft.startSeconds-clip.timeline.startSeconds;
-    const captions = changedTrim && draft.captions===clip.timeline.captions ? draft.captions?.flatMap((cue) => {
+  function submit(action: (timeline: Timeline) => Promise<void>) {
+    const changedTrim = draft.startSeconds!==initial.startSeconds || draft.endSeconds!==initial.endSeconds;
+    const offset = draft.startSeconds-initial.startSeconds;
+    const captions = changedTrim && draft.captions===initial.captions ? draft.captions?.flatMap((cue) => {
       const start = Math.max(0,cue.start-offset), end = Math.min(span,cue.end-offset);
       return start<end ? [{start,end,text:cue.text}] : [];
     }) : draft.captions;
@@ -282,8 +327,9 @@ function Editor({ clip, duration, busy, onSave }: { clip: Clip; duration: number
     }
     setInvalid("");
     const framing = changedTrim && draft.framing?.mode==="track" ? {mode:"track" as const} : draft.framing;
-    void onSave({...draft,captions,framing});
-  }}>
+    void action({...draft,captions,framing});
+  }
+  return <form className="panel editor" onSubmit={(event) => {event.preventDefault(); submit(onSave);}}>
     <h2>Edit clip</h2>
     <label>Title<input required value={draft.title} onChange={(e) => change({title:e.target.value})}/></label>
     <div className="formGrid">
@@ -296,7 +342,7 @@ function Editor({ clip, duration, busy, onSave }: { clip: Clip; duration: number
       <label>Template<select value={appearance.template} onChange={(e) => setAppearance({template:e.target.value as Style})}>
         {styles.map(([id,name]) => <option key={id} value={id}>{name}</option>)}</select></label>
       <label>Layout<select value={draft.framing?.mode || "center"} onChange={(e) => change({framing:{mode:e.target.value as NonNullable<Timeline["framing"]>["mode"]}})}>
-        <option value="center">Centre crop</option><option value="fit">Blurred fit</option><option value="split">Two-person split</option><option value="track">Track one face</option><option value="auto">Automatic layout</option></select></label>
+        <option value="center">Centre crop</option><option value="full-frame">Full frame</option><option value="fit">Blurred fit</option><option value="split">Two-person split</option><option value="track">Track one face</option><option value="auto">Automatic layout</option></select></label>
     </div>
     <details>
       <summary>Caption styling</summary>
@@ -313,11 +359,12 @@ function Editor({ clip, duration, busy, onSave }: { clip: Clip; duration: number
     </details>
     {draft.framing?.mode==="split" ? <><label>Top subject<input type="range" min="0" max="1" step=".01" value={draft.framing.left ?? .25} onChange={(e) => change({framing:{mode:"split",left:e.target.valueAsNumber,right:draft.framing?.right}})}/></label>
       <label>Bottom subject<input type="range" min="0" max="1" step=".01" value={draft.framing.right ?? .75} onChange={(e) => change({framing:{mode:"split",left:draft.framing?.left,right:e.target.valueAsNumber}})}/></label></> :
-      <label>Horizontal crop centre<input type="range" min="0" max="1" step=".01" value={draft.framing?.centre ?? .5} onChange={(e) => change({framing:{mode:"center",centre:e.target.valueAsNumber}})}/></label>}
+      !draft.framing || draft.framing.mode==="center" ?
+      <label>Horizontal crop centre<input type="range" min="0" max="1" step=".01" value={draft.framing?.centre ?? .5} onChange={(e) => change({framing:{mode:"center",centre:e.target.valueAsNumber}})}/></label> : null}
     <label className="check"><input type="checkbox" checked={!!draft.normaliseAudio} onChange={(e) => change({normaliseAudio:e.target.checked})}/> Normalise audio</label>
     <h3>Caption cues</h3>
-    {!draft.captions && clip.generatedCaptions.length ?
-      <div className="actions"><button type="button" onClick={() => change({captions:clip.generatedCaptions})}>Load rendered captions</button></div> : null}
+    {!draft.captions && generatedCaptions.length ?
+      <div className="actions"><button type="button" onClick={() => change({captions:generatedCaptions})}>Load rendered captions</button></div> : null}
     {draft.captions?.map((cue,index) => <div className="cue" key={index}>
       <input aria-label={"Caption "+(index+1)} value={cue.text} required onChange={(e) => setCue(index,{text:e.target.value})}/>
       <input aria-label="Cue start seconds" type="number" step=".01" min="0" value={cue.start} onChange={(e) => setCue(index,{start:e.target.valueAsNumber})}/>
@@ -327,7 +374,8 @@ function Editor({ clip, duration, busy, onSave }: { clip: Clip; duration: number
     <div className="actions"><button type="button" onClick={() => {
       const at=draft.captions?.at(-1)?.end || 0;
       change({captions:[...(draft.captions || []),{start:at,end:Math.min(at+2,span),text:""}]});
-    }}>Add cue</button><button className="primary" disabled={busy}>Save changes</button></div>
+    }}>Add cue</button><button type="button" disabled={busy} onClick={() => submit(onStory)}>Convert to story</button>
+      <button className="primary" disabled={busy}>Save changes</button></div>
     {invalid ? <p role="alert">{invalid}</p> : null}
   </form>;
 }

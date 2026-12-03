@@ -115,10 +115,16 @@ def run(args, router, track, warnings):
                     revised[index] = dict(matches[0],visualStatus="segment-reviewed",
                                           visualCheck=clips[index].get("visualCheck",""),
                                           topicKey=clips[index].get("topicKey",""))
+                    evidence = {**initial.get("multimodalEvidence",{}),**matches[0].get("multimodalEvidence",{})}
+                    if evidence:
+                        revised[index]["multimodalEvidence"] = evidence
+                    recommendation = revised[index].get("editingRecommendation",{})
+                    if "speech" in evidence and recommendation.get("captionNeed")=="off":
+                        revised[index]["editingRecommendation"] = dict(recommendation,captionNeed="unknown")
                     confirmed += 1
             if len(group)>1 and confirmed==len(group):
                 router.record(visual["model"],"youtube-offset-batch",True,{"windows":len(group)})
-        ranked,_ = youtube.editorial_clips(json.dumps({"clips":distinct(revised)}),args,(0,args.duration),track)
+        ranked,_ = youtube.editorial_clips(json.dumps({"clips":distinct(revised)}),args,(0,args.duration),track,enriched=True)
         statuses = {(clip["startSeconds"],clip["endSeconds"]):clip["visualStatus"] for clip in revised}
         result["clips"] = [dict(clip,visualStatus=statuses[(clip["startSeconds"],clip["endSeconds"])]) for clip in ranked]
         result["visualWindowsSelected"] = [list(window) for _,window in selected]

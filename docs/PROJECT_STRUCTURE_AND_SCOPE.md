@@ -1,11 +1,14 @@
 # Project structure and scope
 
-Clipr is a private, zero-additional-cost editor for podcasts, interviews, tutorials and other speech-led footage. Its MVP takes an authorised upload or public YouTube analysis URL through highlight selection, vertical reframing, caption review and downloadable MP4 exports. The complete requirements are preserved in [the project brief](PROJECT_BRIEF.md).
+Clipr is a private, zero-additional-cost, general-purpose YouTube-to-Shorts/Reels editor. The current workflow analyses a public YouTube URL and renders approved cuts from matching authorised local media. Phase 4 extends the workflow to varied content, including speech-light and silent highlights. See the [original project brief](PROJECT_BRIEF.md) and [Phase 4 brief](PHASE_4_BRIEF.md).
 
 ## Current layout
 
 | Path | Responsibility |
 | --- | --- |
+| apps/web/ | Next.js Studio for projects, candidate review and editing |
+| studio/ | Loopback FastAPI service, SQLite state and separate worker |
+| engine/youtube.py and engine/hybrid.py | Native YouTube analysis and selective visual verification |
 | engine/project.py | Caption-first processing entry point and project reporting |
 | engine/captions.py and engine/providers.py | Common cue schema, quality checks, cache, authorised retrieval, ASR and alignment |
 | engine/selection.py and engine/metrics.py | Transcript-first Gemini selection and project benchmarks |
@@ -19,7 +22,7 @@ Clipr is a private, zero-additional-cost editor for podcasts, interviews, tutori
 
 ## Planned layout
 
-Add `apps/web/` for the Next.js workspace, `services/api/` for FastAPI and the SQLite job worker, and `packages/contracts/` for shared schemas as those milestones start. Split transcription, intelligence, tracking and rendering into engine modules when implemented. Storage will isolate sources, scratch files, proxies, audio, transcripts, analysis, tracking data, previews and exports. Add `benchmarks/` for rights-cleared evaluation manifests and `infrastructure/` for deployment configuration after host verification.
+Extend the existing engine and Studio directories as Phase 4 adds classification, recommendations, new layouts and multi-segment timelines. The existing `examples/` directory holds evaluation manifests. Deployment configuration remains a later milestone after host verification.
 
 ## Product boundaries
 
