@@ -1,0 +1,180 @@
+"""Single-project admission, capability evidence and durable analysis jobs."""
+import hashlib
+import json
+import math
+import os
+import sqlite3
+import time
+from contextlib import contextmanager
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+
+def state_dir():
+    root = Path(os.getenv("CLIPR_STATE_DIR", Path(__file__).resolve().parents[1]/"storage"/"ai"))
+    root.mkdir(parents=True, exist_ok=True)
+    return root
+
+
+@contextmanager
+def slot(name):
+    # Separate databases allow one render alongside one analysis, even across processes.
+    db = sqlite3.connect(state_dir()/f"{name}.lock.sqlite3", timeout=900)
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        yield
+    finally:
+        db.close()
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest()
+
+
+class Deferred(ValueError):
+    def __init__(self, reason, until):
+        super().__init__(reason)
+        self.until = until
+
+
+class Router:
+    def __init__(self):
+        config = Path(os.getenv("CLIPR_ROUTER_CONFIG", Path(__file__).with_name("router.json")))
+        self.policy = json.loads(config.read_text(encoding="utf-8-sig"))
+        if not 0 < self.policy["margin"] <= 1:
+            raise ValueError("Quota utilisation must be in (0,1]")
+        self.db = sqlite3.connect(state_dir()/"router.sqlite3",timeout=30)
+        self.db.row_factory = sqlite3.Row
+        self.db.executescript("""
+        CREATE TABLE IF NOT EXISTS models(id TEXT PRIMARY KEY, label TEXT, available INTEGER, actions TEXT);
+        CREATE TABLE IF NOT EXISTS evidence(id TEXT, feature TEXT, passed INTEGER, checked REAL, detail TEXT,
+                                            PRIMARY KEY(id,feature));
+        CREATE TABLE IF NOT EXISTS probe_history(id TEXT, feature TEXT, passed INTEGER, checked REAL, detail TEXT);
+        CREATE TABLE IF NOT EXISTS calls(id TEXT, pool TEXT, at REAL, reserved INTEGER, input INTEGER,
+                                         output INTEGER,total INTEGER, status TEXT);
+        CREATE INDEX IF NOT EXISTS calls_time ON calls(at);
+        CREATE TABLE IF NOT EXISTS cooldown(scope TEXT PRIMARY KEY, until REAL);
+        CREATE TABLE IF NOT EXISTS jobs(key TEXT PRIMARY KEY, payload TEXT, due REAL, state TEXT, detail TEXT);
+        CREATE TABLE IF NOT EXISTS results(key TEXT PRIMARY KEY, value TEXT);
+        CREATE TABLE IF NOT EXISTS youtube_usage(at REAL, seconds REAL);
+        """)
+
+    def catalogue(self, listed):
+        with self.db:
+            self.db.execute("UPDATE models SET available=0")
+            for m in listed:
+                if not m.name:
+                    continue
+                label = self.policy.get("bindings",{}).get(m.name,m.display_name)
+                self.db.execute("INSERT OR REPLACE INTO models VALUES(?,?,1,?)",
+                                (m.name,label,json.dumps(m.supported_actions or [])))
+            self.db.execute("DELETE FROM evidence WHERE id IN (SELECT id FROM models WHERE available=0)")
+
+    def record(self, model, feature, passed, detail):
+        with self.db:
+            entry = (model, feature, passed, time.time(), json.dumps(detail))
+            self.db.execute("INSERT INTO probe_history VALUES(?,?,?,?,?)", entry)
+            # Transient quota/availability errors do not revoke an earlier successful probe.
+            if detail.get("code") not in (429,503) or not self.db.execute(
+                "SELECT 1 FROM evidence WHERE id=? AND feature=? AND passed",(model,feature)
+            ).fetchone():
+                self.db.execute("INSERT OR REPLACE INTO evidence VALUES(?,?,?,?,?)",entry)
+
+    def candidates(self, mode):
+        required = {"transcript":["json"],"video":["video-json"],"text":["text"]}[mode]
+        result = []
+        for label in self.policy["routes"][mode]:
+            for row in self.db.execute("SELECT id FROM models WHERE available AND label=? ORDER BY id",(label,)):
+                if all(self.db.execute("SELECT 1 FROM evidence WHERE id=? AND feature=? AND passed",
+                                       (row["id"],cap)).fetchone() for cap in required):
+                    result.append(row["id"])
+        return result
+
+    def reserve(self, model, estimate, youtube_seconds=0):
+        now = time.time()
+        pacific = datetime.fromtimestamp(now,ZoneInfo("America/Los_Angeles"))
+        midnight = pacific.replace(hour=0,minute=0,second=0,microsecond=0)
+        day = midnight.timestamp()
+        row = self.db.execute("SELECT label FROM models WHERE id=? AND available",(model,)).fetchone()
+        if not row or row["label"] not in self.policy["profiles"]:
+            raise ValueError("Discovery and an account quota profile are required for this identifier")
+        limits = self.policy["profiles"][row["label"]]
+        pool = limits[3] if len(limits)>3 else ""
+        scopes = [("project","1",(),self.policy["project"]), (model,"id=?",(model,),limits)]
+        if pool:
+            scopes.append((pool,"pool=?",(pool,),self.policy["groups"][pool]))
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            if youtube_seconds:
+                used = self.db.execute(
+                    "SELECT coalesce(sum(seconds),0) FROM youtube_usage WHERE at>=?",(day,)
+                ).fetchone()[0]
+                allowance = min(28800,self.policy.get("youtube_daily_seconds",28800))*self.policy["margin"]
+                if used+youtube_seconds>allowance:
+                    raise Deferred("Daily YouTube video allowance reached",(midnight+timedelta(days=1)).timestamp())
+            for scope, where, params, caps in scopes:
+                cool = self.db.execute("SELECT until FROM cooldown WHERE scope=?",(scope,)).fetchone()
+                if cool and cool[0]>now:
+                    raise Deferred("Provider cooldown",cool[0])
+                rpm,tpm,rpd = [max(1,math.floor(c*self.policy["margin"])) if c is not None else None for c in caps[:3]]
+                if scope=="project" and os.getenv("CLIPR_GEMINI_DAILY_REQUESTS"):
+                    rpd=min(rpd,int(os.environ["CLIPR_GEMINI_DAILY_REQUESTS"]))
+                recent,tokens = self.db.execute(f"SELECT count(*),coalesce(sum(coalesce(input,reserved)),0) FROM calls WHERE {where} AND at>?",
+                                                (*params,now-60)).fetchone()
+                daily = self.db.execute(f"SELECT count(*) FROM calls WHERE {where} AND at>=?",(*params,day)).fetchone()[0]
+                if rpd is not None and daily>=rpd:
+                    raise Deferred("Daily request budget reached",(midnight+timedelta(days=1)).timestamp())
+                if tpm is not None and estimate>tpm:
+                    raise ValueError("Input exceeds configured minute token budget")
+                if (rpm is not None and recent>=rpm) or (tpm is not None and tokens+estimate>tpm):
+                    raise Deferred("Minute request or token budget reached",now+60)
+            if youtube_seconds:
+                self.db.execute("INSERT INTO youtube_usage VALUES(?,?)",(now,youtube_seconds))
+            return self.db.execute("INSERT INTO calls VALUES(?,?,?,?,NULL,NULL,NULL,'reserved')",
+                                   (model,pool,now,estimate)).lastrowid
+
+    def finish(self, receipt, status, usage=None):
+        usage = usage or {}
+        with self.db:
+            self.db.execute("UPDATE calls SET status=?,input=?,output=?,total=? WHERE rowid=?",
+                            (status,usage.get("input"),usage.get("output"),usage.get("total"),receipt))
+
+    def cool(self, scope, until):
+        with self.db:
+            self.db.execute("INSERT INTO cooldown VALUES(?,?) ON CONFLICT(scope) DO UPDATE SET until=max(until,excluded.until)",
+                            (scope,until))
+
+    def enqueue(self, key, payload, deferred):
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO jobs VALUES(?,?,?,'queued',?)",
+                            (key,json.dumps(payload),deferred.until,str(deferred)))
+
+
+def client():
+    try:
+        from google import genai
+    except ImportError as exc:
+        raise ValueError("Install the optional requirements-ai.txt dependencies") from exc
+    load_settings()
+    if not os.getenv("GEMINI_API_KEY"):
+        raise ValueError("GEMINI_API_KEY unavailable to Clipr")
+    if os.getenv("CLIPR_GEMINI_FREE_PROJECT") != "1":
+        raise ValueError("Set CLIPR_GEMINI_FREE_PROJECT=1 for the confirmed billing-disabled project")
+    return genai.Client(api_key=os.environ["GEMINI_API_KEY"],enterprise=False,
+                        http_options={"retry_options":{"attempts":1},"timeout":120000})
+
+
+def load_settings():
+    path = Path(__file__).resolve().parents[1]/".env"
+    if path.exists():
+        for line in path.read_text(encoding="utf-8-sig").splitlines():
+            key,sep,value = line.strip().partition("=")
+            if sep and (key.strip().startswith("CLIPR_") or key.strip()=="GEMINI_API_KEY"):
+                os.environ.setdefault(key.strip(),value.strip().strip("\"'"))
+
+
+def usage_counts(result):
+    data = result.usage_metadata
+    return dict(input=getattr(data,"prompt_token_count",None),output=getattr(data,"candidates_token_count",None),
+                total=getattr(data,"total_token_count",None))

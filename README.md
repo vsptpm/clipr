@@ -1,0 +1,24 @@
+# Clipr
+
+Clipr Studio provides project setup, candidate review, a short-form editor and a persistent local rendering queue. [Start Studio locally](docs/STUDIO.md)
+
+Start with a public YouTube URL through `python -m engine youtube`. The command returns structured recommendations, measured usage and an optional embedded review sheet. [YouTube analysis and preview](docs/YOUTUBE_ANALYSIS.md)
+
+Use `python -m engine process` for caption-first projects. It reuses creator or automatic subtitle tracks, can select highlights from timestamped transcripts, and supports optional local transcription and audio alignment. See the [caption-first walkthrough and benchmark format](docs/CAPTION_PIPELINE.md).
+
+Clipr turns authorised long-form speech videos into vertical clips. The first working slice is an offline Python CLI for inspecting local MP4/MOV media and rendering a hand-edited timeline. It needs Python 3.10+ and FFmpeg/FFprobe with libx264, libass and the scale filter's reset_sar option. Tested with Python 3.14.3 and FFmpeg 8.1.2. No Python packages or API credentials are needed.
+
+## Try the renderer
+
+Run from this directory. The first command creates three seconds of original test footage. Use a fresh filename or skip it if the file already exists.
+
+```sh
+ffmpeg -n -f lavfi -i testsrc2=size=640x360:rate=30 -f lavfi -i sine=frequency=440 -t 3 -c:v libx264 -c:a aac demo.mp4
+python -m engine inspect --input demo.mp4
+python -m engine render --input demo.mp4 --timeline examples/timeline.json --confirm-rights
+python -m unittest discover -s tests -v
+```
+
+The renderer prints the new export folder. Open `clip-01.mp4` there. Use `--confirm-rights` for material you own or have permission to edit. Use a local source at least two seconds long for the example. Adjust source-relative clip boundaries and clip-relative caption cues in the JSON file to edit your own footage. Every run preserves its timeline and a measured render report. Change limits through shell environment variables listed in [.env.example](.env.example).
+
+[Structure and scope](docs/PROJECT_STRUCTURE_AND_SCOPE.md) · [Implementation plan](docs/IMPLEMENTATION_PLAN.md) · [Project status](docs/PROJECT_STATUS.md) · [Original brief](docs/PROJECT_BRIEF.md)

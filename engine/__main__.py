@@ -1,0 +1,71 @@
+import argparse
+import json
+import sys
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+from uuid import uuid4
+
+from .media import probe, render
+from .timeline import validate
+from . import project, youtube
+from .routing import load_settings
+
+
+def main():
+    load_settings()
+    parser = argparse.ArgumentParser(description="Inspect local MP4/MOV footage or render an edit plan")
+    commands = parser.add_subparsers(dest="command", required=True)
+    youtube.arguments(commands.add_parser("youtube",help="Analyse a public YouTube URL without downloading media"))
+    commands.add_parser("resume",help="Process due Gemini projects from the durable queue")
+    project.arguments(commands.add_parser("process", help="Reuse captions and render a reviewed timeline"))
+    for name in ("inspect", "render"):
+        cmd = commands.add_parser(name)
+        cmd.add_argument("--input", required=True, type=Path)
+        if name == "render":
+            cmd.add_argument("--timeline", required=True, type=Path)
+            cmd.add_argument("--confirm-rights", required=True, action="store_true")
+            cmd.add_argument("--output", type=Path, default=Path("exports"))
+            cmd.add_argument("--min-duration", type=float, default=1)
+            cmd.add_argument("--max-duration", type=float, default=60)
+    args = parser.parse_args()
+    if args.command=="youtube":
+        raise SystemExit(youtube.execute(args))
+    if args.command=="resume":
+        from .worker import resume
+        resume()
+        return
+    if args.command == "process":
+        project.process(args)
+        return
+    started = time.monotonic()
+    source = args.input.resolve()
+    meta = probe(source)
+    if args.command == "inspect":
+        print(json.dumps(meta, indent=2))
+        return
+    plan = json.loads(args.timeline.read_text(encoding="utf-8-sig"))
+    clips = validate(plan, meta["duration"], args.min_duration, args.max_duration)
+    root = args.output.resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    destination = root / f"run-{uuid4().hex}"
+    with tempfile.TemporaryDirectory(dir=root) as tmp:
+        work = Path(tmp)
+        batch = work / "batch"
+        batch.mkdir()
+        for i, clip in enumerate(clips, 1):
+            render(source, meta, clip, batch / f"clip-{i:02}.mp4", work)
+        report = dict(source=source.name, metadata=meta, elapsedSeconds=round(time.monotonic()-started, 3),
+                      outputBytes=sum(p.stat().st_size for p in batch.glob("*.mp4")))
+        (batch / "timeline.json").write_text(json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf-8")
+        (batch / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+        batch.rename(destination)
+    print(destination)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
+        sys.exit(f"clipr: {exc}")

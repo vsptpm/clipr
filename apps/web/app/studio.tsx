@@ -1,0 +1,333 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Clapperboard, Film, PanelsTopLeft, Plus, Scissors, CirclePlay, Captions } from "lucide-react";
+
+type Style = "minimal" | "karaoke" | "bold" | "dynamic";
+type Cue = { start: number; end: number; text: string };
+type Timeline = {
+  title: string; startSeconds: number; endSeconds: number; captions?: Cue[];
+  captionAppearance?: { template: Style; size?: number; position?: string; font?: string; color?: string; activeColor?: string; stroke?: number; shadow?: number; wrap?: string };
+  framing?: { mode: "center" | "fit" | "split" | "track" | "auto"; centre?: number; left?: number; right?: number };
+  output?: { width: number; height: number; fps: number; crf?: number };
+  normaliseAudio?: boolean;
+};
+type Clip = {
+  id: string; candidate: Timeline & { editorialScore?: number; rationale?: string };
+  timeline: Timeline; decision: string; revision: number; hasMedia: boolean; generatedCaptions: Cue[];
+};
+type Job = { id: string; kind: string; state: string; stage: string; detail: string; retryAt?: number };
+type Project = {
+  id: string; title: string; video: string; duration: number; clipCount: number;
+  hasSource: boolean; hasSubtitles: boolean; clips: Clip[]; jobs: Job[];
+  status: { state: string } | null;
+};
+
+const styles: [Style, string][] = [
+  ["minimal", "Minimal"], ["karaoke", "Karaoke"], ["bold", "Bold creator"], ["dynamic", "Dynamic emphasis"],
+];
+
+async function request<T>(path: string, method = "GET", body?: object): Promise<T> {
+  const isForm = body instanceof FormData;
+  const response = await fetch("/api/" + path, {
+    method,
+    cache: "no-store",
+    headers: body && !isForm ? { "Content-Type": "application/json" } : undefined,
+    body: isForm ? body : body ? JSON.stringify(body) : undefined,
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error(typeof result.detail === "string" ? result.detail : "Check the submitted fields and try again.");
+  }
+  return response.json() as Promise<T>;
+}
+
+function timestamp(n: number) {
+  return Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2, "0");
+}
+
+export default function Studio() {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [detail, setDetail] = useState<Project | null>(null);
+  const [error, setError] = useState("");
+  const [working, setWorking] = useState(false);
+  const [starterUrl, setStarterUrl] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Clip | null>(null);
+  const [previewId, setPreview] = useState<string | null>(null);
+  const [usage, setUsage] = useState<{
+    youtubeSecondsReserved: number; youtubeSecondsLimit: number;
+    cacheHits: number; providerRetries: number; jobRetries: number;
+  } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const latestRequest = useRef(0);
+  const preview = detail?.clips.find((clip) => clip.id===previewId);
+
+  const refresh = useCallback(async () => {
+    const sequence = ++latestRequest.current;
+    const [rows, project] = await Promise.all([
+      request<Project[]>("projects"),
+      selected ? request<Project>("projects/" + selected) : Promise.resolve(null),
+    ]);
+    if (sequence!==latestRequest.current) return;
+    setProjects(rows);
+    setDetail(project);
+    setLoading(false);
+  }, [selected]);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try { await refresh(); }
+      catch (failure) {
+        if (active) {
+          setError(failure instanceof Error ? failure.message : "Studio API unavailable");
+          setLoading(false);
+        }
+      }
+    }
+    void load();
+    const id = setInterval(() => { void load(); }, 3500);
+    return () => { active = false; latestRequest.current++; clearInterval(id); };
+  }, [refresh]);
+
+  async function act(action: () => Promise<unknown>) {
+    setWorking(true);
+    setError("");
+    try { await action(); await refresh(); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : "Action failed"); }
+    finally { setWorking(false); }
+  }
+
+  function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    void act(async () => {
+      const project = await request<Project>("projects", "POST", {
+        url: form.get("url"), title: form.get("title"), duration: Number(form.get("duration")),
+        config: {
+          count: Number(form.get("count")), minimum: Number(form.get("minimum")), maximum: Number(form.get("maximum")),
+          mode: form.get("mode"), language: form.get("language"), caption: form.get("caption"),
+          instructions: form.get("instructions"),
+        },
+      });
+      setSelected(project.id);
+      setAdding(false);
+    });
+  }
+
+  function navigate(id: string | null) {
+    setSelected(id);
+    setDetail(null);
+    setPreview(null);
+    setEditing(null);
+    setAdding(false);
+  }
+
+  return <div className="shell">
+    <aside className="sidebar">
+      <button className="brand" onClick={() => navigate(null)}><span><Scissors size={24}/></span>Clipr</button>
+      <button className="nav chosen" onClick={() => navigate(null)}><PanelsTopLeft size={19}/> Projects</button>
+      <button className="nav" onClick={() => void act(async () => setUsage(await request("usage")))}><Film size={19}/> Usage</button>
+      {usage ? <div className="quota">YouTube quota reserved<br/><strong>{Math.floor(usage.youtubeSecondsReserved/60)} / {Math.floor(usage.youtubeSecondsLimit/60)} min</strong><br/>
+        {usage.cacheHits} cache hits<br/>{usage.providerRetries} provider retries<br/>{usage.jobRetries} job retries</div> : null}
+      <div className="local"><i/> Local workspace</div>
+    </aside>
+    <main>
+      <header className="top"><div><span>Studio</span><span className="sep">/</span><strong>{selected ? detail?.title || "Project" : "Projects"}</strong></div>
+        <button className="primary compact" onClick={() => { navigate(null); setAdding(true); }}><Plus size={18}/> New project</button>
+      </header>
+      <div className="content">
+        {error ? <p role="alert" className="error">{error}</p> : null}
+        {!selected ? <>
+          <section className="intro">
+            <div className="introCopy"><h1>Start a new edit.</h1><p>Find highlights in a YouTube video and turn them into vertical clips.</p>
+              {!adding ? <form className="urlbar" onSubmit={(event) => {
+                event.preventDefault(); setAdding(true);
+              }}>
+                <Clapperboard size={20}/><input name="starter" placeholder="Paste a public YouTube URL" aria-label="Public YouTube URL"
+                  value={starterUrl} onChange={(event) => setStarterUrl(event.target.value)} required type="url"/>
+                <button className="primary" type="submit">Set up project</button>
+              </form> : null}
+            </div>
+            <div className="introArt" aria-hidden="true"><div className="tape a"/><div className="tape b"/><div className="tape c"/><div className="playhead"/></div>
+          </section>
+          {adding ? <form className="panel config" onSubmit={create}>
+            <h2>Project configuration</h2>
+            <div className="formGrid">
+              <label className="wide">Public YouTube URL<input name="url" type="url" required defaultValue={starterUrl}/></label>
+              <label>Project name<input name="title" placeholder="Optional"/></label>
+              <label>Source duration (seconds)<input name="duration" type="number" min="1" max="3600" step="any" required/></label>
+              <label>Requested clips<input name="count" type="number" min="1" max="10" defaultValue="5"/></label>
+              <label>Minimum clip duration<input name="minimum" type="number" min="1" max="180" defaultValue="15"/></label>
+              <label>Maximum clip duration<input name="maximum" type="number" min="1" max="180" defaultValue="60"/></label>
+              <label>Analysis mode<select name="mode"><option value="auto">Automatic</option><option value="transcript">Transcript</option><option value="hybrid">Hybrid</option><option value="low">Low-resolution video</option></select></label>
+              <label>Language<select name="language"><option value="en">English</option><option value="ml">Malayalam</option><option value="hi">Hindi</option></select></label>
+              <label>Caption template<select name="caption">{styles.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+              <label className="wide">Editorial instructions<textarea name="instructions" placeholder="Optional" maxLength={2000}/></label>
+            </div>
+            <button className="primary" disabled={working}>Create project</button>
+          </form> : null}
+          <section><div className="sectionHead"><h2>Recent projects</h2><span>{projects.length} {projects.length===1 ? "project" : "projects"}</span></div>
+          {projects.length ? <div className="projects">{projects.map((project) => <button className="projectCard" key={project.id} onClick={() => navigate(project.id)}>
+            <img src={project.hasSource ? "/api/projects/"+project.id+"/poster" : "https://i.ytimg.com/vi/"+project.video+"/mqdefault.jpg"} alt="" loading="lazy"/>
+            <span className="projectInfo"><strong>{project.title}</strong><span>{project.clipCount} clips · {project.status?.state || "Draft"}</span></span>
+          </button>)}</div> : <div className="empty"><Film size={30}/><strong>{loading ? "Loading projects…" : "No projects yet"}</strong><span>{loading ? "" : "Start with a public YouTube video."}</span></div>}
+          </section>
+        </> : detail ? <>
+          <div className="sectionHead workHead"><div><h1>{detail.title}</h1><p>{timestamp(detail.duration)} source · {detail.clipCount} candidates</p></div>
+            <button className="primary" disabled={working} onClick={() => {
+              if (window.confirm("Send the public video or attached captions to the configured Gemini project?"))
+                void act(() => request("projects/"+detail.id+"/analysis","POST",{consent:true}));
+            }}><CirclePlay size={18}/> Analyse</button>
+          </div>
+          <div className="workGrid">
+            <section>
+              {editing ? <>
+                <button className="button back" onClick={() => setEditing(null)}>Back to clips</button>
+                <Editor key={editing.id+editing.revision} clip={editing} duration={detail.duration} busy={working}
+                  onSave={(timeline) => act(async () => {
+                    await request("clips/"+editing.id,"PATCH",{revision:editing.revision,timeline,decision:editing.decision});
+                    setEditing(null);
+                  })}/>
+              </> : <>
+              <div className="panel assets"><h2>Source assets</h2><Asset project={detail} kind="source" onUpload={(form) => act(() => request("projects/"+detail.id+"/assets","POST",form))}/><Asset project={detail} kind="subtitles" onUpload={(form) => act(() => request("projects/"+detail.id+"/assets","POST",form))}/></div>
+              <div className="sectionHead"><h2>Generated clips</h2></div>
+              <form className="asset" onSubmit={(event) => {
+                event.preventDefault();
+                const file = new FormData(event.currentTarget).get("report");
+                if (file instanceof File) void act(async () => {
+                  if (file.size>2_000_000) throw new Error("Analysis report exceeds 2 MB");
+                  await request("projects/"+detail.id+"/candidates","POST",JSON.parse(await file.text()));
+                });
+              }}>
+                <label>Saved analysis report<input name="report" type="file" accept=".json" required/></label>
+                <button disabled={working}>Import candidates</button>
+              </form>
+              {detail.clips.length ? detail.clips.map((clip) => <article className="panel candidate" key={clip.id}>
+                <small>{timestamp(clip.timeline.startSeconds)} – {timestamp(clip.timeline.endSeconds)} · {clip.decision}</small>
+                <h3>{clip.timeline.title}</h3>
+                <p>{clip.candidate.rationale}</p>
+                {typeof clip.candidate.editorialScore==="number" ? <p className="score">AI editorial score {clip.candidate.editorialScore}/100</p> : null}
+                <div className="actions"><button onClick={() => {setPreview(clip.id); setEditing(null);}}>Preview</button>
+                <button onClick={() => {setEditing(clip); setPreview(clip.id);}}>Edit</button>
+                {["approved","rejected"].map((decision) => <button key={decision} disabled={working || clip.decision===decision}
+                  onClick={() => void act(() => request("clips/"+clip.id,"PATCH",{revision:clip.revision,timeline:clip.timeline,decision}))}>{decision==="approved" ? "Approve" : "Reject"}</button>)}</div>
+              </article>) : <div className="empty"><Captions size={28}/>Candidates appear after analysis.</div>}
+              </>}
+            </section>
+            <section>
+              {preview ? <div className="panel preview"><h2>{preview.timeline.title}</h2>
+                {preview.hasMedia ? <video className="vertical" key={preview.id+preview.revision} src={"/api/clips/"+preview.id+"/media"} controls playsInline preload="metadata"/> :
+                  <iframe title="Source segment" allowFullScreen src={"https://www.youtube.com/embed/"+detail.video+"?start="+Math.floor(preview.timeline.startSeconds)+"&end="+Math.ceil(preview.timeline.endSeconds)}/>}
+                <button className="primary" disabled={working || !detail.hasSource || preview.decision!=="approved"}
+                  onClick={() => void act(() => request("clips/"+preview.id+"/render","POST",{consent:true}))}>Export MP4</button>
+                {preview.hasMedia ? <a className="button download" href={"/api/clips/"+preview.id+"/media"} download>Download MP4</a> : null}
+              </div> : null}
+              <div className="panel jobs"><h2>Processing</h2>
+                {detail.jobs.length ? detail.jobs.map((job) => <div className="job" key={job.id}>
+                  <strong>{job.kind}</strong><span>{job.stage.replaceAll("-"," ")}</span>
+                  {job.detail ? <p>{job.detail}</p> : null}
+                  {job.retryAt ? <p>Retry after {new Date(job.retryAt*1000).toLocaleString()}</p> : null}
+                  {["queued","running"].includes(job.state) ? <button onClick={() => void act(() => request("jobs/"+job.id+"/cancel","POST"))}>Cancel</button> : null}
+                  {["cancelled","failed"].includes(job.state) ? <button onClick={() => void act(() => request("jobs/"+job.id+"/retry","POST"))}>Retry</button> : null}
+                </div>) : <p>No jobs yet.</p>}
+              </div>
+            </section>
+          </div>
+        </> : <p>Loading project…</p>}
+      </div>
+    </main>
+  </div>;
+}
+
+
+function Asset({ project, kind, onUpload }: { project: Project; kind: "source" | "subtitles"; onUpload: (data: FormData) => Promise<void> }) {
+  const attached = kind==="source" ? project.hasSource : project.hasSubtitles;
+  return <form className="asset" onSubmit={(event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    form.set("kind",kind);
+    void onUpload(form);
+  }}>
+    <label>{kind==="source" ? "Matching local video" : "Permitted subtitles"} {attached ? "· Attached" : ""}
+      <input name="file" type="file" required accept={kind==="source" ? ".mp4,.mov" : ".srt,.vtt"}/></label>
+    <label className="check"><input type="checkbox" name="rights" value="true" required/> I have permission to use this file</label>
+    <button>Attach</button>
+  </form>;
+}
+
+function Editor({ clip, duration, busy, onSave }: { clip: Clip; duration: number; busy: boolean; onSave: (timeline: Timeline) => Promise<void> }) {
+  const [draft, setDraft] = useState(clip.timeline);
+  const [invalid, setInvalid] = useState("");
+  const change = (patch: Partial<Timeline>) => setDraft((old) => ({...old,...patch}));
+  const appearance = draft.captionAppearance || {template:"karaoke" as const};
+  const setAppearance = (patch: Partial<NonNullable<Timeline["captionAppearance"]>>) =>
+    change({captionAppearance:{...appearance,...patch}});
+  function setCue(index: number, patch: Partial<Cue>) {
+    change({ captions: draft.captions?.map((cue,i) => i===index ? { ...cue,...patch } : cue) });
+  }
+  const span = draft.endSeconds-draft.startSeconds;
+  return <form className="panel editor" onSubmit={(event) => {
+    event.preventDefault();
+    const changedTrim = draft.startSeconds!==clip.timeline.startSeconds || draft.endSeconds!==clip.timeline.endSeconds;
+    const offset = draft.startSeconds-clip.timeline.startSeconds;
+    const captions = changedTrim && draft.captions===clip.timeline.captions ? draft.captions?.flatMap((cue) => {
+      const start = Math.max(0,cue.start-offset), end = Math.min(span,cue.end-offset);
+      return start<end ? [{start,end,text:cue.text}] : [];
+    }) : draft.captions;
+    if (!(span>0) || captions?.some((cue) => cue.end>span || cue.start>=cue.end)) {
+      setInvalid("Set valid clip and caption times before saving."); return;
+    }
+    setInvalid("");
+    const framing = changedTrim && draft.framing?.mode==="track" ? {mode:"track" as const} : draft.framing;
+    void onSave({...draft,captions,framing});
+  }}>
+    <h2>Edit clip</h2>
+    <label>Title<input required value={draft.title} onChange={(e) => change({title:e.target.value})}/></label>
+    <div className="formGrid">
+      <label>Start (s)<input type="number" min={0} max={duration} step="any" value={draft.startSeconds} onChange={(e) => {
+        if (Number.isFinite(e.target.valueAsNumber)) change({startSeconds:e.target.valueAsNumber});
+      }}/></label>
+      <label>End (s)<input type="number" min={0} max={duration} step="any" value={draft.endSeconds} onChange={(e) => {
+        if (Number.isFinite(e.target.valueAsNumber)) change({endSeconds:e.target.valueAsNumber});
+      }}/></label>
+      <label>Template<select value={appearance.template} onChange={(e) => setAppearance({template:e.target.value as Style})}>
+        {styles.map(([id,name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+      <label>Layout<select value={draft.framing?.mode || "center"} onChange={(e) => change({framing:{mode:e.target.value as NonNullable<Timeline["framing"]>["mode"]}})}>
+        <option value="center">Centre crop</option><option value="fit">Blurred fit</option><option value="split">Two-person split</option><option value="track">Track one face</option><option value="auto">Automatic layout</option></select></label>
+    </div>
+    <details>
+      <summary>Caption styling</summary>
+      <div className="formGrid">
+        <label>Font family<input value={appearance.font ?? ""} placeholder="Default font" onChange={(e) => setAppearance({font:e.target.value || undefined})}/></label>
+        <label>Font size<input type="number" min={24} max={105} value={appearance.size ?? ""} placeholder="Template default" onChange={(e) => setAppearance({size:e.target.value ? e.target.valueAsNumber : undefined})}/></label>
+        <label>Position<select value={appearance.position || ""} onChange={(e) => setAppearance({position:e.target.value || undefined})}><option value="">Template default</option><option value="upper">Upper safe area</option><option value="middle">Middle</option><option value="lower">Lower safe area</option></select></label>
+        <label>Line wrapping<select value={appearance.wrap || "smart"} onChange={(e) => setAppearance({wrap:e.target.value})}><option value="smart">Smart</option><option value="even">Balanced lower line</option></select></label>
+        <label>Text colour<input type="color" value={appearance.color || "#ffffff"} onChange={(e) => setAppearance({color:e.target.value})}/></label>
+        <label>Active word colour<input type="color" value={appearance.activeColor || "#ffff00"} onChange={(e) => setAppearance({activeColor:e.target.value})}/></label>
+        <label>Stroke<input type="number" min={0} max={12} value={appearance.stroke ?? ""} placeholder="Template default" onChange={(e) => setAppearance({stroke:e.target.value ? e.target.valueAsNumber : undefined})}/></label>
+        <label>Shadow<input type="number" min={0} max={10} value={appearance.shadow ?? ""} placeholder="Template default" onChange={(e) => setAppearance({shadow:e.target.value ? e.target.valueAsNumber : undefined})}/></label>
+      </div>
+    </details>
+    {draft.framing?.mode==="split" ? <><label>Top subject<input type="range" min="0" max="1" step=".01" value={draft.framing.left ?? .25} onChange={(e) => change({framing:{mode:"split",left:e.target.valueAsNumber,right:draft.framing?.right}})}/></label>
+      <label>Bottom subject<input type="range" min="0" max="1" step=".01" value={draft.framing.right ?? .75} onChange={(e) => change({framing:{mode:"split",left:draft.framing?.left,right:e.target.valueAsNumber}})}/></label></> :
+      <label>Horizontal crop centre<input type="range" min="0" max="1" step=".01" value={draft.framing?.centre ?? .5} onChange={(e) => change({framing:{mode:"center",centre:e.target.valueAsNumber}})}/></label>}
+    <label className="check"><input type="checkbox" checked={!!draft.normaliseAudio} onChange={(e) => change({normaliseAudio:e.target.checked})}/> Normalise audio</label>
+    <h3>Caption cues</h3>
+    {!draft.captions && clip.generatedCaptions.length ?
+      <div className="actions"><button type="button" onClick={() => change({captions:clip.generatedCaptions})}>Load rendered captions</button></div> : null}
+    {draft.captions?.map((cue,index) => <div className="cue" key={index}>
+      <input aria-label={"Caption "+(index+1)} value={cue.text} required onChange={(e) => setCue(index,{text:e.target.value})}/>
+      <input aria-label="Cue start seconds" type="number" step=".01" min="0" value={cue.start} onChange={(e) => setCue(index,{start:e.target.valueAsNumber})}/>
+      <input aria-label="Cue end seconds" type="number" step=".01" min="0" value={cue.end} onChange={(e) => setCue(index,{end:e.target.valueAsNumber})}/>
+      <button type="button" onClick={() => change({captions:draft.captions?.filter((_,i) => i!==index)})}>Remove</button>
+    </div>)}
+    <div className="actions"><button type="button" onClick={() => {
+      const at=draft.captions?.at(-1)?.end || 0;
+      change({captions:[...(draft.captions || []),{start:at,end:Math.min(at+2,span),text:""}]});
+    }}>Add cue</button><button className="primary" disabled={busy}>Save changes</button></div>
+    {invalid ? <p role="alert">{invalid}</p> : null}
+  </form>;
+}

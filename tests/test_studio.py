@@ -1,0 +1,92 @@
+import os
+import subprocess
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+try:
+    from fastapi.testclient import TestClient
+    from studio.api import app
+    from studio.worker import claim, work
+    from studio.store import database, defer, enqueue
+except ImportError:
+    TestClient = None
+
+from engine.caption_styles import TEMPLATES, header, settings
+from engine.media import caption_lines
+
+
+class CaptionTemplateTests(unittest.TestCase):
+    def test_four_templates_and_alignment(self):
+        cue = {"start":0,"end":2,"text":"വാക്ക് शब्द",
+               "words":[{"start":0.1,"end":0.5,"text":"വാക്ക്","timing":"audio-aligned"},
+                        {"start":0.6,"end":1.2,"text":"शब्द","timing":"audio-aligned"}]}
+        self.assertEqual(len(TEMPLATES),4)
+        for name in TEMPLATES:
+            style = settings({"template":name,"font":"Noto Sans","position":"upper"})
+            self.assertIn("Noto Sans",header(style))
+            events = list(caption_lines(cue,style))
+            self.assertTrue(any("വാക്ക്" in event and "शब्द" in event for event in events))
+            self.assertEqual(any(r"\1c" in event for event in events),name in ("karaoke","dynamic"))
+        cue["words"][0]["timing"] = "estimated"
+        self.assertFalse(any(r"\1c" in line for line in caption_lines(cue)))
+
+
+@unittest.skipUnless(TestClient,"Install requirements-app.txt for Studio tests")
+class StudioTests(unittest.TestCase):
+    def test_quota_wait_releases_worker_and_job_becomes_due(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"CLIPR_STUDIO_DIR":tmp}), TestClient(app) as client:
+            project = client.post("/api/projects",json={"url":"https://youtu.be/OHOpb2fS-cM","duration":60}).json()
+            with database() as db:
+                analysis = enqueue(db,project["id"],"analysis",{})
+                defer(db,analysis,time.time()+3600,"Wait for quota")
+                render = enqueue(db,project["id"],"render",{})
+            self.assertEqual(claim()["id"],render)
+            self.assertIsNone(claim())
+            jobs = client.get("/api/projects/"+project["id"]).json()["jobs"]
+            waiting = next(job for job in jobs if job["id"]==analysis)
+            self.assertEqual(waiting["stage"],"waiting-for-quota")
+            self.assertGreater(waiting["retryAt"],time.time())
+            with database() as db:
+                defer(db,analysis,time.time()-1,"Quota window open")
+            self.assertEqual(claim()["id"],analysis)
+
+    def test_review_cancel_retry_and_real_render(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{
+            "CLIPR_STUDIO_DIR":tmp,"CLIPR_STATE_DIR":str(Path(tmp)/"ai")}), TestClient(app) as client:
+            video_id = "OHOpb2fS-cM"
+            payload = dict(url="https://youtu.be/"+video_id,duration=3,config={"caption":"dynamic"})
+            self.assertEqual(client.post("/api/projects",json=payload,headers={"Origin":"https://outside.example"}).status_code,403)
+            project = client.post("/api/projects",json=payload).json()
+            route = "/api/projects/"+project["id"]
+            candidate = dict(title="Studio render check",startSeconds=0.5,endSeconds=2,
+                             editorialScore=82,rationale="Fixture candidate")
+            self.assertEqual(client.post(route+"/candidates",json=dict(videoId=video_id,clips=[candidate])).status_code,200)
+            clip = client.get(route).json()["clips"][0]
+            clip_route = "/api/clips/"+clip["id"]
+            self.assertEqual(client.post(clip_route+"/render",json={"consent":True}).status_code,409)
+            source = Path(tmp)/"test.mp4"
+            subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i","testsrc2=s=320x180:r=30",
+                            "-f","lavfi","-i","sine=frequency=420","-t","3","-c:v","libx264","-c:a","aac",str(source)],check=True)
+            with source.open("rb") as file:
+                upload = client.post(route+"/assets",data={"kind":"source","rights":"true"},files={"file":("test.mp4",file)})
+            self.assertEqual(upload.status_code,200,upload.text)
+            self.assertEqual(client.post(route+"/assets",data={"kind":"subtitles","rights":"true"},
+                                        files={"file":("test.srt","1\n00:00:00,500 --> 00:00:02,000\nTest caption\n")}).status_code,200)
+            edit = dict(clip["timeline"],framing={"mode":"split","left":0.22,"right":0.78},normaliseAudio=True)
+            patch_body = dict(decision="approved",revision=clip["revision"],timeline=edit)
+            self.assertEqual(client.patch(clip_route,json=patch_body).status_code,200)
+            self.assertEqual(client.patch(clip_route,json=patch_body).status_code,409)
+            job = client.post(clip_route+"/render",json={"consent":True}).json()["job"]
+            self.assertEqual(client.post("/api/jobs/"+job+"/cancel").status_code,200)
+            retry = client.post("/api/jobs/"+job+"/retry").json()["job"]
+            work(once=True)
+            summary = client.get(route).json()
+            self.assertEqual(summary["jobs"][0]["state"],"completed",summary["jobs"][0])
+            self.assertIn("rendering-media",client.get("/api/jobs/"+retry+"/events").text)
+            media = client.get(clip_route+"/media",headers={"Range":"bytes=0-31"})
+            self.assertEqual(media.status_code,206)
+            self.assertIn(b"ftyp",media.content)
+            self.assertEqual(client.get(route+"/cache").json()["entries"],0)

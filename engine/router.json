@@ -1,0 +1,94 @@
+{
+  "margin": 0.8,
+  "project": [
+    5,
+    250000,
+    500
+  ],
+  "groups": {
+    "advanced": [
+      5,
+      250000,
+      20
+    ],
+    "gemma": [
+      30,
+      16000,
+      14400
+    ]
+  },
+  "profiles": {
+    "Gemini 3.1 Flash Lite": [
+      15,
+      250000,
+      500
+    ],
+    "Gemini 4 Hydrogen": [
+      5,
+      250000,
+      20,
+      "advanced"
+    ],
+    "Gemini 3.8 Flash": [
+      5,
+      250000,
+      20,
+      "advanced"
+    ],
+    "Gemini 3 Flash": [
+      5,
+      250000,
+      20,
+      "advanced"
+    ],
+    "Gemini 2.5 Flash Lite": [
+      10,
+      250000,
+      20
+    ],
+    "Gemma 4 26B": [
+      30,
+      16000,
+      14400,
+      "gemma"
+    ],
+    "Gemma 4 31B": [
+      30,
+      16000,
+      14400,
+      "gemma"
+    ],
+    "Gemini Decision 1": [
+      200,
+      50000,
+      10000
+    ],
+    "Gemini 3.5 Transcribe Live": [
+      null,
+      20000,
+      null
+    ]
+  },
+  "routes": {
+    "transcript": [
+      "Gemini 3.1 Flash Lite",
+      "Gemini 3 Flash",
+      "Gemini 2.5 Flash Lite"
+    ],
+    "video": [
+      "Gemini 4 Hydrogen",
+      "Gemini 3.8 Flash",
+      "Gemini 3.1 Flash Lite"
+    ],
+    "text": [
+      "Gemma 4 26B",
+      "Gemma 4 31B",
+      "Gemini 3.1 Flash Lite"
+    ]
+  },
+  "bindings": {
+    "models/gemma-4-26b-a4b-it": "Gemma 4 26B",
+    "models/gemma-4-31b-it": "Gemma 4 31B",
+    "models/gemini-2.5-flash-lite": "Gemini 2.5 Flash Lite"
+  }
+}

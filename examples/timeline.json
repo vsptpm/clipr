@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "clips": [
+    {
+      "title": "Opening excerpt",
+      "startSeconds": 0.5,
+      "endSeconds": 2,
+      "captions": [
+        {
+          "start": 0.1,
+          "end": 1.2,
+          "text": "Clipr render check"
+        }
+      ]
+    }
+  ]
+}

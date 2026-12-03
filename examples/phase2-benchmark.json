@@ -1,0 +1,138 @@
+[
+  {
+    "url": "https://www.youtube.com/watch?v=OHOpb2fS-cM",
+    "duration": 734,
+    "segment": [
+      120,
+      300
+    ],
+    "language": "en",
+    "modes": [
+      "transcript",
+      "hybrid",
+      "low"
+    ],
+    "rightsSource": "https://www.youtube.com/watch?v=OHOpb2fS-cM",
+    "category": "visually driven",
+    "captions": "../storage/youtube-bench/tears-en.srt",
+    "min_duration": 10,
+    "min_coverage": 0.05,
+    "clips": 3
+  },
+  {
+    "url": "https://www.youtube.com/watch?v=iZtwPJCZzws",
+    "duration": 762,
+    "segment": [
+      90,
+      270
+    ],
+    "language": "en",
+    "modes": [
+      "segment",
+      "low"
+    ],
+    "rightsSource": "https://commons.wikimedia.org/wiki/File:EduWiki_2023_Wikipedia_as_a_learning_tool.webm",
+    "category": "12-minute educational talk",
+    "min_duration": 10,
+    "min_coverage": 0.05,
+    "clips": 3
+  },
+  {
+    "url": "https://www.youtube.com/watch?v=bRRHR1NEOqE",
+    "duration": 1898,
+    "segment": [
+      180,
+      360
+    ],
+    "language": "en",
+    "modes": [
+      "segment",
+      "low"
+    ],
+    "rightsSource": "https://commons.wikimedia.org/wiki/File:Become_a_Wikipedian_in_30_minutes.webm",
+    "category": "30-minute tutorial",
+    "min_duration": 10,
+    "min_coverage": 0.05,
+    "clips": 3
+  },
+  {
+    "url": "https://www.youtube.com/watch?v=2tYJXABkBmg",
+    "duration": 2441,
+    "segment": [
+      180,
+      360
+    ],
+    "language": "en",
+    "modes": [
+      "segment"
+    ],
+    "rightsSource": "https://commons.wikimedia.org/wiki/File:WikiTalks_Podcast_Episode_1.webm",
+    "category": "41-minute Kerala podcast",
+    "min_duration": 10,
+    "min_coverage": 0.05,
+    "clips": 3
+  },
+  {
+    "url": "https://www.youtube.com/watch?v=cpDmlQ8y2og",
+    "duration": 3556,
+    "segment": [
+      180,
+      360
+    ],
+    "language": "en",
+    "modes": [
+      "segment",
+      "low"
+    ],
+    "rightsSource": "https://commons.wikimedia.org/wiki/File:Wikipedia_Weekly_-133_-_Interview_with_Netha_Hussain.webm",
+    "category": "59-minute interview",
+    "min_duration": 10,
+    "min_coverage": 0.05,
+    "clips": 3
+  },
+  {
+    "url": "https://www.youtube.com/watch?v=UlRd8RkVdfo",
+    "duration": 246,
+    "segment": [
+      30,
+      210
+    ],
+    "language": "ml",
+    "modes": [
+      "segment"
+    ],
+    "rightsSource": "https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Netha_speaking_Malayalam.webm",
+    "category": "Malayalam talking-head",
+    "min_duration": 10,
+    "min_coverage": 0.05,
+    "clips": 3
+  },
+  {
+    "url": "https://www.youtube.com/watch?v=9Zb27uy5wUY",
+    "duration": 2044,
+    "segment": [
+      180,
+      360
+    ],
+    "language": "en",
+    "modes": [
+      "segment"
+    ],
+    "rightsSource": "https://commons.wikimedia.org/wiki/File:Wikisource_and_Schools_-_Malayalam_Community_Experience_at_WikiConference_India_2016.webm",
+    "category": "Malayalam community workshop; code-switching unverified",
+    "min_duration": 10,
+    "min_coverage": 0.05,
+    "clips": 3
+  },
+  {
+    "url": "https://www.youtube.com/watch?v=1R5dPw4sYrE",
+    "duration": 353,
+    "segment": [30, 210],
+    "language": "en",
+    "modes": ["segment"],
+    "rightsSource": "https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Louis_speaking_Louisiana_French_%26_English.webm",
+    "category": "Louisiana French and English",
+    "min_duration": 10,
+    "clips": 3
+  }
+]

@@ -1,0 +1,361 @@
+"""Private, loopback Clipr API. The application worker owns media processing."""
+import json
+import os
+import sqlite3
+from pathlib import Path
+from typing import Literal
+from uuid import uuid4
+
+from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from pydantic import BaseModel, Field
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from engine.captions import language_tag, parse
+from engine.media import INPUT, probe, run
+from engine.routing import Router, load_settings
+from engine.timeline import validate
+from engine.youtube import video_id
+from .store import database, root, enqueue, transition, record_candidates
+
+load_settings()
+app = FastAPI(title="Clipr Studio")
+app.add_middleware(TrustedHostMiddleware,allowed_hosts=["localhost","127.0.0.1","testserver"])
+
+
+@app.middleware("http")
+async def local_mutations(request: Request, call_next):
+    from urllib.parse import urlsplit
+    origin = request.headers.get("origin")
+    if request.method not in ("GET","HEAD","OPTIONS") and origin:
+        site = urlsplit(origin)
+        if site.scheme not in ("http","https") or site.hostname not in ("127.0.0.1","localhost"):
+            return JSONResponse({"detail":"Local Studio origin required"},403)
+    return await call_next(request)
+
+
+class Config(BaseModel):
+    count: int = Field(5,ge=1,le=10)
+    minimum: int = Field(15,ge=1,le=180)
+    maximum: int = Field(60,ge=1,le=180)
+    mode: Literal["auto","transcript","low","hybrid"] = "auto"
+    language: str = Field("en",max_length=16)
+    caption: Literal["minimal","karaoke","bold","dynamic"] = "karaoke"
+    instructions: str = Field("",max_length=2000)
+
+
+class ProjectInput(BaseModel):
+    url: str = Field(max_length=400)
+    title: str = Field("",max_length=150)
+    duration: float = Field(gt=0,le=3600)
+    config: Config = Field(default_factory=Config)
+
+
+class Edit(BaseModel):
+    decision: Literal["approved","rejected","pending"]
+    revision: int
+    timeline: dict
+
+
+class Consent(BaseModel):
+    consent: Literal[True]
+
+
+def required(db, table, identifier):
+    # Table names are only supplied by fixed API routes.
+    value = db.execute(f"SELECT * FROM {table} WHERE id=?",(identifier,)).fetchone()
+    if value is None:
+        raise HTTPException(404,"Record not found")
+    return value
+
+
+def summary(db,row):
+    value = {k:row[k] for k in ("id","title","video","duration","created")}
+    value["config"] = json.loads(row["config"])
+    value["hasSource"] = bool(row["source"])
+    value["hasSubtitles"] = bool(row["subtitles"])
+    value["clipCount"] = db.execute("SELECT count(*) FROM clips WHERE project=?",(row["id"],)).fetchone()[0]
+    latest = db.execute("SELECT state,stage FROM jobs WHERE project=? ORDER BY created DESC LIMIT 1",(row["id"],)).fetchone()
+    value["status"] = dict(latest) if latest else None
+    return value
+
+
+@app.get("/api/projects")
+def projects():
+    with database() as db:
+        return [summary(db,row) for row in db.execute("SELECT * FROM projects ORDER BY created DESC LIMIT 50")]
+
+
+@app.post("/api/projects",status_code=201)
+def create(body: ProjectInput):
+    import time
+    try:
+        identifier = video_id(body.url)
+        language_tag(body.config.language)
+        if body.config.minimum>body.config.maximum:
+            raise ValueError("Minimum length exceeds maximum")
+    except ValueError as exc:
+        raise HTTPException(422,str(exc)) from exc
+    key = uuid4().hex
+    with database() as db:
+        db.execute("INSERT INTO projects VALUES(?,?,?,?,?,NULL,NULL,?)",
+                   (key,body.title.strip() or "YouTube project",identifier,body.duration,body.config.model_dump_json(),time.time()))
+        return summary(db,required(db,"projects",key))
+
+
+@app.get("/api/projects/{key}")
+def project(key: str):
+    with database() as db:
+        row = required(db,"projects",key)
+        info = summary(db,row)
+        source_metadata = db.execute("SELECT metadata FROM asset_metadata WHERE project=? AND name=?",
+                                     (key,row["source"])).fetchone()
+        info["sourceMetadata"] = json.loads(source_metadata["metadata"]) if source_metadata else None
+        info["clips"] = []
+        for clip in db.execute("SELECT * FROM clips WHERE project=? ORDER BY rowid",(key,)):
+            cues = []
+            if clip["media"]:
+                rendered = (root()/"jobs"/clip["media"]).with_name("timeline.json")
+                if rendered.is_file():
+                    cues = json.loads(rendered.read_text(encoding="utf-8"))["clips"][0].get("captions",[])
+            info["clips"].append(dict(id=clip["id"],candidate=json.loads(clip["candidate"]),timeline=json.loads(clip["edit"]),
+                                      decision=clip["decision"],revision=clip["revision"],hasMedia=bool(clip["media"]),
+                                      generatedCaptions=cues))
+        info["jobs"] = [dict(j) for j in db.execute(
+            """SELECT jobs.id,kind,state,stage,detail,attempt,due AS retryAt FROM jobs
+               LEFT JOIN job_schedule ON job_schedule.job=jobs.id
+               WHERE project=? ORDER BY created DESC LIMIT 20""",(key,))]
+        return info
+
+
+@app.get("/api/projects/{key}/poster")
+def poster(key: str):
+    with database() as db:
+        row = required(db,"projects",key)
+        if not row["source"]:
+            raise HTTPException(404,"No local source poster")
+        source = root()/"assets"/key/row["source"]
+        offset = min(row["duration"]*0.05,60)
+    target = source.with_suffix(".jpg")
+    if not target.is_file():
+        temporary = source.parent/(uuid4().hex+".jpg")
+        try:
+            run(["ffmpeg","-nostdin","-v","error","-ss",str(offset),*INPUT,"-i",str(source),
+                 "-map","0:v:0","-frames:v","1","-vf","scale=480:-2","-q:v","4",str(temporary)])
+            temporary.replace(target)
+        except (OSError,ValueError) as exc:
+            raise HTTPException(404,"Poster unavailable") from exc
+        finally:
+            temporary.unlink(missing_ok=True)
+    return FileResponse(target,media_type="image/jpeg")
+
+
+@app.post("/api/projects/{key}/assets")
+def asset(key: str, file: UploadFile = File(...), kind: Literal["source","subtitles"] = Form(...),
+          rights: bool = Form(...)):
+    if not rights:
+        raise HTTPException(422,"Confirm authorisation for the attached asset")
+    suffix = Path(file.filename or "").suffix.lower()
+    allowed = {".mp4",".mov"} if kind=="source" else {".srt",".vtt"}
+    if suffix not in allowed:
+        raise HTTPException(422,"Unsupported file extension")
+    with database() as db:
+        duration = required(db,"projects",key)["duration"]
+    directory = root()/"assets"/key
+    directory.mkdir(parents=True,exist_ok=True)
+    name = uuid4().hex+suffix
+    path = directory/name
+    try:
+        limit = int(os.getenv("CLIPR_MAX_BYTES",str(2**31))) if kind=="source" else 8_000_000
+        with path.open("xb") as out:
+            size = 0
+            while chunk := file.file.read(1024*1024):
+                size += len(chunk)
+                if size>limit:
+                    raise ValueError("Asset exceeds size limit")
+                out.write(chunk)
+        if kind=="source":
+            metadata = probe(path)
+            if abs(metadata["duration"]-duration)>2:
+                raise ValueError("Media duration differs from the YouTube project")
+        elif not parse(path.read_text(encoding="utf-8-sig")):
+            raise ValueError("No subtitle cues found")
+        with database() as db:
+            db.execute(f"UPDATE projects SET {kind}=? WHERE id=?",(name,key))
+            if kind=="source":
+                db.execute("INSERT INTO asset_metadata VALUES(?,?,?)",(name,key,json.dumps(metadata)))
+    except (OSError,ValueError) as exc:
+        path.unlink(missing_ok=True)
+        raise HTTPException(422,str(exc)) from exc
+    return {"attached":kind}
+
+
+@app.post("/api/projects/{key}/candidates")
+def import_candidates(key: str, report: dict):
+    with database() as db:
+        required(db,"projects",key)
+        try:
+            record_candidates(db,key,report)
+        except ValueError as exc:
+            raise HTTPException(422,str(exc)) from exc
+    return {"imported":True}
+
+
+@app.patch("/api/clips/{key}")
+def edit(key: str, body: Edit):
+    with database() as db:
+        clip = required(db,"clips",key)
+        project_row = required(db,"projects",clip["project"])
+        try:
+            validate({"version":2,"clips":[body.timeline]},project_row["duration"],1,180)
+        except (TypeError,ValueError) as exc:
+            raise HTTPException(422,str(exc)) from exc
+        unchanged = body.timeline==json.loads(clip["edit"])
+        written = db.execute("UPDATE clips SET edit=?,decision=?,revision=revision+1,media=? WHERE id=? AND revision=?",
+                             (json.dumps(body.timeline),body.decision,clip["media"] if unchanged else None,key,body.revision))
+        if not written.rowcount:
+            raise HTTPException(409,"Clip changed. Reload it before saving.")
+    return {"saved":True}
+
+
+@app.post("/api/projects/{key}/analysis",status_code=202)
+def analysis(key: str, body: Consent):
+    with database() as db:
+        row = required(db,"projects",key)
+        try:
+            return {"job":enqueue(db,key,"analysis",dict(video=row["video"],duration=row["duration"],
+                                      subtitles=row["subtitles"],config=json.loads(row["config"])))}
+        except sqlite3.IntegrityError as exc:
+            raise HTTPException(409,"Analysis is already active") from exc
+
+
+@app.post("/api/clips/{key}/render",status_code=202)
+def render(key: str, body: Consent):
+    with database() as db:
+        clip = required(db,"clips",key)
+        row = required(db,"projects",clip["project"])
+        if not row["source"] or clip["decision"]!="approved":
+            raise HTTPException(409,"Approve the clip and attach the matching local video")
+        try:
+            return {"job":enqueue(db,row["id"],"render",dict(clip=key,source=row["source"],subtitles=row["subtitles"],
+                                       config=json.loads(row["config"]),revision=clip["revision"],video=row["video"],
+                                       duration=row["duration"],timeline=json.loads(clip["edit"])))}
+        except sqlite3.IntegrityError as exc:
+            raise HTTPException(409,"Project already has an active render") from exc
+
+
+@app.post("/api/jobs/{key}/cancel")
+def cancel(key: str):
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = required(db,"jobs",key)
+        if row["state"] in ("queued","running"):
+            state = "cancelled" if row["state"]=="queued" else "cancelling"
+            if state=="cancelled":
+                db.execute("DELETE FROM job_schedule WHERE job=?",(key,))
+            transition(db,key,state,state)
+    return {"received":True}
+
+
+@app.post("/api/jobs/{key}/retry",status_code=202)
+def retry(key: str):
+    with database() as db:
+        row = required(db,"jobs",key)
+        if row["state"] not in ("failed","cancelled"):
+            raise HTTPException(409,"Only failed or cancelled jobs can be retried")
+        payload = json.loads(row["payload"])
+        if row["kind"]=="render":
+            clip = required(db,"clips",payload["clip"])
+            if clip["revision"]!=payload["revision"] or clip["decision"]!="approved":
+                raise HTTPException(409,"Approve the current revision and start a new render")
+        try:
+            return {"job":enqueue(db,row["project"],row["kind"],payload,row["attempt"]+1)}
+        except sqlite3.IntegrityError as exc:
+            raise HTTPException(409,"A job of that kind is already active") from exc
+
+
+@app.get("/api/jobs/{key}/events")
+def events(key: str, request: Request):
+    import time
+    with database() as db:
+        required(db,"jobs",key)
+    try:
+        cursor = int(request.headers.get("last-event-id","0"))
+    except ValueError:
+        cursor = 0
+
+    def stream():
+        nonlocal cursor
+        while True:
+            with database() as db:
+                rows = list(db.execute("SELECT * FROM events WHERE job=? AND id>? ORDER BY id",(key,cursor)))
+                state = required(db,"jobs",key)["state"]
+            for row in rows:
+                cursor = row["id"]
+                yield f"id: {cursor}\ndata: {json.dumps(dict(row))}\n\n"
+            if state in ("completed","failed","cancelled"):
+                return
+            yield ": waiting\n\n"
+            time.sleep(1)
+    return StreamingResponse(stream(),media_type="text/event-stream")
+
+
+@app.get("/api/clips/{key}/media")
+def media(key: str):
+    with database() as db:
+        row = required(db,"clips",key)
+        if not row["media"]:
+            raise HTTPException(404,"No export available")
+        path = root()/"jobs"/row["media"]
+        if not path.is_file():
+            raise HTTPException(404,"Export unavailable")
+    return FileResponse(path,media_type="video/mp4",headers={"Cache-Control":"no-store"})
+
+
+@app.get("/api/projects/{key}/cache")
+def cache_status(key: str):
+    from contextlib import closing
+    with database() as db:
+        video = required(db,"projects",key)["video"]
+    router = Router()
+    with closing(router.db):
+        entries = router.db.execute(
+            "SELECT count(*) FROM results WHERE json_extract(value,'$.videoId')=?",(video,)
+        ).fetchone()[0]
+        return {"entries":entries}
+
+
+@app.post("/api/projects/{key}/cache/invalidate")
+def invalidate(key: str, body: Consent):
+    from contextlib import closing
+    from engine.routing import slot
+    with database() as db:
+        video = required(db,"projects",key)["video"]
+    router = Router()
+    with closing(router.db), slot("analysis"), router.db:
+        result = router.db.execute(
+            "DELETE FROM results WHERE json_extract(value,'$.videoId')=?",(video,)
+        )
+        return {"invalidated":result.rowcount}
+
+
+@app.get("/api/usage")
+def usage():
+    from contextlib import closing
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    import math
+    router = Router()
+    with closing(router.db):
+        now = datetime.now(ZoneInfo("America/Los_Angeles"))
+        midnight = now.replace(hour=0,minute=0,second=0,microsecond=0).timestamp()
+        calls = [dict(row) for row in router.db.execute(
+            "SELECT id,status,count(*) requests,sum(input) input,sum(total) total FROM calls WHERE at>=? GROUP BY id,status",(midnight,))]
+        video = router.db.execute("SELECT coalesce(sum(seconds),0) FROM youtube_usage WHERE at>=?",(midnight,)).fetchone()[0]
+        limit = math.floor(min(28800,router.policy.get("youtube_daily_seconds",28800))*router.policy["margin"])
+    with database() as db:
+        cache_hits,retries = db.execute("""SELECT coalesce(sum(cache_hits),0),coalesce(sum(provider_retries),0)
+            FROM analysis_runs WHERE at>=?""",(midnight,)).fetchone()
+        job_retries = db.execute("SELECT count(*) FROM jobs WHERE attempt>1 AND created>=?",(midnight,)).fetchone()[0]
+    return dict(calls=calls,youtubeSecondsReserved=video,youtubeSecondsLimit=limit,
+                cacheHits=cache_hits,providerRetries=retries,jobRetries=job_retries)
