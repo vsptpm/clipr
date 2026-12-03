@@ -193,6 +193,8 @@ def _process(args,resources):
             render_work.mkdir()
             render_started = time.monotonic()
             details = render(source,meta,c,output,render_work) or {}
+            if not story:
+                details["temporaryBytes"] = sum(path.stat().st_size for path in render_work.rglob("*") if path.is_file())
             render_seconds = time.monotonic()-render_started
             item = details.pop("streamStats") if story else rendered_streams(output)
             if story:

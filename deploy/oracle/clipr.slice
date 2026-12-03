@@ -1,0 +1,8 @@
+[Unit]
+Description=Clipr resource boundary
+
+[Slice]
+CPUAccounting=true
+MemoryAccounting=true
+CPUWeight=25
+# Choose CPUQuota, MemoryHigh and MemoryMax only after inspecting real headroom.

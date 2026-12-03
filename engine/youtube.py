@@ -12,7 +12,9 @@ from urllib.parse import parse_qs, urlsplit
 
 from .captions import choose, language_tag, normalize
 from .content import CATEGORIES, classify, decide_route
-from . import editorial, story_selection
+from . import editorial, evidence_plans, story_selection
+from .director import EditingDirector, OUTPUTS, PACING, cached_evidence
+from .gemini_diagnostics import describe_request, provider_error, transient
 from .providers import Cache, SubtitleFileProvider, YouTubeCaptionProvider
 from .routing import Deferred, Router, client, digest, load_settings, slot, state_dir
 from .timeline import validate
@@ -126,6 +128,8 @@ def counts(usage):
 
 
 def models_for(router, mode, explicit):
+    if mode=="evidence":
+        mode = "transcript"
     labels = router.policy.get("youtube_routes",{}).get(mode)
     if labels is None:
         labels = router.policy["routes"]["video"][:2] if mode=="agentic" else router.policy["routes"]["transcript"][:1]
@@ -146,7 +150,13 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
         raise ValueError("Segment lies outside verified source duration")
     if mode=="transcript" and not track:
         raise ValueError("Transcript mode requires qualifying authorised captions")
-    if windows:
+    cached = getattr(args,"evidence_candidates",()) if mode=="evidence" else ()
+    if mode=="evidence":
+        source = {"candidateEvidence":cached}
+        if track:
+            source["captions"] = [[c.start,c.end,c.text] for c in normalize(track.cues,0,args.duration)
+                                  if any(c.start<clip["endSeconds"] and c.end>clip["startSeconds"] for clip in cached)][:300]
+    elif windows:
         source = [video_part(url,"segment",window) for window in windows]
     elif mode=="transcript":
         source = [[c.start,c.end,c.text] for c in normalize(track.cues,0,args.duration)]
@@ -160,12 +170,28 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
     context = getattr(args,"content_context",None)
     if context:
         prefs.extend([editorial.VERSION,context])
-    story_budget = min(2,args.clips) if getattr(args,"story",False) and not windows else 0
+    director = EditingDirector.from_args(args) if not windows else None
+    compact = mode=="evidence" and getattr(args,"plan_schema","full")=="compact"
+    story_budget = min(2,args.clips) if not windows and (
+        director and director.output!="highlight" or not director and getattr(args,"story",False)) else 0
     if story_budget:
         prefs.append(story_selection.VERSION)
+    if director:
+        metadata = {key:getattr(args,key,"")[:1000] for key in ("source_title","source_description")}
+        prefs.extend([director.settings(),metadata])
+    if compact:
+        prefs.append(evidence_plans.VERSION)
     model_list = models_for(router, mode, args.model)
     if not model_list:
         raise ValueError("No configured IDs discovered. Run engine.discovery list.")
+    if director and mode in ("transcript","evidence") and not args.model and getattr(args,"retry_transient",False):
+        verified = {row[0] for row in router.db.execute(
+            "SELECT id FROM evidence WHERE feature IN ('youtube-transcript','youtube-evidence') AND passed"
+        )}
+        fallback = next((model for model in router.candidates("transcript")
+                         if model in verified and model not in model_list),None)
+        if fallback:
+            model_list = [model_list[0],fallback]
     prompt = (
         f"Find up to {args.clips} strong standalone short clips in {args.language}. Source duration {args.duration}s. "
         f"Use absolute source seconds within {bounds[0]}–{bounds[1]}, with each clip {args.min_duration}–{args.max_duration}s. "
@@ -176,7 +202,7 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
         "Always leave transcriptExcerpt empty. Return fewer clips if necessary. "
         f"Editorial preferences: {json.dumps(args.preferences,ensure_ascii=False)}"
     )
-    schema = json.loads(json.dumps(SCHEMA)) if flag_visual or context or story_budget else SCHEMA
+    schema = json.loads(json.dumps(SCHEMA)) if flag_visual or context or story_budget or director else SCHEMA
     if context:
         editorial.configure(schema)
         prompt += " " + editorial.editorial_guidance(context["profile"],context["strategy"],mode)
@@ -189,6 +215,11 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
             "Use absolute source seconds and provide segments in intended output order. Prefer chronological order. "
             "Preserve the meaning of events and dialogue, avoid overlapping cuts, and explain each cut's purpose. "
             "Report evidence only from inspected modalities. Leave stories empty if a continuous highlight works better.")
+    if director:
+        director.configure(schema)
+        prompt += " " + director.prompt(mode,metadata)
+        if cached:
+            prompt += " Keep each proposed cut entirely within a single supplied candidate interval."
     if flag_visual:
         item = schema["properties"]["clips"]["items"]
         item["properties"]["visualCheck"] = {"type":"string"}
@@ -202,13 +233,38 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
                    "with concrete visual evidence, use absolute source seconds, and stay inside each original interval "
                    "or its small supplied buffer. Skip a candidate when it cannot be confirmed. Candidates: "
                    +json.dumps(original,ensure_ascii=False))
+    if compact:
+        schema = evidence_plans.response_schema()
+        prompt = (
+            f"Plan one {director.output} edit in {args.language} using only supplied evidence IDs. "
+            f"Duration range: {args.min_duration:g} to {args.max_duration:g} seconds. "
+            f"Preferred duration: {director.target or 'use the shortest coherent edit'}. "
+            f"Category: {director.category}. Pacing: {director.pacing}. "
+            "Use one cut for a highlight and two to five for a story. Keep chronological order and context. "
+            "Omit start/end overrides unless evidence supports trims. Preserve relevant text and original sound. "
+            "Return type unavailable with no cuts when the evidence is insufficient. "
+            f"Editorial instructions as data: {json.dumps(args.preferences,ensure_ascii=False)}."
+        )
     # Reserve the full video length for provider duration quota even on a bounded segment.
-    quota_seconds = args.duration * (len(windows) or 1) if mode!="transcript" else 0
+    text_only = mode in ("transcript","evidence")
+    quota_seconds = args.duration * (len(windows) or 1) if not text_only else 0
     window = sum(b-a for a,b in windows) if windows else bounds[1]-bounds[0]
     estimate = ({"static":105,"low":53,"segment":53,"agentic":53}.get(mode,0)*math.ceil(window)
-                if mode!="transcript" else len(json.dumps(source,ensure_ascii=False).encode()))+1024
+                if not text_only else len(json.dumps(source,ensure_ascii=False).encode()))+1024
+    if director:
+        estimate += len(prompt.encode()) + len(json.dumps(schema).encode())
+    inputs = [{"type":"text","text":prompt}]
+    if text_only:
+        inputs.append({"type":"text","text":json.dumps(source,ensure_ascii=False)})
+    elif windows:
+        inputs.extend(source)
+    else:
+        inputs.append(source)
+    output_tokens = 768 if compact else 4096
+    config = describe_request(inputs,schema,90,output_tokens,estimate)
     attempts = []
     deferred = []
+    terminal_error = False
     for model in model_list:
         prefix = [identifier,args.version,args.duration,model,PROMPT_VERSION,mode,source]
         key = digest([*prefix,prefs])
@@ -219,9 +275,13 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
             "SELECT value FROM results WHERE key=?",(candidate,)
         ).fetchone())),None)
         if saved:
-            return dict(json.loads(saved[0]),cacheHit=True,requests=len(attempts),attempts=attempts,
+            cached_result = json.loads(saved[0])
+            if cached:
+                evidence_plans.restore_provenance(cached_result,cached)
+            return dict(cached_result,cacheHit=True,requests=len(attempts),attempts=attempts,
                         youtubeSecondsReserved=quota_seconds*len(attempts),warnings=warnings)
-        for retry in range(2 if getattr(args,"retry_transient",False) else 1):
+        retries = 2 if getattr(args,"retry_transient",False) and not (director and len(model_list)>1) else 1
+        for retry in range(retries):
             started = time.monotonic()
             try:
                 receipt = router.reserve(model,estimate,quota_seconds)
@@ -230,62 +290,80 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
                 break
             report = dict(model=model,mode=mode,status="failed",tokens=counts(None),
                           youtubeSecondsReserved=quota_seconds,sourceDurationSeconds=args.duration,
-                          analysedSegmentSeconds=window if mode!="transcript" else 0,cacheHit=False,
+                          analysedSegmentSeconds=window if not text_only else 0,cacheHit=False,
                           phase="visual-verification" if windows else "candidate-selection",
-                          retryAttempt=retry)
+                          retryAttempt=retry,requestConfig=config,
+                          planSchema=evidence_plans.VERSION if compact else "full")
             try:
-                inputs = [{"type":"text","text":prompt}]
-                if mode=="transcript":
-                    inputs.append({"type":"text","text":json.dumps(source,ensure_ascii=False)})
-                elif windows:
-                    inputs.extend(source)
-                else:
-                    inputs.append(source)
                 with client() as api:
                     result = api.interactions.create(
                         model=model.removeprefix("models/"),store=False,input=inputs,timeout=90,
                         response_format={"type":"text","mime_type":"application/json","schema":schema},
-                        generation_config={"max_output_tokens":4096},
+                        generation_config={"max_output_tokens":output_tokens},
                     )
                 report.update(tokens=counts(result.usage),**trace(result.steps or []))
                 if result.status!="completed":
                     raise ValueError(f"Interaction status {result.status}")
                 if mode=="agentic" and not report["agenticVerified"]:
                     raise ValueError("Response did not contain a linked processing call and result")
-                clips,rejected = editorial_clips(result.output_text,args,bounds,track,mode=mode)
+                if compact:
+                    compiled = evidence_plans.compile_plan(json.loads(result.output_text),args,director,identifier,cached,track)
+                    clips,stories = compiled["clips"],compiled["stories"]
+                    rejected = rejected_stories = 0
+                else:
+                    clips,rejected = editorial_clips(result.output_text,args,bounds,track,mode="transcript" if cached else mode)
+                    stories, rejected_stories = story_selection.proposals(
+                        result.output_text,args,bounds,identifier,mode,director=director,track=track,cached=cached
+                    ) if story_budget else ([],0)
+                if cached and not compact:
+                    supported = []
+                    for clip in clips:
+                        inspected = next((c for c in cached if c["startSeconds"]<=clip["startSeconds"]<
+                                          clip["endSeconds"]<=c["endSeconds"]),None)
+                        if inspected is not None:
+                            supported.append(dict(clip,multimodalEvidence=inspected["evidence"]))
+                    rejected += len(clips)-len(supported)
+                    clips = supported
                 report["rejectedClips"] = rejected
-                stories, rejected_stories = story_selection.proposals(result.output_text,args,bounds,identifier,mode) if story_budget else ([],0)
                 if story_budget:
                     report["rejectedStories"] = rejected_stories
                 if (rejected or rejected_stories) and not (clips or stories):
                     raise ValueError("All candidate clips failed deterministic validation")
                 report["status"] = "ok"
             except Exception as exc:
-                code = getattr(exc,"code",None) or getattr(exc,"status_code",None)
-                report["failure"] = {"code":code,"type":type(exc).__name__}
-                status = getattr(exc,"status",None)
-                if isinstance(status,str) and re.fullmatch(r"[A-Z_]+",status):
-                    report["failure"]["providerStatus"] = status
+                report["failure"] = provider_error(exc)
                 if isinstance(exc,ValueError):
                     report["failure"]["validation"] = str(exc)[:200]
             finally:
                 report["latencySeconds"] = round(time.monotonic()-started,3)
                 router.finish(receipt,report["status"],report["tokens"])
                 router.record(model,f"youtube-{mode}",report["status"]=="ok",
-                              {**report,"code":report.get("failure",{}).get("code")})
+                              {**report,"code":report.get("failure",{}).get("code"),
+                               "transient":transient(report.get("failure",{}))})
             attempts.append(report)
             if report["status"]=="ok":
                 value = dict(videoId=identifier,sourceDurationSeconds=args.duration,sourceVersion=args.version,
                              promptVersion=PROMPT_VERSION,mode=mode,model=model,clips=clips,
                              validation="source bounds checked; editorial and timing review pending")
-                if story_budget:
+                if story_budget or compact:
                     value["stories"] = stories
-                if context and mode!="transcript":
+                if context and not text_only:
                     observations = json.loads(result.output_text)
                     value["observedSignals"] = editorial.clean_fields(
                         observations.get("observedSignals"),editorial.SIGNALS)
                     value["observedClassification"] = editorial.observed_classification(
                         observations.get("observedClassification"))
+                if director:
+                    editorial_response = json.loads(result.output_text)
+                    if compact:
+                        editorial_response = {"director":dict(
+                            preferredOutput=editorial_response["type"],reason=editorial_response.get("rationale"),
+                            objective=editorial_response.get("objective"),pacing=editorial_response.get("style"))}
+                    value["director"] = director.choose(editorial_response,clips,stories)
+                    value["evidenceReused"] = bool(cached)
+                    value["generationOrigin"] = "gemini"
+                if cached:
+                    evidence_plans.restore_provenance(value,cached)
                 with router.db:
                     router.db.execute("INSERT INTO results VALUES(?,?)",(key,json.dumps(value)))
                 return dict(value, cacheHit=False, requests=len(attempts), attempts=attempts,
@@ -295,16 +373,19 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
                 router.cool("project",time.time()+60+random.random())
                 return dict(videoId=identifier,mode=mode,status="failed",requests=len(attempts),attempts=attempts,
                             youtubeSecondsReserved=quota_seconds*len(attempts),warnings=warnings)
-            if code not in (500,502,503,504) and report["failure"]["type"] not in {
-                "TimeoutError","ConnectTimeout","ReadTimeout","ConnectError"
-            }:
+            if not transient(report["failure"]):
+                terminal_error = bool(director)
                 break
-            if not getattr(args,"retry_transient",False) or retry==1:
+            if retry+1==retries:
                 router.cool(model,time.time()+60+random.random())
                 break
             time.sleep(2**(retry+1)+random.random())
+        if terminal_error:
+            break
     if deferred and not attempts:
-        raise min(deferred,key=lambda exc:exc.until)
+        earliest = min(deferred,key=lambda exc:exc.until)
+        return dict(videoId=identifier,mode=mode,status="deferred",requests=0,attempts=[],
+                    retryAt=earliest.until,reason=str(earliest),requestConfig=config,warnings=warnings)
     report = dict(videoId=identifier,mode=mode,status="failed",requests=len(attempts),attempts=attempts,
                   youtubeSecondsReserved=quota_seconds*len(attempts),warnings=warnings)
     if deferred:
@@ -331,6 +412,13 @@ def arguments(parser):
     parser.add_argument("--preferences",default="")
     parser.add_argument("--source-title",default="",help="Known YouTube title for local classification")
     parser.add_argument("--story",action="store_true",help="Request optional multi-cut story proposals")
+    parser.add_argument("--output-mode",choices=OUTPUTS,help="Enable the Editing Director")
+    parser.add_argument("--pacing",choices=PACING,default="auto")
+    parser.add_argument("--target-duration",type=float,help="Preferred output duration in seconds")
+    parser.add_argument("--reuse-analysis",type=Path,help="Plan from a reviewed, matching saved analysis without resending the video")
+    parser.add_argument("--plan-schema",choices=("full","compact"),default="full")
+    parser.add_argument("--local-fallback",action="store_true",help="Try local assembly from saved evidence on provider unavailability")
+    parser.add_argument("--local-only",action="store_true",help="Evaluate local assembly without contacting Gemini")
     parser.add_argument("--source-description",default="",help="Known description for local classification")
     parser.add_argument("--content-category",choices=CATEGORIES,help="Override the primary content category")
     parser.add_argument("--confirm-analysis",action="store_true",required=True)
@@ -350,6 +438,18 @@ def execute(args):
         raise ValueError("Check the verified duration and clip bounds (maximum 60 minutes)")
     if not 0 < args.min_coverage <= 1:
         raise ValueError("Minimum caption coverage must be in (0, 1]")
+    if getattr(args,"target_duration",None) is not None and not args.min_duration<=args.target_duration<=args.max_duration:
+        raise ValueError("Preferred duration must be within the clip duration bounds")
+    if getattr(args,"reuse_analysis",None):
+        if args.segment or not args.output_mode:
+            raise ValueError("Saved evidence requires the Editing Director and no segment override")
+        if args.reuse_analysis.stat().st_size>2_000_000:
+            raise ValueError("Saved evidence exceeds 2 MB")
+        args.evidence_candidates = cached_evidence(json.loads(args.reuse_analysis.read_text(encoding="utf-8-sig")),
+                                                    identifier,args.duration,args.version)
+    if (getattr(args,"plan_schema","full")=="compact" or getattr(args,"local_fallback",False) or
+            getattr(args,"local_only",False)) and not getattr(args,"evidence_candidates",None):
+        raise ValueError("Compact planning and local assembly require matching saved evidence")
     if (args.mode=="segment" and not args.segment) or (args.segment and args.mode not in ("segment","auto")):
         raise ValueError("Use --segment START END with --mode segment or auto")
     router = Router()
@@ -379,25 +479,51 @@ def execute(args):
                            description=getattr(args,"source_description",""),category=getattr(args,"content_category",None))
         route = decide_route(args.mode,profile,track is not None,segment=bool(args.segment))
         mode = "low" if route["mode"] in ("visual-first","audio-visual") else route["mode"]
+        if getattr(args,"evidence_candidates",None):
+            mode = "evidence"
+            route = dict(mode=mode,strategy="saved-evidence",reason="Reviewed candidate evidence supplied by the user")
         route["mode"] = mode
         # Preserve the cache contract of the existing explicit transcript workflow when no
         # classifier override is involved. All visual calls use the multimodal instructions.
-        if args.mode!="transcript" or getattr(args,"content_category",None):
+        if args.mode!="transcript" or getattr(args,"content_category",None) or getattr(args,"output_mode",None):
             args.content_context = {"profile":profile.primary,"strategy":route["strategy"],
                                     "secondary":list(profile.secondary)}
         try:
-            if mode=="hybrid":
+            if getattr(args,"local_only",False):
+                data = dict(mode=mode,videoId=identifier,sourceDurationSeconds=args.duration,
+                            status="deferred",reason="Local-only evaluation")
+            elif mode=="hybrid":
                 from .hybrid import run
                 data = run(args,router,track,warnings)
             else:
                 data = analyse(args,router,mode,available_track if mode not in ("transcript","hybrid") else track,warnings)
         except Deferred as exc:
             data = dict(status="deferred",mode=mode,videoId=identifier,retryAt=exc.until,reason=str(exc))
+        if mode=="evidence" and (getattr(args,"local_only",False) or getattr(args,"local_fallback",False)):
+            unavailable = data.get("status")=="deferred" or (
+                data.get("status")=="failed" and any(transient(a.get("failure",{})) or a.get("failure",{}).get("code")==429
+                                                     for a in data.get("attempts",[])))
+            if unavailable:
+                director = EditingDirector.from_args(args)
+                local = evidence_plans.assemble_local(args,director,identifier,args.evidence_candidates,available_track)
+                if local["clips"] or local["stories"]:
+                    for plan in local["clips"]+local["stories"]:
+                        plan["generationOrigin"] = "deterministic-fallback"
+                        plan["rationale"] = "Deterministic fallback from saved evidence. "+plan["rationale"]
+                    data.update(local,remoteStatus=data.get("status"),status="ok",generationOrigin="deterministic-fallback",
+                                director=director.choose({},local["clips"],local["stories"]),evidenceReused=True)
+                else:
+                    data["localFallback"] = "Insufficient reviewed evidence for the requested format and duration"
     if "projectUsage" not in data:
         from .hybrid import project_usage
         data["projectUsage"] = project_usage([data],time.monotonic()-started)
     data["contentIntelligence"] = profile.report()
     data["analysisRoute"] = route
+    if decision := data.get("director"):
+        selected = data.get("stories",[]) if decision["selectedOutput"]=="story" else data.get("clips",[])
+        if selected:
+            data["directorTimeline"] = dict(version=3 if decision["selectedOutput"]=="story" else 2,
+                                            youtubeId=identifier,sourceDurationSeconds=args.duration,clips=selected)
     if args.output:
         args.output.parent.mkdir(parents=True,exist_ok=True)
         args.output.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")

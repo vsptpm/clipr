@@ -1,0 +1,24 @@
+[Unit]
+Description=Clipr local Studio API
+After=network.target
+
+[Service]
+Type=simple
+User=clipr
+Group=clipr
+WorkingDirectory=/opt/clipr/current
+EnvironmentFile=/etc/clipr/runtime.env
+StateDirectory=clipr
+StateDirectoryMode=0750
+UMask=0027
+ExecStart=/opt/clipr/venv/bin/python -m uvicorn studio.api:app --host 127.0.0.1 --port 8010
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+Slice=clipr.slice
+
+[Install]
+WantedBy=multi-user.target

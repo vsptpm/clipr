@@ -87,7 +87,11 @@ def record_candidates(db, project, report):
     if not isinstance(stories,list) or any(not isinstance(story,dict) or "segments" not in story for story in stories):
         raise ValueError("Invalid story candidates")
     candidates = []
-    for version, entries in ((1,report["clips"]),(3,stories)):
+    decision = report.get("director")
+    selected = decision.get("selectedOutput") if isinstance(decision,dict) else None
+    for kind, version, entries in (("highlight",1,report["clips"]),("story",3,stories)):
+        if selected in ("highlight","story") and selected!=kind:
+            continue
         if entries:
             candidates.extend(validate(dict(version=version,youtubeId=row["video"],clips=entries),row["duration"],1,180))
 

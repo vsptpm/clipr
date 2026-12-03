@@ -22,6 +22,8 @@ Use `GET /api/usage` to see grouped provider outcomes, cache hits, provider retr
 
 ## Engine options
 
+The editing workflow can be checked from the Clipr root with `python tests/run_browser_story_smoke.py` after `npm run build` in `apps/web`. The runner seeds generated media, starts Next.js, FastAPI and the worker on loopback, then drives Chrome through the editor and export. `CLIPR_TEST_CHROME` can select a Chrome executable. On the tested Windows host, the isolated runner needed `CLIPR_TEST_BLOCK_URLS=*kaspersky-labs.com*` and `CLIPR_TEST_BROWSER_NO_SANDBOX=1`. The browser settings are scoped to the test profile.
+
 To build a story from an existing highlight, open **Edit** and choose **Convert to story**. Add cuts, trim them and use the keyboard-accessible **Move earlier** and **Move later** controls to order them. The visual timeline shows server-calculated output positions. Source preview requires a matching local video. Save, approve and export to preview the composited result. [Story timeline workflow and schema](STORY_TIMELINE.md)
 
 Version 1 plans remain supported. Version 2 Studio export plans store local source reference and YouTube identifier, separate clip instructions, time ranges, output raster, frame rate and quality, crop coordinates and keyframes, cue text and timing, style, and audio processing. Clip times are source-relative. Cue and crop-keyframe times are clip-relative.

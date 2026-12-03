@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 type Cue = { start: number; end: number; text: string; words?: unknown[] };
 type Layout = "center" | "full-frame" | "fit" | "split" | "track" | "auto";
@@ -9,7 +9,9 @@ type Segment = {
   id: string; sourceVideoId: string; startSeconds: number; endSeconds: number; playbackSpeed?: number;
   framing?: { mode: Layout; centre?: number; left?: number; right?: number };
   captions?: Cue[]; captionsEnabled?: boolean; captionAppearance?: { template: Template };
-  normaliseAudio?: boolean; purpose?: string;
+  normaliseAudio?: boolean; audioFadeMs?: number; purpose?: string;
+  directorDecision?: { subject?: string; regionOfInterest?: string };
+  evidence?: Partial<Record<"speech" | "visual" | "audioEvent",string>>;
 };
 type Cut = {
   id: string; sourceStartSeconds: number; sourceEndSeconds: number; outputStartSeconds: number;
@@ -27,20 +29,23 @@ const layouts: [Layout, string][] = [
 ];
 const seconds = (value: number) => value.toFixed(2) + " s";
 
-export function StoryPlayback({ source, mapping }: { source: string; mapping: Mapping }) {
+export function StoryPlayback({ source, mapping, segments }: { source: string; mapping: Mapping; segments: Segment[] }) {
   const video = useRef<HTMLVideoElement>(null);
   const index = useRef(0);
   const playing = useRef(false);
   const [active, setActive] = useState<number | null>(null);
   const [failure, setFailure] = useState("");
+  const [caption, setCaption] = useState("");
   const cuts = mapping.segments;
   const running = active!==null;
+  const sequence = useEffectEvent(() => ({cuts,segments}));
 
   useEffect(() => {
     if (!running) return;
     let animation = 0;
     const media = video.current;
     function tick() {
+      const {cuts,segments} = sequence();
       const cut = cuts[index.current];
       if (media && playing.current && !media.seeking && media.currentTime >= cut.sourceEndSeconds) {
         if (index.current+1 < cuts.length) {
@@ -60,6 +65,13 @@ export function StoryPlayback({ source, mapping }: { source: string; mapping: Ma
           setActive(null);
         }
       }
+      if (media && playing.current && !media.seeking) {
+        const segment = segments[index.current];
+        const cue = segment?.captionsEnabled!==false
+          ? segment?.captions?.find((item) => item.start<=media.currentTime && media.currentTime<item.end)
+          : undefined;
+        setCaption(cue?.text ?? "");
+      }
       if (playing.current) animation = requestAnimationFrame(tick);
     }
     animation = requestAnimationFrame(tick);
@@ -68,7 +80,7 @@ export function StoryPlayback({ source, mapping }: { source: string; mapping: Ma
       media?.pause();
       cancelAnimationFrame(animation);
     };
-  }, [cuts,running]);
+  }, [running]);
 
   async function play() {
     const media = video.current;
@@ -95,13 +107,13 @@ export function StoryPlayback({ source, mapping }: { source: string; mapping: Ma
   }
 
   return <div className="storyPlayback">
-    <video ref={video} src={source} preload="metadata" playsInline aria-label="Source sequence preview"
+    <div className="sourceMonitor"><video ref={video} src={source} preload="metadata" playsInline aria-label="Source sequence preview"
       onEnded={() => {
         if (index.current+1===cuts.length) {
           playing.current = false;
           setActive(null);
         }
-      }}/>
+      }}/>{running && caption ? <p className="sourceCaption">{caption}</p> : null}</div>
     <div className="actions"><button type="button" onClick={() => void play()}>{active===null ? "Play source sequence" : "Stop preview"}</button>
       <span aria-live="polite">{active===null ? "Source preview" : `Playing segment ${active+1} of ${cuts.length}`}</span></div>
     {failure ? <p role="alert">{failure}</p> : null}
@@ -223,9 +235,15 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
         </select></label>
         <label className="check"><input type="checkbox" checked={!!segment.normaliseAudio}
           onChange={(event) => edit({normaliseAudio:event.target.checked})}/>Normalise audio</label>
+        <label className="check"><input type="checkbox" checked={!!segment.audioFadeMs}
+          onChange={(event) => edit({audioFadeMs:event.target.checked ? 12 : 0})}/>Soften discontinuous audio cuts</label>
         <label className="check"><input type="checkbox" checked={segment.captionsEnabled!==false}
           onChange={(event) => edit({captionsEnabled:event.target.checked})}/>Show captions</label>
       </div>
+      {segment.directorDecision?.regionOfInterest ? <p>Keep in frame · {segment.directorDecision.regionOfInterest}</p> : null}
+      {segment.evidence?.visual ? <p>Picture evidence · {segment.evidence.visual}</p> : null}
+      {segment.evidence?.speech ? <p>Speech evidence · {segment.evidence.speech}</p> : null}
+      {segment.evidence?.audioEvent ? <p>Sound evidence · {segment.evidence.audioEvent}</p> : null}
       {segment.captionsEnabled!==false ? <>
         <label>Caption template<select value={segment.captionAppearance?.template ?? "karaoke"}
           onChange={(event) => edit({captionAppearance:{...segment.captionAppearance,template:event.target.value as Template}})}>
@@ -253,7 +271,7 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
         </div>
       </> : null}
     </fieldset>
-    {source && mapping ? <StoryPlayback key={JSON.stringify(mapping)} source={source} mapping={mapping}/> : null}
+    {source && mapping ? <StoryPlayback key={JSON.stringify(mapping)} source={source} mapping={mapping} segments={draft.segments}/> : null}
     <div className="actions"><button className="primary" disabled={busy || !mapping}>Save changes</button></div>
     {invalid ? <p role="alert">{invalid}</p> : null}
   </form>;

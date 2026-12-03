@@ -1,0 +1,36 @@
+{
+  "videoId": "rYsuUmx6sQ0",
+  "sourceDurationSeconds": 322.28,
+  "sourceVersion": "commons-1254797415",
+  "mode": "manual-local-frame-review",
+  "sourceHasAudio": false,
+  "rightsSource": "https://commons.wikimedia.org/wiki/File:Flight_over_mid_Manhattan_New_York.webm",
+  "license": "CC BY 3.0",
+  "creator": "the Dronalist",
+  "clips": [
+    {
+      "title": "Between Manhattan towers",
+      "startSeconds": 13,
+      "endSeconds": 18,
+      "storyGroup": "From street canyon to skyline",
+      "storyRole": "Opening",
+      "multimodalEvidence": {"visual": "At 14 s a close tower frames a narrow street canyon."}
+    },
+    {
+      "title": "River behind the towers",
+      "startSeconds": 138,
+      "endSeconds": 143,
+      "storyGroup": "From street canyon to skyline",
+      "storyRole": "Wider context",
+      "multimodalEvidence": {"visual": "At 140 s the river and evening reflections are visible behind the central tower."}
+    },
+    {
+      "title": "Backlit skyline",
+      "startSeconds": 223,
+      "endSeconds": 228,
+      "storyGroup": "From street canyon to skyline",
+      "storyRole": "Closing reveal",
+      "multimodalEvidence": {"visual": "At 225 s a wide skyline frames a spire silhouetted against the evening sun."}
+    }
+  ]
+}

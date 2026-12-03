@@ -13,6 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from engine.captions import language_tag, parse
 from engine.content import CATEGORIES
+from engine.director import PACING
 from engine.media import INPUT, probe, run
 from engine.routing import Router, load_settings
 from engine.timeline import migrate_highlight, story_mapping, validate
@@ -41,7 +42,9 @@ class Config(BaseModel):
     maximum: int = Field(60,ge=1,le=180)
     mode: Literal["auto","transcript","low","hybrid","visual-first","audio-visual"] = "auto"
     content_category: str | None = None
-    output_mode: Literal["highlight","story"] = "highlight"
+    output_mode: Literal["auto","highlight","story"] = "auto"
+    pacing: str = "auto"
+    target_duration: float | None = Field(None,gt=0,le=180)
     language: str = Field("en",max_length=16)
     caption: Literal["minimal","karaoke","bold","dynamic"] = "karaoke"
     instructions: str = Field("",max_length=2000)
@@ -51,6 +54,13 @@ class Config(BaseModel):
     def validate_content_category(cls, value):
         if value is not None and value not in CATEGORIES:
             raise ValueError("Unsupported content category")
+        return value
+
+    @field_validator("pacing")
+    @classmethod
+    def validate_pacing(cls, value):
+        if value not in PACING:
+            raise ValueError("Unsupported pacing")
         return value
 
 
@@ -104,6 +114,8 @@ def create(body: ProjectInput):
         language_tag(body.config.language)
         if body.config.minimum>body.config.maximum:
             raise ValueError("Minimum length exceeds maximum")
+        if body.config.target_duration is not None and not body.config.minimum<=body.config.target_duration<=body.config.maximum:
+            raise ValueError("Preferred duration must be within the clip duration bounds")
     except ValueError as exc:
         raise HTTPException(422,str(exc)) from exc
     key = uuid4().hex

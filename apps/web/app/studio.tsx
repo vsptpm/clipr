@@ -131,7 +131,8 @@ export default function Studio() {
           count: Number(form.get("count")), minimum: Number(form.get("minimum")), maximum: Number(form.get("maximum")),
           mode: form.get("mode"), language: form.get("language"), caption: form.get("caption"),
           instructions: form.get("instructions"), content_category: form.get("content_category") || null,
-          output_mode: form.get("output_mode"),
+          output_mode: form.get("output_mode"), pacing: form.get("pacing"),
+          target_duration: form.get("target_duration") ? Number(form.get("target_duration")) : null,
         },
       });
       setSelected(project.id);
@@ -184,8 +185,12 @@ export default function Studio() {
               <label>Requested clips<input name="count" type="number" min="1" max="10" defaultValue="5"/></label>
               <label>Minimum clip duration<input name="minimum" type="number" min="1" max="180" defaultValue="15"/></label>
               <label>Maximum clip duration<input name="maximum" type="number" min="1" max="180" defaultValue="60"/></label>
-              <label>Output<select name="output_mode"><option value="highlight">Continuous highlights</option>
-                <option value="story">Highlights and story suggestions</option></select></label>
+              <label>Output<select name="output_mode"><option value="auto">Auto</option>
+                <option value="highlight">Continuous highlight</option><option value="story">Story</option></select></label>
+              <label>Pacing<select name="pacing"><option value="auto">Auto</option><option value="natural">Natural</option>
+                <option value="cinematic">Cinematic</option><option value="fast-paced">Fast-paced</option>
+                <option value="educational">Educational</option><option value="minimal">Minimal</option></select></label>
+              <label>Preferred output duration (seconds)<input name="target_duration" type="number" min="1" max="180" step="any"/></label>
               <details><summary>Advanced analysis settings</summary>
                 <label>Content category<select name="content_category"><option value="">Detect automatically</option>
                   {categories.map((category) => <option key={category} value={category}>{category.replaceAll("-", " ")}</option>)}
@@ -261,7 +266,8 @@ export default function Studio() {
               {preview ? <div className="panel preview"><h2>{preview.timeline.title}</h2>
                 {preview.hasMedia ? <video className="vertical" key={preview.id+preview.revision} src={"/api/clips/"+preview.id+"/media"} controls playsInline preload="metadata"/> :
                   "segments" in preview.timeline ? (detail.hasSource && preview.timeline.mapping ?
-                    <StoryPlayback key={preview.id+preview.revision} source={"/api/projects/"+detail.id+"/source"} mapping={preview.timeline.mapping}/> :
+                    <StoryPlayback key={preview.id+preview.revision} source={"/api/projects/"+detail.id+"/source"} mapping={preview.timeline.mapping}
+                      segments={preview.timeline.segments}/> :
                     <p>Attach the matching local video to preview the story sequence.</p>) :
                     <iframe title="Source segment" allowFullScreen src={"https://www.youtube.com/embed/"+detail.video+"?start="+Math.floor(preview.timeline.startSeconds)+"&end="+Math.ceil(preview.timeline.endSeconds)}/>}
                 <button className="primary" disabled={working || !detail.hasSource || preview.decision!=="approved"}

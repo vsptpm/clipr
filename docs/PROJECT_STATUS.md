@@ -2,7 +2,13 @@
 
 Updated December 3, 2026.
 
+## Stabilisation
+
+The live Gemini full and compact schemas both returned valid Manhattan stories from saved evidence. The compact result passed Studio playback, export and reordered re-export without additional requests. The local fallback is separate and labelled. The Windows regression suite and production build passed. Remaining acceptance work includes independent editorial ratings, broader representative exports and macOS, Ubuntu and Oracle profiling. Oracle templates are prepared for isolated validation after host inspection and approval. [Benchmarks](BENCHMARKS.md) · [Gemini reliability](GEMINI_RELIABILITY.md) · [Oracle readiness](ORACLE_READINESS.md)
+
 ## Phase 4 · general-purpose multimodal editing
+
+The Editing Director adds editable plans for Auto, Continuous highlight and Story with flexible category and pacing guidance. The local Chrome workflow now plays a multi-cut sequence and its exported MP4. Studio approval, rendering and reordered re-export also passed with a mocked Director response. Live AI generation remains unverified after a shared YouTube duration deferral and a saved-evidence HTTP 503. [Verification record](BENCHMARKS.md)
 
 Version 3 story timelines add ordered cuts and per-segment layout, captions, playback speed and audio normalisation. Studio supports migrating a highlight, trimming and reordering cuts, editing captions, previewing the source sequence and exporting approved revisions. Both two-cut orders passed decoded media checks using local footage, with zero additional Gemini or transcription calls. The editing foundation is available. Live multimodal validation is pending after the duration deferral and transcript HTTP 503s. [Timeline workflow](STORY_TIMELINE.md) · [Verification and benchmarks](BENCHMARKS.md)
 

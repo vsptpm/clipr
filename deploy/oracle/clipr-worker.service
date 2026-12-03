@@ -1,0 +1,28 @@
+[Unit]
+Description=Clipr analysis and rendering worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=clipr
+Group=clipr
+WorkingDirectory=/opt/clipr/current
+EnvironmentFile=/etc/clipr/runtime.env
+EnvironmentFile=/etc/clipr/worker.env
+StateDirectory=clipr
+StateDirectoryMode=0750
+UMask=0027
+ExecStart=/opt/clipr/venv/bin/python -m studio.worker
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=30s
+KillMode=control-group
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+Slice=clipr.slice
+
+[Install]
+WantedBy=multi-user.target

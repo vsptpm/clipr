@@ -76,7 +76,7 @@ class Router:
             entry = (model, feature, passed, time.time(), json.dumps(detail))
             self.db.execute("INSERT INTO probe_history VALUES(?,?,?,?,?)", entry)
             # Transient quota/availability errors do not revoke an earlier successful probe.
-            if detail.get("code") not in (429,503) or not self.db.execute(
+            if not (detail.get("transient") or detail.get("code") in (429,500,502,503,504)) or not self.db.execute(
                 "SELECT 1 FROM evidence WHERE id=? AND feature=? AND passed",(model,feature)
             ).fetchone():
                 self.db.execute("INSERT OR REPLACE INTO evidence VALUES(?,?,?,?,?)",entry)

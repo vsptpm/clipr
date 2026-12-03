@@ -25,6 +25,10 @@ The model returns timestamps, title, hook, summary, editorial score, rationale, 
 
 Add `--story` to request optional multi-cut recommendations alongside continuous highlights. Stories use a separate cache revision and are available in the JSON report for Studio import. Individual cuts must be inside the inspected scope and the proposed cuts may not overlap. Review all retained evidence and narrative continuity before approval. A story can be omitted when a continuous clip works better. [Story timeline workflow](STORY_TIMELINE.md)
 
+Use `--output-mode auto|highlight|story` for the Editing Director and optionally set `--pacing` and `--target-duration`. The report identifies the selected format and includes an editable `directorTimeline`. Supply `--reuse-analysis REPORT.json` with one of those modes to use saved candidate evidence. The video ID, verified duration and source revision must match. Resulting cuts must stay inside supplied candidate intervals. This route sends text and reserves no YouTube video seconds. It still uses the existing Gemini free request and token budget. An exact replay can use the application cache.
+
+`--plan-schema compact` requests a compact plan with stable evidence IDs when using `--reuse-analysis`. `--local-fallback` enables conservative assembly on temporary remote failure or quota deferral. `--local-only` runs it without a provider request. [Live comparison and fallback constraints](GEMINI_RELIABILITY.md)
+
 The quota ledger reserves the full input video duration for each native request, including a bounded segment or an unsuccessful request. Provider-side duration usage is unavailable in the response. The local safety margin applies to the documented eight-hour daily allowance. Reservations share the project and model rate limits. Full static analysis can exceed the local token envelope for long videos. Re-running the same successful request reads the cache. [Free-tier and input limits](https://aistudio.google.com/docs/video-understanding#youtube) · [Gemini rate limits](https://aistudio.google.com/docs/rate-limits)
 
 ## Preview and export

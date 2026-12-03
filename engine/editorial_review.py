@@ -11,6 +11,9 @@ RUBRIC = (
     "openingHook", "standaloneContext", "storyCompleteness", "informationValue",
     "emotionalEngagement", "visualRelevance", "sentenceBoundaries", "overallSuitability",
 )
+STORY_RUBRIC = ("openingHook","narrativeCoherence","visualAppeal","editorialRelevance","pacing",
+                "contextPreservation","audioContinuity","captionAccuracy","layoutSuitability","subjectPreservation",
+                "overallSuitability")
 
 
 def review_sheet(analysis):
@@ -21,7 +24,15 @@ def review_sheet(analysis):
                          suggestedStart=start,suggestedEnd=end,
                          scores={name:None for name in RUBRIC},
                          referenceStart=None,referenceEnd=None,notes=""))
-    return dict(videoId=analysis["videoId"],reviewer="",clips=rows)
+    stories = []
+    for story in analysis.get("stories",[]):
+        cuts = [[segment["startSeconds"],segment["endSeconds"]] for segment in story["segments"]]
+        silent = all(segment.get("evidenceProvenance",{}).get("sourceHasAudio") is False for segment in story["segments"])
+        stories.append(dict(storyId=digest([analysis["videoId"],cuts])[:16],orderedSourceRanges=cuts,
+                            category=story.get("category","unknown"),
+                            notApplicable=["audioContinuity","captionAccuracy"] if silent else [],
+                            scores={name:None for name in STORY_RUBRIC},notes=""))
+    return dict(videoId=analysis["videoId"],reviewer="",clips=rows,stories=stories)
 
 
 def evaluate_review(analysis, review):
@@ -45,9 +56,22 @@ def evaluate_review(analysis, review):
         results.append(dict(clipId=identifier,humanScores=scores,
                             startErrorSeconds=abs(proposed["suggestedStart"]-reference_start),
                             endErrorSeconds=abs(proposed["suggestedEnd"]-reference_end),notes=row.get("notes","")))
+    expected_stories = {row["storyId"]:row for row in review_sheet(analysis)["stories"]}
+    stories = []
+    for row in review.get("stories",[]):
+        identifier = row["storyId"]
+        if identifier not in expected_stories:
+            raise ValueError("Unknown or repeated story ID")
+        optional = expected_stories.pop(identifier)["notApplicable"]
+        scores = row["scores"]
+        if set(scores)!=set(STORY_RUBRIC) or any(
+                not (name in optional and value is None or type(value) is int and 1<=value<=5)
+                for name,value in scores.items()):
+            raise ValueError("Score each applicable story rubric entry from 1 to 5")
+        stories.append(dict(storyId=identifier,humanScores=scores,notes=row.get("notes","")))
     return dict(videoId=analysis["videoId"],reviewer=review["reviewer"],reviewedClips=len(results),
                 startMaeSeconds=mean(x["startErrorSeconds"] for x in results) if results else None,
-                endMaeSeconds=mean(x["endErrorSeconds"] for x in results) if results else None,clips=results)
+                endMaeSeconds=mean(x["endErrorSeconds"] for x in results) if results else None,clips=results,stories=stories)
 
 
 def main():

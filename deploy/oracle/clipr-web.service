@@ -1,0 +1,23 @@
+[Unit]
+Description=Clipr Next.js Studio
+After=clipr-api.service
+Requires=clipr-api.service
+
+[Service]
+Type=simple
+User=clipr
+Group=clipr
+WorkingDirectory=/opt/clipr/current/apps/web
+Environment=NODE_ENV=production
+Environment=NEXT_TELEMETRY_DISABLED=1
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3011
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+Slice=clipr.slice
+
+[Install]
+WantedBy=multi-user.target

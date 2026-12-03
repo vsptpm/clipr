@@ -2,14 +2,30 @@
 
 ## Resume here
 
-- **Current milestone:** Version 3 stories render locally. The two-cut and reordered exports passed decoded media checks. Resume with live story evidence validation when the free-tier allowance and provider are available. [Story timeline workflow](STORY_TIMELINE.md) · [Phase 4 plan](PHASE_4_PLAN.md)
+- **Current milestone:** Live full and compact Gemini stories succeeded from saved evidence. The compact story was played, exported, reordered and re-exported in Chrome. Resume with independent review and a broader rights-cleared sample. The feature freeze remains active. [Gemini reliability](GEMINI_RELIABILITY.md) · [Benchmarks](BENCHMARKS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
-- **Code baseline:** `b2a1b33` on `main`. The agreed Phase 4 requirements are in the [source brief](PHASE_4_BRIEF.md).
-- **Last verification:** On December 3, 2026, all 31 Windows tests passed with `.venv/Scripts/python.exe -m unittest discover -s tests -q` and an isolated `CLIPR_STATE_DIR`. `npm.cmd run build` passed in `apps/web`. The authorised EduWiki exports and intermediate comparison are under ignored `storage/story-bench`. [Benchmark measurements](BENCHMARKS.md)
+- **Code baseline:** `dc5ead0` on `main` delivered multi-segment editing. The Editing Director extends that implementation.
+- **Last verification:** On December 3, 2026, 38 Windows tests passed and `npm.cmd run build` succeeded in `apps/web`. The live compact report and exports were verified in the isolated Chrome workflow. Request logs and independent review materials are under ignored `storage/stabilisation`. [Benchmark measurements](BENCHMARKS.md)
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 3, 2026 · Stabilisation and live story acceptance
+
+- Added quota-accounted connectivity probes, request metadata, compact evidence-ID compilation, cached evidence provenance and a labelled deterministic fallback. The full schema remains the default after the small comparison.
+- A minimal JSON timeout and an early compact HTTP 503 established two different failure modes. Both full and compact story requests later succeeded. The compact plan used 879 measured tokens, compared with 1,694 for full, and both used zero YouTube video seconds.
+- The compact live plan passed browser playback, approval, 450-frame export, reordering and re-export with zero additional Gemini calls. Decoded picture samples matched the original source ranges. Authorised education and Malayalam speech exports and a captioned Blender check supplement the silent scenic story.
+- Blank independent review sheets and attributed MP4s are packaged in `storage/stabilisation/review/clipr-independent-review.zip`. Leave human scores blank until reviewers compare the exports with their sources.
+- Prepared a dedicated Oracle runtime and systemd templates. No deploy or host changes were made. Capture read-only host inventory before selecting resource ceilings. [Oracle deployment readiness](ORACLE_READINESS.md)
+
+### December 3, 2026 · Editing Director and browser workflow
+
+- Studio supports Auto, Continuous highlight and Story with optional pacing and preferred duration. The Director applies flexible category guidance and compiles reviewed fields into existing timelines.
+- CLI saved-evidence mode can plan against matching analysis and permitted captions without consuming YouTube input duration. Tested cache replay and approval, rendering and reordered re-export using a mocked provider response. The two renders made no additional Gemini calls.
+- Found that an injected endpoint-security script blocked browser parsing. The local test runner filters that request in its isolated Chrome session. Dashboard, edit, source preview and MP4 playback were exercised through the production Next.js build, FastAPI and a separate worker.
+- The EduWiki live video attempt was deferred before contacting Gemini. A single saved-evidence request returned HTTP 503 with no token meter. The tests establish the application workflow. Live AI output quality and independent editorial scores remain pending.
+- Resume with the evidence comparison in [BENCHMARKS.md](BENCHMARKS.md) after quota resets. Collect separate human ratings for continuity, pacing and source meaning using `engine.editorial_review`.
 
 ### December 3, 2026 · Ordered story editing and export
 

@@ -1,0 +1,42 @@
+# Gemini reliability and the compact planning experiment
+
+The existing billing-disabled project and shared quota ledger were used. All diagnostic and planning requests used the official Python SDK Interactions method and the discovered model `models/gemini-3.1-flash-lite`. The live requests in this checkpoint were text-only, with `store=false` and no automatic retry. They used no YouTube video seconds. [Gemini troubleshooting](https://ai.google.dev/gemini-api/docs/troubleshooting)
+
+## Historical observations
+
+| Request | Known settings | Outcome |
+| --- | --- | --- |
+| EduWiki YouTube segment | Bounds 90–270 seconds, model selected from the existing segment route | Local duration admission deferred the request. No provider response or tokens. |
+| Tears of Steel transcript story | Timestamped permitted captions, full story JSON response, 4,096 output-token ceiling | Two HTTP 503 responses in 3.50 and 2.98 seconds, including one bounded retry. Provider token usage was absent. |
+| Tears of Steel saved-evidence story | Text evidence, full Director response, 4,096 output-token ceiling | One HTTP 503 in 3.10 seconds. No retry, YouTube seconds or reported tokens. |
+
+Older reports did not record serialized input or schema sizes. The new diagnostics record the method, modality, UTF-8 sizes, schema digest, timeout, output ceiling, reserved input allowance, attempt and latency. Provider HTTP codes, error type and available structured status are saved separately from local validation. Raw error bodies can echo input and are excluded from review logs.
+
+## Controlled live results
+
+| Case | Input / schema bytes | HTTP or application outcome | Measured tokens in / out | Latency |
+| --- | ---: | --- | ---: | ---: |
+| Minimal text | 17 / 0 | Metered provider response. The original probe's exact-answer assertion failed locally. | 5 / 2 | 12.52 s |
+| Minimal JSON | 43 / 81 | SDK `APITimeoutError` with a 30-second timeout and no provider HTTP code | Unreported | 31.15 s |
+| Manhattan compact, first request | 1,791 / 620 | HTTP 503, SDK `InternalServerError`, provider message length 199 B and no structured status | Unreported | 1.99 s |
+| Manhattan full, immediate comparison | No remote request | Local provider cooldown | 0 / 0 | Local only |
+| Manhattan full, after cooldown | 4,264 / 4,441 | Valid three-cut story | 1,043 / 651 | 18.87 s |
+| Manhattan compact, follow-up | 1,866 / 620 | Valid three-cut story using evidence IDs | 570 / 309 | 15.72 s |
+
+The successful comparison used the same video, reviewed source ranges and format settings. Both compiled to a 15-second timeline. The compact response used 879 total tokens compared with 1,694, a 48% decrease in this pair. The early compact failure and subsequent full success show that request size alone cannot explain the failures. These few attempts do not establish an availability, latency or editorial-quality difference between schemas. The full schema remains the default.
+
+The retry path distinguishes temporary HTTP errors and SDK timeouts from local schema validation. A working capability remains available as historical evidence when a subsequent transient failure occurs. The project and model cooldowns still apply. Failed requests count in the ledger even if the provider omitted token usage.
+
+## Reproduction and evidence reuse
+
+```powershell
+python -m engine.gemini_diagnostics --model models/gemini-3.1-flash-lite --probe connectivity --confirm-analysis --output storage/stabilisation/live/connectivity.json
+python -m engine.gemini_diagnostics --model models/gemini-3.1-flash-lite --probe json --confirm-analysis --output storage/stabilisation/live/json.json
+python -m engine youtube https://youtu.be/rYsuUmx6sQ0 --duration 322.28 --version commons-1254797415 --reuse-analysis examples/stabilisation-manhattan-evidence.json --output-mode story --content-category travel --pacing cinematic --target-duration 15 --min-duration 10 --max-duration 20 --clips 1 --plan-schema compact --no-retry-transient --confirm-analysis --output storage/stabilisation/live/manhattan-compact.json
+```
+
+Run a small comparison only when admission permits. Stable evidence IDs are derived from the video, source revision and interval. Changing pacing or duration changes the plan cache identity and can reuse the same evidence. Compact responses select IDs and optional narrower source bounds. Clipr resolves the IDs, validates the order and duration, and supplies render settings locally. Independent evaluation is still required for pacing, context and editorial quality.
+
+`--local-fallback` evaluates the same saved evidence when the remote route is deferred or temporarily unavailable. `--local-only` evaluates the local path with zero requests. Local stories require reviewed group and role labels on source ranges, and the requested duration must fit the available ranges. The result is labelled `deterministic-fallback`. When evidence is insufficient Clipr leaves the remote failure or deferral visible and reports the local limitation. The local planner never adds evidence or dialogue.
+
+The same evidence report also produced a 5-second minimal highlight and a 10-second two-cut variation with a fast-paced preference in local-only mode. Both kept the original source ranges and attributed evidence. Each run made zero remote calls.

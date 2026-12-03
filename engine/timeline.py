@@ -86,6 +86,9 @@ def story_mapping(clip, duration, source_id=None):
             raise ValueError("Playback speed must be between 0.5 and 2")
         if not isinstance(segment.get("normaliseAudio",False),bool):
             raise ValueError("Audio normalisation must be a boolean")
+        fade = segment.get("audioFadeMs",0)
+        if type(fade) is not int or not 0<=fade<=30:
+            raise ValueError("Audio fade must be between 0 and 30 milliseconds")
         if not isinstance(segment.get("captionsEnabled",True),bool):
             raise ValueError("Caption visibility must be a boolean")
         if segment.get("transition") not in (None,"cut"):

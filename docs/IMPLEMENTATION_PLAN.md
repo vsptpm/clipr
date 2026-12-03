@@ -2,7 +2,7 @@
 
 ## Active milestone
 
-Phase 4 starts with a local content-classification contract and then integrates content-aware routing into the existing YouTube engine. See the [Phase 4 audit and delivery order](PHASE_4_PLAN.md) and [latest checkpoint](WORK_LOG.md).
+Feature-freeze stabilisation covers live Director validation, independent editorial review and release readiness. See [Gemini reliability](GEMINI_RELIABILITY.md), [Oracle readiness](ORACLE_READINESS.md) and the [latest checkpoint](WORK_LOG.md).
 
 ## Phase 3 audit
 

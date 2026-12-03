@@ -112,7 +112,8 @@ def render_story(source, meta, clip, output, work, threads):
     mapping = story_mapping(clip,meta["duration"])
     options = clip.get("output",{})
     inputs, graph, video, audio = [], [], [], []
-    for index, segment in enumerate(clip["segments"]):
+    segments = clip["segments"]
+    for index, segment in enumerate(segments):
         cut = mapping.cuts[segment["id"]]
         duration = float(cut.source_end-cut.source_start)
         speed = float(cut.speed)
@@ -131,9 +132,15 @@ def render_story(source, meta, clip, output, work, threads):
             samples = cut.frames * (48000//mapping.fps)
             loudness = ",loudnorm=I=-16:TP=-1.5:LRA=11" if segment.get("normaliseAudio") else ""
             tempo = f",atempo={speed:.12f}" if cut.speed!=1 else ""
+            fade_samples = min(samples//4,segment.get("audioFadeMs",0)*48)
+            fades = ""
+            if fade_samples and index and segments[index-1]["endSeconds"]!=segment["startSeconds"]:
+                fades += f",afade=t=in:ss=0:ns={fade_samples}"
+            if fade_samples and index+1<len(segments) and segment["endSeconds"]!=segments[index+1]["startSeconds"]:
+                fades += f",afade=t=out:ss={samples-fade_samples}:ns={fade_samples}"
             audio.append(f"[a{index}]")
             graph.append(f"[{index}:a:0]aresample=48000,asetpts=PTS-STARTPTS{tempo}{loudness},"
-                         f"aformat=sample_rates=48000,apad,atrim=end_sample={samples},asetpts=N/SR/TB{audio[-1]}")
+                         f"aformat=sample_rates=48000,apad,atrim=end_sample={samples},asetpts=N/SR/TB{fades}{audio[-1]}")
     count = len(video)
     graph.append(f"{''.join(video)}concat=n={count}:v=1:a=0,setpts=N/({mapping.fps}*TB)[picture]")
     if audio:

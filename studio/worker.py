@@ -71,8 +71,10 @@ def execute(job):
             command.extend(["--source-title",title])
         if category := config.get("content_category"):
             command.extend(["--content-category",category])
-        if config.get("output_mode")=="story":
-            command.append("--story")
+        if output_mode := config.get("output_mode"):
+            command.extend(["--output-mode",output_mode,"--pacing",config.get("pacing","auto")])
+        if target := config.get("target_duration"):
+            command.extend(["--target-duration",str(target)])
         if source_caption:
             command.extend(["--captions",str(source_caption)])
         else:
@@ -86,6 +88,8 @@ def execute(job):
         command.extend(["process","--input",str(assets/payload["source"]),"--timeline",str(plan),
                         "--language",config["language"],"--confirm-rights","--max-duration","180",
                         "--output",str(folder)])
+        if cache := os.getenv("CLIPR_RENDER_CACHE"):
+            command.extend(["--cache",cache])
         framing = payload["timeline"].get("framing",{})
         if framing.get("mode") in ("auto","track") and not framing.get("keyframes"):
             command.extend(["--framing",framing["mode"],"--tracking-fallback","fit"])
@@ -141,6 +145,9 @@ def execute(job):
             route = analysis.get("analysisRoute",{})
             if route.get("strategy") and route.get("reason"):
                 completion_detail = f"{route['strategy'].replace('-', ' ').capitalize()} · {route['reason']}"
+            chosen = analysis.get("director",{}).get("selectedOutput")
+            if chosen in ("highlight","story"):
+                completion_detail += f" · Recommended {chosen}"
         else:
             result = next(folder.glob("run-*/clip-01.mp4"))
             published = db.execute("UPDATE clips SET media=? WHERE id=? AND revision=? AND decision='approved'",

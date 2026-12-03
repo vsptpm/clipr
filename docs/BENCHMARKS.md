@@ -1,5 +1,38 @@
 # Benchmark record
 
+## Stabilisation · December 3, 2026
+
+The live Manhattan compact response selected three reviewed evidence IDs. Its 13–18 s, 138–143 s and 223–228 s cuts compiled to a 15-second timeline. Chrome loaded the production Studio, played across cuts, approved and played the first export, then moved the opening cut and played the re-export. Both exports have 450 frames at 1080 × 1920 and zero additional Gemini requests or local transcription. The source has no audio stream. Independently decoded grayscale samples matched the intended source range in all six positions. Mean absolute differences were 0.41–0.63 levels against the correct range, versus at least 42.6 against alternative ranges. [Manhattan source and licence](https://commons.wikimedia.org/wiki/File:Flight_over_mid_Manhattan_New_York.webm)
+
+| Export | Source resolution / duration | Output duration / frames | Render / total wall | Process-tree CPU | Peak RSS | Temporary render files | Output bytes |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Manhattan live original | 426 × 240 / 322.28 s | 15 s / 450 | 3.65 / 3.74 s | 9.83 CPU-s | 319,688,704 B | 0 B | 1,560,912 |
+| Manhattan live reorder | Same source | 15 s / 450 | 3.79 / 3.87 s | 10.50 CPU-s | 319,672,320 B | 0 B | 1,559,993 |
+| Manhattan local fallback | Same source | 15 s / 450 | 3.28 / 3.37 s | 9.09 CPU-s | 319,074,304 B | 0 B | 1,560,912 |
+| EduWiki speech highlight | 640 × 360 / 761.96 s | 38 s / 1,140 | 5.30 / 5.46 s | 20.13 CPU-s | 323,801,088 B | Unmeasured in this run | 1,341,883 |
+| Wikitongues Malayalam technical cut | 1080 × 606 / 243.70 s | 14.967 s video, 15 s audio / 449 | 7.87 / 8.11 s | 22.59 CPU-s | 327,725,056 B | Unmeasured in this run | 10,496,242 |
+
+All exports in the table used zero AI requests and zero local transcription. Live planning used 570 input and 309 output tokens for the compact result. The earlier full result used 1,043 and 651. The original and reorder consumed no analysis cache requests because their timelines were already saved. The Windows Intel i5-1345U baseline used FFmpeg 8.1.2, libx264 `veryfast`, CRF 21, 30 fps and two configured encoder threads. Wikitongues exposes a one-frame duration difference and a 33 ms stream start offset in the legacy continuous render. Its Commons copy is a speech benchmark with no verified time mapping to the YouTube upload. EduWiki's A/V stream timing matched. [Live requests and failure comparison](GEMINI_RELIABILITY.md) · [EduWiki source](https://commons.wikimedia.org/wiki/File:EduWiki_2023_Wikipedia_as_a_learning_tool.webm) · [Wikitongues Commons source](https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Netha_speaking_Malayalam.webm)
+
+The prior authorised Blender captioned cut rerendered with six saved caption cues, 426 frames and 14.2 s each of audio and video. FFmpeg took 5.30 s and wrote 1,187 B of temporary subtitle data. The regression suite separately decodes differing speeds, repeated and trimmed cuts, mixed framing, normalisation, per-cut fades and audio association. The browser regression uses original generated footage to verify corrected captions across cuts. [Blender publisher release](https://mango.blender.org/production/tears-of-steel-download-watch/)
+
+The ignored `storage/stabilisation/review/clipr-independent-review.zip` contains the exports, blank review sheets and source attribution. Silent-source audio and caption fields are marked inapplicable. Human scores remain blank. Cooking, gaming, product reviews, comedy and other categories still need representative media and matched independent comparisons. Windows render time in these runs was driven mainly by FFmpeg. macOS, Ubuntu and Oracle performance remain unverified.
+
+## Editing Director · December 3, 2026
+
+Next.js, FastAPI and the Next.js API proxy responded to direct loopback checks. Both Chrome and Edge stalled at an injected endpoint-security script. Filtering the external script request in the isolated Chrome session let hydration complete. The production browser workflow exercised opening a project, converting a highlight, adding and reordering a cut, source-time caption display across cuts, 2× playback, approval, export and playback of the 1.5-second 1080 × 1920 MP4. A decoded browser frame verified full-frame padding and centre crop in their respective cuts. The runner uses original generated footage with distinct picture and audio ranges.
+
+The mocked Editing Director test wrote a version 3 timeline from saved candidate evidence, reused the cached plan, imported it into Studio, and rendered both cut orders. Each render has 45 frames at 30 fps. Rendering and reorder made zero additional Gemini calls. The token values returned by that fixture are test data. Independent reviewers can use `engine.editorial_review` to score both continuous and multi-cut recommendations. There are no human scores for live Director output yet.
+
+| Authorised local verification | Duration | Frames | Total wall | Sampled CPU | Peak process-tree RAM | Output |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Blender bridge scene, picture-led technical story | 10.0 s | 300 | 2.76 s | 8.31 CPU-s | 325,320,704 B | 2,479,877 B |
+| EduWiki speech-driven highlight | 38.0 s | 1,140 | 5.37 s | 19.73 CPU-s | 323,555,328 B | 1,341,883 B |
+
+Both used existing local media and approved source intervals, with zero Gemini calls and zero transcription. The Blender story used full-frame and blurred fit, 12 ms edge fades, and no intermediate MP4s. Both containers reported matching picture and audio durations and zero start offset. The hardware and encoding baseline are recorded below. These validation edits do not measure live AI quality. [Blender publisher release](https://mango.blender.org/production/tears-of-steel-download-watch/) · [EduWiki source and licence](https://commons.wikimedia.org/wiki/File:EduWiki_2023_Wikipedia_as_a_learning_tool.webm)
+
+The live EduWiki video run was deferred before any request by the shared daily YouTube allowance, until December 4 at 13:30 IST. The text-only run against saved *Tears of Steel* candidate evidence made one Gemini 3.1 Flash Lite request, reserved zero YouTube seconds, and returned HTTP 503 after 3.10 s. No retry was requested and the provider returned no token meter. There was no successful live plan. Continue with permitted education, verified travel, cooking and gaming sources when the allowance and provider permit. [Google's Gemini troubleshooting guide](https://ai.google.dev/gemini-api/docs/troubleshooting)
+
 ## Phase 4 · two-cut stories
 
 The deterministic Windows test generates original footage with red and blue sections and distinct 440 Hz and 880 Hz tones. Each export has two one-second cuts. The test decodes both orders and checks the colours, audio frequencies, caption pixels, preserved corrected cue text, immutable source hash, output frames and source bounds. Both exports have 60 frames at 30 fps. The A/V comparison allows at most one output frame (33.3 ms). Separate cases cover a silent source, fractional speed, mixed framing, mixed-script cue data, source repeats and overlap. The Studio regression covers interrupted worker state, retry and playback through a byte-range request. No Gemini or transcription is needed.

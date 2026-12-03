@@ -2,6 +2,7 @@
 import json
 
 from .content import CATEGORIES
+from .director import compile_segment
 from .editorial import clean_fields
 from .story import TimelineMap
 from .timeline import seconds, validate
@@ -26,7 +27,7 @@ def configure(schema, budget):
         "type":"object","properties":fields,"required":list(fields)}}
 
 
-def proposals(text, args, bounds, source, mode):
+def proposals(text, args, bounds, source, mode, *, director=None, track=None, cached=()):
     data = json.loads(text).get("stories",[])
     if not isinstance(data,list):
         return [],1
@@ -41,6 +42,9 @@ def proposals(text, args, bounds, source, mode):
             if not isinstance(segments,list) or not 2<=len(segments)<=5:
                 raise ValueError("A proposed story needs two to five cuts")
             story["category"] = item["category"]
+            if director:
+                story.update(clean_fields(item,("objective",)))
+                story["pacing"] = director.resolve_pacing(item.get("pacing"))
             story["segments"] = []
             signature = []
             for index, segment in enumerate(segments,1):
@@ -52,14 +56,23 @@ def proposals(text, args, bounds, source, mode):
                     raise ValueError("Each cut needs an editorial purpose and rationale")
                 layout = segment.get("layout")
                 evidence = clean_fields(segment,("speech",) if mode=="transcript" else EVIDENCE)
+                if mode=="evidence":
+                    inspected = next((clip for clip in cached if clip["startSeconds"]<=start<end<=clip["endSeconds"]),None)
+                    if inspected is None:
+                        raise ValueError("Proposal exceeds cached evidence")
+                    evidence = inspected["evidence"]
                 captions = segment.get("captionNeed")
                 if captions not in ("useful","optional","off","unknown"):
                     captions = "unknown"
                 signature.append((start,end))
-                story["segments"].append(dict(
+                compiled = dict(
                     annotations,id=f"cut-{index}",sourceVideoId=source,startSeconds=start,endSeconds=end,
                     framing={"mode":layout if layout in LAYOUTS else "full-frame"},
-                    captionRecommendation=captions,evidence=evidence))
+                    captionRecommendation=captions,evidence=evidence)
+                if director:
+                    has_cues = track and any(c.start<end and c.end>start for c in track.cues)
+                    compiled.update(compile_segment(segment,evidence,has_cues))
+                story["segments"].append(compiled)
             key = tuple(signature)
             validate({"version":3,"youtubeId":source,"clips":[story]},args.duration,args.min_duration,args.max_duration)
             if key in signatures:
