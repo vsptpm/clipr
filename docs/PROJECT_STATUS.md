@@ -2,6 +2,10 @@
 
 Updated December 4, 2026.
 
+## Editor regression suite
+
+`python tests/run_browser_regression.py` runs 129 browser tests in seven suites against an isolated local Studio on generated footage: timeline editing, undo and redo, shortcuts, captions and preview, workspace and accessibility, export integrity and an end-to-end smoke pass. It makes no provider request and does not touch the running Studio. Two consecutive full runs passed on Windows with Chrome. Writing it exposed six editor defects, now fixed. [Coverage and limits](STUDIO.md#browser-regression-suite) · [Checkpoint](WORK_LOG.md)
+
 ## Professional Studio interface
 
 Studio has a dark Geist interface, real project thumbnails and status, simplified setup, processing history, clip review, a three-panel editor and a mapped timeline. Caption editing preserves source timing unless changed explicitly, and export playback identifies the current media revision. Browser verification used the live projects for read-only checks and copied education and travel fixtures for changes. The production worker continues to handle its existing queue. [Frontend audit and verification](STUDIO_UI_SPRINT.md)

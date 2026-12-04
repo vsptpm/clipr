@@ -5,11 +5,45 @@
 - **Current milestone:** Real-world validation covers four sources (travel, education, gaming, food) from URL to exported MP4 in Studio. Studio has Light, Dark and System appearances. Next: independent human ratings from the review pack, then the food payoff gap. [Validation summary](REAL_WORLD_VALIDATION.md) · [Benchmarks](BENCHMARKS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `09723ab` added the controlled prompt comparison and evidence diagnostics. The current sprint changes the Next.js frontend and its local test configuration.
-- **Last verification:** On December 4, 2026 all 56 Windows tests passed, as did Next.js type checking and the production build. Gaming and food exports and both appearances were checked in Chrome.
+- **Last verification:** On December 4, 2026 all 56 Windows tests passed, as did Next.js type checking and the production build. The browser regression suite (`python tests/run_browser_regression.py`, 129 tests in seven suites) passed twice in a row on an isolated sandbox with zero provider usage. [How to run it](STUDIO.md#browser-regression-suite)
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 4, 2026 · Editor regression hardening
+
+The scripted browser checks from the editing sprint lived outside the repository and `tests/browser_story_smoke.mjs` targeted removed selectors. They are replaced by a persistent suite: `tests/run_browser_regression.py` starts an isolated Studio (API 8011, web 3012, own storage, quota state and web build, blank Gemini key), generates footage whose picture and sound encode the source second, runs seven suites from `tests/browser/` on a shared DevTools driver, and stops everything afterwards. Coverage, options and limits are in [STUDIO.md](STUDIO.md#browser-regression-suite).
+
+The suite found six defects in the editors, all fixed in the web interface. The engine, API and timeline mapping are unchanged.
+
+| Defect | Fix |
+| --- | --- |
+| Delete removed the selected segment while focus was on an unrelated button, tab, slider, checkbox or the shortcut list | Delete acts only from the page or from the selected segment's own button or block |
+| A highlight cue was not marked current, and not shown over the preview, after navigating to it when the cut start was not a round number (22.34 + 1.2 − 22.34 < 1.2) | The playhead offset is rounded before comparison |
+| Deleting a project showed "Record not found" in place of the "Project deleted" notice | The action no longer reloads the project it just deleted |
+| Trim handles allowed a 0.5 s highlight or single-segment story that Save then refused, since the server minimum is 1 s | Highlight handles stop at 1 s. A story segment keeps whatever the story needs to reach 1 s, and Save explains a shorter story |
+| The highlight preview stayed on the old source position when the cut start changed or was undone before any scrub | A paused preview follows the cut, as the readout already did |
+| Ctrl+Z or Ctrl+Shift+Z with nothing to undo marked the editor as edited, so leaving asked to discard changes | Empty undo and redo do nothing |
+
+Ctrl+S while a dialog is open now also suppresses the browser's own Save Page.
+
+| Check | Result |
+| --- | --- |
+| `python -m unittest discover -s tests` | 56 passed |
+| `tsc --noEmit` | Passed |
+| Production build (`next build`, sandbox output folder) | Succeeded |
+| Browser regression, two consecutive full runs | 129 of 129 both times, about five minutes each |
+| axe WCAG 2 A/AA, four views, Light and Dark | No violations |
+| Export integrity | Decoded frames and tone match the mapping at 0.5×, 1× and 2×; Light and Dark exports of one timeline decode identically |
+| Sandbox provider usage | No calls, 0 YouTube seconds |
+| Live Gemini ledger before and after | 8 requests, 32,908 tokens, 562.898 YouTube seconds, unchanged |
+
+All of this ran against the sandbox. Nothing was validated against the live Studio's data. The live Studio was restarted earlier the same day on the `dd01a3a` build, while its queue was idle, and does not yet serve these six fixes. A restart with `start.cmd` rebuilds and serves them: check that no job is queued or running on the Activity tab first, since a restart interrupts a running render or analysis. Saved projects and timelines need no migration. A saved highlight shorter than 1 s could not exist, because Save already refused it.
+
+Limits: Chrome on Windows only. The analysis dialogs, touch input, burned-in caption wording and the temporary ASS file are not covered. End trim handles expose no `aria-valuemax`. Arrow keys still seek while a plain button has focus. Undoing every edit leaves the editor marked as edited.
+
+Next: independent ratings from the review pack, then the food payoff gap.
 
 ### December 4, 2026 · Interactive editing
 

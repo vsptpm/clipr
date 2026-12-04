@@ -34,7 +34,7 @@ Use `GET /api/usage` to see grouped provider outcomes, cache hits, provider retr
 
 Block widths on the timeline are output durations. The label on each block, the trim handles and the inspector's **Source start** and **Source end** fields are source times. The readout beside the heading shows both for the playhead.
 
-- **Trim:** drag either edge of a block. The edit is to the source range, so a segment at 2× speed moves two source seconds per output second. Each handle also takes focus: arrow keys trim 0.1 s, or 1 s with Shift. A cut cannot be shorter than 0.5 s.
+- **Trim:** drag either edge of a block. The edit is to the source range, so a segment at 2× speed moves two source seconds per output second. Each handle also takes focus: arrow keys trim 0.1 s, or 1 s with Shift. A story segment cannot be shorter than 0.5 s. A highlight, or a whole story, cannot be shorter than 1 s, which is the shortest clip Save accepts.
 - **Reorder (stories):** drag a block onto another position. **Move earlier** and **Move later** do the same from the keyboard.
 - **Scrub:** drag along the time labels above the track, or use the slider. Zoom goes to 400%.
 - **Highlight captions** are timed from the start of the cut. Moving the start keeps every cue on the same source moment. Cues left outside the cut stay in the list, marked, and are not exported.
@@ -47,7 +47,7 @@ Block widths on the timeline are output durations. The label on each block, the 
 | ← → | Seek 1 s. With Shift, 5 s. |
 | Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z | Undo, redo |
 | Ctrl/Cmd+S | Save changes, also while typing |
-| Delete | Remove the selected story segment. Undo restores it. |
+| Delete | Remove the selected story segment. Undo restores it. Ignored while another control has focus. |
 
 Shortcuts other than Save are ignored while a text field, number field or select has focus, so typing and the browser's own text undo work as usual. The keyboard button in the editor bar lists them.
 
@@ -60,8 +60,6 @@ Studio has Light, Dark and System appearances. The switcher sits at the foot of 
 Every colour is a token in `apps/web/app/studio.css`: `:root` holds Light and `.dark` holds Dark. Component rules must use tokens only, which `tests/test_validation.py` checks. The draft monitor and export preview keep the dark tokens in both appearances so footage is judged on a neutral ground. Appearance changes the interface only. Caption colours, templates, render settings and exported video are unaffected.
 
 ## Engine options
-
-The editing workflow can be checked from the Clipr root with `python tests/run_browser_story_smoke.py` after `npm run build` in `apps/web`. The runner seeds generated media, starts Next.js, FastAPI and the worker on loopback, then drives Chrome through the editor and export. `CLIPR_TEST_CHROME` can select a Chrome executable. On the tested Windows host, the isolated runner needed `CLIPR_TEST_BLOCK_URLS=*kaspersky-labs.com*` and `CLIPR_TEST_BROWSER_NO_SANDBOX=1`. The browser settings are scoped to the test profile.
 
 To build a story from an existing highlight, open **Edit** and choose **Convert to story**. The editor has a segment rail, source monitor, inspector and timeline. Add, duplicate or remove cuts and use **Move earlier** and **Move later** to reorder. The story ruler and segment widths come from the server's timeline map. Seek with the playhead slider or a segment button, and use the zoom control to expand the ruler. The **Captions** tab shows source-time cues for stories and clip-relative cues for highlights. Selecting a cue seeks when local source preview is available. The draft monitor previews the source sequence, while the rendered MP4 applies compositing, final caption appearance and audio treatment. [Story timeline workflow and schema](STORY_TIMELINE.md)
 
@@ -76,3 +74,29 @@ Full frame preserves the whole source picture inside the vertical canvas, adding
 For optional local inference configure `CLIPR_FACE_MODEL`, `CLIPR_STUDIO_WHISPER_MODEL` and `CLIPR_STUDIO_ALIGN_MODEL` with their local model paths. Keep the existing inference dependencies for the providers you use. Face analysis uses 320 × 320 frames and an adaptive 240-frame cap. `CLIPR_TRACK_FPS` can lower the sampling rate. Automatic layout selects a split only when two separated faces remain stable throughout a shot. It follows a single face with smoothing and resets across detected shot cuts. Uncertain layouts use the deterministic fallback. Split can also be positioned manually.
 
 TalkNet is a candidate for a separate active-speaker evaluation because it combines face clips and audio, with published pretrained models. The upstream CPU instructions require adapting the demo, and no Clipr runtime or accuracy measurement exists for it. A useful comparison would score speaking identity on independently annotated handoffs and compare CPU/RAM with mouth-motion and audio-envelope correlation. Current YuNet layout selection uses visual detections only. [TalkNet research implementation](https://github.com/TaoRuijie/TalkNet-ASD)
+
+## Browser regression suite
+
+```powershell
+python tests/run_browser_regression.py                  # every suite, about five minutes
+python tests/run_browser_regression.py timeline export  # named suites
+python tests/run_browser_regression.py --serve          # leave the sandbox running and print the suite environment
+```
+
+The runner needs Node, FFmpeg and Chrome. It builds the web interface into `apps/web/.next-regression` when the sources changed, generates one minute of footage, and starts its own API (8011), worker and web server (3012) on a new folder under `storage/regression`. It never uses ports 8010 or 3011, and the suites refuse to run against them. The Gemini key is blanked for the sandbox processes, no analysis is requested, and the run fails if the sandbox ledger records any provider usage. Services are stopped afterwards. A passing run deletes its folder; a failing run keeps it and prints the path, with one screenshot per failed test under `artifacts/`. The exit code is non-zero when any test fails.
+
+Projects are seeded through `POST /api/projects/{id}/candidates`, so there is no analysis step. Every frame of the footage is a flat grey whose brightness encodes the source second, and the tone's pitch does the same for audio. A test can therefore read which source second an exported frame or stretch of sound came from.
+
+| Suite | Tests | Covers |
+| --- | ---: | --- |
+| `smoke` (`tests/browser_story_smoke.mjs`) | 6 | Dashboard, convert to story, numeric edits, caption and cross-cut playback, save, approve, export |
+| `timeline` | 14 | Block widths, drag reorder, trim limits, trims at 0.5×, 1× and 2×, ripple, scrubbing, zoom, numeric fields, invalid input |
+| `history` | 33 | Undo and redo per edit kind in both editors, one step per drag or typing burst, redo clearing, appearance, isolation between clips and projects |
+| `shortcuts` | 29 | Every shortcut, inactivity while typing, Save from a field, Delete and Space with other controls focused, open dialog |
+| `captions` | 10 | Cue shift with the cut start, cues outside the cut, preview against track against saved timeline, cue navigation, re-export, appearance during playback |
+| `workspace` | 26 | Panel preferences across reload, dialog focus, Tab order, axe in both editors and both appearances, overflow at 1280×720, 1366×768 and 1920×1080 |
+| `export` | 11 | Decoded duration, size, frames and tone against the mapping for a highlight and a three-speed story, cut boundaries, burned-in caption timing, identical Light and Dark output |
+
+Suites live in `tests/browser/` and share `driver.mjs`, which starts a headless Chrome per suite and drives it over the DevTools protocol. There is no test framework. `axe-core` is the one added development dependency. `CLIPR_TEST_CHROME` selects a Chrome executable, `CLIPR_TEST_BLOCK_URLS` blocks extra URL patterns and `CLIPR_TEST_BROWSER_NO_SANDBOX=1` passes `--no-sandbox`. `CLIPR_TEST_API_PORT`, `CLIPR_TEST_WEB_PORT` and `CLIPR_TEST_BROWSER_PORT` move the sandbox ports. `python tests/run_browser_story_smoke.py` still runs the smoke suite alone.
+
+Not covered: the analysis confirmation dialogs, touch input, browsers other than Chrome, the words of burned-in captions (only their presence and timing), the temporary ASS file, and macOS or Linux. Four timeline checks and the typing-pause checks use short fixed waits where the expected result is that nothing changes.

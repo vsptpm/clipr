@@ -1,0 +1,194 @@
+"""Run the browser regression suites against an isolated local Studio.
+
+    python tests/run_browser_regression.py                 every suite
+    python tests/run_browser_regression.py timeline export named suites
+    python tests/run_browser_regression.py --serve         keep the sandbox running for development
+
+The sandbox has its own ports, storage, quota state and web build. It never talks to the Studio on
+8010/3011, makes no provider request (the Gemini key is blanked for its processes) and uses generated
+footage only. Everything it writes lives under storage/regression, which Git ignores.
+"""
+import argparse
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+from urllib.request import urlopen
+from uuid import uuid4
+
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT/"apps"/"web"
+DIST = ".next-regression"
+API_PORT = int(os.getenv("CLIPR_TEST_API_PORT","8011"))
+WEB_PORT = int(os.getenv("CLIPR_TEST_WEB_PORT","3012"))
+CHROME_PORT = int(os.getenv("CLIPR_TEST_BROWSER_PORT","9372"))
+FIXTURE_SECONDS = 60
+SUITES = {
+    "smoke":"browser_story_smoke.mjs",
+    "timeline":"browser/timeline.mjs",
+    "history":"browser/history.mjs",
+    "shortcuts":"browser/shortcuts.mjs",
+    "captions":"browser/captions.mjs",
+    "workspace":"browser/workspace.mjs",
+    "export":"browser/export.mjs",
+}
+
+
+def fixture(path):
+    """One minute of generated footage whose picture and sound both encode the source second.
+
+    Every frame is a flat grey of luma 40+3*second. The tone is 300+20*second Hz. A test can
+    therefore read which source second an exported frame or stretch of audio came from.
+    """
+    subprocess.run(["ffmpeg","-nostdin","-v","error","-y",
+        "-f","lavfi","-i",f"nullsrc=s=320x180:r=30:d={FIXTURE_SECONDS},geq=lum='40+3*floor(T)':cb=128:cr=128,format=yuv420p",
+        "-f","lavfi","-i",f"aevalsrc='0.4*sin(2*PI*(300+20*floor(t))*t)':s=48000:d={FIXTURE_SECONDS}",
+        "-c:v","libx264","-preset","veryfast","-crf","12","-g","15","-c:a","aac","-b:a","160k",
+        "-movflags","+faststart",str(path)],check=True)
+
+
+def newest_source():
+    files = [*WEB.glob("app/**/*"),WEB/"next.config.ts",WEB/"package.json"]
+    return max(item.stat().st_mtime for item in files if item.is_file())
+
+
+def build(environment, log):
+    """Build the web interface for the sandbox API port when its sources changed."""
+    marker = WEB/DIST/"BUILD_ID"
+    stamp = WEB/DIST/"regression-api-port"
+    if marker.is_file() and marker.stat().st_mtime>=newest_source() and stamp.is_file() and stamp.read_text()==str(API_PORT):
+        return
+    print("Building the sandbox web interface...",flush=True)
+    # A build with another output folder rewrites these two tracked files. Put them back afterwards.
+    tracked = {path:path.read_bytes() for path in (WEB/"tsconfig.json",WEB/"next-env.d.ts") if path.is_file()}
+    try:
+        with log.open("wb") as out:
+            done = subprocess.run([shutil.which("node"),"node_modules/next/dist/bin/next","build"],cwd=WEB,
+                                  env=environment,stdout=out,stderr=out)
+    finally:
+        for path,content in tracked.items():
+            if path.read_bytes()!=content:
+                path.write_bytes(content)
+    if done.returncode:
+        print(log.read_text(encoding="utf-8",errors="replace")[-3000:])
+        raise SystemExit("The sandbox web interface failed to build")
+    stamp.write_text(str(API_PORT))
+
+
+def stop(children):
+    for child in children:
+        if child.poll() is None:
+            if os.name=="nt":
+                subprocess.run(["taskkill","/PID",str(child.pid),"/T","/F"],capture_output=True)
+            else:
+                child.terminate()
+    for child in children:
+        try:
+            child.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            child.kill()
+
+
+def fetch(url):
+    with urlopen(url,timeout=5) as response:
+        return json.loads(response.read())
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("suites",nargs="*",help="Suites to run: "+", ".join(SUITES)+". Default: all")
+    parser.add_argument("--serve",action="store_true",help="Start the sandbox and leave it running until Ctrl+C")
+    parser.add_argument("--keep",action="store_true",help="Keep the sandbox folder after a passing run")
+    parser.add_argument("--timeout",type=int,default=600,help="Seconds allowed per suite")
+    options = parser.parse_args()
+    unknown = [name for name in options.suites if name not in SUITES]
+    if unknown:
+        parser.error("Unknown suite: "+", ".join(unknown))
+    for port in (API_PORT,WEB_PORT,CHROME_PORT):
+        with socket.socket() as check:
+            try:
+                check.bind(("127.0.0.1",port))
+            except OSError:
+                raise SystemExit(f"Port {port} is in use. Stop the earlier sandbox or set CLIPR_TEST_*_PORT.")
+    for tool in ("node","ffmpeg","ffprobe"):
+        if not shutil.which(tool):
+            raise SystemExit(f"{tool} is required")
+
+    out = ROOT/"storage"/"regression"/f"run-{time.strftime('%Y%m%d-%H%M%S')}-{uuid4().hex[:6]}"
+    (out/"artifacts").mkdir(parents=True)
+    environment = dict(os.environ,
+        CLIPR_STUDIO_DIR=str(out/"studio"),CLIPR_STATE_DIR=str(out/"state"),
+        CLIPR_STUDIO_ORIGIN_REGEX=rf"http://(127\.0\.0\.1|localhost):{WEB_PORT}",
+        NEXT_PUBLIC_CLIPR_API_PORT=str(API_PORT),CLIPR_WEB_DIST_DIR=DIST,
+        GEMINI_API_KEY="",CLIPR_GEMINI_FREE_PROJECT="",
+        CLIPR_TEST_API=f"http://127.0.0.1:{API_PORT}",CLIPR_TEST_WEB=f"http://127.0.0.1:{WEB_PORT}",
+        CLIPR_TEST_BROWSER_PORT=str(CHROME_PORT),CLIPR_TEST_FIXTURE=str(out/"fixture.mp4"),
+        CLIPR_TEST_FIXTURE_SECONDS=str(FIXTURE_SECONDS),CLIPR_TEST_ARTIFACTS=str(out/"artifacts"),
+        CLIPR_TEST_SANDBOX=str(out))
+    build(environment,out/"build.log")
+    fixture(out/"fixture.mp4")
+    print(f"Sandbox: {out}",flush=True)
+    commands = [
+        ([sys.executable,"-m","uvicorn","studio.api:app","--host","127.0.0.1","--port",str(API_PORT)],ROOT),
+        ([sys.executable,"-m","studio.worker"],ROOT),
+        ([shutil.which("node"),"node_modules/next/dist/bin/next","start","--hostname","127.0.0.1","--port",str(WEB_PORT)],WEB),
+    ]
+    children, failed, results = [], False, []
+    log = (out/"services.log").open("wb")
+    try:
+        for command,folder in commands:
+            children.append(subprocess.Popen(command,cwd=folder,env=environment,stdout=log,stderr=log,
+                creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0)))
+        deadline = time.time()+60
+        while True:
+            try:
+                fetch(f"http://127.0.0.1:{WEB_PORT}/api/projects")
+                break
+            except OSError:
+                if time.time()>deadline or any(child.poll() is not None for child in children):
+                    raise SystemExit(f"The sandbox Studio did not start. See {out/'services.log'}")
+                time.sleep(.25)
+        if options.serve:
+            print(f"Sandbox Studio: http://127.0.0.1:{WEB_PORT} (API {API_PORT}). Ctrl+C to stop.",flush=True)
+            print("Suite environment:",flush=True)
+            for name in sorted(environment):
+                if name.startswith("CLIPR_TEST_"):
+                    print(f"  {name}={environment[name]}",flush=True)
+            while all(child.poll() is None for child in children):
+                time.sleep(1)
+            raise SystemExit("A sandbox service stopped")
+        for name in options.suites or list(SUITES):
+            started = time.time()
+            try:
+                code = subprocess.run([shutil.which("node"),str(ROOT/"tests"/SUITES[name])],cwd=ROOT,env=environment,
+                                      timeout=options.timeout).returncode
+            except subprocess.TimeoutExpired:
+                code = "timeout"
+            results.append((name,code,time.time()-started))
+        usage = fetch(f"http://127.0.0.1:{API_PORT}/api/usage")
+        spent = bool(usage["calls"]) or usage["youtubeSecondsReserved"]>0
+        print("\nSuite results")
+        for name,code,seconds in results:
+            print(f"  {'PASS' if code==0 else 'FAIL'}  {name:<10} {seconds:6.1f} s" + ("" if code==0 else f"  (exit {code})"))
+        print(f"  Sandbox provider usage: {json.dumps(usage['calls'])}, {usage['youtubeSecondsReserved']} YouTube seconds")
+        failed = spent or any(code!=0 for _,code,_ in results)
+        if spent:
+            print("  FAIL  the sandbox recorded provider usage")
+    except KeyboardInterrupt:
+        pass
+    finally:
+        stop(children)
+        log.close()
+    if failed:
+        print(f"Kept for diagnosis: {out}")
+        raise SystemExit(1)
+    if not options.keep and not options.serve:
+        shutil.rmtree(out,ignore_errors=True)
+
+
+if __name__=="__main__":
+    main()
