@@ -3,7 +3,8 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Current milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
+- **Next decision:** approve or decline the timestamp-format experiment EVD-017. The offline investigation suggests the provider reported the travel arch with clock digits written as a number. [Investigation](TEMPORAL_LOCALISATION.md)
+- **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
 - **Last verification:** The live Travel request, offline replay and cache-only repeat passed on December 4, 2026. All 68 Windows backend tests passed again. The preceding code checkpoint passed 129 isolated browser checks, TypeScript and the isolated Next.js production build. [How to run the browser suite](STUDIO.md#browser-regression-suite)
@@ -11,6 +12,15 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 4, 2026 · Temporal localisation and evidence accuracy
+
+- Completed EVD-015 and EVD-016 offline. Read the provider ledger read-only, decoded the authorised travel, food and gaming copies into time-labelled sheets and compared every accepted row and candidate with the footage. [Report](TEMPORAL_LOCALISATION.md)
+- Finding: three travel rows (143.5, 140–155.897 and 144–155 s on a 115.897 s source) coincide with the arch at 102.50–115.8 s when read as clock digits. The food candidate at 103–136 s matches footage at 63–96 s. One food row at 196–230 s is not explained. The cause is unconfirmed.
+- Added an isolated prototype and 15 tests under `tests/` for window mapping, overlap merging, strict clock parsing, ambiguity labels and frame labels. No engine or frontend file changed and no timestamp correction exists anywhere.
+- Roadmap: EVD-015 and EVD-016 completed. New tasks EVD-017 to EVD-021 and BUG-002. EVD-010 now depends on EVD-017 and no longer on EVD-009, which removed a circular wait.
+- Verification: 83 of 83 backend tests. Replay of the V2 envelope matched. Ledger unchanged at 76 calls, 363,183 input and 20,297 output tokens and 24,243.218 reserved YouTube seconds. Studio and its worker were not touched.
+- Next: EVD-017 needs approval. Without approval, EVD-018.
 
 ### December 4, 2026 · Central roadmap
 

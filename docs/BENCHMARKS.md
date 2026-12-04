@@ -1,5 +1,23 @@
 # Benchmark record
 
+## Temporal localisation and observation accuracy · offline
+
+Zero provider requests. Figures come from the saved ledger and from decoding the authorised local copies. [Full report](TEMPORAL_LOCALISATION.md)
+
+| Measurement | Result |
+| --- | --- |
+| Input tokens against source length, three sources with the same prompt | 41.0 tokens per second, intercept 702, residuals of 8 tokens or fewer |
+| Travel arch onset, frames every 0.25 s | Between 102.50 and 102.75 s |
+| Out-of-source travel rows that land on the arch as clock digits | 3 of 3, start errors about +0.9, −2.6 and +1.4 s |
+| Accepted timed observations corroborated / partly / contradicted | 1 / 1 / 0 of 2 |
+| Accepted timed observations with both boundaries within 4 s | 0 of 2 |
+| Accepted candidates corroborated / partly / contradicted | 5 / 4 / 2 of 11 |
+| FFmpeg scene cuts at threshold 0.30, 320-pixel frames | Travel 14, food 14, gaming 0 |
+| Reference events that start at a detected cut | 3 of 3: 102.533 s, 152.40 s and 163.72 s |
+| Scene detection wall time | 11.3 s for 115.9 s of 1080p, 3.0 s for 178 s of 480p |
+| Past `segment` calls that failed with HTTP 503 | 9 of 13 |
+| Prototype tests | 15 of 15 |
+
 ## V2 Travel verification · live
 
 One native YouTube request used the V2 observation contract, full schema, Flash Lite, low resolution and static 0.25 fps. It consumed 5,637 input and 791 output tokens over 10.405 s, with 115.897 YouTube seconds reserved. Two of three rows passed validation, compared with zero of four in the prior Travel trial. The third row's 144–155 s reveal exceeds the 115.897 s source. Decoded frames showed the arch late in the source, outside the selected 0–60 s clip. Actual provider frame positions remain unknown. Replay and cache reuse added zero requests. [Run record and footage review](OBSERVATION_TRAVEL_RESULT.md)
