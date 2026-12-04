@@ -167,10 +167,11 @@ export default function Studio() {
       action:"Discard changes",danger:true,run:() => {setDraftDirty(false); run();}});
   }
 
-  async function act(action: () => Promise<unknown>, message?: string) {
+  // `reload` is off when the action leaves the open project: the selection change loads the dashboard itself.
+  async function act(action: () => Promise<unknown>, message?: string, reload = true) {
     setWorking(true);
     setError("");
-    try { await action(); await refresh(); if (message) setToast(message); }
+    try { await action(); if (reload) await refresh(); if (message) setToast(message); }
     catch (failure) { setError(failure instanceof Error ? failure.message : "Action failed"); }
     finally { setWorking(false); }
   }
@@ -368,7 +369,7 @@ export default function Studio() {
                   title:"Delete project?",description:"This permanently deletes the project and its local uploads and exports.",
                   action:"Delete project",danger:true,run:() => void act(async () => {
                     await request("projects/"+detail.id,"DELETE"); navigate(null);
-                  },"Project deleted")})}><Trash2 size={15}/> Delete project</button></div></details>
+                  },"Project deleted",false)})}><Trash2 size={15}/> Delete project</button></div></details>
             </div>
           </div>
           {status && !status.gemini.ready ? <p className="notice">{status.gemini.detail}</p> : null}

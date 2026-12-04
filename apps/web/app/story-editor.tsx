@@ -35,8 +35,9 @@ const seconds = (value: number) => value.toFixed(2) + " s";
 
 type Seek = {time: number};
 export type PlaybackHandle = {toggle: () => void};
-// Shortest source range a trim handle will leave.
+// Shortest source range a trim handle will leave, and the shortest story the server accepts.
 const MINIMUM_CUT = .5;
+const MINIMUM_STORY = 1;
 
 /** Widths and source labels before the server mapping returns. Playback and saving wait for the real mapping. */
 function estimate(segments: Segment[]): Cut[] {
@@ -232,8 +233,13 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
       const item = current.segments.find(entry => entry.id===id);
       if (!item) return current;
       const rounded = Math.round(value*100)/100;
-      const next = edge==="start" ? Math.max(0,Math.min(rounded,item.endSeconds-MINIMUM_CUT)) :
-        Math.min(duration,Math.max(rounded,item.startSeconds+MINIMUM_CUT));
+      // The other segments may not cover the minimum story length, so this one keeps what is missing.
+      const speed = item.playbackSpeed || 1;
+      const others = current.segments.reduce((sum,entry) => entry.id===id ? sum :
+        sum+Math.max(0,entry.endSeconds-entry.startSeconds)/(entry.playbackSpeed || 1),0);
+      const least = Math.max(MINIMUM_CUT,Math.ceil((MINIMUM_STORY-others)*speed*100)/100);
+      const next = edge==="start" ? Math.max(0,Math.min(rounded,item.endSeconds-least)) :
+        Math.min(duration,Math.max(rounded,item.startSeconds+least));
       const key = edge==="start" ? "startSeconds" : "endSeconds";
       return next===item[key] ? current : {...current,mapping:undefined,
         segments:current.segments.map(entry => entry.id===id ? {...entry,[key]:next} : entry)};
@@ -245,14 +251,15 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
     setSelected(draft.segments[segmentIndex ? segmentIndex-1 : 1].id);
     change({...draft,segments:draft.segments.filter(item => item.id!==segment.id)});
   }
-  function undo() { onDirty(); setInvalid(""); history.undo(); }
-  function redo() { onDirty(); setInvalid(""); history.redo(); }
+  function undo() { if (!history.canUndo) return; onDirty(); setInvalid(""); history.undo(); }
+  function redo() { if (!history.canRedo) return; onDirty(); setInvalid(""); history.redo(); }
   function save() {
     if (!draft.title.trim() || draft.segments.some(item=>item.captions?.some(cue=>!cue.text.trim() || cue.start>=cue.end))) {
       setInvalid("Add a title and complete the caption text and timing before saving.");
       return;
     }
     if (!mapping) { setInvalid("Wait for the timeline to validate before saving."); return; }
+    if (mapping.durationSeconds<MINIMUM_STORY) { setInvalid("A story must run for at least 1 second."); return; }
     if (!busy) void onSave({...draft,mapping});
   }
   function add(duplicate: boolean) {

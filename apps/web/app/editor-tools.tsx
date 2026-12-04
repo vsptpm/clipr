@@ -61,11 +61,14 @@ type Actions = {
 /** Editor shortcuts. Typing in a field keeps the browser's own behaviour, except Save. */
 export function useEditorShortcuts(actions: Actions) {
   const handle = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || document.querySelector("dialog[open]")) return;
+    if (event.defaultPrevented) return;
     const target = event.target instanceof HTMLElement ? event.target : null;
     const key = event.key.toLowerCase();
     const command = event.ctrlKey || event.metaKey;
-    if (command && key==="s") { event.preventDefault(); actions.save(); return; }
+    const modal = document.querySelector("dialog[open]");
+    // The browser's own Save Page is never wanted here, even while a dialog holds the editor.
+    if (command && key==="s") { event.preventDefault(); if (!modal) actions.save(); return; }
+    if (modal) return;
     if (target?.closest("input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select,[contenteditable=true]")) return;
     if (command && (key==="z" || key==="y")) {
       event.preventDefault();
@@ -79,7 +82,11 @@ export function useEditorShortcuts(actions: Actions) {
     else if ((key==="arrowleft" || key==="arrowright") && !target?.closest("input,[role=tab],[role=slider]")) {
       event.preventDefault();
       actions.seekBy?.((key==="arrowleft" ? -1 : 1)*(event.shiftKey ? 5 : 1));
-    } else if (key==="delete" && actions.remove) { event.preventDefault(); actions.remove(); }
+    } else if (key==="delete" && actions.remove &&
+      // Delete acts on the selection only from the page or from the selected segment itself, never from another control.
+      (!control || target?.closest(".storySegments button[aria-pressed=true],.segmentBlock[data-selected=true] .segmentBody"))) {
+      event.preventDefault(); actions.remove();
+    }
   });
   useEffect(() => {
     const listener = (event: KeyboardEvent) => handle(event);

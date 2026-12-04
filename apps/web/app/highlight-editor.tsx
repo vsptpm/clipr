@@ -19,7 +19,8 @@ export const styles: [Style, string][] = [
   ["minimal", "Minimal"], ["karaoke", "Karaoke"], ["bold", "Bold creator"], ["dynamic", "Dynamic emphasis"],
 ];
 
-const MINIMUM_CUT = .5;
+// The server refuses a highlight shorter than one second.
+const MINIMUM_CUT = 1;
 
 /** Cues are timed from the start of the cut. Only the part inside the cut is shown and exported. */
 function cuesInCut(cues: Cue[] | undefined, span: number) {
@@ -37,6 +38,7 @@ export function HighlightPlayback({source,timeline,seek,onPosition,ref}: {
   const [playing,setPlaying] = useState(false);
   const [error,setPlaybackError] = useState("");
   const [at,setAt] = useState(0);
+  const shown = useRef(0);
   const {startSeconds,endSeconds} = timeline;
   const span = Math.max(0,endSeconds-startSeconds);
 
@@ -47,7 +49,12 @@ export function HighlightPlayback({source,timeline,seek,onPosition,ref}: {
 
   useEffect(() => {
     const video = media.current;
-    if (video && (video.currentTime<startSeconds || video.currentTime>=endSeconds)) {
+    if (!video) return;
+    if (video.paused) {
+      // The playhead is an output time. When the cut moves under it, the picture follows, as the readout does.
+      const target = startSeconds+Math.min(Math.max(0,endSeconds-startSeconds),shown.current);
+      if (Math.abs(video.currentTime-target)>.001) video.currentTime=target;
+    } else if (video.currentTime<startSeconds || video.currentTime>=endSeconds) {
       video.pause();
       video.currentTime=startSeconds;
     }
@@ -67,7 +74,9 @@ export function HighlightPlayback({source,timeline,seek,onPosition,ref}: {
   },[playing,endSeconds]);
 
   function position(video: HTMLVideoElement) {
-    const relative = Math.max(0,Math.min(span,video.currentTime-startSeconds));
+    // Subtracting the cut start leaves binary noise (22.34+1.2-22.34 < 1.2), which would put a cue's own start outside it.
+    const relative = Math.max(0,Math.min(span,Math.round((video.currentTime-startSeconds)*1e6)/1e6));
+    shown.current = relative;
     setAt(relative);
     onPosition?.(relative);
   }
@@ -155,8 +164,8 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
     if (edge==="start") change({startSeconds:Math.max(0,Math.min(rounded,draft.endSeconds-MINIMUM_CUT))},group);
     else change({endSeconds:Math.min(duration,Math.max(rounded,draft.startSeconds+MINIMUM_CUT))},group);
   }
-  function undo() { onDirty(); setInvalid(""); history.undo(); }
-  function redo() { onDirty(); setInvalid(""); history.redo(); }
+  function undo() { if (!history.canUndo) return; onDirty(); setInvalid(""); history.undo(); }
+  function redo() { if (!history.canRedo) return; onDirty(); setInvalid(""); history.redo(); }
   const currentCue = draft.captions?.findIndex(cue => cue.start<=playhead && playhead<cue.end) ?? -1;
   const command = commandKey();
   useEditorShortcuts({
