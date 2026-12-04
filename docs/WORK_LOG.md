@@ -2,6 +2,7 @@
 
 ## Resume here
 
+- **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
 - **Current milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -10,6 +11,13 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 4, 2026 · Central roadmap
+
+- Added [ROADMAP.md](ROADMAP.md): 96 tasks with stable IDs, priority, status, verification state, dependencies, acceptance criteria and evidence. 29 are completed, 47 pending, 6 blocked and 14 deferred. AGENTS.md now sets the steps before, during and after every task.
+- Statuses were checked against the code, `git log` and a fresh run of the backend suite (68 passed), not only against earlier documents. The earlier pending list in PROJECT_STATUS.md now points to roadmap IDs. Historical entries are unchanged.
+- Documentation only. No application code changed, no provider request was made, and Studio and its worker were not touched.
+- Next: EVD-015, the offline look at why the provider placed the travel reveal beyond the end of the source.
 
 ### December 4, 2026 · Single-request V2 Travel verification
 
@@ -203,7 +211,7 @@ Studio, durable jobs, editing, caption templates and export were delivered. Chro
 
 ## Update this log when stopping work
 
-Add a dated checkpoint after a meaningful implementation, benchmark, decision, or blocker. Keep the resume section current. Record the change and related paths, the commit or branch when available, the exact verification command and result, and the next action. Put product status in [PROJECT_STATUS.md](PROJECT_STATUS.md), measurements in [BENCHMARKS.md](BENCHMARKS.md), and lasting design choices in [DECISIONS.md](DECISIONS.md). Keep unsuccessful and deferred results distinguishable from measured successes.
+Add a dated checkpoint after a meaningful implementation, benchmark, decision, or blocker, and update the affected task rows in [ROADMAP.md](ROADMAP.md) in the same commit. Keep the resume section current. Record the change and related paths, the commit or branch when available, the exact verification command and result, and the next action. Put product status in [PROJECT_STATUS.md](PROJECT_STATUS.md), measurements in [BENCHMARKS.md](BENCHMARKS.md), and lasting design choices in [DECISIONS.md](DECISIONS.md). Keep unsuccessful and deferred results distinguishable from measured successes.
 
 ```markdown
 ### YYYY-MM-DD · Step and status

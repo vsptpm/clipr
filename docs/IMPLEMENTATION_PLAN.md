@@ -1,5 +1,7 @@
 # Delivery plan
 
+This file holds the delivery strategy by milestone. Individual tasks, their priorities and their acceptance criteria are in [the roadmap](ROADMAP.md).
+
 ## Active milestone
 
 Feature-freeze stabilisation covers live Director validation, independent editorial review and release readiness. The single-request V2 Travel verification confirmed structural compatibility for this response. The late arch payoff remains missing from the selected clip. Review the findings before further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Latest checkpoint](WORK_LOG.md)

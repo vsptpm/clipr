@@ -1,6 +1,6 @@
 # Clipr
 
-Clipr is a general-purpose YouTube-to-Shorts/Reels editor. Phase 4 expands highlight selection beyond speech to use visual action, sound and story evidence across varied content. [Resume development](docs/WORK_LOG.md) · [Phase 4 plan](docs/PHASE_4_PLAN.md)
+Clipr is a general-purpose YouTube-to-Shorts/Reels editor. Phase 4 expands highlight selection beyond speech to use visual action, sound and story evidence across varied content. [Roadmap](docs/ROADMAP.md) · [Resume development](docs/WORK_LOG.md) · [Phase 4 plan](docs/PHASE_4_PLAN.md)
 
 Clipr Studio provides project setup, candidate review, a short-form editor and a persistent local rendering queue. Run `start.cmd` (or `python -m studio`) from this directory to check requirements and start it. [Studio guide](docs/STUDIO.md) · [Real-world validation](docs/REAL_WORLD_VALIDATION.md)
 

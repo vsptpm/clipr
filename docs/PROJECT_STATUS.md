@@ -2,6 +2,15 @@
 
 Updated December 4, 2026.
 
+## Current checkpoint
+
+- **Baseline:** `1627123` on `main`. 68 backend tests and 129 browser checks pass.
+- **Active sprint:** evidence review after the V2 travel verification. No implementation sprint is open. The next task is EVD-015 in [the roadmap](ROADMAP.md#active-sprint).
+- **Major blockers:** Clipr has not yet located a late payoff unaided (EVD-009). Human editorial ratings are blank (EVL-001). Further live Gemini experiments need explicit approval.
+- **Open work:** 67 tasks, 4 of them P0. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
+
+The sections below summarise each area as it stood at its own checkpoint, newest first. Older sections are kept as history and can name work as pending that later sections report as done.
+
 ## Observation contract and timestamp reliability
 
 V2 adds required row fields, field-level diagnostics and redacted offline replay. The single approved Travel request retained two of three observations and diagnosed both endpoints of the out-of-range reveal. Source review found timing limitations in the accepted rows, and the selected 0–60 s clip misses the late arch. Offline replay and the exact cache repeat used zero additional requests. Temporal extraction remains opt-in, and full remains the default. Further experiments await review. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Contract](OBSERVATION_CONTRACT.md)
@@ -94,9 +103,6 @@ Gemini 3 Flash, Gemini Decision 1 and Gemini 3.5 Transcribe Live had no matching
 
 ## Pending work
 
-1. Validate optional story recommendations against real sources and independent ratings. Extend subject-aware framing beyond full-frame preservation.
-2. Verify new editing and story outputs on a balanced, rights-cleared dataset with independent ratings.
-3. Benchmark Whisper and forced alignment on annotated English, Malayalam, Hindi and mixed speech. Verify authorised YouTube caption retrieval and cross-platform performance.
-4. Revisit advanced provider modes when quota and capability checks allow comparable tests. Validate host limits, isolation and authentication before any deployment.
+Pending work is tracked in [the roadmap](ROADMAP.md#prioritised-backlog). The four items this section used to list are now EDT-001 and RFM-001, EVL-001 and EVL-004, CAP-004 with CAP-006 and PLT-001, and PRV-003 with INF-001 to INF-003.
 
 [Architecture](ARCHITECTURE.md) · [Quota policy, privacy and SDK commands](COST_ANALYSIS.md) · [Implementation plan](IMPLEMENTATION_PLAN.md)

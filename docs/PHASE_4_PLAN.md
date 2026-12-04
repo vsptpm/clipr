@@ -16,7 +16,7 @@ The verified code baseline is `b2a1b33` on `main`. All 21 tests passed again dur
 
 ## Delivery order
 
-**Current checkpoint.** The initial implementation for steps 1–5 and full-frame preservation from step 6 is in place. Step 7 and the first Studio story controls in step 8 passed the deterministic two-cut export checkpoint. Live schema checks, narrative review and a wider acceptance dataset remain pending. [Verification and resume notes](WORK_LOG.md)
+**Current checkpoint.** The initial implementation for steps 1–5 and full-frame preservation from step 6 is in place. Step 7 and the first Studio story controls in step 8 passed the deterministic two-cut export checkpoint. Live schema checks, narrative review and a wider acceptance dataset remain pending. [Verification and resume notes](WORK_LOG.md) · [Open tasks by ID](ROADMAP.md)
 
 | Order | Planned increment | Exit check |
 | --- | --- | --- |
