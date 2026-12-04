@@ -2,14 +2,20 @@
 
 ## Resume here
 
-- **Current milestone:** Travel root-cause audit and education sync measurements are complete. The new review pack separates autonomous cuts from the assisted travel repair and education caption revisions. Both waiting jobs are eligible again from 13:30 IST on December 4 if the existing quota guard admits them. [Editorial checks](EDITORIAL_QUALITY.md) · [Benchmarks](BENCHMARKS.md)
+- **Current milestone:** The controlled original/revised travel requests are ready and both were deferred by the quota guard. Gaming and food remain queued for 13:30 IST on December 4. The new review pack preserves the existing outputs and records the deferred requests separately. [Run procedure](YOUTUBE_ANALYSIS.md) · [Benchmarks](BENCHMARKS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
-- **Code baseline:** `63e2599` recorded the editorial completeness and caption fidelity work. This checkpoint traces the original evidence and preserves supported narrative connections when plans are reused.
-- **Last verification:** On December 4, 2026 all 53 Windows tests passed with `.venv/Scripts/python.exe -m unittest discover -s tests -q`. `npm.cmd run build` passed. The extended archive passed ZIP integrity checks. [Benchmark measurements](BENCHMARKS.md)
+- **Code baseline:** `fa7c3bd` added the revised visual instructions and saved narrative relationships. This checkpoint adds evidence coverage diagnostics and a controlled comparison using the existing engine.
+- **Last verification:** On December 4, 2026 all 54 Windows tests passed with `.venv/Scripts/python.exe -m unittest discover -s tests -q`. `npm.cmd run build` passed. The extended archive passed ZIP integrity checks. [Benchmark measurements](BENCHMARKS.md)
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 4, 2026 · Live evidence coverage preparation
+
+- Reconstructed the historical travel settings from the completed Studio job. The two comparison arms have matching video and schema fingerprints and different prompt fingerprints. Both were deferred before the Gemini call. No source timestamps from review were included.
+- The audit records Gemini's timed claims before timestamp validation and fingerprints the evidence supplied to each planning schema. Actual provider frame timestamps remain unknown. The regression exercises a dropped out-of-range observation and validates the matching request inputs and separate arm caches.
+- The local Studio worker is active. Let it process both existing jobs when eligible, then archive their first successful analysis and export before editing. After that, run the controlled travel pair and compare full and compact on each untouched report. Record editorial outcomes separately from tokens, numeric validation and assisted edits.
 
 ### December 4, 2026 · Editorial intelligence audit
 

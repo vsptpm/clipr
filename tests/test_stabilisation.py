@@ -38,6 +38,10 @@ class StabilisationTests(unittest.TestCase):
         self.assertEqual(compiled["intendedDurationSeconds"],9)
         self.assertEqual(compiled["segments"][0]["evidence"],opening["evidence"])
         self.assertFalse(compiled["segments"][0]["captionsEnabled"])
+        highlight = evidence_plans.compile_plan(dict(payload,type="highlight",cuts=payload["cuts"][:1]),
+            SimpleNamespace(duration=322.28,min_duration=1,max_duration=12),
+            EditingDirector("auto","cinematic",None,"travel"),SOURCE,pool)["clips"][0]
+        self.assertEqual(highlight["evidenceId"],opening["id"])
         for cuts in ([payload["cuts"][1],payload["cuts"][0]],
                      [dict(evidenceId=opening["id"],role="Past bounds",start=12),payload["cuts"][1]],
                      [dict(evidenceId="unknown",role="Invented"),payload["cuts"][1]]):

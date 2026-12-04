@@ -41,4 +41,26 @@ Analysis and preview require no source-file acquisition. For export, obtain an a
 
 `python -m engine.youtube_benchmark MANIFEST --output storage/youtube-bench/matrix --confirm-analysis` runs the modes and writes per-mode reports plus a matrix. Each manifest row takes `url`, verified `duration` in seconds, optional `captions` relative to the manifest, and a `segment` pair of source seconds. Add the rights-cleared approximately 10-, 30- and 60-minute samples. Hold clip limits, language and preferences constant. Use the cache indicator to distinguish warm runs from provider requests.
 
+### Compare the visual evidence prompts
+
+After the existing queue is admitted, run each arm once under the shared quota guard. These PowerShell commands reconstruct the original successful travel request settings. Keep source metadata, prompts and the schema pair free of reviewer annotations until the autonomous result is archived.
+
+```powershell
+$cliprTravelTitle = 'CZECH SWITZERLAND 🇨🇿 // 4K TRAVEL VIDEO'
+$cliprPair = @(
+    'youtube', 'https://www.youtube.com/watch?v=GvVR1SV95UU', '--duration', '115.897',
+    '--mode', 'auto', '--source-title', $cliprTravelTitle, '--youtube-captions',
+    '--clips', '5', '--min-duration', '15', '--max-duration', '60', '--language', 'en',
+    '--output-mode', 'auto', '--pacing', 'auto', '--model', 'models/gemini-3.1-flash-lite',
+    '--confirm-analysis', '--no-retry-transient'
+)
+foreach ($cliprArm in 'original', 'revised') {
+    .\.venv\Scripts\python.exe -m engine @cliprPair --compare-visual-prompt $cliprArm `
+        --output "storage/validation/live-evidence-coverage/travel-$cliprArm-live.json"
+    if ($LASTEXITCODE -ne 0) { break }
+}
+```
+
+The comparison cache keeps fresh arm results separate from previous requests. Compare request fingerprints, provider candidates, validated candidates, planner inputs and the final timeline. Leave provider frame coverage unknown unless it can be observed directly. For full versus compact planning, point both `--reuse-analysis` commands at the same unedited report and keep source, model, language, duration limits and editorial preferences the same. Compare `evidenceInputDigest`, then review which evidence each timeline used. A deferred arm or cache hit adds zero provider measurements. [Evidence coverage benchmark](BENCHMARKS.md)
+
 Review the mode outputs against independent reference cuts. Record editorial usefulness, average absolute start/end error in seconds on matched cuts, and transcript word error rate against manually checked lines where text exists. Leave metrics unevaluated until reference data exists. Use measured input, output, thinking and tool-use tokens, HTTP failures, elapsed time and reserved duration alongside the quality review. A shorter segment examines less source material than full-video analysis and can miss highlights outside its window. See [measured results](BENCHMARKS.md).

@@ -2,6 +2,10 @@
 
 Updated December 4, 2026.
 
+## Live evidence coverage
+
+The controlled original and revised travel requests match on model, input video, sampling settings, schema and editorial objective. Both were deferred by the existing quota guard before reaching Gemini. New diagnostic fields separate returned observations, validated cuts, planning inputs and the chosen timeline. Actual provider frame coverage remains unknown. Gaming and food still await quota admission. Autonomous discovery of the travel payoff and the remaining live schema pairs remain unverified. [Benchmarks](BENCHMARKS.md) · [Run procedure](YOUTUBE_ANALYSIS.md)
+
 ## Editorial intelligence validation
 
 Saved travel evidence contained only the hike, with no usable timed observation of the 104–114 s rock-arch reveal. Both schema variants received the same earlier evidence and missed the payoff. The corrected 42-second story depends on a human-reviewed interval, so autonomous editorial completeness remains unproven. Saved-evidence planning now retains supported story cuts and roles with unverified provenance. The revised visual instruction still needs a live benchmark.

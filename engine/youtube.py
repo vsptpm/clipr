@@ -14,6 +14,7 @@ from .captions import choose, language_tag, normalize
 from .content import CATEGORIES, classify, decide_route
 from . import editorial, evidence_plans, story_selection
 from .director import EditingDirector, OUTPUTS, PACING, cached_evidence
+from .evidence_audit import provider_candidates
 from .editorial_quality import assess, evidence_windows
 from .gemini_diagnostics import describe_request, provider_error, transient
 from .providers import Cache, SubtitleFileProvider, YouTubeCaptionProvider
@@ -204,7 +205,13 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
         director and director.output!="highlight" or not director and getattr(args,"story",False)) else 0
     if story_budget:
         prefs.append(story_selection.VERSION)
-    locate_visual_payoff = bool(director and story_budget and mode in ("low","static","segment","agentic"))
+    visual_story = bool(director and story_budget and mode in ("low","static","segment","agentic"))
+    comparison = getattr(args,"compare_visual_prompt",None)
+    if comparison:
+        if not visual_story:
+            raise ValueError("A visual prompt comparison requires video input and Director story proposals")
+        prefs.extend(["visual-prompt-comparison-v1",comparison])
+    locate_visual_payoff = visual_story and comparison!="original"
     if locate_visual_payoff:
         prefs.append("locate-visual-payoff-v1")
     if director:
@@ -307,6 +314,14 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
         inputs.append(source)
     output_tokens = 768 if compact else 4096
     config = describe_request(inputs,schema,90,output_tokens,estimate)
+    if visual_story:
+        config.update(promptDigest=digest(prompt),videoInputDigest=digest(inputs[1:]),
+                      modelIdentifiers=model_list,
+                      videoSampling=[{key:part[key] for key in ("processing","resolution") if key in part}
+                                     for part in inputs[1:]],
+                      visualEvidencePrompt="revised" if locate_visual_payoff else "original")
+    if cached:
+        config.update(evidenceInputDigest=digest(source),evidenceInputIds=[item["id"] for item in cached])
     attempts = []
     deferred = []
     terminal_error = False
@@ -323,7 +338,7 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
             cached_result = json.loads(saved[0])
             if cached:
                 evidence_plans.restore_provenance(cached_result,cached)
-            return dict(cached_result,cacheHit=True,requests=len(attempts),attempts=attempts,
+            return dict(cached_result,cacheHit=True,requests=len(attempts),attempts=attempts,requestConfig=config,
                         youtubeSecondsReserved=quota_seconds*len(attempts),warnings=warnings)
         retries = 2 if getattr(args,"retry_transient",False) and not (director and len(model_list)>1) else 1
         for retry in range(retries):
@@ -351,6 +366,8 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
                     raise ValueError(f"Interaction status {result.status}")
                 if mode=="agentic" and not report["agenticVerified"]:
                     raise ValueError("Response did not contain a linked processing call and result")
+                if visual_story:
+                    report["providerCandidates"] = provider_candidates(result.output_text)
                 if compact:
                     compiled = evidence_plans.compile_plan(json.loads(result.output_text),args,director,identifier,cached,track)
                     clips,stories = compiled["clips"],compiled["stories"]
@@ -394,6 +411,9 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
                 value = dict(videoId=identifier,sourceDurationSeconds=args.duration,sourceVersion=args.version,
                              promptVersion=PROMPT_VERSION,mode=mode,model=model,clips=clips,
                              validation="source bounds checked; editorial and timing review pending")
+                if visual_story:
+                    value["evidenceCoverage"] = dict(
+                        actualProviderFrameTimestamps=None,providerCandidates=report.pop("providerCandidates"))
                 if story_budget or compact:
                     value["stories"] = stories
                 if context and not text_only:
@@ -466,6 +486,8 @@ def arguments(parser):
     parser.add_argument("--target-duration",type=float,help="Preferred output duration in seconds")
     parser.add_argument("--reuse-analysis",type=Path,help="Plan from a reviewed, matching saved analysis without resending the video")
     parser.add_argument("--plan-schema",choices=("full","compact"),default="full")
+    parser.add_argument("--compare-visual-prompt",choices=("original","revised"),
+                        help="Benchmark the visual prompt in an isolated comparison cache")
     parser.add_argument("--local-fallback",action="store_true",help="Try local assembly from saved evidence on provider unavailability")
     parser.add_argument("--local-only",action="store_true",help="Evaluate local assembly without contacting Gemini")
     parser.add_argument("--source-description",default="",help="Known description for local classification")

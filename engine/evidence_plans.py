@@ -84,7 +84,8 @@ def compile_plan(payload, args, director, source, candidates, track=None):
     if kind=="highlight":
         cut = cuts[0]
         clip = dict(metadata,startSeconds=cut["startSeconds"],endSeconds=cut["endSeconds"],
-                    multimodalEvidence=cut["evidence"],evidenceProvenance=cut["evidenceProvenance"],
+                    evidenceId=cut["evidenceId"],multimodalEvidence=cut["evidence"],
+                    evidenceProvenance=cut["evidenceProvenance"],
                     editingRecommendation={"layout":cut["framing"]["mode"]},framing=cut["framing"],pacing=pace)
         if cut.get("captionAppearance"):
             clip["captionAppearance"] = cut["captionAppearance"]

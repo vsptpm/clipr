@@ -1,5 +1,29 @@
 # Benchmark record
 
+## Live evidence coverage checkpoint · December 4, 2026
+
+**Controlled travel pair.** The two arms use the original Studio source title and options, the full 115.897 s YouTube URL, `models/gemini-3.1-flash-lite`, low resolution at 0.25 fps, five candidate slots, auto output and 15–60 s clip bounds. The request schema, video input, timeout and output budget match. Original prompt text is 2,850 bytes, matching the prior successful report. The revised text is 3,232 bytes. Each arm has its own cache entry. No human annotation or reveal timestamp was passed to either arm.
+
+| Arm | Status | Gemini requests | Input/output tokens | Editorial result |
+| --- | --- | ---: | --- | --- |
+| Historical original | Provider accepted, one candidate retained | 1 | 5,397 / 710 | 19.5–53.0 s omits the reveal. |
+| Controlled original | Deferred before the SDK call | 0 | No tokens spent | Pending |
+| Controlled revised | Deferred before the SDK call | 0 | No tokens spent | Pending |
+
+| Evidence stage | Historical original | Where to look after the live pair |
+| --- | --- | --- |
+| Actual provider sampling | Unknown. The request asked for low resolution and 0.25 fps. | `evidenceCoverage.actualProviderFrameTimestamps` is unknown when no timestamps are exposed. |
+| Returned timed observations | Historical report archived validated output and a rejection range. Raw model observations are unavailable. | `evidenceCoverage.providerCandidates` records claims and source intervals before local checks. Failed validation attempts retain their observations in the attempt record when available. |
+| Retained evidence | No timed rock-arch observation. One invalid candidate began at 143.5 s, past source end. | Compare `clips`, `stories` and the attempt's rejection counts and reasons with the provider inventory. |
+| Evidence passed to Director replanning | Only the 19.5–53.0 s candidate. | Full and compact requests record evidence IDs and an input digest. Match the digest before comparing results. |
+| Final cut | 19.5–53.0 s misses the payoff in both earlier schema plans. | Compare `directorTimeline` against decoded source and output. Review event identity, timing and the relationship between cuts. |
+
+**Gaming and food.** The existing Studio worker was active and both original jobs remained in `waiting-for-quota`, due at 13:30 IST. The guard had 63.309 YouTube seconds left, below the 103.480 s gaming source, 177.969 s food source and 115.897 s travel source. The existing technical exports show gaming map flythroughs and food preparation through plating. These samples used manually chosen cuts. Their timestamps were kept out of the autonomous inputs. Automatic evidence, exports and assisted comparisons for those projects await the queued results.
+
+**Schema and provenance.** The earlier matched-evidence comparisons remain the only measured pairs. Full and compact travel planning cost 804/525 and 310/171 input/output tokens. Both returned a valid cut that missed the payoff. Education planning cost 1,092/502 and 617/162 input/output tokens. Both selected 19.32–69.92 s with differing plan details. Full remains the default. The original education export and the human-assisted travel and caption repairs are labelled separately. No further API usage, manual corrections or independent ratings were added. [Earlier schema measurements](GEMINI_RELIABILITY.md)
+
+The local review pack `storage/validation/review-live-evidence-coverage-2026-12-04.zip` adds the controlled admission reports, queue snapshot and blank evidence-coverage ratings. The existing ten exports are preserved. [Run procedure](YOUTUBE_ANALYSIS.md)
+
 ## Editorial intelligence validation · December 4, 2026
 
 The original 115.897-second travel request used low-resolution static analysis at 0.25 fps across the full source. On a nominal four-second grid, two or three samples could fall in the 104–114 s reveal window. The provider did not return sampled frame positions or observations for that window, so actual coverage and recognition are unknown. A locally decoded source frame at 107 s shows the missing rock arch. The 19.5–53.0 s output shows the hike and camera sequence.

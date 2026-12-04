@@ -115,6 +115,43 @@ class YoutubeTests(unittest.TestCase):
         self.assertEqual(rejected,2)
         self.assertEqual(clips[0]["transcriptExcerpt"],"")
 
+    def test_visual_comparison_holds_inputs_constant_and_records_dropped_evidence(self):
+        with tempfile.TemporaryDirectory() as temp, patch.dict("os.environ",{"CLIPR_STATE_DIR":temp}), \
+                patch("engine.youtube.client") as client, redirect_stdout(StringIO()):
+            router = Router()
+            router.catalogue([SimpleNamespace(name="models/test",display_name="Gemini 3.1 Flash Lite",
+                                              supported_actions=[])])
+            router.db.close()
+            api = client.return_value.__enter__.return_value
+            api.interactions.create.return_value = SimpleNamespace(status="completed",steps=[],usage=None,
+                output_text=json.dumps({"clips":[dict(example(20,50),evidence={"visual":"Setup"}),
+                                                dict(example(120,140),evidence={"visual":"Reported outcome"})]}))
+            parser = ArgumentParser()
+            arguments(parser)
+            output = Path(temp)/"report.json"
+            shared = [URL,"--duration","100","--mode","low","--model","models/test","--output-mode","auto",
+                      "--confirm-analysis","--output",str(output)]
+            calls = []
+            for arm in ("original","revised"):
+                options = shared+["--compare-visual-prompt",arm]
+                self.assertEqual(execute(parser.parse_args(options)),0)
+                result = json.loads(output.read_text(encoding="utf-8"))
+                calls.append(api.interactions.create.call_args.kwargs)
+                self.assertEqual(result["evidenceCoverage"]["providerCandidates"]["clips"][1]["startSeconds"],120)
+                self.assertEqual(result["evidenceCoverage"]["providerCandidates"]["clips"][1]["observations"],
+                                 {"visual":"Reported outcome"})
+                self.assertIsNone(result["evidenceCoverage"]["actualProviderFrameTimestamps"])
+                self.assertEqual(result["attempts"][0]["rejectedClips"],1)
+                self.assertEqual(len(result["directorTimeline"]["clips"]),1)
+                self.assertEqual(execute(parser.parse_args(options)),0)
+                self.assertTrue(json.loads(output.read_text(encoding="utf-8"))["cacheHit"])
+            self.assertEqual(api.interactions.create.call_count,2)
+            before,after = calls
+            before_text,after_text = before.pop("input"),after.pop("input")
+            self.assertEqual(before,after)
+            self.assertEqual(before_text[1:],after_text[1:])
+            self.assertEqual(after_text[0]["text"].split(" Before calling an edit complete")[0],before_text[0]["text"])
+
     def test_native_request_cache_and_duration_quota(self):
         with tempfile.TemporaryDirectory() as temp, patch.dict("os.environ",{
                 "CLIPR_STATE_DIR":temp,"CLIPR_GEMINI_DAILY_REQUESTS":"10"}), \
