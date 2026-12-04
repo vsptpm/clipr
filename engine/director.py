@@ -117,7 +117,10 @@ def compile_segment(segment, evidence, has_cues):
         layout = "center"
     tracked_subject = {"track":"presenter","split":"two-people"}.get(layout) if isinstance(layout,str) else None
     if protected_subject or tracked_subject and (subject!=tracked_subject or not evidence.get("visual")):
-        layout = "full-frame"
+        layout = "fit"
+    if layout not in ("fit","center","track","split"):
+        # The whole picture is kept either way. Automatic plans fill the surround instead of padding it black.
+        layout = "fit"
     caption = metadata.get("captionTreatment")
     speech = bool(has_cues or evidence.get("speech")) or segment.get("speechState")=="dialogue"
     enable = not (caption=="none" and not speech and evidence.get("visual") and segment.get("speechState")=="none")
@@ -128,7 +131,7 @@ def compile_segment(segment, evidence, has_cues):
     audio = metadata.get("audioTreatment","original")
     if audio not in AUDIO:
         audio = "original"
-    result = dict(framing={"mode":layout if layout in ("full-frame","fit","center","track","split") else "full-frame"},
+    result = dict(framing={"mode":layout},
                   playbackSpeed=speed,captionsEnabled=enable,normaliseAudio=audio=="normalise",
                   directorDecision=dict(metadata,audioTreatment=audio,speedApplied=speed))
     if caption=="minimal":

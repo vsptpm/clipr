@@ -70,8 +70,8 @@ def compile_plan(payload, args, director, source, candidates, track=None):
         # Keep source compositions intact for categories where cropping can hide information.
         if director.category=="travel":
             layout = layout if layout in ("fit","center") else "center"
-        elif director.category in ("education","gaming","tech","food","beauty","product-review") or layout not in ("full-frame","fit","center"):
-            layout = "full-frame"
+        elif director.category in ("education","gaming","tech","food","beauty","product-review") or layout not in ("fit","center"):
+            layout = "fit"
         options = compile_segment(dict(layout=layout,captionTreatment=choice.get("caption")),evidence,has_cues)
         if candidate["provenance"].get("sourceHasAudio") is False and not has_cues and not evidence.get("speech"):
             options["captionsEnabled"] = False

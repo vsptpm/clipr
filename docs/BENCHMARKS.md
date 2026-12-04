@@ -1,5 +1,37 @@
 # Benchmark record
 
+## Gaming and food live validation · December 4, 2026
+
+Both queued Studio jobs ran on their first attempt after the 13:30 IST quota reset. Titles alone left both sources locally unclassified, so each took the visual-first route because no caption track was available. Figures come from `python -m studio.measure`.
+
+| Source (length) | Route · observed category | Requests / failed | Tokens in / out | Provider latency | YouTube seconds reserved | Accepted / rejected cuts |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Gaming trailer (103.48 s) | Visual-first · gaming | 1 / 0 | 4,940 / 568 | 16.79 s | 103.48 | 1 / 0 |
+| Food, Chinese narration (177.97 s) | Visual-first · none | 1 / 0 | 8,001 / 1,255 | 25.29 s | 177.97 | 2 / 1 |
+| Gaming rerun, renamed project | Audio-visual · gaming | 1 / 0 | 5,504 total | 8.07 s | 103.48 | 1 / 0 |
+| Food rerun, renamed project | Visual-first · food | 1 / 0 | 8,651 total | 11.70 s | 177.97 | 1 / 0 |
+
+The rejected food cut ran 196-230 s on a 178 s source. Pressing Analyse again on the original projects hit the selection cache: zero requests, zero tokens, about 0.5 s. The reruns were new projects with different titles. They missed the cache and spent 281.4 YouTube seconds and 14,155 tokens. A different title also changed the gaming route from visual-first to audio-visual, so the route depends on the project name.
+
+| Export | Source range | Layout | Output | FFmpeg / CPU / peak RSS | Gemini tokens |
+| --- | --- | --- | --- | --- | ---: |
+| Gaming original | 54-103 s | Full frame | 49.0 s | 23.08 s / 68.8 CPU-s / 292 MiB | 0 |
+| Food original 1 | 103-136 s | Full frame | 33.0 s | 8.53 s / 27.0 CPU-s / 284 MiB | 0 |
+| Food original 2 | 4.5-26.5 s | Full frame | 22.0 s | 5.92 s / 17.5 CPU-s / 286 MiB | 0 |
+| Gaming rerun | 53.5-103.44 s | Blurred fit | 49.9 s | 18.78 s / 66.3 CPU-s / 305 MiB | 0 |
+| Food rerun | 0-60 s | Blurred fit | 60.0 s | 22.89 s / 71.1 CPU-s / 295 MiB | 0 |
+
+All five are 1080 x 1920 and played in Chrome from Studio. Temporary render files measured 0 B. None has captions: neither source has a subtitle file and no local speech model is configured.
+
+**Decoded frames, developer inspection. These are not independent ratings.**
+
+- The three original exports padded a 16:9 picture with black, leaving it in about 608 of 1,920 rows. The content was intact: map names, the wok, ingredients and baked-in Chinese subtitles. This is a clear framing failure. Automatic plans now use blurred fit where they used full frame. The reruns show the same uncropped picture over a blurred fill. The picture is still a third of the frame, which is the cost of not cropping a 16:9 source.
+- The gaming cut is the map montage through to the end card. The last seconds are credits. It opens on a titled map, which works as a hook.
+- Food 103-136 s shows the wok stage with readable subtitles but starts mid-recipe and ends before plating. Food 4.5-26.5 s is tofu preparation only. The rerun's 0-60 s stops as the wok stage begins. No automatic food cut reaches the finished dish, and Studio's own completeness check said so on every card.
+- The first gaming rerun export failed: the cut ended at the 103.48 s container end, but the picture stream is 103.44 s. Render validation now clamps an overshoot of up to 0.5 s. Model output still gets no such slack.
+
+Full and compact schema results for these sources are in [Gemini reliability](GEMINI_RELIABILITY.md). The review pack is `storage/validation/review-final-2026-12-04.zip` with 11 exports, plans, measurements, AI scores kept separate, and blank human sheets.
+
 ## Live evidence coverage checkpoint · December 4, 2026
 
 **Controlled travel pair.** The two arms use the original Studio source title and options, the full 115.897 s YouTube URL, `models/gemini-3.1-flash-lite`, low resolution at 0.25 fps, five candidate slots, auto output and 15–60 s clip bounds. The request schema, video input, timeout and output budget match. Original prompt text is 2,850 bytes, matching the prior successful report. The revised text is 3,232 bytes. Each arm has its own cache entry. No human annotation or reveal timestamp was passed to either arm.

@@ -72,7 +72,7 @@ class DirectorTests(unittest.TestCase):
         proposed = compile_segment(raw,{"visual":"Screen"},False)
         # Scenery fills the frame. Interfaces and other protected subjects keep the whole picture.
         self.assertEqual((proposed["playbackSpeed"],proposed["framing"]["mode"],proposed["audioFadeMs"]),(2,"center",12))
-        self.assertEqual(compile_segment(dict(raw,subject="gameplay"),{"visual":"Screen"},False)["framing"]["mode"],"full-frame")
+        self.assertEqual(compile_segment(dict(raw,subject="gameplay"),{"visual":"Screen"},False)["framing"]["mode"],"fit")
         self.assertFalse(proposed["captionsEnabled"])
         spoken = compile_segment(raw,{"visual":"Screen","speech":"Someone is speaking."},True)
         self.assertEqual(spoken["playbackSpeed"],1)

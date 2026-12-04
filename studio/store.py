@@ -132,6 +132,7 @@ def record_candidates(db, project, report):
             edit["captionAppearance"] = {"template":template}
             recommendation = candidate.get("editingRecommendation")
             if isinstance(recommendation,dict) and recommendation.get("layout") in ("full-frame","fit","center","track","split"):
-                edit["framing"] = {"mode":recommendation["layout"]}
+                # Saved analyses may still recommend padding. Automatic clips fill the surround instead.
+                edit["framing"] = {"mode":"fit" if recommendation["layout"]=="full-frame" else recommendation["layout"]}
         db.execute("INSERT INTO clips VALUES(?,?,?,?,'pending',1,NULL)",
                    (identifier,project,json.dumps(candidate),json.dumps(edit)))

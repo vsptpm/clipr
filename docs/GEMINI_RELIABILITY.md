@@ -15,7 +15,16 @@ Compact saved 63.8% of total tokens for travel and 51.1% for education. It ran f
 
 The local evidence check later located the promised travel payoff at 104–114 s. Both schema variants stopped at 53 s. The corrected story used the reviewed source range without another provider call. Keep full as the default until the remaining categories and independent preference are measured. [Editorial validation](BENCHMARKS.md)
 
-Gaming and food remain pending for both schema variants. Both original Studio analysis jobs were scheduled for 13:30 IST on December 4. At the checkpoint the daily ledger held 22,976.691 reserved YouTube seconds against a 23,040-second safety allowance. The full schema remains the default and compact remains configurable.
+Gaming and food pairs ran after the December 4 reset, on the evidence saved by each first live analysis. All four requests were text-only, succeeded first time, reserved zero YouTube seconds and returned no rejected cuts.
+
+| Source | Schema | Input | Output | Total | Provider latency | Selected source range |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Gaming | Full | 762 | 431 | 1,193 | 3.60 s | 54.0-103.0 s |
+| Gaming | Compact | 294 | 144 | 438 | 2.58 s | 54.0-103.0 s |
+| Food | Full | 1,031 | 593 | 1,624 | 5.33 s | 103.0-136.0 s |
+| Food | Compact | 561 | 173 | 734 | 3.31 s | 4.5-26.5 s |
+
+Compact saved 63.3% of total tokens for gaming and 54.8% for food. Food is the first pair where the evidence held two candidates, and the two schemas chose different ones. Full took the wok stage, which the first analysis scored higher (87.5 against 86.2). Compact took the tofu preparation. The three single-candidate pairs could not show a difference. Across four sources compact saved 51-64% of planning tokens with no failures or validation errors on either side, but one of one real choices diverged. Which cut is better is a human judgement and the preference sheet is blank. Full stays the default.
 
 The editorial intelligence audit rechecked both original queue entries and reused only existing analysis reports. No new requests or quota adjustments were made. The full travel analysis plus a full evidence plan consumed 6,107 and 1,329 total tokens respectively, or 7,436 together. With the compact planner it consumed 6,588. Education consumed 1,234 for initial analysis and 1,594 or 779 for the respective plans, or 2,828 and 2,013 together. These totals isolate the successful baseline requests and exclude earlier unsuccessful development attempts. Token savings on the planning request do not establish equivalent stories. Both travel plans were missing timed evidence for the later reveal, and both reproduced the same editorial mistake. [Root cause and provenance](BENCHMARKS.md)
 

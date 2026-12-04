@@ -8,7 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from .media import probe, render
-from .timeline import validate
+from .timeline import END_SLACK, validate
 from . import project, youtube
 from .routing import load_settings
 
@@ -46,7 +46,7 @@ def main():
         print(json.dumps(meta, indent=2))
         return
     plan = json.loads(args.timeline.read_text(encoding="utf-8-sig"))
-    clips = validate(plan, meta["duration"], args.min_duration, args.max_duration)
+    clips = validate(plan, meta["duration"], args.min_duration, args.max_duration, END_SLACK)
     root = args.output.resolve()
     root.mkdir(parents=True, exist_ok=True)
     destination = root / f"run-{uuid4().hex}"

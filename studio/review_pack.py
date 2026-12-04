@@ -28,7 +28,7 @@ Answer `wouldPublish` with yes or no, and add free-text notes on anything that w
 - `plans/` holds the exact timeline each export was rendered from, with original source timestamps.
 - `measurements.json` records analysis strategy, token usage and processing figures per project.
 - `ai-scores.json` holds the model's own editorial scores. They are not human ratings. Score before reading them.
-- `schema-comparison/` holds paired full and compact plans generated from identical evidence, with a blank
+- `schema-pairs/` holds paired full and compact plans generated from identical evidence, with a blank
   preference sheet.
 
 Every source is Creative Commons licensed. Attribution and licence are in `sources.json`.
@@ -41,7 +41,7 @@ def build(output, sources, extras):
     catalogue = {item["youtubeUrl"].rsplit("=",1)[-1]:item for item in sources.get("sources",[])}
     for folder in ("exports","plans","sheets"):
         (output/folder).mkdir(parents=True,exist_ok=True)
-    rows, ai = [], []
+    rows, ai, counts = [], [], {}
     with database() as db:
         for project in measurements["projects"]:
             source = catalogue.get(project["videoId"],{})
@@ -49,11 +49,13 @@ def build(output, sources, extras):
             jobs = [dict(row) for row in db.execute(
                 "SELECT id,payload FROM jobs WHERE project=? AND kind='render' AND state='completed' ORDER BY created",
                 (project["project"],))]
-            for index, job in enumerate(jobs,1):
+            for job in jobs:
                 run = next(iter((root()/"jobs"/job["id"]).glob("run-*")),None)
                 plan = read(run/"timeline.json") if run else None
                 if not plan or not (run/"clip-01.mp4").is_file():
                     continue
+                # Two projects can share a source, so exports are numbered per source, not per project.
+                index = counts[key] = counts.get(key,0)+1
                 name = f"{key}-export-{index}"
                 shutil.copyfile(run/"clip-01.mp4",output/"exports"/f"{name}.mp4")
                 clip = plan["clips"][0]

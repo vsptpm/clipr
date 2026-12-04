@@ -6,13 +6,16 @@ from .caption_styles import settings
 from .story import TimelineMap, source_annotations, timecode
 
 
+END_SLACK = 0.5
+
+
 def seconds(value):
     if type(value) not in (int, float) or (type(value) is float and not math.isfinite(value)):
         raise ValueError("Timestamps must be finite numbers in seconds")
     return value
 
 
-def validate(plan, duration, minimum, maximum):
+def validate(plan, duration, minimum, maximum, end_slack=0):
     if not isinstance(plan, dict) or plan.get("version") not in (1,2,3):
         raise ValueError("Expected a version 1, 2 or 3 timeline")
     clips = plan.get("clips")
@@ -32,6 +35,10 @@ def validate(plan, duration, minimum, maximum):
                 raise ValueError("Story exceeds requested duration bounds")
             continue
         start, end = seconds(clip.get("startSeconds")), seconds(clip.get("endSeconds"))
+        # Render paths pass END_SLACK: a file's audio can outlast its picture by a few frames, so a cut that
+        # runs to the published end overshoots the measured picture slightly. Model output gets no slack.
+        if duration < end <= duration + end_slack:
+            end = clip["endSeconds"] = duration
         if not (0 <= start < end <= duration and minimum <= end - start <= maximum):
             raise ValueError("Clip exceeds source or requested duration bounds")
         for a, b in intervals:

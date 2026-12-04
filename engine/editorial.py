@@ -86,8 +86,10 @@ def enrich(clip, profile, mode):
     layout = supplied.get("layout","unknown")
     # Protect screen elements unless the reviewer elects to crop. Scenery has no interface or text to
     # lose, and black padding left a real travel export with the picture in a quarter of the frame.
-    if profile in ("gaming","education","tech"):
-        layout = "full-frame"
+    # Protection means no cropping. It is rendered as a blurred fit: black padding left real gaming and
+    # food exports with the picture in a third of the frame. Full frame stays a manual choice.
+    if profile in ("gaming","education","tech") or layout=="full-frame":
+        layout = "fit"
     elif layout=="unknown" or profile=="travel" and layout not in ("center","fit"):
         layout = "center" if profile=="travel" else "fit"
     caption_need = supplied.get("captionNeed","unknown")

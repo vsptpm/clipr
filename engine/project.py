@@ -12,7 +12,7 @@ from .reframe import track_faces
 from .metrics import evaluate, peak_memory, ResourceSampler
 from .providers import Cache, SubtitleFileProvider, WhisperCaptionProvider, WordAlignmentProvider, YouTubeCaptionProvider
 from .selection import analysis_input, select
-from .timeline import seconds, validate
+from .timeline import END_SLACK, seconds, validate
 from .story import source_annotations, timecode
 from .youtube import VIDEO_ID
 from .routing import Deferred, Router, digest
@@ -70,7 +70,7 @@ def _process(args,resources):
             raise ValueError("Local source duration differs from the reviewed YouTube video")
     stats = dict(localTranscribedSeconds=0.0, transcriptionWallSeconds=0.0,
                  geminiTokens=dict(input=0,output=0,total=0), warnings=[],renders=[])
-    planned = validate(plan,duration,args.min_duration,args.max_duration) if plan is not None else None
+    planned = validate(plan,duration,args.min_duration,args.max_duration,END_SLACK) if plan is not None else None
     needs_captions = planned is None or any(
         "captions" not in segment and segment.get("captionsEnabled",True)
         for clip in planned for segment in clip.get("segments",[clip])
@@ -115,7 +115,7 @@ def _process(args,resources):
                 with closing(router.db):
                     router.enqueue(key,payload,exc)
                 raise Deferred(f"Project queued ({key[:12]}): {exc}",exc.until) from None
-        clips = planned if planned is not None else validate(plan,duration,args.min_duration,args.max_duration)
+        clips = planned if planned is not None else validate(plan,duration,args.min_duration,args.max_duration,END_SLACK)
         whisper = WhisperCaptionProvider(source,args.whisper_model,args.language,work,cache,stats)
         aligner = WordAlignmentProvider(source,args.align_model,work,cache)
         reused = eligible = 0
@@ -186,7 +186,7 @@ def _process(args,resources):
                 else:
                     caption_clip(c,f"Clip {i}")
                     tracking_seconds = frame_clip(c,f"Clip {i}")
-            validate(plan,duration,args.min_duration,args.max_duration)
+            validate(plan,duration,args.min_duration,args.max_duration,END_SLACK)
             preparation_seconds = time.monotonic()-preparation_started
             output = batch/f"clip-{i:02}.mp4"
             render_work = work/f"render-{i:02}"

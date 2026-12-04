@@ -2,14 +2,22 @@
 
 ## Resume here
 
-- **Current milestone:** Studio's frontend sprint redesigns project setup, review, editing and export. The controlled travel benchmark remains deferred, and the original gaming and food jobs stay on the active worker. [Frontend audit](STUDIO_UI_SPRINT.md) · [Benchmarks](BENCHMARKS.md)
+- **Current milestone:** Real-world validation covers four sources (travel, education, gaming, food) from URL to exported MP4 in Studio. Studio has Light, Dark and System appearances. Next: independent human ratings from the review pack, then the food payoff gap. [Validation summary](REAL_WORLD_VALIDATION.md) · [Benchmarks](BENCHMARKS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `09723ab` added the controlled prompt comparison and evidence diagnostics. The current sprint changes the Next.js frontend and its local test configuration.
-- **Last verification:** On December 4, 2026 all 54 Windows tests passed, as did Next.js type checking and the production build. [Frontend browser results](STUDIO_UI_SPRINT.md)
+- **Last verification:** On December 4, 2026 all 56 Windows tests passed, as did Next.js type checking and the production build. Gaming and food exports and both appearances were checked in Chrome.
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 4, 2026 · Gaming and food live validation
+
+Both queued analyses ran at the reset on the first attempt. Gaming gave one cut and food two; all were approved and exported through Studio in Chrome. Decoded frames showed every automatic export padded with black, so automatic plans now recommend blurred fit instead of full frame (`engine/editorial.py`, `engine/director.py`, `engine/evidence_plans.py`, `engine/story_selection.py`, and `studio/store.py` for saved analyses). Full frame remains a manual choice. A rerun export failed because the cut ended 40 ms past the picture stream; render validation now clamps up to 0.5 s (`END_SLACK` in `engine/timeline.py`). The review pack numbered exports per project and overwrote two when projects shared a source; it now numbers per source.
+
+Verification: 56 tests pass. Five exports played in Studio. Reruns as new projects produced blurred-fit exports with zero render-time Gemini tokens. The four schema requests succeeded. [Results](BENCHMARKS.md) · [Schema pairs](GEMINI_RELIABILITY.md)
+
+Open: no automatic food cut reaches the finished dish. Uncropped 16:9 still fills a third of the frame. No captions without a subtitle file. Routing changed with the project title. Compact and full disagreed on the one pair with a real choice. Human sheets are blank.
 
 ### December 4, 2026 · Light, Dark and System appearance
 

@@ -66,7 +66,7 @@ class StudioTests(unittest.TestCase):
                              editingRecommendation={"layout":"full-frame"})
             self.assertEqual(client.post(route+"/candidates",json=dict(videoId=video_id,clips=[candidate])).status_code,200)
             clip = client.get(route).json()["clips"][0]
-            self.assertEqual(clip["timeline"]["framing"],{"mode":"full-frame"})
+            self.assertEqual(clip["timeline"]["framing"],{"mode":"fit"})
             clip_route = "/api/clips/"+clip["id"]
             self.assertEqual(client.post(clip_route+"/render",json={"consent":True}).status_code,409)
             source = Path(tmp)/"test.mp4"

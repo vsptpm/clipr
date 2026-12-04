@@ -79,6 +79,17 @@ class LetterboxTests(unittest.TestCase):
             self.assertGreater(pixel[0],40)
 
 
+class SourceEndTests(unittest.TestCase):
+    def test_cut_ending_at_the_container_end_is_clamped_to_the_picture(self):
+        from engine.timeline import validate
+        clip = dict(title="To the end",startSeconds=53.5,endSeconds=103.48)
+        self.assertEqual(validate({"version":2,"clips":[dict(clip)]},103.44,15,60,0.5)[0]["endSeconds"],103.44)
+        with self.assertRaisesRegex(ValueError,"exceeds source"):
+            validate({"version":2,"clips":[dict(clip,endSeconds=104.2)]},103.44,15,60,0.5)
+        with self.assertRaisesRegex(ValueError,"exceeds source"):
+            validate({"version":2,"clips":[dict(clip)]},103.44,15,60)
+
+
 class AppearanceTests(unittest.TestCase):
     def test_components_use_colour_tokens_in_both_appearances(self):
         import re

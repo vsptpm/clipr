@@ -22,7 +22,7 @@ The travel edit now reaches the reviewed scenic payoff. The education revision r
 
 ## Real-world validation
 
-Travel and education completed live Studio analysis and export, with zero Gemini calls for corrections and re-export. Decoded review found a missing scenic payoff in the travel highlight and an incomplete caption correction in the education revision. Gaming and food have manual technical exports. Both live Studio jobs are queued for the quota reset. Their schema comparisons await the live results. Independent ratings remain blank. [Benchmarks](BENCHMARKS.md) · [Gemini reliability](GEMINI_RELIABILITY.md)
+Travel and education completed live Studio analysis and export, with zero Gemini calls for corrections and re-export. Decoded review found a missing scenic payoff in the travel highlight and an incomplete caption correction in the education revision. Gaming and food then completed live Studio analysis and export after the quota reset. Their first exports were padded with black, so automatic plans now use blurred fit, confirmed by rerun exports. Schema pairs exist for all four sources; compact saved 51-64% of planning tokens and chose a different food cut. No automatic food cut reaches the finished dish. Independent ratings remain blank. [Benchmarks](BENCHMARKS.md) · [Gemini reliability](GEMINI_RELIABILITY.md)
 
 ## Stabilisation
 

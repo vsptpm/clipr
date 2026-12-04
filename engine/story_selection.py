@@ -74,7 +74,7 @@ def proposals(text, args, bounds, source, mode, *, director=None, track=None, ca
                 signature.append((start,end))
                 compiled = dict(
                     annotations,id=f"cut-{index}",sourceVideoId=source,startSeconds=start,endSeconds=end,
-                    framing={"mode":layout if layout in LAYOUTS else "full-frame"},
+                    framing={"mode":layout if layout in LAYOUTS and layout!="full-frame" else "fit"},
                     captionRecommendation=captions,evidence=evidence)
                 if director:
                     has_cues = track and any(c.start<end and c.end>start for c in track.cues)
