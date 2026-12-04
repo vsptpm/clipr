@@ -1,0 +1,257 @@
+# Clipr roadmap
+
+Updated December 4, 2026. This file is the single list of Clipr's work: what is done, what is next, what is blocked and what counts as finished. Read it before starting any task and update it before stopping. [Working rules](../AGENTS.md) · [Current state](PROJECT_STATUS.md) · [History](WORK_LOG.md)
+
+## Current development checkpoint
+
+- **Committed baseline:** `0b0e707` on `main`. It holds observation contract v2 with field-level diagnostics and offline replay, the request-fingerprint cache, the editorial baseline and the browser regression suite.
+- **Tests:** 68 of 68 backend tests pass at `0b0e707`. The browser suite passed 129 of 129 on the isolated sandbox at `6821bcc`, and no frontend file has changed since `9cec6d0`.
+- **Latest live result.** The approved one-request Travel verification ran at 16:17 IST on December 4. Two of three rows were source-valid. The third placed a reveal at 144–155 s on a 115.897 s source and was rejected. The selected clip misses the rock arch. [Travel result](OBSERVATION_TRAVEL_RESULT.md)
+- **Provider usage.** The local ledger recorded 76 calls, with 1,266.527 of 23,040 YouTube seconds reserved for the quota day. Offline replay and the cache check added zero calls.
+- **Live Studio:** running the `dd01a3a` build. It does not serve the six fixes of `9cec6d0` until restarted (UIX-001).
+- **Main blocker:** Clipr cannot yet find a late payoff unaided. Across five live requests in two experiments no cut reached the finished dish or the rock arch, and the provider returned an out-of-range reveal in both Travel trials. Planner, scoring and story work wait on reliable timed evidence.
+
+## Active sprint
+
+**Evidence review after the V2 Travel verification.** The contract sprint (EVD-001 to EVD-008) is complete. Review the two accepted rows and the rejected reveal against the contact sheets before any further investigation or implementation. EVD-015, the offline investigation of out-of-source timestamps, remains pending. Any new live request needs separate approval. [Travel result](OBSERVATION_TRAVEL_RESULT.md)
+
+## Task counts
+
+96 tasks. 67 are open: 4 at P0, 14 at P1, 27 at P2 and 22 at P3.
+
+| Priority | Completed | In progress | Pending | Blocked | Deferred | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| P0 | 14 | 0 | 3 | 0 | 1 | 18 |
+| P1 | 7 | 0 | 13 | 1 | 0 | 21 |
+| P2 | 8 | 0 | 21 | 5 | 1 | 35 |
+| P3 | 0 | 0 | 10 | 0 | 12 | 22 |
+| Total | 29 | 0 | 47 | 6 | 14 | 96 |
+
+## Completion rules
+
+A task is **Completed** only when every acceptance criterion that applies to it is met and the evidence column names the commit, test or document that shows it. The other statuses are **In progress** (work exists but criteria are unmet), **Pending** (not started, nothing in the way but its dependencies), **Blocked** (waiting on an approval, a reviewer or a provider) and **Deferred** (deliberately postponed).
+
+The Verification column records how far the evidence goes. These states are not interchangeable.
+
+| State | Meaning |
+| --- | --- |
+| Implemented | Code exists. Nothing else is claimed. |
+| Offline verified | Passes tests or checks with local media, fixtures or mocked responses. No provider was involved. |
+| Live verified | Observed with a real provider response or a real Studio run, with usage recorded. |
+| Independently evaluated | Rated by people who did not produce the result. AI scores never count. |
+| Production ready | Verified on the target host under its resource limits. Nothing is in this state. |
+
+- An existing first version does not complete a capability. Single-face tracking does not complete subject-aware reframing. Story timelines do not complete autonomous narrative editing.
+- A failed or inconclusive experiment is recorded as executed. The capability it tested stays Pending or Blocked.
+- AI-generated scores and human ratings are kept in separate files and reported separately. So are autonomous and human-assisted edits.
+- Never enter a test result, usage figure or rating that was not measured. Leave it blank and say why.
+- New work found during a sprint gets a new ID here. IDs are never reused or renumbered.
+
+## Decisions and constraints
+
+- Clipr is local-first and general-purpose across video genres. Speech is one signal among picture and sound.
+- The working architecture stays: the engine, FastAPI Studio, SQLite queue, single worker and Next.js editor. Changes extend it.
+- The full planning schema is the default. Compact stays an option until PRV-001 is done.
+- Temporal evidence extraction is opt-in and experimental.
+- Every additional live Gemini experiment needs explicit approval first, with its estimated tokens and YouTube seconds stated. The free-tier project with billing disabled is the only provider account.
+- No paid infrastructure and no new AI model without a decision recorded here.
+- Source permissions are respected. Use authorised footage, keep source media immutable and get consent before sending media to a provider.
+- The live Studio and its worker are not restarted or interrupted without need. Tests use the isolated sandbox.
+- Oracle deployment is deferred. Any change on that host needs explicit approval.
+- Held-out source: the Malayalam vlog https://youtu.be/r2nlcsUDopQ is reserved for the acceptance test EVL-006. It must not be analysed, downloaded or used for prompt tuning before then.
+
+## Prioritised backlog
+
+### P0 · Evidence reliability
+
+| ID | Task | Priority | Status | Verification | Depends on | Acceptance criteria | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| EVD-009 | Autonomous payoff discovery: with no reviewed timings in the request, return a source-valid observation that overlaps a reviewed event and include it in the final cut. | P0 | Pending | Two experiments executed, capability unproven | EVD-008, EVD-015 | On fixtures with known events (food plating 154–160 s and dish 166 s, travel arch 104–114 s) report discovery rate and median absolute start and end error. Omitted events are listed with the stage that lost them. Live requests need approval. | Four-request comparison `ea5e076`: 0 of 3 reference events retained. One-request V2 run: the arch was still not located. |
+| EVD-015 | Out-of-source timestamps. In two separate live responses the provider returned reveal intervals with endpoints 24 to 40 s beyond the end of the source. Investigate what can be learned offline. | P0 | Pending | Observed twice, cause unknown | EVD-008 | A written analysis from the saved reports and replay envelopes that tests the candidate explanations (duration mismatch, a consistent offset, relative or scaled times) against the accepted rows and the reviewed arch window. It states which are ruled out. No provider request. Any live probe is proposed separately for approval. | [TEMPORAL_LIVE_RESULTS.md](TEMPORAL_LIVE_RESULTS.md), [Travel result](OBSERVATION_TRAVEL_RESULT.md). |
+| EVD-016 | Accuracy of accepted observations. A structurally valid row can still describe something the footage does not show at that time. | P0 | Pending | One live response reviewed by sampling | EVD-008 | For each accepted row in the saved live reports, decoded frames at stated sample times are recorded as corroborating, partly corroborating or not. The share corroborated is reported. Model descriptions stay labelled as provider claims. | V2 travel run: row 1 corroborated, row 2 partly (the stone-step claim was not seen in sampled frames). |
+
+### P1 · Core editorial intelligence
+
+| ID | Task | Priority | Status | Verification | Depends on | Acceptance criteria | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| EDT-001 | Narrative understanding and story assembly from autonomously acquired evidence. | P1 | Pending | Assembly offline verified on reviewed intervals | EVD-009 | With setup and payoff evidence acquired without human intervals, the plan covers the expected beats inside the duration budget on at least one fixture per validated genre. Saved-evidence replay passes before any live run. | Story timeline `dc5ead0`. Live Manhattan story from reviewed saved evidence `68335bb`. Reviewed-interval assembly `c762385`. |
+| EDT-002 | Autonomous multi-segment editing end to end in Studio: analysis proposes a story with no human-supplied interval. | P1 | Pending | Not verified | EDT-001 | A live Studio analysis yields a multi-cut story that validates, exports and contains its promised payoff on two genres. Assisted results are reported separately. | The live temporal run returned no stories in either arm (`ea5e076`). An assisted travel story exists (`63e2599`). |
+| EDT-003 | Hook, setup, progression, payoff and reaction detection as timed, validated roles. | P1 | Pending | Kinds defined, detection unverified | EVD-008 | Roles arrive as source-valid observations and are compared with reviewer event marks on the fixtures. Discovery rate is reported per role. | Kinds are listed in `engine/observation_contract.py` (`0b0e707`). |
+| EDT-004 | Adaptive genre-aware editorial scoring, validated against human ratings. | P1 | Pending | Implemented; weights are hypotheses | EVL-001 | Rank agreement between AI scores and independent ratings is reported per genre. Weights change only on that evidence. | Profiles in `dc5ead0`. AI scores of 85–90.5 sit on cuts that miss their payoff: [EDITORIAL_EVALUATION.md](EDITORIAL_EVALUATION.md). |
+| EDT-005 | Intelligent clip duration and pacing: choose several cuts or a longer bound when one continuous range cannot reach the result, and trim credits and dead time. | P1 | Pending | Not implemented | EVD-009 | On the food fixture the plan reaches the finished dish within the configured limit using separate ranges. The gaming cut no longer runs into credits. | Food needs at least 63 s continuously from 103 s: [EDITORIAL_EVALUATION.md](EDITORIAL_EVALUATION.md). |
+| EDT-006 | Semantic deduplication and recommendation diversity, including the candidate shortfall (one or two returned of five requested). | P1 | Pending | Overlap and topic rejection implemented | — | On sources with several distinct moments the candidate list holds distinct topics, measured against reviewer labels. A shortfall is reported with its cause per source. | [REAL_WORLD_VALIDATION.md](REAL_WORLD_VALIDATION.md). |
+| RFM-001 | General subject-aware vertical reframing for objects, hands, food, products and scenery. | P1 | Pending | Not implemented | EVL-005 | Per-category fixtures keep the annotated subject inside the crop, against a target set after the first measurement. Each proposed model has its licence and CPU cost documented. A deterministic fallback remains. | Existing layouts only: centre crop, blurred fit, full frame, manual crop, single-face tracking and two-face split. |
+| RFM-002 | Multi-person and moving-subject tracking, including active-speaker selection. | P1 | Pending | Not implemented | — | Benchmarked on annotated speaker handoffs against the fixed crop. Face-loss and camera-change behaviour is reported. | YuNet uses picture detections only. TalkNet is unmeasured: [STUDIO.md](STUDIO.md). |
+| RFM-003 | Preservation of important objects, diagrams, slides, on-screen text and gameplay HUD. | P1 | Pending | Full-frame preservation only | EVL-005 | Labelled regions on education and HUD fixtures stay visible and legible in decoded output. Captions do not cover them. | Full frame `dc5ead0`. Blurred fit default `30dc823`. |
+| RFM-004 | Portrait legibility of landscape sources: blurred fit leaves the picture in about a third of the frame. | P1 | Pending | Not implemented | RFM-001 | A measured increase in picture area on the gaming and food fixtures with no loss of labelled content. | [REAL_WORLD_VALIDATION.md](REAL_WORLD_VALIDATION.md), [BENCHMARKS.md](BENCHMARKS.md). |
+| CAP-002 | Caption placement that avoids important picture content automatically. | P1 | Pending | Manual lower placement only | — | Decoded frames on the education fixture show no caption box over labelled diagram regions for any template. | Education 2 Bold text overlaps diagrams: [EDITORIAL_EVALUATION.md](EDITORIAL_EVALUATION.md). |
+| CAP-003 | Caption accuracy and segmentation: speech accuracy against an independent reference, and cue splitting (three-line cues that break mid-sentence). | P1 | Pending | Agreement with the supplied track only | CAP-004 | WER and cue offset against annotated references. Cues respect a line and word limit at clause boundaries on the education fixture. | [CAPTION_PIPELINE.md](CAPTION_PIPELINE.md), [EDITORIAL_QUALITY.md](EDITORIAL_QUALITY.md). |
+| EVL-001 | Independent human editorial ratings of the 11 archived exports. | P1 | Blocked | Pack ready, sheets blank | — | At least two independent reviewers per clip complete `ratings.csv`. Publishability is reported as numerator and denominator with every N/A. Autonomous and assisted clips are reported separately. AI scores stay in a separate file. | Blocked on reviewers. Pack at `storage/validation/editorial-quality-evaluation`, baseline `11d0b75`. |
+| EVL-003 | Set the publishability target from the measured human baseline. | P1 | Pending | — | EVL-001 | A numeric target per genre is written into this roadmap with the baseline it came from. | Criteria in [EDITORIAL_EVALUATION.md](EDITORIAL_EVALUATION.md). |
+
+### P2 · Broader capabilities and product maturity
+
+| ID | Task | Priority | Status | Verification | Depends on | Acceptance criteria | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| CAP-004 | Whisper and forced-alignment benchmark on annotated English, Malayalam, Hindi and mixed speech. | P2 | Pending | Not run | — | Independent word lists with timings exist per language. WER, cue offset and word timing error are in BENCHMARKS.md, with the recogniser and hardware named. | Only the synthetic `examples/caption-reference.json` exists. |
+| CAP-005 | Malayalam, English, Hindi and mixed-language speech support end to end, from recognition to shaped captions. | P2 | Pending | Glyph shaping check only | CAP-004 | An authorised source per language exports with captions a fluent reviewer accepts. Editorial copy follows the requested locale. | A Malayalam request returned English editorial copy: [BENCHMARKS.md](BENCHMARKS.md). |
+| CAP-006 | Verify authorised YouTube caption retrieval. | P2 | Pending | Not verified | — | Retrieval works on a source with permitted captions and is refused, with a reason, where it is not permitted. | [CAPTION_PIPELINE.md](CAPTION_PIPELINE.md). |
+| CAP-007 | Mandarin caption and narration review by a fluent listener, and handling of source-baked subtitles. | P2 | Blocked | Not reviewed | — | A fluent reviewer signs off the food exports' text and joins. Baked-in subtitles are either preserved legibly or reported. | Blocked on a reviewer. |
+| CAP-008 | Exports have no captions when there is no subtitle file and no local speech model is configured. | P2 | Pending | Known behaviour | CAP-004 | Studio states before export that the clip will have no captions and why, or a configured local model supplies them. | [REAL_WORLD_VALIDATION.md](REAL_WORLD_VALIDATION.md). |
+| AUD-001 | Audio intelligence: laughter, applause, music changes and other sound events as validated evidence. | P2 | Pending | Probe only | EVD-008 | Sound observations pass the contract and are compared with reviewer marks. Loudness alone never selects a highlight. | The inline audio probe passed with no timing reference: [PROJECT_STATUS.md](PROJECT_STATUS.md). |
+| AUD-002 | Dialogue preservation: cut boundaries on sentence or silence boundaries. | P2 | Pending | Not implemented | — | On speech fixtures no cut starts or ends inside a word, measured against aligned transcripts. | Planned in the project brief. The engine has no voice-activity step. |
+| AUD-003 | Audio join quality and clipping at cuts. | P2 | Pending | Not measured | — | Joins in multi-cut exports are free of clicks by measurement and by listening review. True peak stays below 0 dBFS. | Travel peak 0.0 dBFS: [BENCHMARKS.md](BENCHMARKS.md). |
+| EVL-002 | Blind preference between the two saved food cuts (full against compact planner). | P2 | Blocked | Sheet blank | — | At least two reviewers record a preference or none. | Blocked on reviewers. Same pack as EVL-001. |
+| EVL-004 | Broader genre and source validation. Four of the fourteen Phase 4 categories have been run. | P2 | Pending | Not run | EVD-009 | Independently reviewed exports for tech review, daily or lifestyle vlog, podcast or interview, and beauty, each rights-cleared, plus one multi-segment story. Live requests need approval. | Acceptance list in [PHASE_4_PLAN.md](PHASE_4_PLAN.md). |
+| EVL-005 | A rights-cleared gaming fixture with a HUD and a known game action. | P2 | Pending | Not sourced | — | Source, licence, annotated HUD regions and the action time are in `examples/`. | The 0 A.D. trailer has no HUD: [EDITORIAL_EVALUATION.md](EDITORIAL_EVALUATION.md). |
+| EVL-007 | Long-form sources of 30 to 60 minutes. | P2 | Pending | Earlier attempts deferred or failed | — | One complete analysis and export per duration band with measured cost, on approved sources. | 41-minute and 59-minute runs were deferred or returned HTTP 503: [BENCHMARKS.md](BENCHMARKS.md). |
+| EVL-008 | Listening review of the education wording differences and perceived audio-video sync. | P2 | Blocked | Not reviewed | — | A reviewer records a verdict on each flagged word and on sync for the education exports. | Blocked on a reviewer. |
+| PRV-001 | Full against compact schema: quality and cost. | P2 | Pending | Cost live verified; quality unevaluated | EVL-002 | Quality is compared on identical evidence over several sources with real choices, using human preference. Full stays default until then. | Compact saved 51–64% of planning tokens on four pairs and chose a different food cut: [GEMINI_RELIABILITY.md](GEMINI_RELIABILITY.md). |
+| PRV-002 | Live provider cache verification through Studio under request fingerprints. | P2 | Pending | Offline verified; CLI repeats live verified | — | After an approved Studio analysis, an identical one reports a cache hit with zero provider calls and zero reservation. A changed setting misses and lists the differing fields. | `6f5b1f2` offline. CLI repeats made zero calls in `ea5e076`. |
+| PRV-003 | Advanced Gemini modes: agentic analysis, batched windows and other models. | P2 | Blocked | HTTP 503 on every attempt | — | A capability probe passes, then a comparison against low mode on the same source with measured tokens. Needs approval. | Blocked on provider availability and approval. [BENCHMARKS.md](BENCHMARKS.md). |
+| PRV-004 | Local classification leaves some sources unknown (the gaming trailer title, the Chinese-titled food video). | P2 | Pending | Known limitation | — | Offline fixtures for both titles classify without a provider call, or the report shows the route as unknown with the fallback used. | [REAL_WORLD_VALIDATION.md](REAL_WORLD_VALIDATION.md). |
+| UIX-001 | Restart the live Studio so it serves the six editor fixes. | P2 | Blocked | Fixes sandbox verified | — | The Activity tab shows nothing queued or running, the user approves, `start.cmd` rebuilds, and one fix is confirmed in the live editor. | Blocked on approval. The live build is from 14:34 and `9cec6d0` is from 15:19 on December 4. |
+| UIX-006 | The draft monitor does not show final reframing, tracking, caption styling or audio treatment. | P2 | Pending | Known limitation | — | Either the preview matches the export for layout and caption style on the smoke fixture, or the monitor states what it omits. | [STUDIO.md](STUDIO.md). |
+| UIX-007 | Editor usability and accessibility: a screen-reader pass and a second browser. | P2 | Pending | axe clean in Chrome only | — | A recorded screen-reader walk through both editors, and the suite passing in one more browser. | [STUDIO_UI_SPRINT.md](STUDIO_UI_SPRINT.md). |
+| TST-002 | Remaining editor regression coverage: analysis dialogs with a mocked provider, burned-in caption wording, and the fixed waits. | P2 | Pending | — | — | Each gap in the suite's "Not covered" list is either tested or stated as out of scope with a reason. | [STUDIO.md](STUDIO.md#browser-regression-suite). |
+| PLT-001 | macOS and Ubuntu compatibility. | P2 | Pending | Windows only | — | Backend suite, production build, browser suite and one export pass on each platform, with versions recorded. | Every measurement so far is Windows with Chrome. |
+| PLT-002 | Performance and resource optimisation: repeated measurements, hardware encoding and long sources. | P2 | Pending | Single-run figures | — | Render and recognition time, CPU and memory are measured over repeated runs. Hardware encoding is compared for quality before any default changes. | [BENCHMARKS.md](BENCHMARKS.md). Hardware encoding has a one-frame smoke check only. |
+| PLT-003 | Hard memory, disk and concurrency limits for the worker. | P2 | Pending | Not implemented | — | Configured ceilings are enforced and a test shows a job refused or stopped at the limit. | [VIDEO_PROCESSING.md](VIDEO_PROCESSING.md). |
+
+P3 work is deployment and deferred features, listed in their own sections below.
+
+## Known bugs and technical debt
+
+| ID | Task | Priority | Status | Verification | Depends on | Acceptance criteria | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| BUG-001 | Rendered video starts about 33 ms after audio and is one frame short. The offset is constant and does not accumulate. | P2 | Pending | Measured | — | Video and audio start within one millisecond of each other in the container and the frame count matches the duration. | [BENCHMARKS.md](BENCHMARKS.md). Earlier status text called the offset "fixed", meaning constant. It is not repaired. |
+| UIX-002 | End trim handles expose no `aria-valuemax`. | P2 | Pending | — | — | Both handles expose minimum, maximum and current value in source seconds. The workspace suite asserts it. | Found by the workspace suite, `6821bcc`. |
+| UIX-003 | Arrow keys still seek while a plain button has focus. | P3 | Pending | — | — | Arrow keys leave the playhead alone while a button, summary or link has focus. The shortcuts suite asserts it. | Shortcuts suite report, `6821bcc`. |
+| UIX-004 | Undoing every edit leaves the editor marked as edited. | P3 | Pending | — | — | Returning to the saved state clears the unsaved-changes prompt. The history suite asserts it. | History suite report, `6821bcc`. |
+| UIX-005 | The editor preview has no volume or mute control. | P3 | Pending | — | — | A mute button and volume control on the monitor, covered by a browser suite. | Found on December 4 while diagnosing a silent preview. |
+| UIX-008 | No deep links for projects and tabs. | P3 | Pending | — | — | A project and its tab reload from the URL. | [STUDIO_UI_SPRINT.md](STUDIO_UI_SPRINT.md). |
+| PRV-005 | Studio cannot detect a source replaced behind the same YouTube ID and duration. | P3 | Pending | Known limitation | — | A source revision is recorded when available and a change invalidates the cache. | [ANALYSIS_CACHE.md](ANALYSIS_CACHE.md). |
+| PRV-006 | The quota ledger reserves the whole source duration for every native request, including failed ones. | P3 | Pending | Known limitation | — | Reservations for failed requests are released, or the cost is shown before admission. | [REAL_WORLD_VALIDATION.md](REAL_WORLD_VALIDATION.md). |
+| TST-003 | An endpoint-security script injected into Chrome stalls hydration. Only the test runner filters it. | P3 | Pending | Worked around | — | A documented workaround for normal use, or the page tolerates the injected script. | [BENCHMARKS.md](BENCHMARKS.md), `CLIPR_TEST_BLOCK_URLS`. |
+| RFM-005 | Tracking sampled at 4 fps and at 2 fps has no crop-quality comparison. | P3 | Pending | Timing measured only | — | Crop stability is compared on one fixture at both rates. | [BENCHMARKS.md](BENCHMARKS.md). |
+| DOC-002 | Stale descriptions in AI_PIPELINE.md, VIDEO_PROCESSING.md, PROJECT_STRUCTURE_AND_SCOPE.md, STUDIO_UI_SPRINT.md and STORY_TIMELINE.md, which predate the Director, the four caption templates and drag editing. | P3 | Pending | — | — | Each file either describes the current behaviour or carries a dated note pointing to the current document. | Listed under "Documentation responsibilities" below. |
+| EVL-009 | Five earlier review packs have blank sheets and overlap the current pack. | P3 | Pending | — | EVL-001 | Each pack is either rated or marked superseded in BENCHMARKS.md. | `storage/validation/review-*.zip`, `storage/stabilisation/review`. |
+
+Limits that are facts about the provider, not tasks: Gemini does not expose which frames it sampled, a request already sent can count against quota after a cancel, and other traffic on the same account shares the limits.
+
+## Pending experiments and validation
+
+Each of these needs a provider request, a reviewer or both. Nothing here may be run on the strength of this list alone.
+
+| Task | Needs | Gate |
+| --- | --- | --- |
+| EVD-009 | Provider requests on the food and travel fixtures | Approval, after EVD-015 is reviewed |
+| EVL-001, EVL-002 | Two reviewers per clip | Reviewers return `ratings.csv` |
+| CAP-007, EVL-008 | A fluent Mandarin listener, a listening review | Reviewer |
+| PRV-002 | One approved Studio analysis and an identical repeat | Approval |
+| PRV-003 | Capability probes | Provider availability and approval |
+| EVL-004, EVL-007 | New rights-cleared sources and provider requests | Approval per source |
+
+| ID | Task | Priority | Status | Verification | Depends on | Acceptance criteria | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| EVD-010 | Sampling coverage experiment: change one sampling setting with the contract held fixed. | P0 | Deferred | Not run | EVD-009 | Run only if usable observations from EVD-008 and EVD-009 still miss short or late events. Separate budget and approval. One variable changes per comparison. | Hold recorded in [TEMPORAL_LIVE_RESULTS.md](TEMPORAL_LIVE_RESULTS.md) and repeated in the V2 travel result. |
+
+Executed experiments and what they left open:
+
+| Experiment | Result | Still unproven |
+| --- | --- | --- |
+| Four-request temporal comparison, `ea5e076` | 8 of 8 trial rows rejected locally. No payoff in any cut. | EVD-009 |
+| One-request V2 travel verification, `0b0e707` | 2 of 3 rows source-valid. Reveal placed at 144–155 s, beyond the source. Arch not located. | EVD-009, EVD-015 |
+| Original against revised travel prompt, `09723ab` | Both arms deferred by the quota guard. Superseded by the comparison above. | EVD-009 |
+| Full against compact planning, four pairs | Same cut on three single-candidate pairs, a different cut on food. Compact used 51–64% fewer planning tokens. | PRV-001 |
+| Agentic and batched visual modes | HTTP 503 on every attempt. | PRV-003 |
+| Long sources of 41 and 59 minutes | Deferred by quota or HTTP 503. | EVL-007 |
+| Automatic full-frame layout | Black padding judged a framing failure. Replaced by blurred fit, which still fills a third of the frame. | RFM-004 |
+
+## Deferred features
+
+| ID | Task | Priority | Status | Verification | Depends on | Acceptance criteria | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| EVL-006 | Real-world long-form Malayalam vlog acceptance test on the held-out source https://youtu.be/r2nlcsUDopQ. | P2 | Deferred | Not run | CAP-005, EDT-002, EVD-009 | Run once, unmodified, after its dependencies are complete and after explicit approval. Until then it is not analysed, not downloaded and never used for prompt tuning. Rights are confirmed before any media is fetched. | Held out by decision on December 4, 2026. |
+| UIX-009 | Timeline snapping, resizable panels, adjustable timeline height, waveforms, thumbnails and touch input. | P3 | Deferred | — | — | Scoped and approved as its own sprint. | Out of scope in the December 4 sprints. |
+| UIX-010 | Batch download, export and caption defaults in Settings, and server-sent progress. | P3 | Deferred | — | — | Scoped and approved as its own sprint. | Project brief items that were not built. |
+| TST-004 | A frontend unit-test runner. | P3 | Deferred | — | — | Adopted only if the browser suites stop being sufficient. | Decision in `6821bcc`: no framework. |
+
+Outside the product by earlier decision: public multi-tenancy, billing, auto-posting, dubbing, voice cloning and generative footage.
+
+## Deployment readiness
+
+Nothing is production ready. Clipr runs as a single-user loopback service on Windows. The Oracle templates in `deploy/oracle` have never been applied to a host.
+
+| ID | Task | Priority | Status | Verification | Depends on | Acceptance criteria | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| INF-001 | Oracle Cloud readiness: read-only host inspection. | P3 | Deferred | Templates prepared | — | The checks in ORACLE_READINESS.md are run on the host with approval and their output recorded. Nothing on the host changes. | [ORACLE_READINESS.md](ORACLE_READINESS.md), `deploy/oracle`, `68335bb`. |
+| INF-002 | Resource isolation: CPU, memory and thread ceilings chosen from measured host headroom. | P3 | Deferred | Templates prepared | INF-001, PLT-003 | Limits are set in the slice and one authorised render stays inside them without affecting other services. | `deploy/oracle/clipr.slice`. |
+| INF-003 | Authentication and ingress for anything beyond loopback. | P3 | Deferred | Not implemented | INF-001 | No route is reachable without authentication from outside the host. The decision is recorded before any ingress change. | Studio is single-user on loopback. |
+| INF-004 | Security hardening: URL fetch restrictions, upload validation, worker permissions, secret redaction and prompt-injection handling. | P3 | Deferred | Not audited | — | A written review against the brief's security list, with a test per control. | [PROJECT_BRIEF.md](PROJECT_BRIEF.md). |
+| INF-005 | Storage lifecycle management: retention, orphan cleanup and limits. | P3 | Deferred | Not implemented | — | A retention policy is documented and a dry-run inventory lists what would be removed. Nothing is deleted automatically without review. | Old exports are kept indefinitely: [STUDIO.md](STUDIO.md). |
+| INF-006 | Operational monitoring, backup and recovery. | P3 | Deferred | Procedure drafted | INF-001 | Health checks, an online SQLite backup and a restore are each exercised once on the target. | [ORACLE_READINESS.md](ORACLE_READINESS.md). |
+| INF-007 | Production deployment. | P3 | Deferred | Not started | INF-001, INF-002, INF-003, INF-004, INF-005, INF-006, PLT-001 | Explicit approval, then services verified on the host with an authorised export. Existing applications and proxy configuration are untouched. | Oracle changes require explicit approval. |
+| INF-008 | Additional scalability: more than one worker, object storage. | P3 | Deferred | Not started | INF-007 | Proposed only after single-worker production data exists. | — |
+| INF-009 | Licence checks before bundling: YuNet weights and the FFmpeg build. | P3 | Deferred | Not checked | — | Licences are recorded for every bundled model and binary. | [VIDEO_PROCESSING.md](VIDEO_PROCESSING.md). |
+
+## Completed milestones
+
+Completed means the stated criteria were met at the stated level of verification. Read the Verification column before relying on any of these for a quality claim.
+
+| ID | Task | Priority | Status | Verification | Depends on | Acceptance criteria | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| FND-001 | Offline renderer and CLI: probe, validated timelines, vertical H.264/AAC export, caption reuse. | P0 | Completed | Offline verified | — | Repeatable encode and decode test. | `b2a1b33`, `tests/test_engine.py`. |
+| FND-002 | Gemini router, quota ledger, deferred queue and selection cache. | P0 | Completed | Live verified | — | Probes, reservations and cache hits recorded. | `b2a1b33`, [COST_ANALYSIS.md](COST_ANALYSIS.md). |
+| FND-003 | Studio: projects, candidate review, editor, render queue and four caption templates. | P1 | Completed | Offline verified | — | Export through the API and worker, played in Chrome. | `b2a1b33`, [BENCHMARKS.md](BENCHMARKS.md) Phase 3. |
+| FND-004 | Category-aware routing, the multimodal response contract and the Editing Director. | P1 | Completed | Implemented; live verified on four sources | — | Routes are explained in reports and plans are editable. | `dc5ead0`, `68335bb`. Editorial quality is tracked under EDT and EVL. |
+| FND-005 | Version 3 story timelines: ordered cuts, per-segment layout, speed, captions, export and re-export. | P1 | Completed | Offline verified | — | Both two-cut orders pass decoded checks with zero provider calls. | `dc5ead0`, [STORY_TIMELINE.md](STORY_TIMELINE.md), browser export suite. |
+| FND-006 | Real-world validation of four sources from URL to export, with the launcher and a review pack. | P1 | Completed | Live verified; not independently evaluated | — | Four sources analysed and exported, with defects recorded. | `e562b6f`, `ceef75f`, `30dc823`, [REAL_WORLD_VALIDATION.md](REAL_WORLD_VALIDATION.md). |
+| FND-007 | Provider reliability handling: transient errors, cooldowns, and the compact planning schema as an option. | P2 | Completed | Live verified | — | Diagnostics separate provider failures from local validation. | `68335bb`, [GEMINI_RELIABILITY.md](GEMINI_RELIABILITY.md). |
+| CAP-001 | Caption wording and timing are preserved across edits unless changed explicitly. | P1 | Completed | Offline verified | — | Education cues survive edits and fidelity differences are flagged. | `63e2599`, `fa7c3bd`, `tests/test_editorial_fidelity.py`, captions suite. |
+| DOC-001 | Central roadmap, agent workflow and document responsibilities. | P1 | Completed | — | — | Unique IDs, valid dependencies and resolving links. | The commit that added this file. |
+| EVD-001 | Observation contract v2. The provider schema requires both timestamps, kind, modality, description and timing on every row. The validator takes exact field names and canonical values, with no aliases, snapping, scaling or clamping. | P0 | Completed | Offline verified; one live response accepted | — | Contract, validator and tests are committed. The backend suite passes. The legacy control request keeps its cache identity. The full schema stays default and the contract stays opt-in. | `0b0e707`, `tests/test_temporal_evidence.py`, [OBSERVATION_CONTRACT.md](OBSERVATION_CONTRACT.md). Provider accepted the 4,739-byte schema: [Travel result](OBSERVATION_TRAVEL_RESULT.md). |
+| EVD-002 | Field-level rejection diagnostics: row and diagnostic IDs, affected field, redacted received value, normalisation records and counts. | P0 | Completed | Offline verified; seen on one live response | EVD-001 | Every rejected row yields at least one stable diagnostic. Reports carry `timedObservationDiagnostics`, bounded to 192 entries with aggregate counts beyond that. Tests cover each diagnostic named in the contract document. | `0b0e707`, `tests/test_temporal_evidence.py`, [OBSERVATION_CONTRACT.md](OBSERVATION_CONTRACT.md). Live row 3 produced `3:outside-source:startSeconds` and `endSeconds`. |
+| EVD-003 | Bounded raw response preservation: a redacted replay envelope with request fingerprints, a response digest and structural projections of each row. No free text is kept. | P0 | Completed | Offline verified | EVD-001 | An envelope is written for every temporal request, including malformed JSON. Limits hold: 96 rows, 24 keys per row, 8 MB report. A test proves no description text survives. | `0b0e707`, `tests/test_temporal_evidence.py`, [OBSERVATION_CONTRACT.md](OBSERVATION_CONTRACT.md). |
+| EVD-004 | Offline response replay with `python -m engine.observation_replay <report>`. | P0 | Completed | Offline verified; replayed one live report | EVD-002, EVD-003 | Replaying a saved report reproduces the diagnostics and normalisations with zero provider calls. `test_redacted_replay_preserves_diagnostics_and_normalisation` passes. | 68 of 68 backend tests at `0b0e707`. Replay of the live report matched 2 kept, 1 rejected and 0 normalisations. |
+| EVD-005 | Schema and parser compatibility. v2 changes the cache fingerprints. v1 and legacy reports still load for inspection and explicit reuse. | P0 | Completed | Offline verified; one live response accepted | EVD-001 | Cache tests show a v2 request never replays a v1 result and a legacy control request still hits. Provider acceptance of the v2 schema is measured under EVD-008. | `0b0e707`, `tests/test_temporal_evidence.py`, [OBSERVATION_CONTRACT.md](OBSERVATION_CONTRACT.md). Cache identity from `6f5b1f2`. The exact live repeat hit the cache with zero calls. |
+| EVD-006 | Timestamp grounding. Observations use absolute source seconds inside the verified duration or the inspected segment. Out-of-range rows are rejected. Uncertain timing cannot corroborate a claim. | P0 | Completed | Offline verified; one live rejection | EVD-001 | Tests cover outside-source, outside-segment, non-finite, reversed and duplicate rows. A replay of the travel shape (140–155.897 s on a 115.897 s source) yields `outside-source`. | `0b0e707`, `tests/test_temporal_evidence.py`, [OBSERVATION_CONTRACT.md](OBSERVATION_CONTRACT.md). Live: a reveal at 144–155 s on a 115.897 s source was rejected, not clamped. |
+| EVD-007 | Unsupported editorial claim detection. A cut that asserts a reveal, completion or result without qualifying evidence inside its interval is scoped down and loses score priority. | P0 | Completed | Offline verified; one live case | EVD-006 | The food trial wording ("entire step-by-step cooking process") is caught in a fixture. Titles, hooks, summaries, rationale and segment claims are scoped together. The English-only limit stays documented. | `0b0e707`, `tests/test_temporal_evidence.py`, [OBSERVATION_CONTRACT.md](OBSERVATION_CONTRACT.md). Live: the 0–60 s cut that promised the rock formation was scoped to a source excerpt and lost its 89.8 score priority. English wording only. |
+| EVD-008 | Targeted live observation-contract verification: one request on the travel source, following the protocol in `docs/OBSERVATION_CONTRACT.md`. | P0 | Completed | Live verified, one request | EVD-001, EVD-002, EVD-003, EVD-004, EVD-005, EVD-006 | Met on December 4 after approval: at least one source-valid independent row, field-level diagnostics for the rejected row and a matching offline replay. One response does not establish general compatibility. | [Travel result](OBSERVATION_TRAVEL_RESULT.md): 3 rows returned, 2 valid, 5,637 input and 791 output tokens, 115.897 YouTube seconds, no retry. |
+| EVD-011 | Payoff review: Studio flags unsupported payoff claims from reviewed intervals. | P0 | Completed | Offline verified | — | Travel and education fixtures are flagged and repaired with zero provider calls. | `63e2599`, `fa7c3bd`, [EDITORIAL_QUALITY.md](EDITORIAL_QUALITY.md). |
+| EVD-012 | Evidence trace separation: raw candidates, observations, validation, planning pool and selected intervals. | P0 | Completed | Offline verified | — | Diagnostic fields are present in reports and tested. | `09723ab`, `c762385`. |
+| EVD-013 | Temporal evidence contract v1 (opt-in) and observation-aware saved-evidence planning. | P0 | Completed | Offline verified | — | A mocked late observation survives candidate rejection and reaches both planners. | `c762385`, `tests/test_temporal_evidence.py`, [TEMPORAL_EVIDENCE.md](TEMPORAL_EVIDENCE.md). |
+| EVD-014 | Controlled four-request temporal comparison. An executed experiment with a negative result. The capability stays under EVD-009. | P0 | Completed | Live executed | EVD-013 | Four requests with matched arms, usage and cuts recorded. | `ea5e076`, [TEMPORAL_LIVE_RESULTS.md](TEMPORAL_LIVE_RESULTS.md). |
+| EVL-010 | Editorial quality baseline and blind review pack for 11 exports. | P1 | Completed | Prepared; ratings are EVL-001 | — | Inventory, criteria and an anonymous pack exist. | `11d0b75`, [EDITORIAL_EVALUATION.md](EDITORIAL_EVALUATION.md). |
+| PRV-007 | Source routing by verified YouTube title, independent of the project name. | P2 | Completed | Offline verified | — | Renamed projects take the same route in tests. | `6f5b1f2`, `tests/test_analysis_cache.py`, [ANALYSIS_CACHE.md](ANALYSIS_CACHE.md). |
+| PRV-008 | Request-fingerprint cache with separate evidence and planning identities. | P2 | Completed | Offline verified | — | Schema, prompt, model and sampling changes miss. Identical requests hit. | `6f5b1f2`. The live Studio check is PRV-002. |
+| TST-001 | Persistent browser regression suite: 129 tests in seven suites on an isolated Studio. | P2 | Completed | Offline verified | — | Two consecutive full passes with zero provider usage. | `6821bcc`, [STUDIO.md](STUDIO.md#browser-regression-suite). |
+| UIX-011 | Studio redesign for professional local editing. | P2 | Completed | Offline verified | — | Ten-view audit, build and tests. | `cb840ae`, [STUDIO_UI_SPRINT.md](STUDIO_UI_SPRINT.md). |
+| UIX-012 | Light, Dark and System appearance. | P2 | Completed | Offline verified | — | axe clean. Light and Dark exports decode identically. | `f524d6c`, `0f61554`. |
+| UIX-013 | Interactive timeline: drag reorder, trim handles, scrubbing, zoom, undo and redo, shortcuts and panels. | P2 | Completed | Offline verified | — | Covered by the browser suites. | `dd01a3a`. |
+| UIX-014 | Six editor defects found by the regression suite. | P2 | Completed | Sandbox verified; live restart is UIX-001 | — | Each has a passing test. | `9cec6d0`. |
+
+Commit history in order: `b2a1b33` Studio and pipeline · `dc5ead0` routing and stories · `68335bb` stabilisation · `e562b6f`, `ceef75f` real-world validation · `63e2599`, `fa7c3bd` payoff and caption fidelity · `09723ab` evidence instrumentation · `cb840ae` Studio redesign · `f524d6c`, `0f61554` appearance · `30dc823` layout and source-end fixes · `dd01a3a` interactive editing · `9cec6d0` editor fixes · `6821bcc` browser suite · `11d0b75` editorial baseline · `6f5b1f2` routing and cache · `c762385` temporal evidence · `ea5e076` live temporal results · `0b0e707` observation contract v2.
+
+## Documentation responsibilities
+
+| Document | Holds |
+| --- | --- |
+| ROADMAP.md | Tasks, priorities, dependencies, acceptance criteria and status. The only backlog. |
+| [PROJECT_STATUS.md](PROJECT_STATUS.md) | The current state in brief: checkpoint, active sprint and major blockers. |
+| [WORK_LOG.md](WORK_LOG.md) | Dated history and handoffs. Entries are never rewritten. |
+| [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | Architecture-level delivery strategy by milestone. |
+| [PHASE_4_PLAN.md](PHASE_4_PLAN.md) | Design and delivery order for multimodal editing. |
+| [BENCHMARKS.md](BENCHMARKS.md) | Measurements and validation evidence. |
+| [README.md](../README.md) | Introduction, setup and navigation. |
+
+Topic references: [STUDIO.md](STUDIO.md), [ANALYSIS_CACHE.md](ANALYSIS_CACHE.md), [TEMPORAL_EVIDENCE.md](TEMPORAL_EVIDENCE.md), [TEMPORAL_LIVE_RESULTS.md](TEMPORAL_LIVE_RESULTS.md), [EDITORIAL_EVALUATION.md](EDITORIAL_EVALUATION.md), [EDITORIAL_QUALITY.md](EDITORIAL_QUALITY.md), [GEMINI_RELIABILITY.md](GEMINI_RELIABILITY.md), [REAL_WORLD_VALIDATION.md](REAL_WORLD_VALIDATION.md), [ORACLE_READINESS.md](ORACLE_READINESS.md), [CAPTION_PIPELINE.md](CAPTION_PIPELINE.md), [YOUTUBE_ANALYSIS.md](YOUTUBE_ANALYSIS.md), [STORY_TIMELINE.md](STORY_TIMELINE.md).
+
+Older sections of BENCHMARKS.md and WORK_LOG.md describe gaming and food as pending, routes that depend on the project name, and trimming by numeric fields only. They are history and were true when written. Where they disagree with this file, this file is current. Five reference documents still describe superseded behaviour and are tracked as DOC-002.
+
+## Open questions
+
+- Why Gemini twice returned a reveal beyond the end of a 115.897 s source (140–155.897 s, then 144–155 s). EVD-015 covers what can be learned offline.
+- Whether the missed payoffs come from sparse sampling, recognition or reporting. Frame positions are not exposed.
+- Which contents the earlier blank review packs still need (EVL-009).
+- EVD-008 is documented in the [Travel result](OBSERVATION_TRAVEL_RESULT.md). The accepted row boundaries have only been checked against sampled source frames.

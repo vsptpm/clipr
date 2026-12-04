@@ -1,8 +1,12 @@
 # Benchmark record
 
+## V2 Travel verification · live
+
+One native YouTube request used the V2 observation contract, full schema, Flash Lite, low resolution and static 0.25 fps. It consumed 5,637 input and 791 output tokens over 10.405 s, with 115.897 YouTube seconds reserved. Two of three rows passed validation, compared with zero of four in the prior Travel trial. The third row's 144–155 s reveal exceeds the 115.897 s source. Decoded frames showed the arch late in the source, outside the selected 0–60 s clip. Actual provider frame positions remain unknown. Replay and cache reuse added zero requests. [Run record and footage review](OBSERVATION_TRAVEL_RESULT.md)
+
 ## Observation contract and timestamp validation · offline
 
-The v2 schema declares the six observation fields as required and the validator records structured errors without changing source time. An offline replay reproduced field and interval failures from a redacted synthetic response. The historical eight rejected rows remain unavailable. The food completeness wording is covered by regression, and the travel out-of-range claim stays rejected. One Travel request is proposed for provider-contract verification at unchanged sampling. [Offline audit and proposed budget](OBSERVATION_CONTRACT.md)
+The v2 schema declares the six observation fields as required and the validator records structured errors without changing source time. An offline replay reproduced field and interval failures from a redacted synthetic response. The historical eight rejected rows remain unavailable. The food completeness wording is covered by regression, and the travel out-of-range claim stays rejected. [Offline audit and verification protocol](OBSERVATION_CONTRACT.md)
 
 ## Controlled temporal evidence comparison · live
 

@@ -32,14 +32,16 @@ The v2 prompt, schema and validation contract change the cache fingerprints. Com
 
 The grounding guard now covers broader completeness and outcome wording, including an entire step-by-step cooking process, finished product, full transformation and final reveal. When the necessary event is missing, the cut stays available as a scoped excerpt or incomplete sequence. Unsupported descriptions are replaced with a reason and AI score priority is removed. Candidate titles, hooks, summaries, rationale and segment claims are scoped together. A model category and timestamp remain provider claims. The English claim detector cannot establish semantic equivalence or prove that a story is complete.
 
-## Proposed one-request live verification · approval required
+## One-request live verification protocol
+
+The approved protocol ran once on December 4, 2026. See the [measured request, replay and source review](OBSERVATION_TRAVEL_RESULT.md). The preflight figures below are historical estimates.
 
 Use travel `GvVR1SV95UU` (115.897 s). It directly tests the earlier out-of-bounds result and lets a reviewer examine both structural validity and source time without sending reference intervals. Use the verified source title `CZECH SWITZERLAND 🇨🇿 // 4K TRAVEL VIDEO`, `--mode auto`, `--output-mode auto`, `--pacing auto`, `--language en`, five clip slots, 15–60 s limits, full schema, `--compare-visual-prompt revised`, `--temporal-evidence`, explicit `models/gemini-3.1-flash-lite` and `--no-retry-transient`. Keep low resolution, static 0.25 fps, native public URL, 90 s interaction timeout and `store=false`. Use no captions, manual annotations, event times or previous plan input.
 
-An offline admission check produced a 4,739-byte schema, 16,523 estimated input tokens reserved and a 4,096 output-token cap. The previous trial metered 5,602 input tokens. Actual v2 usage is unknown. The single attempt would reserve 115.897 YouTube seconds. The latest local guard reported 1,150.630 of 23,040 seconds used, leaving 21,889.370 seconds. Recheck activity, model cooldown and quota after approval.
+An offline admission check produced a 4,739-byte schema, 16,523 estimated input tokens reserved and a 4,096 output-token cap. The previous trial metered 5,602 input tokens. The single attempt was budgeted for 115.897 YouTube seconds. The preflight guard reported 1,150.630 of 23,040 seconds used, leaving 21,889.370 seconds. Admission required checking activity, model cooldown and quota after approval.
 
 Success requires at least one source-valid independent row, actionable diagnostics for any rejected rows and a repeatable local replay. Record the returned and valid counts, phase and actual usage. A provider failure, schema rejection, quota deferral, zero valid rows, or unusable replay ends the attempt. The plan contains no retry, replanning request, extra source or denser sampling. One structurally useful response would demonstrate compatibility for that case. Autonomous discovery and reliability remain unmeasured.
 
-## Verification
+## Offline implementation verification
 
 All 68 backend tests and 129 isolated browser checks passed. TypeScript and the isolated production build passed. The synthetic replay kept one of three rows and reproduced all five field and interval issues across the two rejected rows. Historical reports without a replay envelope return an explicit message. Live counts stayed at 75 recorded calls, 357,546 input and 19,506 output tokens. Daily reservations stayed at 1,150.630 seconds. The worker stayed active and job counts remained at 19 completed and three failed.

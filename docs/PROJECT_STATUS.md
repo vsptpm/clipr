@@ -4,7 +4,7 @@ Updated December 4, 2026.
 
 ## Observation contract and timestamp reliability
 
-V2 adds required row fields, field-level diagnostics and redacted offline replay. The experimental path validates absolute source times without rounding model output. Unsupported completeness claims keep their footage and lose score priority. Temporal extraction remains opt-in, and full remains default. The one-request Travel verification awaits explicit approval. [Contract and budget](OBSERVATION_CONTRACT.md)
+V2 adds required row fields, field-level diagnostics and redacted offline replay. The single approved Travel request retained two of three observations and diagnosed both endpoints of the out-of-range reveal. Source review found timing limitations in the accepted rows, and the selected 0–60 s clip misses the late arch. Offline replay and the exact cache repeat used zero additional requests. Temporal extraction remains opt-in, and full remains the default. Further experiments await review. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Contract](OBSERVATION_CONTRACT.md)
 
 ## Temporal evidence extraction
 

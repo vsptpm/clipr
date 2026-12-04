@@ -2,7 +2,7 @@
 
 ## Active milestone
 
-Feature-freeze stabilisation covers live Director validation, independent editorial review and release readiness. See [Gemini reliability](GEMINI_RELIABILITY.md), [Oracle readiness](ORACLE_READINESS.md) and the [latest checkpoint](WORK_LOG.md).
+Feature-freeze stabilisation covers live Director validation, independent editorial review and release readiness. The single-request V2 Travel verification confirmed structural compatibility for this response. The late arch payoff remains missing from the selected clip. Review the findings before further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Latest checkpoint](WORK_LOG.md)
 
 ## Phase 3 audit
 

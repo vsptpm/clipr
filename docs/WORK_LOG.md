@@ -2,14 +2,20 @@
 
 ## Resume here
 
-- **Current milestone:** Observation contract v2, strict temporal validation and redacted replay are ready offline. Wait for approval before the proposed one-request Travel verification. Independent editorial ratings remain pending. [Observation contract](OBSERVATION_CONTRACT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
+- **Current milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
-- **Code baseline:** `6821bcc` adds persistent editor browser regression coverage. The editorial evaluation reuses the existing exported files and saved analysis.
-- **Last verification:** On December 4, 2026 all 68 Windows backend tests and 129 isolated browser checks passed. TypeScript, the isolated Next.js production build and offline response replay passed. Provider usage stayed unchanged. [How to run the browser suite](STUDIO.md#browser-regression-suite)
+- **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
+- **Last verification:** The live Travel request, offline replay and cache-only repeat passed on December 4, 2026. All 68 Windows backend tests passed again. The preceding code checkpoint passed 129 isolated browser checks, TypeScript and the isolated Next.js production build. [How to run the browser suite](STUDIO.md#browser-regression-suite)
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 4, 2026 · Single-request V2 Travel verification
+
+- Checked quota, cooldown and worker activity. The exact approved request completed once with no retry, additional planning or sampling change. The ledger recorded 5,637 input and 791 output tokens. Studio and its worker stayed active.
+- Kept two rows and rejected the third for both timestamps exceeding the source duration. The valid rows broadly overlap opening footage, with timing and description limits visible in the decoded samples. The 0–60 s recommendation misses the late arch and was scoped to a source excerpt.
+- Replayed the redacted response and verified an exact cache hit with provider admission and transport blocked. Both checks added zero provider requests. [Result and local review bundle](OBSERVATION_TRAVEL_RESULT.md)
 
 ### December 4, 2026 · Observation contract and timestamp reliability
 
