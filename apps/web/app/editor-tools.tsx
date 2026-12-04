@@ -1,0 +1,122 @@
+"use client";
+
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Keyboard } from "lucide-react";
+
+/** Editor history. Calls that share a `group` merge into one undo step: every move of one drag
+ *  (`drag:` groups), or keystrokes in one field within a short pause. */
+export function useHistory<T>(initial: T, limit = 80) {
+  const [state,setState] = useState({past:[] as T[],present:initial,future:[] as T[]});
+  const last = useRef<{group: string; at: number} | null>(null);
+  const set = useCallback((next: T | ((current: T) => T), group?: string) => {
+    const now = Date.now();
+    const merge = !!group && last.current?.group===group && (group.startsWith("drag:") || now-last.current.at<900);
+    last.current = group ? {group,at:now} : null;
+    setState(old => {
+      const present = typeof next==="function" ? (next as (current: T) => T)(old.present) : next;
+      if (present===old.present) return old;
+      return merge ? {...old,present,future:[]} : {past:[...old.past.slice(1-limit),old.present],present,future:[]};
+    });
+  },[limit]);
+  const undo = useCallback(() => {
+    last.current = null;
+    setState(old => old.past.length ? {past:old.past.slice(0,-1),present:old.past[old.past.length-1],future:[old.present,...old.future]} : old);
+  },[]);
+  const redo = useCallback(() => {
+    last.current = null;
+    setState(old => old.future.length ? {past:[...old.past,old.present],present:old.future[0],future:old.future.slice(1)} : old);
+  },[]);
+  return {present:state.present,set,undo,redo,canUndo:state.past.length>0,canRedo:state.future.length>0};
+}
+
+/** Follow one pointer from press to release. `move` starts after a small threshold so a click stays a click. */
+export function dragGesture(event: ReactPointerEvent<HTMLElement>, move: (dx: number, x: number) => void,
+  end?: (moved: boolean) => void) {
+  if (event.button!==0) return;
+  const element = event.currentTarget, origin = event.clientX, pointer = event.pointerId;
+  let moved = false;
+  element.setPointerCapture(pointer);
+  const onMove = (next: PointerEvent) => {
+    if (next.pointerId!==pointer) return;
+    if (Math.abs(next.clientX-origin)>4) moved = true;
+    if (moved) move(next.clientX-origin,next.clientX);
+  };
+  const stop = (next: PointerEvent) => {
+    if (next.pointerId!==pointer) return;
+    element.removeEventListener("pointermove",onMove);
+    element.removeEventListener("pointerup",stop);
+    element.removeEventListener("pointercancel",stop);
+    end?.(moved);
+  };
+  element.addEventListener("pointermove",onMove);
+  element.addEventListener("pointerup",stop);
+  element.addEventListener("pointercancel",stop);
+}
+
+type Actions = {
+  toggle?: () => void; seekBy?: (seconds: number) => void; remove?: () => void;
+  undo: () => void; redo: () => void; save: () => void;
+};
+
+/** Editor shortcuts. Typing in a field keeps the browser's own behaviour, except Save. */
+export function useEditorShortcuts(actions: Actions) {
+  const handle = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || document.querySelector("dialog[open]")) return;
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    const key = event.key.toLowerCase();
+    const command = event.ctrlKey || event.metaKey;
+    if (command && key==="s") { event.preventDefault(); actions.save(); return; }
+    if (target?.closest("input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select,[contenteditable=true]")) return;
+    if (command && (key==="z" || key==="y")) {
+      event.preventDefault();
+      if (key==="y" || event.shiftKey) actions.redo(); else actions.undo();
+      return;
+    }
+    if (command || event.altKey) return;
+    // A focused control keeps Space and the arrows for itself.
+    const control = target?.closest("button,a,summary,input,[role=tab],[role=slider]");
+    if (key==="k" || key===" " && !control) { event.preventDefault(); actions.toggle?.(); }
+    else if ((key==="arrowleft" || key==="arrowright") && !target?.closest("input,[role=tab],[role=slider]")) {
+      event.preventDefault();
+      actions.seekBy?.((key==="arrowleft" ? -1 : 1)*(event.shiftKey ? 5 : 1));
+    } else if (key==="delete" && actions.remove) { event.preventDefault(); actions.remove(); }
+  });
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => handle(event);
+    window.addEventListener("keydown",listener);
+    return () => window.removeEventListener("keydown",listener);
+  },[]);
+}
+
+export const commandKey = () => typeof navigator!=="undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
+
+export function ShortcutHelp({story}: {story: boolean}) {
+  const command = commandKey();
+  const rows: [string,string][] = [
+    ["Space or K","Play or pause"],["← →","Seek 1 s (Shift: 5 s)"],
+    [`${command}+Z`,"Undo"],[`${command}+Shift+Z`,"Redo"],[`${command}+S`,"Save changes"],
+    ...(story ? [["Delete","Remove selected segment"] as [string,string]] : []),
+    ["← → on a trim handle","Trim 0.1 s (Shift: 1 s)"],
+  ];
+  return <details className="menu shortcuts">
+    <summary className="iconButton" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><Keyboard size={17}/></summary>
+    <div><dl>{rows.map(([keys,action]) => <div key={keys}><dt><kbd>{keys}</kbd></dt><dd>{action}</dd></div>)}</dl>
+      <p className="hint">Shortcuts pause while you type in a field.</p></div>
+  </details>;
+}
+
+type Panels = {rail: boolean; inspector: boolean};
+
+/** Which side panels are open. Remembered in this browser. */
+export function usePanels() {
+  const [panels,setPanels] = useState<Panels>(() => {
+    try { return {rail:true,inspector:true,...JSON.parse(localStorage.getItem("clipr-editor-panels") || "{}")}; }
+    catch { return {rail:true,inspector:true}; }
+  });
+  const toggle = (name: keyof Panels) => setPanels(old => {
+    const next = {...old,[name]:!old[name]};
+    try { localStorage.setItem("clipr-editor-panels",JSON.stringify(next)); } catch { /* Private browsing. */ }
+    return next;
+  });
+  return [panels,toggle] as const;
+}

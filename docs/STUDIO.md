@@ -30,6 +30,29 @@ Queue events are retained in SQLite and available from `GET /api/jobs/{id}/event
 
 Use `GET /api/usage` to see grouped provider outcomes, cache hits, provider retries, job retries and YouTube duration reservations. Use `GET /api/projects/{id}/cache` to count cached selections and the explicit invalidate endpoint to remove that video's native analysis results. Invalidation preserves project edits and quota reservations. Attachments and exported files remain locally stored under `storage/studio` or the directory supplied by `CLIPR_STUDIO_DIR`. The first implementation retains old physical exports for inspection.
 
+## Editing on the timeline
+
+Block widths on the timeline are output durations. The label on each block, the trim handles and the inspector's **Source start** and **Source end** fields are source times. The readout beside the heading shows both for the playhead.
+
+- **Trim:** drag either edge of a block. The edit is to the source range, so a segment at 2× speed moves two source seconds per output second. Each handle also takes focus: arrow keys trim 0.1 s, or 1 s with Shift. A cut cannot be shorter than 0.5 s.
+- **Reorder (stories):** drag a block onto another position. **Move earlier** and **Move later** do the same from the keyboard.
+- **Scrub:** drag along the time labels above the track, or use the slider. Zoom goes to 400%.
+- **Highlight captions** are timed from the start of the cut. Moving the start keeps every cue on the same source moment. Cues left outside the cut stay in the list, marked, and are not exported.
+- **Undo and redo** cover reordering, trimming, adding, duplicating and removing segments, caption, layout, speed and audio changes, and the title. One drag is one step. Quick typing in one field is one step. Appearance changes are not part of history.
+- **Panels:** the two buttons in the editor bar hide the segment list and the inspector to enlarge the preview. The choice is remembered in this browser.
+
+| Shortcut | Action |
+| --- | --- |
+| Space or K | Play or pause. Space is left to a focused button or field. |
+| ← → | Seek 1 s. With Shift, 5 s. |
+| Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z | Undo, redo |
+| Ctrl/Cmd+S | Save changes, also while typing |
+| Delete | Remove the selected story segment. Undo restores it. |
+
+Shortcuts other than Save are ignored while a text field, number field or select has focus, so typing and the browser's own text undo work as usual. The keyboard button in the editor bar lists them.
+
+The draft preview plays the source file with the mapped cut order, trims and speed. The server's timeline mapping remains the authority: playback and saving wait for it after a timing change, while widths use a local estimate for the moment in between. Reframing, tracking and caption styling are still only final in the exported MP4.
+
 ## Appearance
 
 Studio has Light, Dark and System appearances. The switcher sits at the foot of the sidebar and under **Settings**. System is the default and follows the operating system while selected. An explicit choice is kept in this browser's local storage under `clipr-appearance`. The appearance class is applied before first paint, and switching does not reload the page, so playback and unsaved edits continue.

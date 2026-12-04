@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Copy, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
+import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { ArrowDown, ArrowUp, Copy, PanelLeft, PanelRight, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
+import { commandKey, ShortcutHelp, useEditorShortcuts, useHistory, usePanels } from "./editor-tools";
+import { SegmentTrack, type Edge } from "./segment-track";
 import { CaptionCueList, CaptionReviewNotice, type CaptionReview, type Cue } from "./caption-review";
 import { clock, EmptyState, InspectorTabs, LoadingState, TimeRuler } from "./studio-ui";
 
@@ -32,9 +34,25 @@ const layouts: [Layout, string][] = [
 const seconds = (value: number) => value.toFixed(2) + " s";
 
 type Seek = {time: number};
+export type PlaybackHandle = {toggle: () => void};
+// Shortest source range a trim handle will leave.
+const MINIMUM_CUT = .5;
 
-export function StoryPlayback({ source, mapping, segments, seek, onPosition }: {
+/** Widths and source labels before the server mapping returns. Playback and saving wait for the real mapping. */
+function estimate(segments: Segment[]): Cut[] {
+  let output = 0;
+  return segments.map(item => {
+    const speed = item.playbackSpeed || 1, length = Math.max(0,item.endSeconds-item.startSeconds)/speed;
+    const cut = {id:item.id,sourceStartSeconds:item.startSeconds,sourceEndSeconds:item.endSeconds,
+      outputStartSeconds:output,outputEndSeconds:output+length,effectiveSpeed:speed,durationSeconds:length};
+    output += length;
+    return cut;
+  });
+}
+
+export function StoryPlayback({ source, mapping, segments, seek, onPosition, ref }: {
   source: string; mapping: Mapping; segments: Segment[]; seek?: Seek; onPosition?: (output: number) => void;
+  ref?: Ref<PlaybackHandle>;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const index = useRef(0);
@@ -127,6 +145,8 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition }: {
     }
   }
 
+  useImperativeHandle(ref,() => ({toggle:() => void play()}));
+
   const segment = segments.find(item => item.id===cuts[index.current]?.id);
   const visible = segment?.captionsEnabled!==false ?
     segment?.captions?.filter(item => item.start<=sourceTime && sourceTime<item.end) : undefined;
@@ -158,10 +178,11 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
   onDirty: () => void;
   onSave: (story: StoryTimeline) => Promise<void>; busy: boolean;
 }) {
-  const [draft, setDraft] = useState(initial);
+  const history = useHistory(initial);
+  const draft = history.present;
   const [selected, setSelected] = useState(initial.segments[0].id);
-  const [undo, setUndo] = useState<StoryTimeline[]>([]);
-  const [redo, setRedo] = useState<StoryTimeline[]>([]);
+  const [panels,togglePanel] = usePanels();
+  const player = useRef<PlaybackHandle>(null);
   const [mapped, setMapped] = useState<{ draft: StoryTimeline; mapping?: Mapping }>();
   const [invalid, setInvalid] = useState("");
   const [seek,setSeek] = useState<Seek>();
@@ -185,23 +206,54 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
     return () => { clearTimeout(timer); controller.abort(); };
   }, [draft,mapStory]);
 
-  function change(next: StoryTimeline, remap = true) {
+  // `group` merges one drag, or one field's quick keystrokes, into a single undo step.
+  function change(next: StoryTimeline, remap = true, group?: string) {
     onDirty();
-    setUndo((history) => [...history.slice(-39),draft]);
-    setRedo([]);
-    setDraft({...next,mapping:remap ? undefined : mapping});
+    history.set({...next,mapping:remap ? undefined : mapping},group);
     setInvalid("");
   }
-  function edit(patch: Partial<Segment>) {
+  function edit(patch: Partial<Segment>, group?: string) {
     change({...draft,segments:draft.segments.map((item) => item.id===segment.id ? {...item,...patch} : item)},
-      Object.keys(patch).some(key => ["startSeconds","endSeconds","playbackSpeed"].includes(key)));
+      Object.keys(patch).some(key => ["startSeconds","endSeconds","playbackSpeed"].includes(key)),group);
   }
-  function move(offset: number) {
+  function reorder(from: number, to: number) {
+    if (from===to || to<0 || to>=draft.segments.length) return;
     const segments = [...draft.segments];
-    segments.splice(segmentIndex+offset,0,...segments.splice(segmentIndex,1));
+    segments.splice(to,0,...segments.splice(from,1));
     setSeek(undefined);
     setPlayhead(0);
     change({...draft,segments});
+  }
+  const move = (offset: number) => reorder(segmentIndex,segmentIndex+offset);
+  function trim(id: string, edge: Edge, value: number, group: string) {
+    onDirty();
+    setInvalid("");
+    history.set(current => {
+      const item = current.segments.find(entry => entry.id===id);
+      if (!item) return current;
+      const rounded = Math.round(value*100)/100;
+      const next = edge==="start" ? Math.max(0,Math.min(rounded,item.endSeconds-MINIMUM_CUT)) :
+        Math.min(duration,Math.max(rounded,item.startSeconds+MINIMUM_CUT));
+      const key = edge==="start" ? "startSeconds" : "endSeconds";
+      return next===item[key] ? current : {...current,mapping:undefined,
+        segments:current.segments.map(entry => entry.id===id ? {...entry,[key]:next} : entry)};
+    },group);
+  }
+  function remove() {
+    if (draft.segments.length<2) return;
+    setSelectedCue(null);
+    setSelected(draft.segments[segmentIndex ? segmentIndex-1 : 1].id);
+    change({...draft,segments:draft.segments.filter(item => item.id!==segment.id)});
+  }
+  function undo() { onDirty(); setInvalid(""); history.undo(); }
+  function redo() { onDirty(); setInvalid(""); history.redo(); }
+  function save() {
+    if (!draft.title.trim() || draft.segments.some(item=>item.captions?.some(cue=>!cue.text.trim() || cue.start>=cue.end))) {
+      setInvalid("Add a title and complete the caption text and timing before saving.");
+      return;
+    }
+    if (!mapping) { setInvalid("Wait for the timeline to validate before saving."); return; }
+    if (!busy) void onSave({...draft,mapping});
   }
   function add(duplicate: boolean) {
     const id = crypto.randomUUID();
@@ -216,8 +268,18 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
     setSelectedCue(null);
   }
   function editCue(index: number, patch: Partial<Cue>) {
-    edit({captions:segment.captions?.map((cue,i) => i===index ? {...cue,...patch,words:undefined} : cue)});
+    edit({captions:segment.captions?.map((cue,i) => i===index ? {...cue,...patch,words:undefined} : cue)},
+      `cue:${segment.id}:${index}:${Object.keys(patch).join()}`);
   }
+
+  const cuts = mapping?.segments ?? estimate(draft.segments);
+  const total = mapping?.durationSeconds ?? cuts.reduce((sum,cut) => sum+cut.durationSeconds,0);
+  const cutAt = cuts.find(cut => playhead<cut.outputEndSeconds) ?? cuts[cuts.length-1];
+  const sourceAt = cutAt ? Math.min(cutAt.sourceEndSeconds,cutAt.sourceStartSeconds+
+    Math.max(0,playhead-cutAt.outputStartSeconds)*cutAt.effectiveSpeed) : 0;
+  const currentCue = cutAt?.id===segment.id && segment.captionsEnabled!==false ?
+    segment.captions?.findIndex(cue => cue.start<=sourceAt && sourceAt<cue.end) ?? -1 : -1;
+  const command = commandKey();
 
   function scrub(time: number) {
     setPlayhead(time);
@@ -230,6 +292,12 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
     const cut = mapping?.segments.find(item => item.id===id);
     if (cut) scrub(cut.outputStartSeconds);
   }
+
+  useEditorShortcuts({
+    toggle:() => player.current?.toggle(),
+    seekBy:delta => { if (source && mapping) scrub(Math.min(mapping.durationSeconds,Math.max(0,playhead+delta))); },
+    remove,undo,redo,save,
+  });
 
   const layoutControls = <label>Layout<select value={segment.framing?.mode ?? "full-frame"}
     onChange={event => edit({framing:{mode:event.target.value as Layout}})}>
@@ -246,7 +314,7 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
         <option value="bold">Bold creator</option><option value="dynamic">Dynamic emphasis</option>
       </select></label>
       <p className="hint">Cue times refer to the source video.</p>
-      <CaptionCueList cues={segment.captions} max={duration} selected={selectedCue} change={editCue} remove={index => {
+      <CaptionCueList cues={segment.captions} max={duration} selected={selectedCue} current={currentCue<0 ? null : currentCue} change={editCue} remove={index => {
         setSelectedCue(null);
         edit({captions:segment.captions?.filter((_,i) => i!==index)});
       }} seek={(index,cue) => {
@@ -268,35 +336,36 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
     </> : null}
   </>;
 
-  return <form className="editorWorkspace editor storyEditor" noValidate onSubmit={event => {
-    event.preventDefault();
-    if (!draft.title.trim() || draft.segments.some(item=>item.captions?.some(cue=>!cue.text.trim() || cue.start>=cue.end))) {
-      setInvalid("Add a title and complete the caption text and timing before saving.");
-      return;
-    }
-    if (mapping) void onSave({...draft,mapping});
-  }}>
+  return <form className="editorWorkspace editor storyEditor" noValidate onSubmit={event => { event.preventDefault(); save(); }}>
     <div className="editorBar"><div><h1>{draft.title || "Untitled story"}</h1><span>Story · {draft.segments.length} segments</span></div>
       <div className="actions">
-        <button className="iconButton" type="button" title="Undo" aria-label="Undo" disabled={!undo.length} onClick={() => {
-          setRedo([draft,...redo]); setDraft(undo[undo.length-1]); setUndo(undo.slice(0,-1));
-        }}><Undo2 size={17}/></button>
-        <button className="iconButton" type="button" title="Redo" aria-label="Redo" disabled={!redo.length} onClick={() => {
-          setUndo([...undo,draft]); setDraft(redo[0]); setRedo(redo.slice(1));
-        }}><Redo2 size={17}/></button>
-        <button className="primary" disabled={busy || !mapping} title={!mapping ? "The timeline must validate before saving." : undefined}>Save changes</button>
+        <button className="iconButton" type="button" title="Segments panel" aria-label="Segments panel" aria-pressed={panels.rail}
+          onClick={() => togglePanel("rail")}><PanelLeft size={17}/></button>
+        <button className="iconButton" type="button" title="Inspector panel" aria-label="Inspector panel" aria-pressed={panels.inspector}
+          onClick={() => togglePanel("inspector")}><PanelRight size={17}/></button>
+        <ShortcutHelp story/>
+        <button className="iconButton" type="button" title={`Undo (${command}+Z)`} aria-label="Undo" aria-keyshortcuts="Control+Z"
+          disabled={!history.canUndo} onClick={undo}><Undo2 size={17}/></button>
+        <button className="iconButton" type="button" title={`Redo (${command}+Shift+Z)`} aria-label="Redo" aria-keyshortcuts="Control+Shift+Z"
+          disabled={!history.canRedo} onClick={redo}><Redo2 size={17}/></button>
+        <button className="primary" disabled={busy || !mapping} aria-keyshortcuts="Control+S"
+          title={!mapping ? "The timeline must validate before saving." : `Save changes (${command}+S)`}>Save changes</button>
       </div>
     </div>
     {invalid ? <p role="alert" className="error">{invalid}</p> : null}
-    <div className="editorPanels">
-      <aside className="segmentRail" aria-label="Segments">
+    <div className="editorPanels" data-rail={panels.rail ? undefined : "closed"} data-inspector={panels.inspector ? undefined : "closed"}>
+      <aside className="segmentRail" aria-label="Segments" hidden={!panels.rail}>
         <h2>Segments</h2>
-        <ol className="storySegments">{draft.segments.map((item,i) => <li key={item.id}>
-          <button type="button" aria-pressed={item.id===segment.id} onClick={() => select(item.id)}>
-            <span>{i+1}</span><div><strong>{item.purpose || `Segment ${i+1}`}</strong>
-              <small>{clock(item.startSeconds,true)}–{clock(item.endSeconds,true)}</small></div>
-          </button>
-        </li>)}</ol>
+        <ol className="storySegments">{draft.segments.map((item,i) => {
+          const cut = cuts.find(entry => entry.id===item.id);
+          return <li key={item.id}>
+            <button type="button" aria-pressed={item.id===segment.id} onClick={() => select(item.id)}>
+              <span>{i+1}</span><div><strong>{item.purpose || `Segment ${i+1}`}</strong>
+                <small>Source {clock(item.startSeconds,true)}–{clock(item.endSeconds,true)}</small>
+                {cut ? <small>Output {seconds(cut.durationSeconds)}{item.playbackSpeed && item.playbackSpeed!==1 ? ` at ${item.playbackSpeed}×` : ""}</small> : null}</div>
+            </button>
+          </li>;
+        })}</ol>
         <div className="segmentActions">
           <button className="button" type="button" disabled={draft.segments.length>=8} onClick={() => add(false)}><Plus size={15}/> Add segment</button>
           <button className="button" type="button" disabled={draft.segments.length>=8} onClick={() => add(true)}><Copy size={15}/> Duplicate</button>
@@ -306,27 +375,27 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
             onClick={() => move(-1)}><ArrowUp size={16}/></button>
           <button className="iconButton" type="button" title="Move later" aria-label="Move later" disabled={segmentIndex===draft.segments.length-1}
             onClick={() => move(1)}><ArrowDown size={16}/></button>
-          <button className="iconButton" type="button" title="Remove segment" aria-label="Remove segment" disabled={draft.segments.length===1}
-            onClick={() => { setSelectedCue(null); change({...draft,segments:draft.segments.filter(item => item.id!==segment.id)}); }}><Trash2 size={16}/></button>
+          <button className="iconButton" type="button" title="Remove segment (Delete)" aria-label="Remove segment" aria-keyshortcuts="Delete"
+            disabled={draft.segments.length===1} onClick={remove}><Trash2 size={16}/></button>
         </div>
       </aside>
       <section className="editMonitor" aria-label="Draft preview">
         <header><h2>Preview</h2><span>9:16</span></header>
-        {source && mapping ? <StoryPlayback key={JSON.stringify(mapping)} source={source} mapping={mapping}
+        {source && mapping ? <StoryPlayback ref={player} key={JSON.stringify(mapping)} source={source} mapping={mapping}
           segments={draft.segments} seek={seek} onPosition={setPlayhead}/> :
           !source ? <EmptyState title="No local source">Attach the matching video to preview the sequence.</EmptyState> :
           <LoadingState label={invalid ? "Preview unavailable for these cut times" : "Updating the timeline"}/>}
       </section>
-      <aside className="inspector" aria-label="Inspector">
+      <aside className="inspector" aria-label="Inspector" hidden={!panels.inspector}>
         <InspectorTabs panels={[
           {name:"Video",content:<><label>Story title<input value={draft.title}
-            onChange={event => change({...draft,title:event.target.value},false)}/></label>
+            onChange={event => change({...draft,title:event.target.value},false,"title")}/></label>
             <h3>{segment.purpose || `Segment ${segmentIndex+1}`}</h3>
             <div className="formGrid">{(["startSeconds","endSeconds","playbackSpeed"] as const).map(key =>
               <label key={key}>{{startSeconds:"Source start (s)",endSeconds:"Source end (s)",playbackSpeed:"Playback speed"}[key]}
                 <input type="number" step="any" min={key==="playbackSpeed" ? .5 : 0} max={key==="playbackSpeed" ? 2 : duration}
                   value={segment[key] ?? 1} onChange={event => {
-                    if (Number.isFinite(event.target.valueAsNumber)) edit({[key]:event.target.valueAsNumber});
+                    if (Number.isFinite(event.target.valueAsNumber)) edit({[key]:event.target.valueAsNumber},`field:${segment.id}:${key}`);
                   }}/></label>)}</div>
             {warning ? <p className="editorialWarning">{warning}</p> : null}
             {segment.evidence && Object.keys(segment.evidence).length ? <details><summary>Segment evidence</summary>
@@ -342,16 +411,14 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
       </aside>
     </div>
     <section className="timelinePanel">
-      <h2>Timeline {mapping ? <small>{seconds(mapping.durationSeconds)}</small> : null}</h2>
-      {mapping ? <TimeRuler duration={mapping.durationSeconds} playhead={playhead} seek={source ? scrub : undefined}>
-        <div className="storyTrack" role="group" aria-label="Output segments">
-          {mapping.segments.map((cut,i) => <button type="button" key={cut.id} aria-pressed={segment.id===cut.id}
-            aria-label={`${i+1} ${draft.segments.find(item=>item.id===cut.id)?.purpose || "Segment"}, ${seconds(cut.outputStartSeconds)} to ${seconds(cut.outputEndSeconds)}`}
-            style={{flexBasis:`${100*cut.durationSeconds/mapping.durationSeconds}%`}} onClick={() => select(cut.id)}>
-            <span>{i+1}</span> {draft.segments.find(item=>item.id===cut.id)?.purpose || "Segment"}</button>)}
-        </div>
+      <h2>Timeline <small>{seconds(total)} output</small>
+        <span className="timeReadout">Output {clock(playhead,true)} · Source {clock(sourceAt,true)}</span></h2>
+      <TimeRuler duration={total} playhead={playhead} seek={source && mapping ? scrub : undefined}>
+        <SegmentTrack selected={segment.id} onSelect={select} onTrim={trim} onReorder={reorder}
+          blocks={cuts.map((cut,i) => ({id:cut.id,label:`${i+1} ${draft.segments.find(item=>item.id===cut.id)?.purpose || "Segment"}`,
+            sourceStart:cut.sourceStartSeconds,sourceEnd:cut.sourceEndSeconds,speed:cut.effectiveSpeed,duration:cut.durationSeconds}))}/>
         <div className="captionTrack" role="group" aria-label="Caption track">
-          {mapping.segments.flatMap(cut => {
+          {total>0 ? cuts.flatMap(cut => {
             const item = draft.segments.find(value => value.id===cut.id);
             return (item?.captionsEnabled===false ? [] : item?.captions ?? []).map((cue,index) => {
               const start = Math.max(cut.sourceStartSeconds,cue.start);
@@ -360,11 +427,12 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
               const offset = cut.outputStartSeconds+(start-cut.sourceStartSeconds)/cut.effectiveSpeed;
               const width = (end-start)/cut.effectiveSpeed;
               return <i key={`${cut.id}-${index}`} title={cue.text} style={{
-                left:`${100*offset/mapping.durationSeconds}%`,width:`${100*width/mapping.durationSeconds}%`}}/>;
+                left:`${100*offset/total}%`,width:`${100*width/total}%`}}/>;
             });
-          })}
+          }) : null}
         </div>
-      </TimeRuler> : <p className="hint">The output ruler appears once the current cuts validate.</p>}
+      </TimeRuler>
+      <p className="hint">Block widths show output time. Labels and trim handles show source time. Drag a block to reorder, or an edge to trim.</p>
     </section>
   </form>;
 }

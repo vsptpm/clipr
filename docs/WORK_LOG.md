@@ -11,6 +11,30 @@
 
 ## Checkpoints
 
+### December 4, 2026 · Interactive editing
+
+Both editors gained a direct-manipulation timeline on top of the existing mapping: drag to reorder story segments, trim handles on every block, scrubbing on the ruler, zoom to 400%, and separate source and output readouts. A shared history (`apps/web/app/editor-tools.tsx`) gives undo and redo to both editors, with one step per drag and per burst of typing. Shortcuts cover play, seek, undo, redo, save and segment removal, and stand down while a field has focus. The segment list and inspector collapse. Caption lists have previous and next cue controls and mark the cue under the playhead. The track is `apps/web/app/segment-track.tsx`. The engine, API and timeline validation are unchanged.
+
+One behaviour changed: in the highlight editor, moving the cut's start now shifts its cues at once so they stay on the same source moment in the preview, the caption track and the export. Before, the shift happened only on save and only if no cue had been edited.
+
+Verified in Chrome against a sandbox copy of Studio (copied projects, spare ports, zero analysis requests; the usage ledger was byte-identical afterwards and the live ledger stayed at 562.898 s):
+
+| Check | Result |
+| --- | --- |
+| Widths | Two cuts of 10 s and 32 s drew at 23.8% and 76.2%. |
+| Drag reorder | Order changed in the track and the list; playback began at the new first cut's source time (21 s). |
+| Trim handles | 150 px on a 1,340 px, 42 s track moved the source end by 4.70 s (expected 4.70). The start handle moved 2.23 s (expected 2.23). At 2× speed a 100 px drag moved 3.88 source seconds (expected 3.88). The numeric fields and labels agreed each time. |
+| Undo and redo | Reorder, both trims, speed, layout, audio, caption text, duplicate and Delete each reversed in one step. Typing four characters was one step. |
+| Shortcuts | Space and K toggled playback; arrows moved the playhead 1 s and 5 s. With focus in a text field, Space, a letter, Delete and an arrow changed only the text. Ctrl+S saved from inside a field. |
+| Appearance | Switching mid-edit left the draft, selection, playhead and history unchanged, and playback continued. |
+| Highlight trim | Start moved 19.32 to 23.47 s; cue two moved from 6.10 to 1.95 s, the same source moment. Three arrow presses on the end handle were one undo step. |
+| Export | The reordered story exported at 34.00 s and, after another trim, at 30.97 s with a new media revision in both the player and the download link. Decoded frames at 1 s and 25 s matched the source at 22 s and 108 s. The highlight exported at 46.17 s for a 46.15 s cut. |
+| Layout and accessibility | No overflow at 1280 × 720, 1366 × 768 or 1920 × 1080 in either appearance. axe-core reported no violations in either editor after two fixes. No console errors. |
+
+Screens are in `storage/validation/editor-sprint/shots` and six short interaction recordings in `storage/validation/editor-sprint/recordings`.
+
+Limits: left-edge trims ripple, so later blocks shift and the handle does not stay under the pointer. Segments cannot be dragged between tracks or overlapped. There is no snapping, no resizable panel width and no adjustable timeline height. Touch input was not tested. The frontend has no unit-test runner, so these checks are scripted browser runs, not part of `unittest`. `tests/browser_story_smoke.mjs` predates the frontend redesign and still targets removed selectors. The running Studio serves the previous build until it is restarted.
+
 ### December 4, 2026 · Appearance stabilisation
 
 The confirmation dialog now opens with focus on Cancel; a modal dialog otherwise focuses Close, its first control. An axe-core audit of 18 views (nine per appearance, 1366 × 768) first reported three issues and now reports none: the clip preview button's name omitted its visible duration, the sidebar, preview, segment rail and inspector landmarks were unnamed, and the caption and segment tracks carried a label without a role. No contrast violations were reported in either appearance.

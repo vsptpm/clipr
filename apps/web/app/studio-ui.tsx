@@ -103,11 +103,30 @@ export function TimeRuler({duration, playhead, seek, children}: {
   duration: number; playhead: number; seek?: (time: number) => void; children?: ReactNode;
 }) {
   const [zoom,setZoom] = useState(100);
+  const tracks = useRef<HTMLDivElement>(null);
+  function scrub(event: React.PointerEvent<HTMLDivElement>) {
+    const bounds = tracks.current?.getBoundingClientRect();
+    if (!seek || !bounds || duration<=0 || event.button!==0) return;
+    const strip = event.currentTarget;
+    const at = (x: number) => seek(Math.min(duration,Math.max(0,(x-bounds.left)/bounds.width*duration)));
+    const move = (next: PointerEvent) => at(next.clientX);
+    const stop = () => {
+      strip.removeEventListener("pointermove",move);
+      strip.removeEventListener("pointerup",stop);
+      strip.removeEventListener("pointercancel",stop);
+    };
+    strip.setPointerCapture(event.pointerId);
+    strip.addEventListener("pointermove",move);
+    strip.addEventListener("pointerup",stop);
+    strip.addEventListener("pointercancel",stop);
+    at(event.clientX);
+  }
   return <div className="timeRuler">
     <div className="rulerScroll" tabIndex={zoom>100 ? 0 : undefined} aria-label="Scrollable timeline">
       <div style={{width:`${zoom}%`}}>
-        <div className="rulerLabels" aria-hidden="true">{[0,.25,.5,.75,1].map(fraction => <span key={fraction}>{clock(duration*fraction)}</span>)}</div>
-        <div className="rulerTracks">
+        <div className="rulerLabels" aria-hidden="true" data-scrub={seek && duration>0 ? true : undefined}
+          title={seek ? "Output time · drag to scrub" : "Output time"} onPointerDown={scrub}>{[0,.25,.5,.75,1].map(fraction => <span key={fraction}>{clock(duration*fraction)}</span>)}</div>
+        <div className="rulerTracks" ref={tracks}>
           {children}
           <i aria-hidden="true" className="rulerPlayhead" style={{left: `${duration ? Math.min(100,100*playhead/duration) : 0}%`}}/>
         </div>
@@ -118,6 +137,6 @@ export function TimeRuler({duration, playhead, seek, children}: {
       value={Math.min(Math.max(playhead,0),Math.max(duration,0))} onChange={event => seek?.(event.target.valueAsNumber)}/>
       <span>{clock(duration,true)}</span>
       <select aria-label="Timeline zoom" value={zoom} onChange={event => setZoom(Number(event.target.value))}>
-        {[100,150,200].map(value => <option value={value} key={value}>{value}%</option>)}</select></div>
+        {[100,150,200,300,400].map(value => <option value={value} key={value}>{value}%</option>)}</select></div>
   </div>;
 }

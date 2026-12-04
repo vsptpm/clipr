@@ -38,12 +38,22 @@ export function CaptionReviewNotice({ review }: { review?: CaptionReview | null 
   </details>;
 }
 
-export function CaptionCueList({cues,selected,seek,change,remove,max}: {
-  cues?: Cue[]; selected: number | null; seek: (index: number, cue: Cue) => void;
+export function CaptionCueList({cues,selected,current,seek,change,remove,max}: {
+  cues?: Cue[]; selected: number | null; current?: number | null; seek: (index: number, cue: Cue) => void;
   change: (index: number, patch: Partial<Cue>) => void; remove: (index: number) => void; max: number;
 }) {
   if (!cues?.length) return <p className="hint">No editable cues. Add a cue or load captions from the last export.</p>;
-  return <div className="cueList">{cues.map((cue,index) => <div className="cue" data-active={selected===index} key={index}>
+  const at = selected ?? current ?? -1;
+  const go = (index: number) => {
+    seek(index,cues[index]);
+    document.getElementById(`cue-text-${index}`)?.closest(".cue")?.scrollIntoView({block:"nearest"});
+  };
+  return <div className="cueList">
+    <div className="cueNav"><span>{at>=0 ? `Cue ${at+1} of ${cues.length}` : `${cues.length} ${cues.length===1 ? "cue" : "cues"}`}</span>
+      <button type="button" className="button" disabled={at<=0} onClick={() => go(at-1)}>Previous cue</button>
+      <button type="button" className="button" disabled={at>=cues.length-1} onClick={() => go(at+1)}>Next cue</button></div>
+    {cues.map((cue,index) => <div className="cue" data-active={selected===index} data-current={current===index || undefined}
+      data-outside={cue.end<=0 || cue.start>=max || undefined} key={index}>
     <button type="button" className="cueSelect" aria-pressed={selected===index}
       aria-label={`Seek to cue ${index+1}`} onClick={() => seek(index,cue)}>{index+1}</button>
     <div className="cueContent">
@@ -58,6 +68,7 @@ export function CaptionCueList({cues,selected,seek,change,remove,max}: {
       </div>
       <div className="cueFooter"><CaptionModeSelect mode={cue.textMode} onChange={textMode => change(index,{textMode})}/>
         <button className="button" type="button" onClick={() => remove(index)}>Remove</button></div>
+      {cue.end<=0 || cue.start>=max ? <p className="hint">Outside the current cut. It is not exported.</p> : null}
     </div>
   </div>)}</div>;
 }
