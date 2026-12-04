@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from .captions import choose, language_tag, normalize
 from .content import CATEGORIES, classify, decide_route
-from . import analysis_cache, editorial, evidence_plans, observation_replay, story_selection, temporal_evidence
+from . import analysis_cache, clock_timestamps, editorial, evidence_plans, observation_replay, story_selection, temporal_evidence
 from .director import EditingDirector, OUTPUTS, PACING, cached_evidence
 from .evidence_audit import provider_candidates
 from .editorial_quality import assess, evidence_windows
@@ -214,6 +214,10 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
     args.ground_temporal = plan_timed
     if extract_timed or plan_timed:
         prefs.append(temporal_evidence.VERSION)
+    # Experimental and opt-in: clock strings beside the numeric fields, compared and never used to repair.
+    dual_clock = extract_timed and getattr(args,"dual_clock_timestamps",False)
+    if dual_clock:
+        prefs.append("dual-clock-v1")
     comparison = getattr(args,"compare_visual_prompt",None)
     if comparison:
         if not visual_story:
@@ -308,6 +312,9 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
     if extract_timed:
         temporal_evidence.configure(schema)
         prompt += temporal_evidence.PROMPT
+    if dual_clock:
+        clock_timestamps.configure(schema)
+        prompt += clock_timestamps.PROMPT
     if plan_timed:
         prompt += (
             " Use timedObservations for grounding outcomes and treat approximate model observations as uncertain "
@@ -337,7 +344,7 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
                       modelIdentifiers=model_list,
                       videoSampling=[{key:part[key] for key in ("processing","resolution") if key in part}
                                      for part in inputs[1:]],
-                      visualEvidencePrompt=temporal_evidence.VERSION if extract_timed else
+                      visualEvidencePrompt=temporal_evidence.VERSION+("+dual-clock-v1" if dual_clock else "") if extract_timed else
                       ("revised" if locate_visual_payoff else "original"))
     if cached:
         config.update(evidenceInputDigest=digest(source),evidenceInputIds=[item["id"] for item in cached])
@@ -385,19 +392,30 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
                 candidate_text = result.output_text
                 if extract_timed:
                     document,envelope = observation_replay.capture(
-                        result.output_text,config,identifier,args.duration,args.version,(bounds,))
+                        result.output_text,config,identifier,args.duration,args.version,(bounds,),clock=dual_clock)
                     report["observationReplay"] = envelope
                     if document is None:
                         raise ValueError("Expected a visual analysis object")
                     raw = document.get("timedObservations")
                     timed,diagnostics = temporal_evidence.collect(
-                        raw,identifier,args.duration,provider=True,bounds=(bounds,),revision=args.version)
+                        raw,identifier,args.duration,provider=True,bounds=(bounds,),revision=args.version,clock=dual_clock)
                     if "timedObservations" not in document:
                         diagnostics = dict(counts={"missing-observation-list":1},rejectedRows=0,issues=[],normalisations=[])
                     report["timedObservationDiagnostics"] = diagnostics
                     report["timedObservationCounts"] = dict(returned=len(raw) if isinstance(raw,list) else 0,
                                                             kept=len(timed),rejected=diagnostics["counts"])
                     report["retainedTimedObservations"] = timed
+                    if dual_clock:
+                        proposed = document.get("clips") if isinstance(document.get("clips"),list) else []
+                        comparison = report["clockComparison"] = dict(
+                            observations=[clock_timestamps.compare(row,args.duration) for row in raw
+                                          if isinstance(row,dict)] if isinstance(raw,list) else [],
+                            clips=[clock_timestamps.compare(clip,args.duration) for clip in proposed if isinstance(clip,dict)])
+                        # A candidate whose two time formats dispute each other is withheld from planning.
+                        agreed = [clip for clip in proposed if isinstance(clip,dict) and clock_timestamps.compare(clip,args.duration)["agree"]]
+                        comparison["withheldClips"] = len(proposed)-len(agreed)
+                        if isinstance(document.get("clips"),list):
+                            candidate_text = json.dumps(dict(document,clips=agreed))
                     if timed and not isinstance(document.get("clips"),list):
                         report["candidateEnvelopeError"] = "Missing or invalid clip candidate list"
                         candidate_text = json.dumps(dict(document,clips=[]))
@@ -547,6 +565,7 @@ def arguments(parser):
                         help="Benchmark the visual prompt in an isolated comparison cache")
     parser.add_argument("--temporal-evidence",action="store_true",
                         help="Trial independent visual observations and ground saved-evidence plans")
+    parser.add_argument("--dual-clock-timestamps",action="store_true",help=argparse.SUPPRESS)
     parser.add_argument("--local-fallback",action="store_true",help="Try local assembly from saved evidence on provider unavailability")
     parser.add_argument("--local-only",action="store_true",help="Evaluate local assembly without contacting Gemini")
     parser.add_argument("--source-description",default="",help="Known description for local classification")

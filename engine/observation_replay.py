@@ -10,11 +10,13 @@ VERSION = 1
 MAX_REPORT_BYTES = 8_000_000
 
 
-def capture(text, config, source, duration, revision, bounds):
+def capture(text, config, source, duration, revision, bounds, clock=False):
     envelope = dict(version=VERSION,source=source,duration=duration,
                     revisionDigest=hashlib.sha256(revision.encode()).hexdigest() if revision else None,bounds=bounds,
                     fingerprints={key:config.get(key) for key in (
                         "promptDigest","schemaDigest","videoInputDigest","modelIdentifiers")})
+    if clock:
+        envelope["clockFields"] = True
     if not isinstance(text,str):
         envelope["parse"] = {"status":"missing-output-text"}
         return None,envelope
@@ -47,7 +49,7 @@ def replay(envelope):
     # Re-parse the safely preserved, pre-normalisation JSON structure.
     rows = json.loads(json.dumps(payload["rows"]))
     kept,diagnostics = validate_rows(rows,envelope["source"],envelope["duration"],provider=True,
-        bounds=envelope["bounds"],revision=envelope["revisionDigest"],row_count=payload["rowCount"],replay=True)
+        bounds=envelope["bounds"],revision=envelope["revisionDigest"],row_count=payload["rowCount"],replay=True,clock=bool(envelope.get("clockFields")))
     return dict(result,kept=len(kept),**diagnostics)
 
 

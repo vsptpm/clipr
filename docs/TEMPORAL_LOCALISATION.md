@@ -179,9 +179,30 @@ Bounded windows as the main pass are not recommended now. The quota reservation 
 
 **Stop.** Stop without retrying if the provider rejects the schema, returns HTTP 429 or 503, or returns no observation rows. Record whatever came back. Do not change the wording and try again. If both fields agree and are wrong, the cause is recognition or invention, and the next proposal would be a labelled-frame or sampling test under EVD-010, with its own approval.
 
+## First attempt · provider failure
+
+December 4, 2026 · 16:48 IST · Approved as EVD-017
+
+The travel request was sent once and the provider answered HTTP 503 after 43.876 s. No response body with observations exists, so **the experiment produced no evidence for or against the clock-digit explanation.** The approval said to stop on a provider failure. The request was not retried and the food request was not sent.
+
+| Item | Result |
+| --- | --- |
+| Requests | 1 sent, 1 failed, 0 retries |
+| Tokens | None reported by the provider |
+| Local admission estimate | 16,869 input tokens |
+| YouTube seconds reserved | 115.897. The guard does not refund a failed request. Quota-day total 1,266.527 → 1,382.424 of 23,040 s. |
+| Ledger | 76 → 77 calls. Token totals unchanged at 363,183 input and 20,297 output. |
+| After-effects | The router set its usual cooldown of about one minute on the model. Studio stayed active with 19 completed and 3 failed jobs, as before. |
+
+Before sending, the runner checked offline that the unchanged V2 request still produces the V2 schema and prompt digests and still hits its saved result with zero calls. The dual-format request used the same video fingerprint, model, resolution and 0.25 fps, with a 4,907-byte schema against 4,739 for V2.
+
+**What was built for it.** `--dual-clock-timestamps` is a hidden, opt-in option of the analysis command, valid only together with temporal evidence. It adds `startClock` and `endClock` to candidates and observations, adds one sentence to the prompt and takes its own cache identity. `engine/clock_timestamps.py` compares the two forms and records both exactly as received. A row whose forms dispute each other is rejected with a named diagnostic and a disputed candidate is withheld from planning. Nothing is repaired. Stories carry no clock fields yet. Studio never sets the option. Five tests in `tests/test_dual_clock.py` cover the comparison, rejection, redacted replay, a mocked request and the cache.
+
+The experiment remains open. Sending it again needs a fresh approval, because the approved budget covered one attempt per source without retries. The remaining approved allowance was not used: one food request and 177.969 YouTube seconds.
+
 ## Verification
 
-- Backend suite: 83 of 83 on Windows, the earlier 68 plus the 15 prototype tests.
+- Backend suite: 83 of 83 on Windows at the offline checkpoint, the earlier 68 plus the 15 prototype tests. 87 of 87 after the dual-format option was added.
 - Offline replay of the saved V2 envelope: 2 rows kept, 1 rejected, both field diagnostics reproduced, no normalisation.
-- Provider ledger before and after: 76 calls, 363,183 input tokens, 20,297 output tokens, 34 YouTube reservations totalling 24,243.218 s since the ledger began. Unchanged.
-- No engine or frontend file changed, so the browser suite, TypeScript check and production build were not rerun. Studio and its worker were not touched.
+- Provider ledger before and after the offline investigation: 76 calls, 363,183 input tokens, 20,297 output tokens, 34 YouTube reservations totalling 24,243.218 s since the ledger began. Unchanged.
+- The offline investigation changed no engine or frontend file. The dual-format option changed engine files only and is off by default, so the browser suite, TypeScript check and production build were not rerun. Studio and its worker were not restarted or interrupted.

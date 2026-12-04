@@ -5,6 +5,7 @@ import math
 import re
 from collections import Counter
 
+from .clock_timestamps import FIELDS as CLOCK_FIELDS, SAFE as SAFE_CLOCK, cross_check
 from .routing import digest
 
 KINDS = ("hook","introduction","action","demonstration","state-change","transition","discovery",
@@ -21,7 +22,7 @@ DIAGNOSTIC_ENUMS = {
 TIME_FIELDS = ("startSeconds","endSeconds")
 REQUIRED = (*TIME_FIELDS,"kind","modality","description","timing")
 METADATA = ("id","videoId","sourceVersion","origin")
-KNOWN_NAMES = (*REQUIRED,*METADATA,"timedObservations","start","end","start_ms","end_ms","event","type","time","confidence",
+KNOWN_NAMES = (*REQUIRED,*METADATA,*CLOCK_FIELDS.values(),"timedObservations","start","end","start_ms","end_ms","event","type","time","confidence",
                "startMs","endMs","startTime","endTime","timestamp","timestampSeconds","uncertainty","text","notes")
 DECIMAL = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)",re.ASCII)
 MAX_ROWS = 96
@@ -41,6 +42,7 @@ def safe_value(value, field):
             return {"descriptionLength":len(trimmed),"hash":_hash(trimmed)}
         safe_enum = field in ENUMS and trimmed.casefold() in (*ENUMS[field],*DIAGNOSTIC_ENUMS.get(field,()))
         if (field in TIME_FIELDS and len(trimmed)<=32 and DECIMAL.fullmatch(trimmed)
+                or field in CLOCK_FIELDS.values() and SAFE_CLOCK.fullmatch(value)
                 or safe_enum and len(value)<=32):
             return value if len(value)<=40 else trimmed
         if not trimmed:
@@ -78,7 +80,9 @@ def record(rows):
     return {"rows":safe,"rowCount":len(rows)}
 
 
-def validate_rows(rows, video, duration, *, provider=False, bounds=(), revision=None, row_count=None, replay=False):
+def validate_rows(rows, video, duration, *, provider=False, bounds=(), revision=None, row_count=None, replay=False,
+                  clock=False):
+    """Validate rows. With clock set, a row whose clock strings dispute its numbers is rejected, never repaired."""
     kept = {}
     issues = []
     normalisations = []
@@ -98,6 +102,8 @@ def validate_rows(rows, video, duration, *, provider=False, bounds=(), revision=
 
     windows = bounds or ((0,duration),)
     allowed = set(REQUIRED if provider else (*REQUIRED,*METADATA))
+    if clock:
+        allowed.update(CLOCK_FIELDS.values())
     for index,row in enumerate(rows[:MAX_ROWS],1):
         before = counts.total()
         if not isinstance(row,dict):
@@ -156,6 +162,14 @@ def validate_rows(rows, video, duration, *, provider=False, bounds=(), revision=
                 normalisations.append(dict(row=index,field=field,original=value if replay else safe_value(value,field),
                                            normalised=normalised if field!="description" else safe_value(normalised,field)))
             details[field] = normalised
+        if clock:
+            for number,name in CLOCK_FIELDS.items():
+                if name not in row:
+                    note(index,"missing-field",name,None)
+                elif number in details:
+                    status = cross_check(details[number],row[name])
+                    if status!="agree":
+                        note(index,"clock-"+status if not status.startswith(("clock","invalid")) else status,name,row[name])
         origin = "model" if provider else row.get("origin")
         if not provider:
             if row.get("videoId")!=video:

@@ -1,5 +1,9 @@
 # Benchmark record
 
+## Dual-format timestamp request · live, failed at the provider
+
+One approved travel request with `startClock` and `endClock` beside the numeric fields, Flash Lite, low resolution, static 0.25 fps, full schema. The provider returned HTTP 503 after 43.876 s. One attempt, no retry, no tokens reported, 115.897 YouTube seconds reserved, admission estimate 16,869 input tokens. The food request was not sent. The run gives no timestamp comparison. [Record](TEMPORAL_LOCALISATION.md#first-attempt--provider-failure)
+
 ## Temporal localisation and observation accuracy · offline
 
 Zero provider requests. Figures come from the saved ledger and from decoding the authorised local copies. [Full report](TEMPORAL_LOCALISATION.md)

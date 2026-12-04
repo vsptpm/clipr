@@ -5,19 +5,19 @@ Updated December 4, 2026. This file is the single list of Clipr's work: what is 
 ## Current development checkpoint
 
 - **Committed baseline:** `470ca71` on `main`, plus the offline localisation investigation. It holds observation contract v2 with field-level diagnostics and offline replay, the request-fingerprint cache, the editorial baseline and the browser regression suite.
-- **Tests:** 83 of 83 backend tests pass, the earlier 68 plus 15 prototype tests. The browser suite passed 129 of 129 on the isolated sandbox at `6821bcc`, and no frontend file has changed since `9cec6d0`.
+- **Tests:** 87 of 87 backend tests pass. The browser suite passed 129 of 129 on the isolated sandbox at `6821bcc`, and no frontend file has changed since `9cec6d0`.
 - **Latest live result:** the approved one-request travel verification ran at 16:17 IST on December 4. Two of three rows were source-valid. The third placed a reveal at 144–155 s on a 115.897 s source and was rejected. The rock arch at 104–114 s was not located. [Result](OBSERVATION_TRAVEL_RESULT.md)
-- **Latest offline result:** all three out-of-source travel rows land on the arch when their digits are read as a clock time (144 as 1:44, 104 s). The arch starts at 102.50–102.75 s. An accepted in-range food candidate shows the same pattern. The explanation is unconfirmed and one live request can test it (EVD-017). [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md)
-- **Provider usage:** 76 recorded calls, with 1,266.527 of 23,040 YouTube seconds reserved for the quota day. The localisation investigation made zero provider requests.
+- **Latest offline result:** all three out-of-source travel rows land on the arch when their digits are read as a clock time (144 as 1:44, 104 s). The arch starts at 102.50–102.75 s. An accepted in-range food candidate shows the same pattern. The explanation is unconfirmed. The approved test request (EVD-017) was sent once at 16:48 IST and failed with HTTP 503, so it produced no evidence. [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md)
+- **Provider usage:** 77 recorded calls, with 1,382.424 of 23,040 YouTube seconds reserved for the quota day.  The localisation investigation made zero provider requests. EVD-017 made one, which failed.
 - **Live Studio:** running the `dd01a3a` build. It does not serve the six fixes of `9cec6d0` until restarted (UIX-001).
 - **Main blocker:** Clipr cannot yet find a late payoff unaided. Across five live requests in two experiments no cut reached the finished dish or the rock arch, and the provider placed the travel reveal beyond the end of the source in three responses. The provider did report the arch each time, so the loss is in how the time was written. Planner, scoring and story work wait on reliable timed evidence.
 
 ## Active sprint
 
-**Awaiting a decision on the timestamp-format experiment.** The offline investigation (EVD-015, EVD-016) is complete. No implementation sprint is open.
+**Awaiting approval to resend the timestamp-format experiment.** The first attempt failed at the provider with HTTP 503 and was not retried. The opt-in code and its tests are in place. No implementation sprint is open.
 
 1. Review [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md).
-2. Approve or decline EVD-017: one request on travel and optionally one on food, about 14,050 input tokens and 293.866 YouTube seconds in total.
+2. Approve or decline a second attempt at EVD-017 under the same limits: one request on travel and one on food if travel is usable, about 14,050 input tokens and 293.866 YouTube seconds in total.
 
 **Next actionable task:** EVD-017 is the highest priority and is blocked on approval. The highest-priority work that needs neither a provider request nor a reviewer is EVD-018 (local shot index), then CAP-002, EDT-006 and UIX-002.
 
@@ -73,7 +73,7 @@ The Verification column records how far the evidence goes. These states are not 
 | ID | Task | Priority | Status | Verification | Depends on | Acceptance criteria | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | EVD-009 | Autonomous payoff discovery: with no reviewed timings in the request, return a source-valid observation that overlaps a reviewed event and include it in the final cut. | P0 | Pending | Two experiments executed, capability unproven | EVD-008, EVD-015, EVD-017 | On fixtures with known events (food plating 154–160 s and dish 166 s, travel arch 104–114 s) report discovery rate and median absolute start and end error. Omitted events are listed with the stage that lost them. Live requests need approval. | Four-request comparison `ea5e076`: 0 of 3 reference events retained. One-request V2 run: the arch was still not located. The provider reported the arch in three responses with unusable times: [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md). |
-| EVD-017 | Timestamp-format experiment. Ask for each time as a clock string beside the numeric field and compare the two within one response. | P0 | Blocked | Designed, mocked offline | EVD-015 | Needs approval. One request on travel and optionally one on food, one attempt each. The report states whether a numeric value is the digit form of its own clock value, with usage before and after. No retry and no rewording after a failure. | Protocol and budget in [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md). Mocked two-field check in `tests/test_temporal_grounding_prototype.py`. |
+| EVD-017 | Timestamp-format experiment. Ask for each time as a clock string beside the numeric field and compare the two within one response. | P0 | Blocked | Implemented and offline verified. One live attempt failed at the provider | EVD-015 | Needs a fresh approval to resend. One request on travel and optionally one on food, one attempt each. The report states whether a numeric value is the digit form of its own clock value, with usage before and after. No retry and no rewording after a failure. | Protocol and budget in [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md). Opt-in option and `tests/test_dual_clock.py`. First attempt on December 4: HTTP 503, no tokens, 115.897 YouTube seconds reserved, food not sent: [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md#first-attempt--provider-failure). |
 
 ### P1 · Core editorial intelligence
 
@@ -155,7 +155,7 @@ Each of these needs a provider request, a reviewer or both. Nothing here may be 
 
 | Task | Needs | Gate |
 | --- | --- | --- |
-| EVD-017 | One request on travel, optionally one on food. About 14,050 input tokens and 293.866 YouTube seconds in total | Approval |
+| EVD-017 | A second attempt: one request on travel, then one on food if travel is usable. About 14,050 input tokens and 293.866 YouTube seconds in total | Fresh approval |
 | EVD-009 | Provider requests on the food and travel fixtures | Approval, after EVD-017 |
 | EVL-001, EVL-002 | Two reviewers per clip | Reviewers return `ratings.csv` |
 | CAP-007, EVL-008 | A fluent Mandarin listener, a listening review | Reviewer |
@@ -173,6 +173,7 @@ Executed experiments and what they left open:
 | --- | --- | --- |
 | Four-request temporal comparison, `ea5e076` | 8 of 8 trial rows rejected locally. No payoff in any cut. | EVD-009 |
 | One-request V2 travel verification, `1627123` | 2 of 3 rows source-valid. Reveal placed at 144–155 s, beyond the source. Arch not located. | EVD-009, EVD-017 |
+| Dual-format travel request, EVD-017, first attempt | HTTP 503 after 43.9 s. No response, no retry. | EVD-017, EVD-009 |
 | Original against revised travel prompt, `09723ab` | Both arms deferred by the quota guard. Superseded by the comparison above. | EVD-009 |
 | Full against compact planning, four pairs | Same cut on three single-candidate pairs, a different cut on food. Compact used 51–64% fewer planning tokens. | PRV-001 |
 | Agentic and batched visual modes | HTTP 503 on every attempt. | PRV-003 |

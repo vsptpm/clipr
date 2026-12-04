@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next decision:** approve or decline the timestamp-format experiment EVD-017. The offline investigation suggests the provider reported the travel arch with clock digits written as a number. [Investigation](TEMPORAL_LOCALISATION.md)
+- **Next decision:** approve or decline a second attempt at the timestamp-format experiment EVD-017. The first attempt failed with HTTP 503 and returned no evidence. The offline investigation suggests the provider reported the travel arch with clock digits written as a number. [Investigation](TEMPORAL_LOCALISATION.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,6 +12,15 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 4, 2026 · EVD-017 first attempt
+
+- Approved experiment: clock strings beside the numeric timestamps, travel first and food only if travel was usable.
+- Added the hidden opt-in option `--dual-clock-timestamps`, `engine/clock_timestamps.py` and five tests. Disputed rows are rejected and disputed candidates withheld. Nothing is repaired and Studio never sets the option.
+- Preflight at 16:48 IST: provider ready, worker active, no queued or running Studio job, no cooldown, no call in the previous minute, 1,266.527 of 23,040 YouTube seconds reserved. The unchanged V2 request still hit its saved result with zero calls.
+- Travel was sent once. The provider returned HTTP 503 after 43.876 s. No tokens were reported. 115.897 YouTube seconds were reserved. Ledger 76 → 77 calls. No retry, and food was not sent.
+- The experiment gave no evidence either way. EVD-017 stays blocked on a fresh approval. BUG-002 stays open.
+- Verification: 87 of 87 backend tests. No frontend change, so browser checks were not rerun.
 
 ### December 4, 2026 · Temporal localisation and evidence accuracy
 

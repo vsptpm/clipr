@@ -3,12 +3,10 @@
 Nothing in the engine imports this module. It supports docs/TEMPORAL_LOCALISATION.md and makes
 no provider request. Every function reports a problem. None of them repairs a timestamp.
 """
-import re
 from decimal import Decimal
 
+from engine.clock_timestamps import clock_diagnosis, clock_reading, cross_check, parse_clock  # noqa: F401
 from engine.observation_contract import validate_rows
-
-CLOCK = re.compile(r"(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(\.\d{1,3})?", re.ASCII)
 
 
 def windows(duration, size, overlap):
@@ -32,50 +30,6 @@ def to_source(window, local_seconds):
     if not 0 <= local <= end-start:
         raise ValueError("Time lies outside its window")
     return float(start+local)
-
-
-def parse_clock(text):
-    """Read M:SS, MM:SS or H:MM:SS with an optional fraction. Anything else is rejected."""
-    match = CLOCK.fullmatch(text) if isinstance(text, str) else None
-    if not match:
-        raise ValueError("Expected a clock time such as 1:44 or 01:44.500")
-    hours, minutes, seconds, fraction = match.groups()
-    if int(seconds) >= 60 or hours is not None and int(minutes) >= 60:
-        raise ValueError("Clock minutes and seconds must be below 60")
-    whole = int(hours or 0)*3600 + int(minutes)*60 + int(seconds)
-    return float(Decimal(whole) + Decimal(fraction or 0))
-
-
-def clock_reading(value):
-    """Seconds a decimal number would mean if its digits were a clock time (144 as 1:44).
-
-    Returns None where the digits cannot be a clock time, as in 166 or 80.
-    """
-    number = Decimal(str(value))
-    minutes, seconds = divmod(number, 100)
-    if number < 100 or seconds >= 60 or minutes >= 60:
-        return None
-    return float(minutes*60 + seconds)
-
-
-def clock_diagnosis(value, duration):
-    """Classify one numeric timestamp. This labels the value and never changes it."""
-    alternative = clock_reading(value)
-    inside = 0 <= value <= duration
-    if alternative is None or alternative > duration:
-        return "plain-seconds" if inside else "outside-source"
-    return "ambiguous-clock-digits" if inside else "outside-source-clock-digits-fit"
-
-
-def cross_check(seconds, clock, tolerance=1.0):
-    """Compare a numeric seconds field with a clock field from the same row."""
-    try:
-        parsed = parse_clock(clock)
-    except ValueError:
-        return "invalid-clock"
-    if abs(parsed-seconds) <= tolerance:
-        return "agree"
-    return "clock-digits-copied" if clock_reading(seconds) is not None and abs(clock_reading(seconds)-parsed) <= tolerance else "disagree"
 
 
 def map_window(rows, window, video, duration, revision=None):

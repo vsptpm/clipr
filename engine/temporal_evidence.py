@@ -34,8 +34,8 @@ def configure(schema):
         "type":"object","properties":properties,"required":list(REQUIRED)}}
 
 
-def collect(rows, video, duration, *, provider=False, bounds=(), revision=None):
-    return validate_rows(rows,video,duration,provider=provider,bounds=bounds,revision=revision)
+def collect(rows, video, duration, *, provider=False, bounds=(), revision=None, clock=False):
+    return validate_rows(rows,video,duration,provider=provider,bounds=bounds,revision=revision,clock=clock)
 
 
 def ground(candidate, observations):

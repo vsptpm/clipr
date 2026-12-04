@@ -4,8 +4,8 @@ Updated December 4, 2026.
 
 ## Current checkpoint
 
-- **Baseline:** `470ca71` on `main` plus the offline localisation investigation. 83 backend tests and 129 browser checks pass.
-- **Active sprint:** awaiting a decision on the timestamp-format experiment (EVD-017). No implementation sprint is open. The next task that needs no approval is EVD-018 in [the roadmap](ROADMAP.md#active-sprint).
+- **Baseline:** `5206ef6` on `main` plus the opt-in dual-format timestamp option. 87 backend tests pass. The browser suite last passed 129 checks at `6821bcc`.
+- **Active sprint:** awaiting approval to resend the timestamp-format experiment (EVD-017). Its first attempt failed with HTTP 503 and was not retried. No implementation sprint is open. The next task that needs no approval is EVD-018 in [the roadmap](ROADMAP.md#active-sprint).
 - **Major blockers:** Clipr has not yet located a late payoff unaided (EVD-009). Human editorial ratings are blank (EVL-001). Further live Gemini experiments need explicit approval.
 - **Open work:** 71 tasks, 3 of them P0. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
 
@@ -13,7 +13,7 @@ The sections below summarise each area as it stood at its own checkpoint, newest
 
 ## Temporal localisation and evidence accuracy
 
-An offline audit of every saved provider response found that the three travel rows beyond the end of the source all land on the rock arch when their digits are read as a clock time, 144 as 1:44. The arch starts at 102.50–102.75 s. An accepted food candidate at 103–136 s shows the same pattern and was exported with footage that does not match its description (BUG-002). Duration mismatch, offsets, scaling, segment offsets, local parsing and unit confusion are ruled out. The explanation is unconfirmed until one approved request compares both forms in the same row (EVD-017). Of two accepted timed observations, one is corroborated and one partly, and neither has both boundaries within 4 s. No correction was added to the engine. [Investigation](TEMPORAL_LOCALISATION.md)
+An offline audit of every saved provider response found that the three travel rows beyond the end of the source all land on the rock arch when their digits are read as a clock time, 144 as 1:44. The arch starts at 102.50–102.75 s. An accepted food candidate at 103–136 s shows the same pattern and was exported with footage that does not match its description (BUG-002). Duration mismatch, offsets, scaling, segment offsets, local parsing and unit confusion are ruled out. The explanation is unconfirmed until a request compares both forms in the same row (EVD-017). The approved travel request failed at the provider with HTTP 503 on December 4 and returned nothing. The food request was not sent. Of two accepted timed observations, one is corroborated and one partly, and neither has both boundaries within 4 s. No correction was added to the engine. [Investigation](TEMPORAL_LOCALISATION.md)
 
 ## Observation contract and timestamp reliability
 
