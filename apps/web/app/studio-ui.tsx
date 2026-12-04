@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Check, CircleAlert, Clock3, Film, LoaderCircle, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Check, CircleAlert, Clock3, Film, LoaderCircle, Monitor, Moon, Sun, X } from "lucide-react";
+import { useTheme } from "next-themes";
 
 const states: Record<string, string> = {
   "waiting-for-quota": "Waiting for quota", "selecting-clips": "Analysing",
@@ -16,6 +17,20 @@ export function StatusPill({state, stage}: {state?: string; stage?: string}) {
     key==="draft" || key==="cancelled" || key==="pending" ? "neutral" : "active";
   const Icon = tone==="success" ? Check : tone==="danger" ? CircleAlert : tone==="active" ? Clock3 : null;
   return <span className={`statusPill ${tone}`}>{Icon ? <Icon size={12}/> : null}{states[key] || key}</span>;
+}
+
+const appearances = [["light","Light",Sun],["dark","Dark",Moon],["system","System",Monitor]] as const;
+const never = () => () => {};
+
+/** Light, Dark or System. The stored choice is only known in the browser, so nothing is marked selected on the server. */
+export function AppearanceSwitcher({labels = false}: {labels?: boolean}) {
+  const {theme,setTheme} = useTheme();
+  const mounted = useSyncExternalStore(never,() => true,() => false);
+  return <div className="appearance" role="group" aria-label="Appearance">
+    {appearances.map(([id,name,Icon]) => <button type="button" key={id} aria-pressed={mounted && theme===id}
+      aria-label={labels ? undefined : `${name} appearance`} title={labels ? undefined : name} onClick={() => setTheme(id)}>
+      <Icon size={15}/>{labels ? name : null}</button>)}
+  </div>;
 }
 
 export function EmptyState({title, children}: {title: string; children?: ReactNode}) {

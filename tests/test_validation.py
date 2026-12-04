@@ -79,6 +79,22 @@ class LetterboxTests(unittest.TestCase):
             self.assertGreater(pixel[0],40)
 
 
+class AppearanceTests(unittest.TestCase):
+    def test_components_use_colour_tokens_in_both_appearances(self):
+        import re
+        web = Path(__file__).resolve().parents[1]/"apps"/"web"/"app"
+        css = (web/"studio.css").read_text(encoding="utf-8")
+        light, dark, rules = re.match(r".*?:root \{(.*?)\n\}.*?\.dark[^{]*\{(.*?)\n\}(.*)",css,re.S).groups()
+        self.assertEqual(re.findall(r"#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(",rules),[])
+        names = lambda block: set(re.findall(r"(--[\w-]+):\s*#",block))
+        self.assertEqual(names(dark)-names(light),set())
+        # Media surfaces are deliberately the same in both appearances.
+        self.assertTrue(all(name.startswith("--canvas") for name in names(light)-names(dark)))
+        layout = (web/"layout.tsx").read_text(encoding="utf-8")
+        self.assertIn('defaultTheme="system"',layout)
+        self.assertIn("suppressHydrationWarning",layout)
+
+
 @unittest.skipUnless(TestClient,"Install requirements-app.txt for Studio tests")
 class StudioUsabilityTests(unittest.TestCase):
     def test_failure_messages_are_readable(self):

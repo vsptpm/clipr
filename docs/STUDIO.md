@@ -30,6 +30,12 @@ Queue events are retained in SQLite and available from `GET /api/jobs/{id}/event
 
 Use `GET /api/usage` to see grouped provider outcomes, cache hits, provider retries, job retries and YouTube duration reservations. Use `GET /api/projects/{id}/cache` to count cached selections and the explicit invalidate endpoint to remove that video's native analysis results. Invalidation preserves project edits and quota reservations. Attachments and exported files remain locally stored under `storage/studio` or the directory supplied by `CLIPR_STUDIO_DIR`. The first implementation retains old physical exports for inspection.
 
+## Appearance
+
+Studio has Light, Dark and System appearances. The switcher sits at the foot of the sidebar and under **Settings**. System is the default and follows the operating system while selected. An explicit choice is kept in this browser's local storage under `clipr-appearance`. The appearance class is applied before first paint, and switching does not reload the page, so playback and unsaved edits continue.
+
+Every colour is a token in `apps/web/app/studio.css`: `:root` holds Light and `.dark` holds Dark. Component rules must use tokens only, which `tests/test_validation.py` checks. The draft monitor and export preview keep the dark tokens in both appearances so footage is judged on a neutral ground. Appearance changes the interface only. Caption colours, templates, render settings and exported video are unaffected.
+
 ## Engine options
 
 The editing workflow can be checked from the Clipr root with `python tests/run_browser_story_smoke.py` after `npm run build` in `apps/web`. The runner seeds generated media, starts Next.js, FastAPI and the worker on loopback, then drives Chrome through the editor and export. `CLIPR_TEST_CHROME` can select a Chrome executable. On the tested Windows host, the isolated runner needed `CLIPR_TEST_BLOCK_URLS=*kaspersky-labs.com*` and `CLIPR_TEST_BROWSER_NO_SANDBOX=1`. The browser settings are scoped to the test profile.

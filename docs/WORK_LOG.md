@@ -11,6 +11,14 @@
 
 ## Checkpoints
 
+### December 4, 2026 · Light, Dark and System appearance
+
+Studio now has three appearances through `next-themes` (class on `<html>`, default System, stored as `clipr-appearance`). All 40 colour literals in `studio.css` rules became semantic tokens with a Light set in `:root` and a Dark set in `.dark`. Light uses a darker green accent (#36730a, 5.8:1 with white text) and Dark keeps lime (#b3eb57, 12:1). The draft monitor and export preview are scoped to the dark tokens in both. The switcher (Sun, Moon, Monitor) is in the sidebar footer and in Settings. Dark input borders were raised from 2.3:1 to about 3:1, and the timeline playhead is 2 px with a halo.
+
+Verified in Chrome at 1440 × 900 against the live API: first launch followed emulated OS dark and light; System followed a live OS change; Dark and Light applied at once, survived reload and a full Studio restart; the first animation frame already carried the stored appearance with the OS set to the opposite; an unsaved title stayed in the highlight editor and the discard prompt still appeared; source playback kept running through three switches (21.28 s to 24.00 s, never paused); `/api/usage` was byte-identical before and after; no console errors, warnings or hydration messages. Screens for dashboard, setup, processing, clips and export, dialog, Settings, captions and both editors are in `storage/validation/theme`, with three dark-only before captures.
+
+Not checked: a full screen-reader pass, browsers other than Chrome, and widths below 1440 px in Light. The confirm dialog focuses Close instead of Cancel in both appearances; that predates this change.
+
 ### December 4, 2026 · Professional Studio frontend
 
 - The browser audit covered ten views. The new Studio keeps actions and data visible where they are needed, separates processing from clip review and puts live draft playback above the mapped ruler.

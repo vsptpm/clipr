@@ -5,7 +5,7 @@ import { Activity, ArrowLeft, ArrowRight, ChevronRight, CirclePlay, Download, Fi
   PanelsTopLeft, Link2, Plus, Scissors, Settings, Trash2, X } from "lucide-react";
 import { StoryEditor, StoryPlayback, type StoryTimeline } from "./story-editor";
 import { CaptionReviewNotice, type Cue, type CaptionReview } from "./caption-review";
-import { clock, ConfirmDialog, EmptyState, LoadingState, StatusPill, type Confirmation } from "./studio-ui";
+import { AppearanceSwitcher, clock, ConfirmDialog, EmptyState, LoadingState, StatusPill, type Confirmation } from "./studio-ui";
 import { HighlightEditor, HighlightPlayback, styles, type Timeline } from "./highlight-editor";
 
 type Clip = {
@@ -273,6 +273,7 @@ export default function Studio() {
           <Settings size={18}/> Settings
         </button>
       </nav>
+      <AppearanceSwitcher/>
       <div className="local"><i data-ready={status?.worker.active===true}/><span>Local Studio<small>
         {status ? status.worker.active ? "Worker online" : "Worker offline" : "Connecting…"}
       </small></span></div>
@@ -307,6 +308,8 @@ export default function Studio() {
               <div><dt>Provider retries</dt><dd>{usage.providerRetries}</dd></div>
               <div><dt>Job retries</dt><dd>{usage.jobRetries}</dd></div>
             </dl> : working ? <LoadingState label="Loading usage"/> : <p className="hint">Usage is unavailable. Try refreshing.</p>}</div>
+            <div className="panel"><h2>Appearance</h2><AppearanceSwitcher labels/>
+              <p className="hint">System follows this computer. The choice affects the Studio interface only, never exported video.</p></div>
           </div>
         </section> : !selected ? <>
           {adding ? <ProjectForm starterUrl={starterUrl} working={working} canAnalyse={status?.gemini.ready!==false}
