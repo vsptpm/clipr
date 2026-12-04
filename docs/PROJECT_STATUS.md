@@ -4,7 +4,7 @@ Updated December 4, 2026.
 
 ## Temporal evidence extraction
 
-An opt-in visual response contract keeps source-valid observations independently of candidate cuts. Saved-evidence planners can use those intervals, and the experimental grounding check scopes down recognised claims without support. Default analysis, Studio, rendering and the full schema remain unchanged. A four-request live comparison awaits explicit approval. Human editorial ratings remain pending. [Audit and live experiment proposal](TEMPORAL_EVIDENCE.md)
+An opt-in visual response contract keeps source-valid observations independently of candidate cuts. The approved four-request comparison produced eight independent rows, all rejected locally. Neither arm included the reviewed food or travel payoff. The temporal contract stays opt-in, full stays default and independent editorial ratings remain pending. Further implementation and sampling experiments await review of the results. [Live results](TEMPORAL_LIVE_RESULTS.md) · [Pipeline audit](TEMPORAL_EVIDENCE.md)
 
 ## Source routing and analysis reuse
 

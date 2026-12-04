@@ -36,7 +36,9 @@ The experimental request adds a contract version, request and schema fingerprint
 
 Provider-mocked tests retained a late 104–114 s observation even when a candidate lay outside the source and another ended at 53 s. A response with only valid timed observations remains usable offline. Both source-review examples exercise downstream feasibility. They do not establish autonomous visual discovery or human publishability. [Reviewed fixture](../examples/temporal-evidence-reviewed.json)
 
-## Proposed live protocol · approval required
+## Live comparison protocol
+
+The four-request comparison was approved and ran on December 4. Its results and limitations are recorded separately. [Controlled experiment results](TEMPORAL_LIVE_RESULTS.md)
 
 Start with four provider requests, one per source and arm, using the same discovered `models/gemini-3.1-flash-lite` model, native YouTube media, resolution, static 0.25 fps, official source title, 15–60 s cut bounds, language, Auto Director and full planner settings. Use the existing `--compare-visual-prompt revised` arm in each case to give the control its own comparison namespace. Add `--temporal-evidence` only for the second arm. The experiment tests the new observation contract as a unit. It cannot isolate the contribution of prompt wording from the response-schema field. Do not send source annotations, suggested ranges or prior candidate reports in either arm. Save the actual request fingerprints and confirm identical video fingerprints before comparing.
 

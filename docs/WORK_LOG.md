@@ -2,7 +2,7 @@
 
 ## Resume here
 
-- **Current milestone:** The opt-in timed-observation contract and saved-evidence grounding are implemented and tested offline. The four-request live comparison awaits explicit approval. Independent editorial ratings remain pending. [Temporal evidence](TEMPORAL_EVIDENCE.md) · [Editorial evaluation](EDITORIAL_EVALUATION.md)
+- **Current milestone:** The approved four-request temporal evidence comparison is complete. None of the eight trial observations passed validation, and no selected clip reached either payoff. Review these results before any implementation or sampling work. Independent editorial ratings remain pending. [Live results](TEMPORAL_LIVE_RESULTS.md) · [Editorial evaluation](EDITORIAL_EVALUATION.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `6821bcc` adds persistent editor browser regression coverage. The editorial evaluation reuses the existing exported files and saved analysis.
 - **Last verification:** On December 4, 2026 all 66 Windows backend tests and 129 isolated browser checks passed. TypeScript and the isolated Next.js production build passed. Provider usage stayed unchanged. [How to run the browser suite](STUDIO.md#browser-regression-suite)
@@ -10,6 +10,12 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 4, 2026 · Controlled temporal evidence run
+
+- Food and travel each ran a control and trial with matching model and native media settings. All four requests completed, and each exact cache repeat made zero provider calls. Studio and its worker stayed active.
+- Both trials returned four independent observation rows and retained zero. Travel proposed the arch outside the source. Food's purported complete process still ended during preparation or early cooking. Six local comparison renders confirm both payoffs are absent.
+- The report records measured usage, request and candidate outcomes, coverage limits and the local review bundle. Hold further sampling experiments until the invalid-row and grounding findings have been reviewed. [Run record](TEMPORAL_LIVE_RESULTS.md)
 
 ### December 4, 2026 · Visual evidence and temporal grounding
 

@@ -1,5 +1,9 @@
 # Benchmark record
 
+## Controlled temporal evidence comparison · live
+
+Four Gemini requests ran at matching 0.25 fps, resolution and model, using the food and travel control/trial pairs. The trials produced eight independent observation rows. All eight failed local validation. The travel trial named the arch at 140–155.897 s of a 115.897-second source, so that proposed cut was rejected. The food trial exceeded its own evidence by claiming an entire cooking process in an early 4–53 s excerpt. No selected or rendered clip shows either payoff. Usage totalled 27,206 input and 3,585 output tokens with 587.732 reserved YouTube seconds. The four cache-only repeats added zero requests. [Run record and local comparison](TEMPORAL_LIVE_RESULTS.md)
+
 ## Temporal evidence extraction · offline
 
 The archived food and travel reports reproduced the missing-result failures. A mocked native response retained a valid late observation outside every accepted clip, and an invalid candidate envelope did not erase it. The two reviewed fixtures fed four food observations and two travel observations into both planners. They compiled to 42 s and 33 s respectively, with both reveal orders supported in the travel fixture. These are source-review fixtures and mocked responses. Autonomous discovery and provider frame coverage remain unknown. [Audit, fixture results and live comparison budget](TEMPORAL_EVIDENCE.md)
