@@ -2,14 +2,20 @@
 
 ## Resume here
 
-- **Current milestone:** The controlled original/revised travel requests are ready and both were deferred by the quota guard. Gaming and food remain queued for 13:30 IST on December 4. The new review pack preserves the existing outputs and records the deferred requests separately. [Run procedure](YOUTUBE_ANALYSIS.md) · [Benchmarks](BENCHMARKS.md)
+- **Current milestone:** Studio's frontend sprint redesigns project setup, review, editing and export. The controlled travel benchmark remains deferred, and the original gaming and food jobs stay on the active worker. [Frontend audit](STUDIO_UI_SPRINT.md) · [Benchmarks](BENCHMARKS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
-- **Code baseline:** `fa7c3bd` added the revised visual instructions and saved narrative relationships. This checkpoint adds evidence coverage diagnostics and a controlled comparison using the existing engine.
-- **Last verification:** On December 4, 2026 all 54 Windows tests passed with `.venv/Scripts/python.exe -m unittest discover -s tests -q`. `npm.cmd run build` passed. The extended archive passed ZIP integrity checks. [Benchmark measurements](BENCHMARKS.md)
+- **Code baseline:** `09723ab` added the controlled prompt comparison and evidence diagnostics. The current sprint changes the Next.js frontend and its local test configuration.
+- **Last verification:** On December 4, 2026 all 54 Windows tests passed, as did Next.js type checking and the production build. [Frontend browser results](STUDIO_UI_SPRINT.md)
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 4, 2026 · Professional Studio frontend
+
+- The browser audit covered ten views. The new Studio keeps actions and data visible where they are needed, separates processing from clip review and puts live draft playback above the mapped ruler.
+- The source and caption workflows use the existing API. Local fixtures reproduce the education and travel editing paths, with the active quota queue untouched.
+- Local before-and-after screenshots and browser evidence are recorded under `storage/validation/ui-sprint`. Review the visual and accessibility limitations before planning the next UI iteration. [Sprint report](STUDIO_UI_SPRINT.md)
 
 ### December 4, 2026 · Live evidence coverage preparation
 

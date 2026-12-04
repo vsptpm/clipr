@@ -21,7 +21,7 @@ export function CaptionReviewNotice({ review }: { review?: CaptionReview | null 
   if (!review) return null;
   if (review.status==="unverified") return <p className="hint">Caption wording is unverified. Attach a reference subtitle track to compare it.</p>;
   if (review.status==="matches-reference") return <p className="hint">Dialogue matches the supplied subtitle track. Source accuracy still needs review.</p>;
-  return <details open>
+  return <details className="captionReview">
     <summary>Caption review · {review.findings.length} {review.findings.length===1 ? "finding" : "findings"}</summary>
     <p>Your caption edits are retained. {review.reference==="unavailable"
       ? "Review cue placement. No reference transcript is attached."
@@ -36,4 +36,28 @@ export function CaptionReviewNotice({ review }: { review?: CaptionReview | null 
     </li>)}</ul>
     {review.findings.length>12 ? <p>{review.findings.length-12} more findings in the local review data.</p> : null}
   </details>;
+}
+
+export function CaptionCueList({cues,selected,seek,change,remove,max}: {
+  cues?: Cue[]; selected: number | null; seek: (index: number, cue: Cue) => void;
+  change: (index: number, patch: Partial<Cue>) => void; remove: (index: number) => void; max: number;
+}) {
+  if (!cues?.length) return <p className="hint">No editable cues. Add a cue or load captions from the last export.</p>;
+  return <div className="cueList">{cues.map((cue,index) => <div className="cue" data-active={selected===index} key={index}>
+    <button type="button" className="cueSelect" aria-pressed={selected===index}
+      aria-label={`Seek to cue ${index+1}`} onClick={() => seek(index,cue)}>{index+1}</button>
+    <div className="cueContent">
+      <label className="sr-only" htmlFor={`cue-text-${index}`}>Cue {index+1} text</label>
+      <textarea id={`cue-text-${index}`} rows={2} value={cue.text} onChange={event => change(index,{text:event.target.value})}/>
+      <div className="cueTimes">
+        {(["start","end"] as const).map(key => <label key={key}>{key==="start" ? "Start" : "End"} (s)
+          <input aria-label={`Cue ${index+1} ${key} seconds`} type="number" step="any" min={0} max={max}
+            value={cue[key]} onChange={event => {
+              if (Number.isFinite(event.target.valueAsNumber)) change(index,{[key]:event.target.valueAsNumber});
+            }}/></label>)}
+      </div>
+      <div className="cueFooter"><CaptionModeSelect mode={cue.textMode} onChange={textMode => change(index,{textMode})}/>
+        <button className="button" type="button" onClick={() => remove(index)}>Remove</button></div>
+    </div>
+  </div>)}</div>;
 }

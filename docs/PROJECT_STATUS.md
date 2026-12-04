@@ -2,6 +2,10 @@
 
 Updated December 4, 2026.
 
+## Professional Studio interface
+
+Studio has a dark Geist interface, real project thumbnails and status, simplified setup, processing history, clip review, a three-panel editor and a mapped timeline. Caption editing preserves source timing unless changed explicitly, and export playback identifies the current media revision. Browser verification used the live projects for read-only checks and copied education and travel fixtures for changes. The production worker continues to handle its existing queue. [Frontend audit and verification](STUDIO_UI_SPRINT.md)
+
 ## Live evidence coverage
 
 The controlled original and revised travel requests match on model, input video, sampling settings, schema and editorial objective. Both were deferred by the existing quota guard before reaching Gemini. New diagnostic fields separate returned observations, validated cuts, planning inputs and the chosen timeline. Actual provider frame coverage remains unknown. Gaming and food still await quota admission. Autonomous discovery of the travel payoff and the remaining live schema pairs remain unverified. [Benchmarks](BENCHMARKS.md) · [Run procedure](YOUTUBE_ANALYSIS.md)
