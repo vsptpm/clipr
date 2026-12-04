@@ -98,7 +98,7 @@ That is 93% of the known boundaries found, and 83% of the 81 reported boundaries
 
 **Dissolves and fades.** The gaming trailer has no hard cut. A fixed threshold finds nothing in it. The lag score found 12 of its 15 scene changes. The three misses are two quick flashes between similar buildings, with lag scores of 0.13 and 0.16, and one fade between dark title cards.
 
-**Motion.** Steady motion does not produce boundaries: the gaming fly-overs and the travel walking shots stay whole. A sudden burst does. The five false gradual changes in travel and food are a sun flare, a whip of the camera, a pour and a wok being lifted. All are low grade.
+**Motion.** Steady motion does not produce boundaries: the gaming fly-overs and the travel walking shots stay whole. A sudden burst does. The five false gradual changes in travel and food are a change of light through trees, a blurred turn of the hiker, a sun flare, a pour and a wok being lifted. All are low grade.
 
 **Where it is wrong.**
 
