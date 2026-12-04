@@ -4,12 +4,16 @@ Updated December 4, 2026.
 
 ## Current checkpoint
 
-- **Baseline:** `5206ef6` on `main` plus the opt-in dual-format timestamp option. 87 backend tests pass. The browser suite last passed 129 checks at `6821bcc`.
-- **Active sprint:** awaiting approval to resend the timestamp-format experiment (EVD-017). Its first attempt failed with HTTP 503 and was not retried. No implementation sprint is open. The next task that needs no approval is EVD-018 in [the roadmap](ROADMAP.md#active-sprint).
+- **Baseline:** `4986b61` on `main` plus the local shot index. 99 backend tests pass. The browser suite last passed 129 checks at `6821bcc`.
+- **Active sprint:** awaiting approval to resend the timestamp-format experiment (EVD-017). Its first attempt failed with HTTP 503 and was not retried. No implementation sprint is open. The local shot index (EVD-018) is complete. The next task that needs no approval is EVD-022 in [the roadmap](ROADMAP.md#active-sprint).
 - **Major blockers:** Clipr has not yet located a late payoff unaided (EVD-009). Human editorial ratings are blank (EVL-001). Further live Gemini experiments need explicit approval.
-- **Open work:** 71 tasks, 3 of them P0. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
+- **Open work:** 72 tasks, 3 of them P0. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
 
 The sections below summarise each area as it stood at its own checkpoint, newest first. Older sections are kept as history and can name work as pending that later sections report as done.
+
+## Local shot index
+
+`engine/shot_index.py` measures where the picture changes with one FFmpeg pass and saves the result in its own cache, keyed by the file's hash, its revision tag and the detection settings. Times are exact to the frame for hard cuts. On the travel, food, gaming and education fixtures it found 67 of 72 known boundaries, and 14 of its 81 reported boundaries are false. All 27 high-grade cuts are true and each of the three reference events starts at one. Dissolves are found through a half-second comparison: 12 of 15 scene changes in the gaming trailer, which has no hard cut. An hour of 480p video took 66 s and 72 MiB. A boundary is not an event, and analysis, planning and rendering do not use the index yet. [Shot index](SHOT_INDEX.md)
 
 ## Temporal localisation and evidence accuracy
 

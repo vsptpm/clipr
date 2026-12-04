@@ -1,5 +1,28 @@
 # Benchmark record
 
+## Local shot index · offline
+
+Zero provider requests. Two decoder threads on the Windows development machine. The reference boundaries were labelled by one developer from decoded frames. [Method and limits](SHOT_INDEX.md)
+
+| Fixture | True boundaries | Found | Missed | False | Wall time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Travel, 115.9 s, 1080p60 | 22 | 22 | 0 | 3 | 14.6 s |
+| Food, 178.0 s, 480p25 | 30 | 29 | 1 | 2 | 5.3 s |
+| Gaming, 103.5 s, 720p25 | 15 | 12 | 3 | 6 | 8.5 s |
+| Education, 80.9 s, 720p30 | 5 | 4 | 1 | 3 | 4.4 s |
+| Total | 72 | 67 | 5 | 14 | |
+
+| Measurement | Result |
+| --- | --- |
+| High-grade cuts that are true | 27 of 27 |
+| Hard cuts that are true | 50 of 54 |
+| Gradual changes that are true | 17 of 27 |
+| Reference events that start at a cut | 3 of 3: 102.533 s, 152.40 s and 163.72 s |
+| Food looped to 59.1 minutes, 480p25 | 66.3 s wall, 172 CPU-s, 72 MiB peak, 12.9 MB temporary, 229 KB index, 640 shots |
+| Travel looped to 15.4 minutes, 1080p60 | 123.2 s wall, 271 CPU-s, 109 MiB peak, 8.1 MB temporary, 74 KB index |
+| Cache reuse on the 59-minute file | 0.46 s |
+| Tests | 12 of 12 for the shot index, 99 of 99 in the backend suite |
+
 ## Dual-format timestamp request · live, failed at the provider
 
 One approved travel request with `startClock` and `endClock` beside the numeric fields, Flash Lite, low resolution, static 0.25 fps, full schema. The provider returned HTTP 503 after 43.876 s. One attempt, no retry, no tokens reported, 115.897 YouTube seconds reserved, admission estimate 16,869 input tokens. The food request was not sent. The run gives no timestamp comparison. [Record](TEMPORAL_LOCALISATION.md#first-attempt--provider-failure)

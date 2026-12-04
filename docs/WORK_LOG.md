@@ -13,6 +13,17 @@
 
 ## Checkpoints
 
+### December 4, 2026 · Local shot index
+
+- Completed EVD-018. Added `engine/shot_index.py`, a command-line entry and 12 tests. One FFmpeg pass gives a per-frame scene score, mean luma and a half-second lag score, each with its exact frame timestamp. [Shot index](SHOT_INDEX.md)
+- Hard cuts are isolated spikes, which also finds cuts in dark footage. Gradual changes are lag-score peaks above the local median with no cut inside. Close boundaries collapse, black shots and incomplete endings are marked.
+- The cache is its own SQLite file. A changed file, revision tag, setting or index version misses and names the reason. A new revision replaces the old one.
+- Measured on four fixtures against a reference built by one developer: 67 of 72 known boundaries found, 14 of 81 reported false, all 27 high-grade cuts true. The arch, the plating and the finished dish each start at a cut. No event time is in the code.
+- Cost: 59 minutes of 480p in 66 s with 72 MiB peak. 15 minutes of 1080p60 in 123 s with 109 MiB.
+- Roadmap: EVD-018 completed. The coverage map moved out of it into EVD-022. EVD-023 tracks the false and missed boundaries. EVD-017 stays blocked and BUG-002 stays open.
+- Verification: 99 of 99 backend tests. Ledger unchanged at 77 calls. Measurements used a separate state folder. Studio and its worker were not touched.
+- Next: EVD-017 needs a fresh approval. Without it, EVD-022.
+
 ### December 4, 2026 · EVD-017 first attempt
 
 - Approved experiment: clock strings beside the numeric timestamps, travel first and food only if travel was usable.
