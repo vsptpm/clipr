@@ -30,6 +30,8 @@ One command starts everything: `start.cmd`. It checks Python packages, FFmpeg, N
 
 ## Remaining quality limitations
 
+The [editorial evaluation baseline](EDITORIAL_EVALUATION.md) inventories the shipped review pack, explains the failure evidence and directs reviewers to the blind viewing package.
+
 - **Payoff.** The travel highlight missed the overlook its own rationale promised. No automatic food cut reached the finished dish. Studio flags this on the card but does not fix it.
 - **Framing.** An uncropped 16:9 source fills a third of a vertical frame even with blurred fit. Centre crop clips off-centre subjects. There is no subject-aware crop for screen or food content.
 - **Captions.** Without a subtitle file and with no local speech model configured, exports have no captions. Source subtitles produce long three-line cues split mid-sentence.

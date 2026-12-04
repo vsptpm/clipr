@@ -2,14 +2,20 @@
 
 ## Resume here
 
-- **Current milestone:** Real-world validation covers four sources (travel, education, gaming, food) from URL to exported MP4 in Studio. Studio has Light, Dark and System appearances. Next: independent human ratings from the review pack, then the food payoff gap. [Validation summary](REAL_WORLD_VALIDATION.md) · [Benchmarks](BENCHMARKS.md)
+- **Current milestone:** The 11-export editorial baseline and blind review package are ready. Collect independent ratings before implementing editorial changes. [Editorial evaluation](EDITORIAL_EVALUATION.md) · [Validation summary](REAL_WORLD_VALIDATION.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
-- **Code baseline:** `09723ab` added the controlled prompt comparison and evidence diagnostics. The current sprint changes the Next.js frontend and its local test configuration.
+- **Code baseline:** `6821bcc` adds persistent editor browser regression coverage. The editorial evaluation reuses the existing exported files and saved analysis.
 - **Last verification:** On December 4, 2026 all 56 Windows tests passed, as did Next.js type checking and the production build. The browser regression suite (`python tests/run_browser_regression.py`, 129 tests in seven suites) passed twice in a row on an isolated sandbox with zero provider usage. [How to run it](STUDIO.md#browser-regression-suite)
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 4, 2026 · Editorial quality evaluation
+
+- Audited all 11 exports against local media and saved plans. Kept AI scores and assisted versions separate from the blank ratings.
+- Prepared an anonymous viewing package and an optional blind preference between the two saved food cuts. The final report ranks missing payoff evidence and unsupported editorial claims ahead of planner changes.
+- Read-only counters showed zero additional Gemini usage. Studio and the worker remained active, and both earlier quota-deferred jobs were already completed. No implementation changes are planned until reviewers return ratings. [Evaluation baseline](EDITORIAL_EVALUATION.md)
 
 ### December 4, 2026 · Editor regression hardening
 
