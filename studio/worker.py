@@ -13,6 +13,41 @@ from engine.routing import load_settings, slot
 from .store import database, defer, root, record_candidates, transition
 
 
+def heartbeat():
+    """Let the API tell users when no worker is processing the queue."""
+    try:
+        (root()/"worker.heartbeat").touch()
+    except OSError:
+        pass
+
+
+def log_reason(path):
+    """Last meaningful line of a failed job log, without paths outside the message."""
+    try:
+        lines = [line.strip() for line in path.read_text(encoding="utf-8",errors="replace").splitlines() if line.strip()]
+    except OSError:
+        return ""
+    return lines[-1][-300:] if lines else ""
+
+
+def explain(failure):
+    """Turn a recorded provider failure into a sentence a Studio user can act on."""
+    if not isinstance(failure,dict):
+        return str(failure or "Analysis could not complete")
+    code, kind = failure.get("code"), failure.get("type","")
+    if failure.get("validation"):
+        return f"Gemini answered, but no suggestion passed Clipr's checks ({failure['validation']}). Retry, or adjust the clip length limits."
+    if code==429:
+        return "Gemini reported that the free-tier quota is exhausted (HTTP 429). Retry later."
+    if code in (500,502,503,504) or "Timeout" in kind or kind.startswith("Connect"):
+        return f"Gemini was temporarily unavailable ({'HTTP '+str(code) if code else kind}). Nothing was changed. Retry in a minute."
+    if code in (401,403):
+        return f"Gemini refused the API key (HTTP {code}). Check GEMINI_API_KEY in .env."
+    if code==400:
+        return "Gemini rejected the analysis request (HTTP 400). Retrying will not help; this needs a Clipr fix. See the job report."
+    return f"Analysis failed ({'HTTP '+str(code) if code else kind or 'unknown error'}). See the job report for details."
+
+
 def claim():
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
@@ -100,7 +135,8 @@ def execute(job):
         for option,variable in (("--whisper-model","CLIPR_STUDIO_WHISPER_MODEL"),("--align-model","CLIPR_STUDIO_ALIGN_MODEL")):
             if model := os.getenv(variable):
                 command.extend([option,model])
-    with (folder/f"worker-{execution}.log").open("xb") as log:
+    job_log = folder/f"worker-{execution}.log"
+    with job_log.open("xb") as log:
         process = subprocess.Popen(command,stdout=log,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL)
         try:
             while process.poll() is None:
@@ -109,6 +145,7 @@ def execute(job):
                 if state=="cancelling":
                     stop(process)
                     break
+                heartbeat()
                 time.sleep(0.4)
         finally:
             if process.poll() is None:
@@ -131,10 +168,9 @@ def execute(job):
                       analysis.get("retryReason") or analysis.get("reason") or "Waiting for Gemini quota")
                 return
             if analysis is not None:
-                reason = analysis.get("reason") or (analysis.get("attempts") or [{}])[-1].get("failure")
-                detail = str(reason or "Analysis could not complete")
+                detail = analysis.get("reason") or explain((analysis.get("attempts") or [{}])[-1].get("failure"))
             else:
-                detail = "See the local worker log for this job"
+                detail = log_reason(job_log) or "The job stopped without a message. See the worker log for this job."
             transition(db,key,"failed","failed",detail)
             return
         completion_detail = ""
@@ -166,6 +202,7 @@ def work(once=False):
                 state = "cancelled" if row["state"]=="cancelling" else "failed"
                 transition(db,row["id"],state,state,"Previous worker exited before completing the job")
         while True:
+            heartbeat()
             job = claim()
             if job:
                 try:

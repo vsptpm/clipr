@@ -261,7 +261,8 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
         </div>)}
         <div className="actions">
           {!segment.captions && existingCaptions[segment.id]?.length ? <button type="button"
-            onClick={() => edit({captions:existingCaptions[segment.id]})}>Load rendered captions</button> : null}
+            onClick={() => edit({captions:existingCaptions[segment.id].map((cue) => ({
+              ...cue,start:Math.round(cue.start*1000)/1000,end:Math.round(cue.end*1000)/1000}))})}>Load rendered captions</button> : null}
           <button type="button" onClick={() => {
             const start = Math.max(segment.startSeconds,segment.captions?.at(-1)?.end ?? 0);
             if (start<segment.endSeconds) edit({captions:[...(segment.captions ?? []),{

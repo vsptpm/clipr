@@ -36,6 +36,32 @@ def probe(source):
                 hasAudio=any(s["codec_type"] == "audio" for s in data["streams"]))
 
 
+def letterbox(source, meta, start, end):
+    """Find black bars baked into the picture above and below it, e.g. 2.35:1 footage in a 16:9 file.
+
+    Returns a crop (width, height, x, y) or None. Bars would otherwise survive every vertical layout.
+    Three sampled moments are combined so one dark shot cannot shrink the picture.
+    """
+    if os.getenv("CLIPR_DETECT_BARS","1")!="1" or "width" not in meta:
+        return None
+    top, bottom, samples = meta["height"], 0, 0
+    for fraction in (0.15,0.5,0.85):
+        result = subprocess.run(
+            ["ffmpeg","-nostdin","-hide_banner","-ss",str(start+(end-start)*fraction),*INPUT,"-i",str(source),
+             "-map",f"0:{meta['videoStream']}","-frames:v","4","-vf","cropdetect=limit=24:round=2:reset=0","-f","null","-"],
+            capture_output=True,timeout=60)
+        found = re.findall(r"crop=(\d+):(\d+):(\d+):(\d+)",result.stderr.decode(errors="replace"))
+        if result.returncode or not found:
+            continue
+        _, height, _, y = map(int,found[-1])
+        top, bottom, samples = min(top,y), max(bottom,y+height), samples+1
+    height = bottom-top
+    # Require agreement from at least two samples, a meaningful bar and a picture that still fills most of the frame.
+    if samples<2 or height<meta["height"]*0.5 or meta["height"]-height<meta["height"]*0.04:
+        return None
+    return meta["width"], height-height%2, 0, top
+
+
 def ass_time(seconds):
     minutes, ticks = divmod(round(seconds * 100), 6000)
     hours, minutes = divmod(minutes, 60)
@@ -67,6 +93,8 @@ def video_filters(clip, work, prefix=""):
     elif "centre" in framing:
         filters = filters.replace("crop=1080:1920",f"crop=1080:1920:x='clip(iw*{framing['centre']}-ow/2,0,iw-ow)'")
     filters = filters.replace("fps=30",f"fps={output_settings.get('fps',30)}")
+    if clip.get("sourceCrop") and framing.get("mode") in (None,"center","fit","full-frame"):
+        filters = "crop={}:{}:{}:{},".format(*clip["sourceCrop"]) + filters
     if prefix:
         filters = re.sub(r"\[([a-z]+)\]",lambda match:f"[{prefix}{match[1]}]",filters)
     if clip.get("captions"):
@@ -99,13 +127,15 @@ def render(source: Path, meta, clip, output, work):
     threads = str(max(1, min(8, int(os.getenv("CLIPR_THREADS", "2")))))
     if "segments" in clip:
         return render_story(source,meta,clip,output,work,threads)
-    filters = video_filters(clip,work)
+    crop = letterbox(source,meta,clip["startSeconds"],clip["endSeconds"])
+    filters = video_filters(dict(clip,sourceCrop=crop),work)
     run(["ffmpeg", "-nostdin", "-v", "error", "-n", "-threads", threads, "-ss", str(clip["startSeconds"]),
          *INPUT, "-i", str(source), "-t", str(clip["endSeconds"] - clip["startSeconds"]),
          "-map", f"0:{meta['videoStream']}", "-map", "0:a:0?", "-map_metadata", "-1", "-filter_threads", threads,
          "-vf", filters, *encoder(threads,clip.get("output",{})),
          *(["-af","loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000"] if clip.get("normaliseAudio") and meta["hasAudio"] else []),
          str(output)], cwd=work)
+    return {"sourceCrop":list(crop)} if crop else {}
 
 
 def render_story(source, meta, clip, output, work, threads):
@@ -122,7 +152,7 @@ def render_story(source, meta, clip, output, work, threads):
         prefix = f"s{index}"
         captions = list(cut.captions(segment.get("captions",[]))) if segment.get("captionsEnabled",True) else []
         framed = dict(segment,output=options,framing=cut.framing(segment.get("framing",{"mode":"full-frame"})),
-                      captions=captions)
+                      captions=captions,sourceCrop=letterbox(source,meta,float(cut.source_start),float(cut.source_end)))
         filters = video_filters(framed,work,prefix)
         video.append(f"[v{index}]")
         graph.append(f"[{index}:{meta['videoStream']}]setpts=(PTS-STARTPTS)/{speed:.12f},{filters},"

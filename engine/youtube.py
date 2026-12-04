@@ -62,25 +62,54 @@ def video_part(canonical_url, mode, bounds):
     return part
 
 
-def editorial_clips(text, args, bounds, track, *, mode=None, enriched=False):
+EDGE_TOLERANCE = 2.0
+
+
+def snap(item, bounds):
+    """Pull a boundary that overshoots the inspected range by rounding back onto it.
+
+    Players round durations up, so models often end a final clip at 116 s of a 115.9 s file.
+    """
+    for key, limit, direction in (("startSeconds",bounds[0],-1),("endSeconds",bounds[1],1)):
+        value = item.get(key)
+        if type(value) in (int,float) and 0<(value-limit)*direction<=EDGE_TOLERANCE:
+            item[key] = limit
+
+
+def interval(item):
+    values = [item.get(key) for key in ("startSeconds","endSeconds")]
+    return "–".join(f"{value:g}" if type(value) in (int,float) else "?" for value in values)+" s"
+
+
+def editorial_clips(text, args, bounds, track, *, mode=None, enriched=False, reasons=None):
     data = json.loads(text)
     if not isinstance(data, dict) or not isinstance(data.get("clips"), list):
         raise ValueError("Invalid editorial response")
     valid = []
+    reasons = reasons if reasons is not None else []
     for clip in data["clips"]:
+        if not isinstance(clip,dict):
+            reasons.append("Clip is not an object")
+            continue
+        snap(clip,bounds)
         try:
             validate({"version":1,"clips":[clip]},args.duration,args.min_duration,args.max_duration)
-        except ValueError:
+        except ValueError as exc:
+            reasons.append(f"Clip {interval(clip)}: {exc}")
             continue
         if not bounds[0] <= clip["startSeconds"] < clip["endSeconds"] <= bounds[1]:
+            reasons.append(f"Clip {interval(clip)}: outside the inspected range")
             continue
         if any(not isinstance(clip.get(k),str) for k in TEXT_FIELDS):
+            reasons.append(f"Clip {interval(clip)}: missing text field")
             continue
         score = clip.get("editorialScore")
         if type(score) not in (float,int) or not 0 <= score <= 100:
+            reasons.append(f"Clip {interval(clip)}: editorial score outside 0-100")
             continue
         tags = clip.get("hashtags")
         if not isinstance(tags,list) or any(not isinstance(tag,str) for tag in tags):
+            reasons.append(f"Clip {interval(clip)}: invalid hashtags")
             continue
         # Excerpts come from authorised source captions rather than generated quotations.
         clip["transcriptExcerpt"] = ""
@@ -108,7 +137,8 @@ def editorial_clips(text, args, bounds, track, *, mode=None, enriched=False):
             break
         try:
             validate({"version":1,"clips":[*clips,clip]},args.duration,args.min_duration,args.max_duration)
-        except ValueError:
+        except ValueError as exc:
+            reasons.append(f"Clip {interval(clip)}: {exc}")
             continue
         clips.append(clip)
     return clips,len(data["clips"])-len(clips)
@@ -212,6 +242,7 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
         prompt += (
             f" Propose up to {story_budget} optional stories when multiple cuts preserve a clearer narrative than one clip. "
             f"Each story's combined duration must be {args.min_duration} to {args.max_duration} seconds. "
+            "Each story has two to five cuts. "
             "Use absolute source seconds and provide segments in intended output order. Prefer chronological order. "
             "Preserve the meaning of events and dialogue, avoid overlapping cuts, and explain each cut's purpose. "
             "Report evidence only from inspected modalities. Leave stories empty if a continuous highlight works better.")
@@ -311,10 +342,14 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
                     clips,stories = compiled["clips"],compiled["stories"]
                     rejected = rejected_stories = 0
                 else:
-                    clips,rejected = editorial_clips(result.output_text,args,bounds,track,mode="transcript" if cached else mode)
+                    reasons = report["rejectionReasons"] = []
+                    clips,rejected = editorial_clips(result.output_text,args,bounds,track,
+                                                     mode="transcript" if cached else mode,reasons=reasons)
                     stories, rejected_stories = story_selection.proposals(
-                        result.output_text,args,bounds,identifier,mode,director=director,track=track,cached=cached
+                        result.output_text,args,bounds,identifier,mode,director=director,track=track,cached=cached,
+                        reasons=reasons
                     ) if story_budget else ([],0)
+                    del reasons[12:]
                 if cached and not compact:
                     supported = []
                     for clip in clips:
@@ -333,7 +368,7 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
             except Exception as exc:
                 report["failure"] = provider_error(exc)
                 if isinstance(exc,ValueError):
-                    report["failure"]["validation"] = str(exc)[:200]
+                    report["failure"]["validation"] = "; ".join([str(exc),*report.get("rejectionReasons",[])[:3]])[:400]
             finally:
                 report["latencySeconds"] = round(time.monotonic()-started,3)
                 router.finish(receipt,report["status"],report["tokens"])

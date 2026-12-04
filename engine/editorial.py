@@ -84,11 +84,12 @@ def enrich(clip, profile, mode):
         if "enum" in definition and supplied.get(key) not in definition["enum"]:
             supplied.pop(key,None)
     layout = supplied.get("layout","unknown")
-    # Protect screen elements and scenery unless the reviewer elects to crop.
-    if profile in ("gaming","travel","education","tech"):
+    # Protect screen elements unless the reviewer elects to crop. Scenery has no interface or text to
+    # lose, and black padding left a real travel export with the picture in a quarter of the frame.
+    if profile in ("gaming","education","tech"):
         layout = "full-frame"
-    elif layout=="unknown":
-        layout = "fit"
+    elif layout=="unknown" or profile=="travel" and layout not in ("center","fit"):
+        layout = "center" if profile=="travel" else "fit"
     caption_need = supplied.get("captionNeed","unknown")
     if caption_need=="off" and (evidence.get("speech") or not evidence.get("visual")):
         caption_need = "unknown"

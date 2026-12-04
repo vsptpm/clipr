@@ -40,7 +40,9 @@ class DirectorTests(unittest.TestCase):
         self.assertEqual(choice["pacing"],"educational")
         raw = mock_story()["stories"][0]["segments"][1]
         proposed = compile_segment(raw,{"visual":"Screen"},False)
-        self.assertEqual((proposed["playbackSpeed"],proposed["framing"]["mode"],proposed["audioFadeMs"]),(2,"full-frame",12))
+        # Scenery fills the frame. Interfaces and other protected subjects keep the whole picture.
+        self.assertEqual((proposed["playbackSpeed"],proposed["framing"]["mode"],proposed["audioFadeMs"]),(2,"center",12))
+        self.assertEqual(compile_segment(dict(raw,subject="gameplay"),{"visual":"Screen"},False)["framing"]["mode"],"full-frame")
         self.assertFalse(proposed["captionsEnabled"])
         spoken = compile_segment(raw,{"visual":"Screen","speech":"Someone is speaking."},True)
         self.assertEqual(spoken["playbackSpeed"],1)

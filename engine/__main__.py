@@ -56,7 +56,7 @@ def main():
         batch.mkdir()
         for i, clip in enumerate(clips, 1):
             details = render(source, meta, clip, batch / f"clip-{i:02}.mp4", work)
-            if details:
+            if details and "mapping" in details:
                 clip["mapping"] = details["mapping"]
         report = dict(source=source.name, metadata=meta, elapsedSeconds=round(time.monotonic()-started, 3),
                       outputBytes=sum(p.stat().st_size for p in batch.glob("*.mp4")))

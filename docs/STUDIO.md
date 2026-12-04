@@ -4,17 +4,27 @@ Clipr Studio is a local desktop-first interface around the existing analysis and
 
 ## Run locally
 
-From the Clipr root, install Python dependencies with `python -m pip install -r requirements-app.txt`. Install the frontend dependencies with `npm ci` from `apps/web`. Run these commands in separate terminals from the indicated directories.
+Install once: `python -m pip install -r requirements-app.txt` from the Clipr root and `npm ci` from `apps/web`. Then start everything with one command from the Clipr root:
 
-| Directory | Command |
+```
+start.cmd
+```
+
+`python -m studio` does the same on any platform. The launcher checks Python packages, FFmpeg (libx264 and libass), Node.js, the web build, the Gemini settings in `.env` and free disk space. It builds the web interface when it is missing or older than its sources, starts the API on port 8010, the worker and the web interface on port 3011, waits until they answer and opens http://127.0.0.1:3011. Press Ctrl+C to stop all three. Closing the console or killing the launcher also stops them, and a second launch is refused while the ports are in use. Service logs are in `storage/studio/logs`. Projects, uploads and exports persist in `storage/studio` between runs, including analysis jobs waiting for quota.
+
+| Option | Effect |
 | --- | --- |
-| Clipr root | `python -m uvicorn studio.api:app --host 127.0.0.1 --port 8010` |
-| Clipr root | `python -m studio.worker` |
-| `apps/web` | `npm run dev -- --port 3011` |
+| `--check` | Report the checks and exit |
+| `--no-open` | Start without opening a browser |
+| `--no-build` | Fail instead of building the web interface |
 
-Open http://127.0.0.1:3011. The frontend proxies API requests to port 8010. The API limits accepted host names and cross-site mutations for the local workflow. Keep both listeners on loopback. A hosted or shared installation needs authentication and storage policy work.
+A missing Gemini key is a warning. Editing, importing saved analyses and export still work without it. The three services can still be started separately with `python -m uvicorn studio.api:app --host 127.0.0.1 --port 8010`, `python -m studio.worker` and `npm run start -- --port 3011` in `apps/web`. Keep the listeners on loopback. A hosted or shared installation needs authentication and storage policy work.
 
-Create a project with the public YouTube URL and duration. Configure count, length, language and caption style. Add the known YouTube title to improve automatic routing. Advanced analysis settings offer category and mode overrides. Attach permitted subtitles before transcript-based analysis or import a saved Clipr analysis JSON for the same video. Authorise analysis explicitly. The completed analysis job displays the selected strategy and its reason. Review available AI selection evidence and suggested cuts in the embedded player, edit and approve the clips, then attach a permitted local original and export. The duration check detects certain mismatches. Confirm the picture and audio edit matches the YouTube upload before approving. Rendered clips play in the native video element and support HTTP range requests.
+## Use Studio
+
+Paste a public YouTube URL. Studio looks up the title and channel through YouTube's public oEmbed endpoint and reads the duration from the embedded player, so neither needs typing. Clipr never downloads from YouTube. To export, choose a local copy you are allowed to edit, either in the project form or later under **Source assets**. Studio measures the file in the browser and refuses a copy whose length differs from the YouTube upload by more than two seconds, because suggested cuts would land on different moments. Uploads go directly to the local API. The Next.js proxy forwards only the first 10 MB of a request.
+
+Configure count, length, language and caption style. Advanced analysis settings offer category and mode overrides. Attach permitted subtitles before transcript-based analysis or import a saved Clipr analysis JSON for the same video. Authorise analysis explicitly. The completed analysis job displays the selected strategy and its reason, and a failed job explains in a sentence whether to retry. Review the AI selection evidence, edit and approve a clip, then export. The preview explains what is missing while **Export MP4** is disabled. Rendered clips play in the native video element and support HTTP range requests. **Delete** removes a project with its uploads, job folders and exports after its active jobs are cancelled. **Usage** shows quota reservations and local storage in use. Studio warns when Gemini is not configured or no worker is running.
 
 Queue events are retained in SQLite and available from `GET /api/jobs/{id}/events`. Studio polls the current persisted stage. A quota-deferred job remains queued until the reported retry time and releases the worker to process other jobs. Cancel requests stop the local worker subprocess and accessible descendants. A provider request already sent can still count against quota. Interrupted work is marked failed and can be retried. Render jobs capture a revision and only publish to that revision. The application uses separate job status and quota records.
 

@@ -71,7 +71,10 @@ class YoutubeTests(unittest.TestCase):
         visuals,_ = editorial_clips(payload,args,(0,100),None,mode="low")
         speech,_ = editorial_clips(payload,args,(0,100),None,mode="transcript")
         self.assertEqual(visuals[0]["editorialScore"],20)
-        self.assertEqual(visuals[0]["editingRecommendation"]["layout"],"full-frame")
+        self.assertEqual(visuals[0]["editingRecommendation"]["layout"],"center")
+        args.content_context = {"profile":"gaming"}
+        protected,_ = editorial_clips(payload,args,(0,100),None,mode="low")
+        self.assertEqual(protected[0]["editingRecommendation"]["layout"],"full-frame")
         self.assertEqual(visuals[0]["editingRecommendation"]["captionNeed"],"off")
         self.assertEqual(visuals[0]["multimodalEvidence"]["audioEvent"],"A train whistle")
         self.assertNotIn("multimodalEvidence",speech[0])

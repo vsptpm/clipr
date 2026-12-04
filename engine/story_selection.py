@@ -21,13 +21,15 @@ def configure(schema, budget):
     segment.update(startSeconds={"type":"number"},endSeconds={"type":"number"},
                    layout={"type":"string","enum":list(LAYOUTS)},
                    captionNeed={"type":"string","enum":["useful","optional","off","unknown"]})
-    fields["segments"] = {"type":"array","minItems":2,"maxItems":5,"items":{
+    # Array length limits are enforced in proposals(). Declaring them here made the combined
+    # Director and multimodal schema exceed Gemini's constraint size (HTTP 400, "too many states").
+    fields["segments"] = {"type":"array","items":{
         "type":"object","properties":segment,"required":["startSeconds","endSeconds","purpose","rationale","layout","captionNeed"]}}
-    schema["properties"]["stories"] = {"type":"array","maxItems":budget,"items":{
+    schema["properties"]["stories"] = {"type":"array","items":{
         "type":"object","properties":fields,"required":list(fields)}}
 
 
-def proposals(text, args, bounds, source, mode, *, director=None, track=None, cached=()):
+def proposals(text, args, bounds, source, mode, *, director=None, track=None, cached=(), reasons=None):
     data = json.loads(text).get("stories",[])
     if not isinstance(data,list):
         return [],1
@@ -48,6 +50,11 @@ def proposals(text, args, bounds, source, mode, *, director=None, track=None, ca
             story["segments"] = []
             signature = []
             for index, segment in enumerate(segments,1):
+                for key, limit, direction in (("startSeconds",bounds[0],-1),("endSeconds",bounds[1],1)):
+                    value = segment.get(key)
+                    # Same rounding allowance as continuous clips.
+                    if type(value) in (int,float) and 0<(value-limit)*direction<=2:
+                        segment[key] = limit
                 start, end = seconds(segment.get("startSeconds")), seconds(segment.get("endSeconds"))
                 if not bounds[0]<=start<end<=bounds[1] or any(max(start,a)<min(end,b) for a,b in signature):
                     raise ValueError("Proposed cuts overlap or exceed the inspected source")
@@ -80,7 +87,11 @@ def proposals(text, args, bounds, source, mode, *, director=None, track=None, ca
             signatures.add(key)
             story["intendedDurationSeconds"] = float(TimelineMap(story["segments"],30).duration)
             accepted.append(story)
-        except (AttributeError,KeyError,TypeError,ValueError):
+        except (AttributeError,KeyError,TypeError,ValueError) as exc:
+            if reasons is not None:
+                cuts = item.get("segments") if isinstance(item,dict) else None
+                count = len(cuts) if isinstance(cuts,list) else 0
+                reasons.append(f"Story with {count} cuts: {exc if isinstance(exc,ValueError) else type(exc).__name__}")
             continue
         if len(accepted)==min(2,args.clips):
             break

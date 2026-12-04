@@ -73,3 +73,7 @@ input[type=checkbox] { width:auto; }input[type=range] { padding:0; accent-color:
 .error { background:#fff1ed; color:#a12413; padding:.75rem; border-radius:7px; margin-bottom:1rem; }
 @media(max-width:850px) { .shell { grid-template-columns:135px minmax(0,1fr); }.sidebar { padding:1rem .55rem; }.content,.top { padding:1.1rem; }.intro { padding:1.5rem; grid-template-columns:1fr; }.introArt { display:none; }.workGrid { grid-template-columns:1fr; } }
 @media(max-width:560px) { .shell { display:block; }.sidebar { display:flex; flex-direction:row; align-items:center; }.brand { padding:0; }.local { display:none; }.top { min-height:auto; }.formGrid { grid-template-columns:1fr; }.wide { grid-column:auto; }.urlbar { flex-wrap:wrap; }.urlbar button { width:100%; } }
+.notice { background:#fff7df; color:#6b4e00; padding:.75rem; border-radius:7px; margin-bottom:1rem; }
+.hint { display:block; color:var(--muted); font-size:.875rem; font-weight:400; margin-top:.3rem; }
+.button.danger { background:transparent; border-color:#d9b3ad; color:#a12413; }
+.workHead { gap:.6rem; }.workHead > div:first-child { margin-right:auto; }

@@ -1,0 +1,39 @@
+{
+  "note": "Real-world validation set, December 2026. Each YouTube upload carries a Creative Commons licence and has a matching copy on Wikimedia Commons, which is the authorised local source for export. Durations are the Commons copy; the YouTube player figure is rounded.",
+  "sources": [
+    {
+      "key": "travel", "category": "travel", "speech": "speech-light (music and ambience)",
+      "youtubeUrl": "https://www.youtube.com/watch?v=GvVR1SV95UU",
+      "title": "CZECH SWITZERLAND // 4K TRAVEL VIDEO", "creator": "Danny Rest", "licence": "CC BY 3.0",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:CZECH_SWITZERLAND_-_4K_TRAVEL_VIDEO.webm",
+      "durationSeconds": 115.897, "youtubePlayerSeconds": 116
+    },
+    {
+      "key": "education", "category": "education", "speech": "speech-driven narration with Commons English subtitles",
+      "youtubeUrl": "https://www.youtube.com/watch?v=1CGzk-nV06g",
+      "title": "How Does an MRI Scan Work?", "creator": "NIBIB (National Institute of Biomedical Imaging and Bioengineering)", "licence": "CC BY 3.0",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:How_Does_an_MRI_Work-.webm",
+      "subtitles": "Commons TimedText, English", "durationSeconds": 80.852, "youtubePlayerSeconds": 81
+    },
+    {
+      "key": "gaming", "category": "gaming", "speech": "speech-light (music, on-screen titles)",
+      "youtubeUrl": "https://www.youtube.com/watch?v=-0EJRimOuVE",
+      "title": "0 A.D. Alpha 21 Ulysses Trailer", "creator": "Wildfire Games (play0ad)", "licence": "CC BY-SA 3.0",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:0_A.D._Alpha_21_Ulysses_Trailer_-_YouTube.webm",
+      "durationSeconds": 103.48, "youtubePlayerSeconds": 104
+    },
+    {
+      "key": "food", "category": "food", "speech": "Mandarin narration, no caption track supplied",
+      "youtubeUrl": "https://www.youtube.com/watch?v=RU-0vjjvSiI",
+      "title": "厨师长教你川菜麻婆豆腐的正宗做法，好吃得根本停不下来", "creator": "美食作家王刚 (Chef Wang Gang)", "licence": "CC BY 3.0",
+      "commonsUrl": "https://commons.wikimedia.org/wiki/File:厨师长教你川菜麻婆豆腐的正宗做法.webm",
+      "durationSeconds": 177.969, "youtubePlayerSeconds": 179
+    }
+  ],
+  "rejected": [
+    {"title": "Mrs. Claus' WinterFest Sugar Cookie Recipe", "youtubeId": "YTuRJI0SsKE", "reason": "Commons copy has no audio stream"},
+    {"title": "10 Things To Eat At Taipei's Raohe Street Night Market", "youtubeId": "MjIM4PuJ74Y", "reason": "Commons copy has no audio stream"},
+    {"title": "Thai Basil Squid Stir Fry with Fried Egg - Bangkok Street Food", "youtubeId": "YvziX6iIJwA", "reason": "Commons copy runs 194.7 s against a 214 s YouTube upload, so it is a different edit"}
+  ],
+  "pendingCategories": ["daily-vlog", "lifestyle", "beauty", "tech", "product-review", "reaction", "comedy", "behind-the-scenes", "podcast", "interview"]
+}

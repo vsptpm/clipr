@@ -111,7 +111,10 @@ def compile_segment(segment, evidence, has_cues):
     metadata = clean_fields(segment,("subject","regionOfInterest","audioTreatment","captionTreatment","speedRationale"))
     subject = metadata.get("subject","unknown")
     layout = segment.get("layout")
-    protected_subject = subject in ("screen","gameplay","product","hands","scenery")
+    protected_subject = subject in ("screen","gameplay","product","hands")
+    # Scenery fills the vertical frame. Padding it left most of a real travel export black.
+    if subject=="scenery" and layout not in ("center","fit"):
+        layout = "center"
     tracked_subject = {"track":"presenter","split":"two-people"}.get(layout) if isinstance(layout,str) else None
     if protected_subject or tracked_subject and (subject!=tracked_subject or not evidence.get("visual")):
         layout = "full-frame"

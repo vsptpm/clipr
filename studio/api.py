@@ -9,6 +9,7 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
+from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from engine.captions import language_tag, parse
@@ -23,6 +24,9 @@ from .store import database, root, enqueue, transition, record_candidates
 load_settings()
 app = FastAPI(title="Clipr Studio")
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=["localhost","127.0.0.1","testserver"])
+# The browser uploads media straight to this API because the Next.js proxy truncates bodies above 10 MB.
+app.add_middleware(CORSMiddleware,allow_methods=["POST"],allow_origin_regex=os.getenv(
+    "CLIPR_STUDIO_ORIGIN_REGEX",r"http://(127\.0\.0\.1|localhost):3011"))
 
 
 @app.middleware("http")
@@ -79,6 +83,48 @@ class Edit(BaseModel):
 
 class Consent(BaseModel):
     consent: Literal[True]
+
+
+def public_metadata(identifier):
+    """Title and channel from YouTube's public oEmbed endpoint. No media is transferred."""
+    from urllib.error import HTTPError
+    from urllib.parse import urlencode
+    from urllib.request import Request as Fetch, urlopen
+    query = urlencode({"url":f"https://www.youtube.com/watch?v={identifier}","format":"json"})
+    try:
+        with urlopen(Fetch("https://www.youtube.com/oembed?"+query,headers={"User-Agent":"Clipr-Studio"}),timeout=8) as response:
+            data = json.loads(response.read(200_000))
+    except HTTPError as exc:
+        exc.close()
+        raise HTTPException(404,"YouTube reports this video as unavailable, private or not embeddable") from exc
+    except (OSError,ValueError) as exc:
+        raise HTTPException(502,"YouTube metadata could not be reached. Enter the title manually.") from exc
+    text = lambda key: data[key][:300] if isinstance(data.get(key),str) else ""
+    return dict(videoId=identifier,title=text("title"),author=text("author_name"),authorUrl=text("author_url"))
+
+
+@app.get("/api/youtube/metadata")
+def youtube_metadata(url: str):
+    try:
+        identifier = video_id(url)
+    except ValueError as exc:
+        raise HTTPException(422,str(exc)) from exc
+    return public_metadata(identifier)
+
+
+@app.get("/api/status")
+def status():
+    import shutil
+    import time
+    from .__main__ import gemini_status
+    ready, detail = gemini_status()
+    store = root()
+    used = sum(path.stat().st_size for path in store.rglob("*") if path.is_file())
+    heartbeat = store/"worker.heartbeat"
+    seen = heartbeat.stat().st_mtime if heartbeat.is_file() else 0
+    return dict(gemini=dict(ready=ready,detail=detail),
+                worker=dict(active=time.time()-seen<15),
+                storage=dict(path=str(store),usedBytes=used,freeBytes=shutil.disk_usage(store).free))
 
 
 def required(db, table, identifier):
@@ -145,12 +191,37 @@ def project(key: str):
                     segment_cues = {s["id"]:s["captions"] for s in timeline.get("segments",[]) if s.get("captions")}
             info["clips"].append(dict(id=clip["id"],candidate=json.loads(clip["candidate"]),timeline=json.loads(clip["edit"]),
                                       decision=clip["decision"],revision=clip["revision"],hasMedia=bool(clip["media"]),
+                                      # Changes with every export so browsers never replay an earlier render.
+                                      mediaVersion=clip["media"].split("/")[0] if clip["media"] else None,
                                       generatedCaptions=cues,generatedSegmentCaptions=segment_cues))
         info["jobs"] = [dict(j) for j in db.execute(
             """SELECT jobs.id,kind,state,stage,detail,attempt,due AS retryAt FROM jobs
                LEFT JOIN job_schedule ON job_schedule.job=jobs.id
                WHERE project=? ORDER BY created DESC LIMIT 20""",(key,))]
         return info
+
+
+@app.delete("/api/projects/{key}")
+def delete_project(key: str):
+    """Remove one project with its uploads, job folders and exports from local storage."""
+    import shutil
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        required(db,"projects",key)
+        if db.execute("SELECT 1 FROM jobs WHERE project=? AND state IN ('queued','running','cancelling')",(key,)).fetchone():
+            raise HTTPException(409,"Cancel this project's active jobs before deleting it")
+        jobs = [row["id"] for row in db.execute("SELECT id FROM jobs WHERE project=?",(key,))]
+        for job in jobs:
+            for table in ("events","analysis_runs","job_schedule"):
+                db.execute(f"DELETE FROM {table} WHERE job=?",(job,))
+        for table in ("jobs","clips","asset_metadata"):
+            db.execute(f"DELETE FROM {table} WHERE project=?",(key,))
+        db.execute("DELETE FROM projects WHERE id=?",(key,))
+    folders = [root()/"assets"/key,*(root()/"jobs"/job for job in jobs)]
+    freed = sum(path.stat().st_size for folder in folders if folder.is_dir() for path in folder.rglob("*") if path.is_file())
+    for folder in folders:
+        shutil.rmtree(folder,ignore_errors=True)
+    return {"deleted":True,"freedBytes":freed}
 
 
 @app.get("/api/projects/{key}/poster")

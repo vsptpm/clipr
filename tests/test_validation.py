@@ -1,0 +1,134 @@
+"""Regressions found while validating real YouTube sources through Studio."""
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from argparse import Namespace
+from pathlib import Path
+from unittest.mock import patch
+
+from engine import story_selection
+from engine.media import letterbox, probe, render
+from engine.youtube import CLIP_FIELDS, SCHEMA, editorial_clips
+
+try:
+    from fastapi.testclient import TestClient
+    from studio import __main__ as launcher
+    from studio.api import app
+    from studio.store import database, enqueue
+    from studio.worker import explain, heartbeat
+except ImportError:
+    TestClient = None
+
+
+def candidate(start, end):
+    return dict({key:"Text" for key in CLIP_FIELDS},startSeconds=start,endSeconds=end,editorialScore=80,hashtags=[])
+
+
+class LiveResponseTests(unittest.TestCase):
+    def test_story_schema_has_no_array_limits(self):
+        # Gemini rejected the combined Director and multimodal schema with HTTP 400 while these were declared.
+        schema = json.loads(json.dumps(SCHEMA))
+        story_selection.configure(schema,2)
+        self.assertNotRegex(json.dumps(schema),"minItems|maxItems")
+
+    def test_rounded_end_is_snapped_and_rejections_are_explained(self):
+        args = Namespace(duration=115.897,min_duration=15,max_duration=60,clips=5,allow_excerpt=False)
+        payload = json.dumps({"clips":[candidate(80,116),candidate(143.5,116),candidate(10,95)]})
+        reasons = []
+        clips, rejected = editorial_clips(payload,args,(0,115.897),None,reasons=reasons)
+        self.assertEqual([(clip["startSeconds"],clip["endSeconds"]) for clip in clips],[(80,115.897)])
+        self.assertEqual(rejected,2)
+        self.assertEqual(len(reasons),2)
+        self.assertTrue(all("duration bounds" in reason for reason in reasons))
+        # A boundary well past the source remains an error.
+        self.assertEqual(editorial_clips(json.dumps({"clips":[candidate(90,120)]}),args,(0,115.897),None)[0],[])
+
+
+class LetterboxTests(unittest.TestCase):
+    def test_baked_bars_are_removed_and_plain_footage_is_untouched(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            barred, plain = Path(tmp)/"barred.mp4", Path(tmp)/"plain.mp4"
+            for path, picture in ((barred,"testsrc2=s=640x272:r=30,pad=640:360:0:44"),(plain,"testsrc2=s=640x360:r=30")):
+                subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i",picture,"-t","3","-c:v","libx264",
+                                "-pix_fmt","yuv420p",str(path)],check=True)
+            meta = probe(barred)
+            width, height, x, y = letterbox(barred,meta,0,3)
+            self.assertEqual((width,x),(640,0))
+            self.assertLessEqual(abs(height-272),4)
+            self.assertLessEqual(abs(y-44),2)
+            self.assertIsNone(letterbox(plain,probe(plain),0,3))
+            output = Path(tmp)/"out.mp4"
+            clip = dict(title="Bars",startSeconds=0,endSeconds=2,framing={"mode":"center"})
+            details = render(barred,meta,clip,output,Path(tmp))
+            self.assertEqual(details["sourceCrop"][1],height)
+            # With the bars cropped, a centre crop fills the top of the vertical frame with picture.
+            pixel = subprocess.run(["ffmpeg","-v","error","-i",str(output),"-frames:v","1","-vf","crop=64:64:508:16,scale=1:1",
+                                    "-f","rawvideo","-pix_fmt","gray","-"],capture_output=True,check=True).stdout
+            self.assertGreater(pixel[0],40)
+
+
+@unittest.skipUnless(TestClient,"Install requirements-app.txt for Studio tests")
+class StudioUsabilityTests(unittest.TestCase):
+    def test_failure_messages_are_readable(self):
+        self.assertIn("HTTP 400",explain({"code":400,"type":"BadRequestError"}))
+        self.assertIn("temporarily unavailable",explain({"code":503,"type":"InternalServerError"}))
+        self.assertIn("temporarily unavailable",explain({"code":None,"type":"APITimeoutError"}))
+        self.assertIn("checks",explain({"code":None,"type":"ValueError","validation":"All candidate clips failed"}))
+        self.assertNotIn("{",explain({"code":418,"type":"Odd"}))
+
+    def test_metadata_status_upload_origin_and_delete(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{
+                "CLIPR_STUDIO_DIR":tmp,"CLIPR_STATE_DIR":str(Path(tmp)/"ai")}), TestClient(app) as client:
+            self.assertEqual(client.get("/api/youtube/metadata",params={"url":"https://example.com/x"}).status_code,422)
+            answer = dict(title="A title",author_name="A channel",author_url="https://www.youtube.com/@a")
+            with patch("studio.api.public_metadata",return_value=dict(videoId="OHOpb2fS-cM",title=answer["title"])) as lookup:
+                found = client.get("/api/youtube/metadata",params={"url":"https://youtu.be/OHOpb2fS-cM"}).json()
+            self.assertEqual((found["title"],lookup.call_args.args[0]),("A title","OHOpb2fS-cM"))
+
+            state = client.get("/api/status").json()
+            self.assertFalse(state["worker"]["active"])
+            heartbeat()
+            self.assertTrue(client.get("/api/status").json()["worker"]["active"])
+            self.assertIn("ready",state["gemini"])
+
+            # Uploads come straight from the Studio page on another loopback port.
+            allowed = client.options("/api/projects/x/assets",headers={
+                "Origin":"http://127.0.0.1:3011","Access-Control-Request-Method":"POST"})
+            self.assertEqual(allowed.headers.get("access-control-allow-origin"),"http://127.0.0.1:3011")
+            refused = client.options("/api/projects/x/assets",headers={
+                "Origin":"http://127.0.0.1:9999","Access-Control-Request-Method":"POST"})
+            self.assertNotIn("access-control-allow-origin",refused.headers)
+
+            project = client.post("/api/projects",json={"url":"https://youtu.be/OHOpb2fS-cM","duration":3}).json()
+            route = "/api/projects/"+project["id"]
+            source = Path(tmp)/"source.mp4"
+            subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i","testsrc2=s=320x180:r=30","-t","3",
+                            "-c:v","libx264",str(source)],check=True)
+            with source.open("rb") as file:
+                client.post(route+"/assets",data={"kind":"source","rights":"true"},files={"file":("s.mp4",file)}).raise_for_status()
+            with database() as db:
+                job = enqueue(db,project["id"],"analysis",{})
+            self.assertEqual(client.delete(route).status_code,409)
+            client.post(f"/api/jobs/{job}/cancel").raise_for_status()
+            removed = client.delete(route).json()
+            self.assertGreater(removed["freedBytes"],0)
+            self.assertEqual(client.get(route).status_code,404)
+            self.assertFalse((Path(tmp)/"assets"/project["id"]).exists())
+
+    def test_launcher_checks_report_missing_tools(self):
+        _, _, notes = launcher.checks(build=True)
+        self.assertTrue(any(note.startswith("FFmpeg") for note in notes))
+        with patch("studio.__main__.shutil.which",return_value=None):
+            errors, _, _ = launcher.checks()
+        self.assertTrue(any("ffmpeg" in error for error in errors))
+        self.assertTrue(any("Node.js" in error for error in errors))
+        with patch.dict(os.environ,{"GEMINI_API_KEY":"","CLIPR_GEMINI_FREE_PROJECT":"1"}):
+            ready, detail = launcher.gemini_status()
+        self.assertFalse(ready)
+        self.assertIn("GEMINI_API_KEY",detail)
+
+
+if __name__=="__main__":
+    unittest.main()
