@@ -1,16 +1,20 @@
 """Run a single Clipr Studio worker alongside the loopback API."""
 import argparse
 import json
+import logging
 import os
+import sqlite3
 import subprocess
 import sys
 import time
+from contextlib import closing
 from uuid import uuid4
 
 import psutil
 
-from engine.routing import load_settings, slot
-from .store import database, defer, root, record_candidates, transition
+from engine import analysis_cache
+from engine.routing import Router, load_settings, slot
+from .store import database, defer, root, record_candidates, source_title, transition
 
 
 def heartbeat():
@@ -86,6 +90,28 @@ def stop(process):
 
 
 def execute(job):
+    if job["kind"]!="analysis":
+        return run_job(job)
+    pending = root()/"jobs"/job["id"]/f"cache-{uuid4().hex}.pending"
+    with slot("analysis"):
+        with database() as db:
+            if db.execute("SELECT state FROM jobs WHERE id=?",(job["id"],)).fetchone()[0]=="cancelling":
+                transition(db,job["id"],"cancelled","cancelled")
+                return
+        try:
+            completed = run_job(job,pending)
+            if completed and pending.exists():
+                try:
+                    router = Router()
+                    with closing(router.db):
+                        analysis_cache.publish(router.db,json.loads(pending.read_text(encoding="utf-8")))
+                except (OSError,sqlite3.Error,ValueError):
+                    logging.getLogger(__name__).exception("Could not publish analysis cache for completed job %s",job["id"])
+        finally:
+            pending.unlink(missing_ok=True)
+
+
+def run_job(job, pending=None):
     key,project,kind = job["id"],job["project"],job["kind"]
     payload = json.loads(job["payload"])
     folder = root()/"jobs"/key
@@ -101,8 +127,13 @@ def execute(job):
                         "--duration",str(payload["duration"]),"--mode",config["mode"],
                         "--clips",str(config["count"]),"--min-duration",str(config["minimum"]),
                         "--max-duration",str(config["maximum"]),"--preferences",config["instructions"],
-                        "--language",config["language"],"--confirm-analysis","--output",str(report)])
-        if title := payload.get("title"):
+                        "--language",config["language"],"--confirm-analysis","--output",str(report),
+                        "--stage-cache",str(pending)])
+        title = payload.get("source_title")
+        if title is None:  # Jobs queued by earlier builds contain only a cosmetic project title.
+            with database() as db:
+                title = source_title(db,payload["video"])
+        if title:
             command.extend(["--source-title",title])
         if category := config.get("content_category"):
             command.extend(["--content-category",category])
@@ -184,6 +215,10 @@ def execute(job):
             chosen = analysis.get("director",{}).get("selectedOutput")
             if chosen in ("highlight","story"):
                 completion_detail += f" · Recommended {chosen}"
+            if analysis.get("cacheHit"):
+                completion_detail += " · Reused compatible analysis"
+            elif analysis.get("projectUsage",{}).get("cacheHits"):
+                completion_detail += " · Reused compatible analysis stage"
         else:
             result = next(folder.glob("run-*/clip-01.mp4"))
             published = db.execute("UPDATE clips SET media=? WHERE id=? AND revision=? AND decision='approved'",
@@ -192,6 +227,7 @@ def execute(job):
                 transition(db,key,"completed","completed","Saved an earlier revision; render the current edit to publish it")
                 return
         transition(db,key,"completed","completed",completion_detail)
+    return True
 
 
 def work(once=False):

@@ -30,6 +30,8 @@ Queue events are retained in SQLite and available from `GET /api/jobs/{id}/event
 
 Use `GET /api/usage` to see grouped provider outcomes, cache hits, provider retries, job retries and YouTube duration reservations. Use `GET /api/projects/{id}/cache` to count cached selections and the explicit invalidate endpoint to remove that video's native analysis results. Invalidation preserves project edits and quota reservations. Attachments and exported files remain locally stored under `storage/studio` or the directory supplied by `CLIPR_STUDIO_DIR`. The first implementation retains old physical exports for inspection.
 
+Studio uses a stable YouTube title for analysis and keeps the editable project title separate. Cache status includes evidence, planning and legacy entry counts. Analysis reports explain compatibility and any settings that changed. [Analysis routing and cache compatibility](ANALYSIS_CACHE.md)
+
 ## Editing on the timeline
 
 Block widths on the timeline are output durations. The label on each block, the trim handles and the inspector's **Source start** and **Source end** fields are source times. The readout beside the heading shows both for the playhead.

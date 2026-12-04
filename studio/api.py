@@ -22,7 +22,7 @@ from engine.media import INPUT, probe, run
 from engine.routing import Router, load_settings
 from engine.timeline import migrate_highlight, story_mapping, validate
 from engine.youtube import video_id
-from .store import database, root, enqueue, transition, record_candidates
+from .store import database, root, enqueue, transition, record_candidates, source_title
 
 load_settings()
 app = FastAPI(title="Clipr Studio")
@@ -112,7 +112,11 @@ def youtube_metadata(url: str):
         identifier = video_id(url)
     except ValueError as exc:
         raise HTTPException(422,str(exc)) from exc
-    return public_metadata(identifier)
+    metadata = public_metadata(identifier)
+    if metadata.get("title"):
+        with database() as db:
+            source_title(db,identifier,metadata["title"])
+    return metadata
 
 
 @app.get("/api/status")
@@ -377,7 +381,8 @@ def analysis(key: str, body: Consent):
     with database() as db:
         row = required(db,"projects",key)
         try:
-            return {"job":enqueue(db,key,"analysis",dict(video=row["video"],duration=row["duration"],title=row["title"],
+            return {"job":enqueue(db,key,"analysis",dict(video=row["video"],duration=row["duration"],
+                                      source_title=source_title(db,row["video"]),
                                       subtitles=row["subtitles"],config=json.loads(row["config"])))}
         except sqlite3.IntegrityError as exc:
             raise HTTPException(409,"Analysis is already active") from exc
@@ -473,10 +478,11 @@ def cache_status(key: str):
         video = required(db,"projects",key)["video"]
     router = Router()
     with closing(router.db):
-        entries = router.db.execute(
-            "SELECT count(*) FROM results WHERE json_extract(value,'$.videoId')=?",(video,)
-        ).fetchone()[0]
-        return {"entries":entries}
+        layers = dict(router.db.execute(
+            """SELECT coalesce(json_extract(value,'$.cacheIdentity.layer'),'legacy'),count(*) FROM results
+               WHERE json_extract(value,'$.videoId')=? GROUP BY 1""",(video,)
+        ))
+        return {"entries":sum(layers.values()),"layers":layers}
 
 
 @app.post("/api/projects/{key}/cache/invalidate")
@@ -490,7 +496,7 @@ def invalidate(key: str, body: Consent):
         result = router.db.execute(
             "DELETE FROM results WHERE json_extract(value,'$.videoId')=?",(video,)
         )
-        return {"invalidated":result.rowcount}
+        return {"invalidated":result.rowcount,"reason":"explicit-source-invalidation","videoId":video}
 
 
 @app.get("/api/usage")

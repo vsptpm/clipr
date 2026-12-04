@@ -5,14 +5,13 @@ import math
 import random
 import re
 import time
-from itertools import product
-from contextlib import closing
+from contextlib import closing, nullcontext
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from .captions import choose, language_tag, normalize
 from .content import CATEGORIES, classify, decide_route
-from . import editorial, evidence_plans, story_selection
+from . import analysis_cache, editorial, evidence_plans, story_selection
 from .director import EditingDirector, OUTPUTS, PACING, cached_evidence
 from .evidence_audit import provider_candidates
 from .editorial_quality import assess, evidence_windows
@@ -216,7 +215,7 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
         prefs.append("locate-visual-payoff-v1")
     if director:
         metadata = {key:getattr(args,key,"")[:1000] for key in ("source_title","source_description")}
-        prefs.extend([director.settings(),metadata])
+        prefs.append(director.settings())
     if compact:
         prefs.append(evidence_plans.VERSION)
     model_list = models_for(router, mode, args.model)
@@ -323,22 +322,18 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
     if cached:
         config.update(evidenceInputDigest=digest(source),evidenceInputIds=[item["id"] for item in cached])
     attempts = []
+    cache_checks = []
     deferred = []
     terminal_error = False
     for model in model_list:
-        prefix = [identifier,args.version,args.duration,model,PROMPT_VERSION,mode,source]
-        key = digest([*prefix,prefs])
-        # Older requests serialised argparse defaults as integers and explicit values as floats.
-        legacy_bounds = [(value,int(value)) if value.is_integer() else (value,) for value in prefs[2:4]]
-        keys = [digest([*prefix,[*prefs[:2],lo,hi,*prefs[4:]]]) for lo,hi in product(*legacy_bounds)]
-        saved = next((row for candidate in keys if (row := router.db.execute(
-            "SELECT value FROM results WHERE key=?",(candidate,)
-        ).fetchone())),None)
-        if saved:
-            cached_result = json.loads(saved[0])
+        metadata = analysis_cache.identity(identifier,args.version,args.duration,model,PROMPT_VERSION,mode,
+                                           inputs,schema,output_tokens,prefs)
+        key,cached_result,check = analysis_cache.read(router.db,identifier,metadata)
+        cache_checks.append(dict(check,model=model))
+        if cached_result is not None:
             if cached:
                 evidence_plans.restore_provenance(cached_result,cached)
-            return dict(cached_result,cacheHit=True,requests=len(attempts),attempts=attempts,requestConfig=config,
+            return dict(cached_result,cacheHit=True,cacheChecks=cache_checks,requests=len(attempts),attempts=attempts,requestConfig=config,
                         youtubeSecondsReserved=quota_seconds*len(attempts),warnings=warnings)
         retries = 2 if getattr(args,"retry_transient",False) and not (director and len(model_list)>1) else 1
         for retry in range(retries):
@@ -433,14 +428,14 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
                     value["generationOrigin"] = "gemini"
                 if cached:
                     evidence_plans.restore_provenance(value,cached)
-                with router.db:
-                    router.db.execute("INSERT INTO results VALUES(?,?)",(key,json.dumps(value)))
-                return dict(value, cacheHit=False, requests=len(attempts), attempts=attempts,
+                value["cacheIdentity"] = metadata
+                analysis_cache.save(router.db,key,value,getattr(args,"pending_cache",None))
+                return dict(value, cacheHit=False, cacheChecks=cache_checks, requests=len(attempts), attempts=attempts,
                             youtubeSecondsReserved=quota_seconds*len(attempts),warnings=warnings)
             code = report["failure"]["code"]
             if code==429:
                 router.cool("project",time.time()+60+random.random())
-                return dict(videoId=identifier,mode=mode,status="failed",requests=len(attempts),attempts=attempts,
+                return dict(videoId=identifier,mode=mode,status="failed",cacheChecks=cache_checks,requests=len(attempts),attempts=attempts,
                             youtubeSecondsReserved=quota_seconds*len(attempts),warnings=warnings)
             if not transient(report["failure"]):
                 terminal_error = bool(director)
@@ -453,9 +448,9 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
             break
     if deferred and not attempts:
         earliest = min(deferred,key=lambda exc:exc.until)
-        return dict(videoId=identifier,mode=mode,status="deferred",requests=0,attempts=[],
+        return dict(videoId=identifier,mode=mode,status="deferred",cacheChecks=cache_checks,requests=0,attempts=[],
                     retryAt=earliest.until,reason=str(earliest),requestConfig=config,warnings=warnings)
-    report = dict(videoId=identifier,mode=mode,status="failed",requests=len(attempts),attempts=attempts,
+    report = dict(videoId=identifier,mode=mode,status="failed",cacheChecks=cache_checks,requests=len(attempts),attempts=attempts,
                   youtubeSecondsReserved=quota_seconds*len(attempts),warnings=warnings)
     if deferred:
         next_slot = min(deferred,key=lambda exc:exc.until)
@@ -494,6 +489,7 @@ def arguments(parser):
     parser.add_argument("--content-category",choices=CATEGORIES,help="Override the primary content category")
     parser.add_argument("--confirm-analysis",action="store_true",required=True)
     parser.add_argument("--output",type=Path)
+    parser.add_argument("--stage-cache",type=Path,help=argparse.SUPPRESS)
     parser.add_argument("--preview",type=Path,help="Write an embedded review sheet on success")
     parser.add_argument("--visual-budget",type=int,choices=range(3),default=1)
     parser.add_argument("--force-visual",action="store_true",help="Verify top candidates within the hybrid budget")
@@ -527,7 +523,10 @@ def execute(args):
         raise ValueError("Use --segment START END with --mode segment or auto")
     router = Router()
     warnings = []
-    with closing(router.db), slot("analysis"):
+    staged = getattr(args,"stage_cache",None)
+    if staged:
+        args.pending_cache = []
+    with closing(router.db), (nullcontext() if staged else slot("analysis")):
         cache = Cache(state_dir()/"youtube-captions.sqlite3")
         with closing(cache.db):
             track = None
@@ -605,6 +604,8 @@ def execute(args):
     if args.output:
         args.output.parent.mkdir(parents=True,exist_ok=True)
         args.output.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
+    if staged and analysis_cache.reusable(data):
+        staged.write_text(json.dumps(args.pending_cache),encoding="utf-8")
     if args.preview and "clips" in data:
         from .youtube_preview import write_preview
         write_preview(args.preview,data,args.min_duration,args.max_duration)

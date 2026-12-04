@@ -2,7 +2,7 @@
 
 ## Resume here
 
-- **Current milestone:** The 11-export editorial baseline and blind review package are ready. Collect independent ratings before implementing editorial changes. [Editorial evaluation](EDITORIAL_EVALUATION.md) · [Validation summary](REAL_WORLD_VALIDATION.md)
+- **Current milestone:** Source routing and analysis reuse have been stabilised offline. The 11-export blind review package is ready for independent ratings before editorial-quality changes. [Routing and cache](ANALYSIS_CACHE.md) · [Editorial evaluation](EDITORIAL_EVALUATION.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `6821bcc` adds persistent editor browser regression coverage. The editorial evaluation reuses the existing exported files and saved analysis.
 - **Last verification:** On December 4, 2026 all 56 Windows tests passed, as did Next.js type checking and the production build. The browser regression suite (`python tests/run_browser_regression.py`, 129 tests in seven suites) passed twice in a row on an isolated sandbox with zero provider usage. [How to run it](STUDIO.md#browser-regression-suite)
@@ -10,6 +10,12 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 4, 2026 · Source routing and analysis cache
+
+- Reproduced the two gaming routes using the saved titles. Studio now identifies source metadata by video ID and ignores editable project titles during analysis.
+- Cache entries fingerprint the actual request and validation settings. Evidence and planning are tracked separately. Studio publishes cache entries only when its successful job import is committed.
+- Legacy rows remain available for inspection and do not automatically replay. No editorial prompts, render logic or full-schema defaults changed. [Compatibility details](ANALYSIS_CACHE.md)
 
 ### December 4, 2026 · Editorial quality evaluation
 

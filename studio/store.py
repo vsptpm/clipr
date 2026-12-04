@@ -35,6 +35,9 @@ def database():
         CREATE TABLE IF NOT EXISTS asset_metadata (
           name TEXT PRIMARY KEY, project TEXT REFERENCES projects(id), metadata TEXT
         );
+        CREATE TABLE IF NOT EXISTS analysis_sources (
+          video TEXT PRIMARY KEY, title TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS jobs (
           id TEXT PRIMARY KEY, project TEXT REFERENCES projects(id), kind TEXT, payload TEXT,
           state TEXT, stage TEXT, detail TEXT, attempt INTEGER, created REAL
@@ -60,6 +63,12 @@ def database():
 
 def event(db, job, stage, detail=""):
     db.execute("INSERT INTO events(job,stage,at,detail) VALUES(?,?,?,?)",(job,stage,time.time(),detail))
+
+
+def source_title(db, video, verified_title=""):
+    """Freeze the first source title seen before analysis, including an unknown title."""
+    db.execute("INSERT OR IGNORE INTO analysis_sources VALUES(?,?)",(video,verified_title))
+    return db.execute("SELECT title FROM analysis_sources WHERE video=?",(video,)).fetchone()[0]
 
 
 def enqueue(db, project, kind, payload, attempt=1):

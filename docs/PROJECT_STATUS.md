@@ -2,6 +2,10 @@
 
 Updated December 4, 2026.
 
+## Source routing and analysis reuse
+
+Studio now snapshots verified YouTube metadata by video ID. Cosmetic project titles do not affect the route or request cache. Evidence and saved-evidence plans have separate compatibility records, and project edits remain independent. Older rows without a request fingerprint remain available for inspection and explicit evidence reuse. Full remains the default. Human editorial ratings are still pending. [Routing and compatibility details](ANALYSIS_CACHE.md) · [Editorial evaluation](EDITORIAL_EVALUATION.md)
+
 ## Editor regression suite
 
 `python tests/run_browser_regression.py` runs 129 browser tests in seven suites against an isolated local Studio on generated footage: timeline editing, undo and redo, shortcuts, captions and preview, workspace and accessibility, export integrity and an end-to-end smoke pass. It makes no provider request and does not touch the running Studio. Two consecutive full runs passed on Windows with Chrome. Writing it exposed six editor defects, now fixed. [Coverage and limits](STUDIO.md#browser-regression-suite) · [Checkpoint](WORK_LOG.md)
