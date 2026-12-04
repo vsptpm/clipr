@@ -2,6 +2,10 @@
 
 Updated December 4, 2026.
 
+## Editorial completeness and caption fidelity
+
+The travel edit now reaches the reviewed scenic payoff. The education revision restores reference dialogue and keeps its cue timing, with a caption layout below the diagram. Both revisions were exported locally with zero Gemini calls. Studio flags unsupported payoff claims and caption differences while preserving user edits. The education render's one-frame container offset remains open. The gaming and food live jobs and independent editorial assessments remain pending. [Editorial checks](EDITORIAL_QUALITY.md) · [Benchmarks](BENCHMARKS.md)
+
 ## Real-world validation
 
 Travel and education completed live Studio analysis and export, with zero Gemini calls for corrections and re-export. Decoded review found a missing scenic payoff in the travel highlight and an incomplete caption correction in the education revision. Gaming and food have manual technical exports. Both live Studio jobs are queued for the quota reset. Their schema comparisons await the live results. Independent ratings remain blank. [Benchmarks](BENCHMARKS.md) · [Gemini reliability](GEMINI_RELIABILITY.md)

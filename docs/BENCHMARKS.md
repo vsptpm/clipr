@@ -1,5 +1,13 @@
 # Benchmark record
 
+## Editorial completeness and caption fidelity · December 4, 2026
+
+- **Travel:** Both compact and full cached-evidence plans choose 19.5–53.0 s. The reviewed payoff is the rock arch at 104–114 s. It is a distinct later interval. Extending the original cut to it would exceed 60 seconds. The repaired story retains the 21–53 s manual opening and appends the reviewed 104–114 s range. A decoded frame at output 35 s matches source 107 s and shows the arch in full-width picture with a blurred portrait background. The render contains 1,260 frames, 42.0 s each of picture and audio, and zero stream start offset. The two-cut edit still needs independent review of pacing and audio continuity. [Review evidence](../examples/editorial-travel-evidence.json)
+- **Education:** The earlier edit substituted two words for the reference's opening name and omitted six words leading into the next cue. The new export restores the supplied text and retains all nine cue boundaries and their original source timestamps. A smaller lower-position caption leaves the opening proton diagram visible. The reference comparison reports zero wording findings. Decoded audio is byte-identical to the previous edit. Video still starts approximately 33 ms after audio and has 1,517 frames. The earlier container timing limitation remains open.
+- **Schema comparison:** The shared travel timestamps conceal a missing payoff in both variants. The education variants still share 19.32–69.92 s, and their differing wording and style recommendations remain subject to independent review. Previously measured compact token savings remain 63.8% and 51.1%. Full remains the default. Both corrected renders required zero Gemini calls and zero local transcription.
+- **Review materials:** The expanded ten-export pack at `storage/validation/review-editorial-fidelity-final-2026-12-04.zip` includes both repaired exports, source attribution, original and revised timelines, the caption wording comparison and blank independent scoring sheets. Gaming and food still have manual technical cuts. The guard queued their live work for 13:30 IST on December 4.
+
+
 ## Real-world validation · December 4, 2026
 
 The [source manifest](../examples/validation-sources.json) records attribution and local-source durations. Fresh travel analysis used visual-first routing and 5,397 input plus 710 output tokens. Education selected hybrid routing and completed in its transcript stage with 816 input plus 418 output tokens. No visual verification request was needed for that educational cut. Both completed with one provider request. Corrections and re-exports used the saved timelines with zero Gemini calls.

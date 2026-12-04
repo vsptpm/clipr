@@ -2,14 +2,21 @@
 
 ## Resume here
 
-- **Current milestone:** Travel and education exports have a decoded quality review and measured full-versus-compact pairs. Gaming and food are still queued for 13:30 IST on December 4. Resume the existing queue when the local quota guard admits it. [Gemini reliability](GEMINI_RELIABILITY.md) · [Benchmarks](BENCHMARKS.md)
+- **Current milestone:** The travel payoff and education caption wording are repaired in separate reviewed exports. Gaming and food still await the existing 13:30 IST quota reset on December 4. Resume the active local queue after admission. [Editorial checks](EDITORIAL_QUALITY.md) · [Benchmarks](BENCHMARKS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
-- **Code baseline:** `e562b6f` on `main` adds the verified travel and education workflow fixes and Windows launcher.
-- **Last verification:** On December 4, 2026 all 46 Windows tests and `npm.cmd run build` passed. The eight-export ZIP passed integrity checks. Decoded quality, cue timing, audio and crop measurements are under ignored `storage/validation`. [Benchmark measurements](BENCHMARKS.md)
+- **Code baseline:** `ceef75f` on `main` recorded the real-world review. This checkpoint extends it with local validation and revised exports.
+- **Last verification:** On December 4, 2026 all 52 Windows tests passed with `.venv/Scripts/python.exe -m unittest discover -s tests -q`. `npm.cmd run build` passed. Actual rendered frames and caption timing were checked, and the ten-export archive passed ZIP integrity checks. [Benchmark measurements](BENCHMARKS.md)
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 4, 2026 · Editorial completeness and caption fidelity
+
+- Studio now flags missing or unverified payoffs using reviewed source ranges. Reviewing a proposed boundary change opens an editable draft and preserves the previous revision. The travel draft required a separate rock-arch cut because continuous extension exceeded the target limit.
+- The caption comparison detected omitted and substituted words in the prior education revision. The repaired copy uses verbatim reference wording and retains all nine cue boundaries. Caption modes and findings are advisory and saved manual wording stays editable.
+- Both corrected MP4s were rendered locally with zero Gemini calls. The new archive is `storage/validation/review-editorial-fidelity-final-2026-12-04.zip`. It contains original revisions, both repairs, inspection evidence and blank independent scores.
+- Next check the gaming and food queue after quota admission, validate the located payoffs against the actual media, then run their full-versus-compact comparisons. The existing gaming trailer still lacks a demonstrated gameplay HUD check.
 
 ### December 4, 2026 · Local quality and regression checkpoint
 

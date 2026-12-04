@@ -13,6 +13,8 @@ The saved-evidence pairs used the same source candidate evidence per video and r
 
 Compact saved 63.8% of total tokens for travel and 51.1% for education. It ran faster on travel and slower on education. Both pairs compiled to complete one-cut timelines. The full responses supplied richer caption and editing notes. The compact plans supplied the required cut, layout and rationale. Travel's matching timestamps did not validate the model's promised overlook reveal. Education used different titles and caption guidance despite matching cut bounds. Independent editorial equivalence is still unverified.
 
+The local evidence check later located the promised travel payoff at 104–114 s. Both schema variants stopped at 53 s. The corrected story used the reviewed source range without another provider call. Keep full as the default until the remaining categories and independent preference are measured. [Editorial validation](BENCHMARKS.md)
+
 Gaming and food remain pending for both schema variants. Both original Studio analysis jobs were scheduled for 13:30 IST on December 4. At the checkpoint the daily ledger held 22,976.691 reserved YouTube seconds against a 23,040-second safety allowance. The full schema remains the default and compact remains configurable.
 
 The existing billing-disabled project and shared quota ledger were used. All diagnostic and planning requests used the official Python SDK Interactions method and the discovered model `models/gemini-3.1-flash-lite`. The live requests in this checkpoint were text-only, with `store=false` and no automatic retry. They used no YouTube video seconds. [Gemini troubleshooting](https://ai.google.dev/gemini-api/docs/troubleshooting)

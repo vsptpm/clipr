@@ -138,7 +138,7 @@ def _process(args,resources):
                     stats["warnings"].append(f"{label} needs caption review")
                 c["captions"] = project(track,a,b) if track else []
             for cap in c["captions"]:
-                if args.align_model and meta["hasAudio"]:
+                if args.align_model and meta["hasAudio"] and cap.get("textMode","verbatim")=="verbatim":
                     cap["words"] = aligner.align(cap,a,args.language)
                     if not cap["words"]:
                         stats["warnings"].append(f"{label} has an unaligned cue")

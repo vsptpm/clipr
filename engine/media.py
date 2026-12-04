@@ -212,6 +212,13 @@ def caption_lines(caption, style=None):
         return f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Clipr,,0,0,0,,{text}"
 
     text = caption["text"]
+    mode = caption.get("textMode","verbatim")
+    if mode=="overlay":
+        yield f"Dialogue: 1,{ass_time(caption['start'])},{ass_time(caption['end'])},Clipr,,0,0,0,,{{\\an8}}{text}"
+        return
+    if mode=="condensed":
+        yield line(caption["start"],caption["end"],text)
+        return
     if style["template"] in ("minimal","bold"):
         yield line(caption["start"],caption["end"],text)
         return

@@ -2,6 +2,7 @@
 import json
 import os
 import sqlite3
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 from uuid import uuid4
@@ -12,7 +13,9 @@ from pydantic import BaseModel, Field, field_validator
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from engine.captions import language_tag, parse
+from engine.captions import Track, language_tag, parse
+from engine.caption_fidelity import inspect as caption_fidelity
+from engine.editorial_quality import assess, evidence_windows, refine
 from engine.content import CATEGORIES
 from engine.director import PACING
 from engine.media import INPUT, probe, run
@@ -146,6 +149,22 @@ def summary(db,row):
     return value
 
 
+@lru_cache(maxsize=4)
+def caption_reference(path, language):
+    # Uploaded reference filenames are immutable. A replacement receives a new filename.
+    try:
+        return Track("provided-caption-track",language,False,parse(path.read_text(encoding="utf-8-sig")))
+    except (OSError,ValueError):
+        return None
+
+
+def reference_for(project):
+    if not project["subtitles"]:
+        return None
+    return caption_reference(root()/"assets"/project["id"]/project["subtitles"],
+                             json.loads(project["config"])["language"])
+
+
 @app.get("/api/projects")
 def projects():
     with database() as db:
@@ -180,6 +199,7 @@ def project(key: str):
                                      (key,row["source"])).fetchone()
         info["sourceMetadata"] = json.loads(source_metadata["metadata"]) if source_metadata else None
         info["clips"] = []
+        reference = reference_for(row)
         for clip in db.execute("SELECT * FROM clips WHERE project=? ORDER BY rowid",(key,)):
             cues = []
             segment_cues = {}
@@ -189,11 +209,21 @@ def project(key: str):
                     timeline = json.loads(rendered.read_text(encoding="utf-8"))["clips"][0]
                     cues = timeline.get("captions",[])
                     segment_cues = {s["id"]:s["captions"] for s in timeline.get("segments",[]) if s.get("captions")}
-            info["clips"].append(dict(id=clip["id"],candidate=json.loads(clip["candidate"]),timeline=json.loads(clip["edit"]),
+            candidate, edit_plan = json.loads(clip["candidate"]), json.loads(clip["edit"])
+            saved_review = candidate.get("editorialCompleteness",{})
+            records = evidence_windows(saved_review.get("evidence",[]),row["video"],row["duration"])
+            category = candidate.get("category") or saved_review.get("category") or info["config"].get("content_category")
+            reviewed_edit = {**candidate,**edit_plan}
+            quality = assess(reviewed_edit,category,records)
+            refinement = refine(reviewed_edit,category,records,video_id=row["video"],duration=row["duration"],
+                                minimum=info["config"]["minimum"],maximum=info["config"]["maximum"]) if records else None
+            info["clips"].append(dict(id=clip["id"],candidate=candidate,timeline=edit_plan,
                                       decision=clip["decision"],revision=clip["revision"],hasMedia=bool(clip["media"]),
                                       # Changes with every export so browsers never replay an earlier render.
                                       mediaVersion=clip["media"].split("/")[0] if clip["media"] else None,
-                                      generatedCaptions=cues,generatedSegmentCaptions=segment_cues))
+                                      generatedCaptions=cues,generatedSegmentCaptions=segment_cues,
+                                      editorialCompleteness=quality,editorialRefinement=refinement,
+                                      captionFidelity=caption_fidelity(edit_plan,reference)))
         info["jobs"] = [dict(j) for j in db.execute(
             """SELECT jobs.id,kind,state,stage,detail,attempt,due AS retryAt FROM jobs
                LEFT JOIN job_schedule ON job_schedule.job=jobs.id
@@ -325,7 +355,7 @@ def edit(key: str, body: Edit):
                              (json.dumps(body.timeline),body.decision,clip["media"] if unchanged else None,key,body.revision))
         if not written.rowcount:
             raise HTTPException(409,"Clip changed. Reload it before saving.")
-    return {"saved":True}
+    return {"saved":True,"captionFidelity":caption_fidelity(body.timeline,reference_for(project_row))}
 
 
 @app.post("/api/projects/{key}/story-map")

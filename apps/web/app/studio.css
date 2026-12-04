@@ -68,6 +68,7 @@ input[type=checkbox] { width:auto; }input[type=range] { padding:0; accent-color:
 .storyPlayback video { display:block; width:100%; aspect-ratio:16/9; background:#171d29; }
 .sourceMonitor { position:relative; }
 .sourceCaption { position:absolute; inset:auto 10% 8%; margin:0; padding:.25rem .5rem; background:#151923dc; color:#fff; text-align:center; }
+.sourceOverlay { inset:8% 10% auto; }
 .back { background:white; border-color:var(--line); margin-bottom:.7rem; }
 .job { display:grid; grid-template-columns:auto 1fr auto; gap:.5rem; align-items:center; padding:.55rem 0; border-top:1px solid var(--line); text-transform:capitalize; }.job p { grid-column:1/-1; color:var(--muted); text-transform:none; }
 .error { background:#fff1ed; color:#a12413; padding:.75rem; border-radius:7px; margin-bottom:1rem; }

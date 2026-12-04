@@ -14,6 +14,7 @@ from .captions import choose, language_tag, normalize
 from .content import CATEGORIES, classify, decide_route
 from . import editorial, evidence_plans, story_selection
 from .director import EditingDirector, OUTPUTS, PACING, cached_evidence
+from .editorial_quality import assess, evidence_windows
 from .gemini_diagnostics import describe_request, provider_error, transient
 from .providers import Cache, SubtitleFileProvider, YouTubeCaptionProvider
 from .routing import Deferred, Router, client, digest, load_settings, slot, state_dir
@@ -477,8 +478,10 @@ def execute(args):
             raise ValueError("Saved evidence requires the Editing Director and no segment override")
         if args.reuse_analysis.stat().st_size>2_000_000:
             raise ValueError("Saved evidence exceeds 2 MB")
-        args.evidence_candidates = cached_evidence(json.loads(args.reuse_analysis.read_text(encoding="utf-8-sig")),
-                                                    identifier,args.duration,args.version)
+        previous = json.loads(args.reuse_analysis.read_text(encoding="utf-8-sig"))
+        args.evidence_candidates = cached_evidence(previous,identifier,args.duration,args.version)
+        evidence = previous.get("editorialEvidence")
+        args.editorial_evidence = evidence_windows(evidence,identifier,args.duration) if isinstance(evidence,list) else []
     if (getattr(args,"plan_schema","full")=="compact" or getattr(args,"local_fallback",False) or
             getattr(args,"local_only",False)) and not getattr(args,"evidence_candidates",None):
         raise ValueError("Compact planning and local assembly require matching saved evidence")
@@ -551,6 +554,11 @@ def execute(args):
         data["projectUsage"] = project_usage([data],time.monotonic()-started)
     data["contentIntelligence"] = profile.report()
     data["analysisRoute"] = route
+    reviewed = getattr(args,"editorial_evidence",[])
+    if reviewed:
+        data["editorialEvidence"] = reviewed
+    for candidate in [*data.get("clips",[]),*data.get("stories",[])]:
+        candidate["editorialCompleteness"] = assess(candidate,candidate.get("category",profile.primary),reviewed)
     if decision := data.get("director"):
         selected = data.get("stories",[]) if decision["selectedOutput"]=="story" else data.get("clips",[])
         if selected:

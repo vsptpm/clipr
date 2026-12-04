@@ -1,0 +1,16 @@
+{
+  "videoId": "GvVR1SV95UU",
+  "sourceDurationSeconds": 115.897,
+  "sourceReference": "https://commons.wikimedia.org/wiki/File:CZECH_SWITZERLAND_-_4K_TRAVEL_VIDEO.webm",
+  "editorialEvidence": [
+    {
+      "videoId": "GvVR1SV95UU",
+      "event": "scenic-reveal",
+      "modality": "picture",
+      "origin": "local-media-review",
+      "startSeconds": 104,
+      "endSeconds": 114,
+      "observation": "The closing source range shows views of the large rock arch. This range is separate from the selected forest and camera sequence."
+    }
+  ]
+}

@@ -1,5 +1,21 @@
 # Editorial quality and hybrid analysis
 
+## Review a promised payoff
+
+Clipr checks payoff language in the title, hook, summary, rationale and narrative objective against located source evidence. The category rules identify likely reveal, outcome, result, transformation, punchline, conclusion or verdict claims. A candidate with no identifiable claim can still be a useful highlight. The current detector uses English wording and asks for source review when it lacks sufficient evidence.
+
+Augment a saved analysis JSON with `editorialEvidence` records. Each record has a matching `videoId`, `event`, `modality` (`picture`, `speech` or `sound`), `origin`, `observation` and start/end source seconds. Use `local-media-review` or `reviewed-transcript` for intervals a reviewer has actually inspected. A model-only observation leaves the payoff unverified. See the [travel evidence fixture](../examples/editorial-travel-evidence.json).
+
+Import the augmented report into Studio or use it as saved evidence. When the chosen range excludes a reviewed payoff, **Review payoff edit** opens a draft. Clipr proposes a nearby extension only if it fits the requested duration. For a later distinct interval, it can propose a chronological two-cut story that fits the same limits. Review speech, joins and composition before saving or approving. The verdict `payoff-included` means the located interval is in the edit. Narrative truth, pacing and publishability still require review.
+
+## Caption fidelity
+
+Verbatim dialogue is the default caption text mode. Choose **Condensed dialogue** for deliberate summaries and **Editorial overlay** for independent text. Overlays use the upper preview and render position and do not enter dialogue comparisons. Condensed dialogue and overlays do not use word-level highlighting.
+
+When a permitted reference subtitle track is attached, Studio compares manual cues in source time. It reports missing, inserted and substituted tokens, timing differences, and likely wrong-segment matches. Checks support mixed scripts and preserve edited text and time values. A mismatch is advisory. A cue outside the actual source or an invalid timeline still fails timeline validation. Retained story cues crossing a trim boundary are flagged and clipped when rendered.
+
+The comparison folds case and punctuation without changing displayed text. It measures agreement with the supplied track and leaves actual speech accuracy unverified. The education fixture compares edits with published timed text. No automatic transcript is treated as ground truth.
+
 Use `python -m engine youtube URL --duration SECONDS --mode hybrid --captions TRACK.srt --confirm-analysis`. Clipr asks Flash Lite to rank transcript candidates, flag specific visual questions and group closely related topics. The default budget checks at most one flagged window with a two-second buffer on either side. Set `--visual-budget 0` for transcript-only operation or `--force-visual` to request verification even when the transcript model supplies no visual question. A failed visual call preserves the original transcript cuts. Separate stage caches allow a later run to retry the missing work.
 
 `--visual-budget 2 --probe-batch` explicitly trials multiple offsets in one Interactions request. Clipr enables batching by default for a model only after a successful response refines all submitted windows. Provider 429s cool down the project, and transient server or connection errors can receive one jittered retry within local quota. Agentic analysis remains experimental and requires linked processing steps. The quota ledger conservatively reserves the full source duration for each video part sent, even when that part uses offsets.

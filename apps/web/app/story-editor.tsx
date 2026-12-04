@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { CaptionModeSelect, type Cue } from "./caption-review";
 
-type Cue = { start: number; end: number; text: string; words?: unknown[] };
 type Layout = "center" | "full-frame" | "fit" | "split" | "track" | "auto";
 type Template = "minimal" | "karaoke" | "bold" | "dynamic";
 type Segment = {
@@ -36,6 +36,7 @@ export function StoryPlayback({ source, mapping, segments }: { source: string; m
   const [active, setActive] = useState<number | null>(null);
   const [failure, setFailure] = useState("");
   const [caption, setCaption] = useState("");
+  const [overlay, setOverlay] = useState("");
   const cuts = mapping.segments;
   const running = active!==null;
   const sequence = useEffectEvent(() => ({cuts,segments}));
@@ -67,10 +68,11 @@ export function StoryPlayback({ source, mapping, segments }: { source: string; m
       }
       if (media && playing.current && !media.seeking) {
         const segment = segments[index.current];
-        const cue = segment?.captionsEnabled!==false
-          ? segment?.captions?.find((item) => item.start<=media.currentTime && media.currentTime<item.end)
+        const visible = segment?.captionsEnabled!==false
+          ? segment?.captions?.filter((item) => item.start<=media.currentTime && media.currentTime<item.end)
           : undefined;
-        setCaption(cue?.text ?? "");
+        setCaption(visible?.find((item) => item.textMode!=="overlay")?.text ?? "");
+        setOverlay(visible?.find((item) => item.textMode==="overlay")?.text ?? "");
       }
       if (playing.current) animation = requestAnimationFrame(tick);
     }
@@ -113,7 +115,8 @@ export function StoryPlayback({ source, mapping, segments }: { source: string; m
           playing.current = false;
           setActive(null);
         }
-      }}/>{running && caption ? <p className="sourceCaption">{caption}</p> : null}</div>
+      }}/>{running && caption ? <p className="sourceCaption">{caption}</p> : null}
+      {running && overlay ? <p className="sourceCaption sourceOverlay">{overlay}</p> : null}</div>
     <div className="actions"><button type="button" onClick={() => void play()}>{active===null ? "Play source sequence" : "Stop preview"}</button>
       <span aria-live="polite">{active===null ? "Source preview" : `Playing segment ${active+1} of ${cuts.length}`}</span></div>
     {failure ? <p role="alert">{failure}</p> : null}
@@ -252,7 +255,8 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
         </select></label>
         <h3>Caption cues in source time</h3>
         {segment.captions?.map((cue,i) => <div className="cue" key={i}>
-          <input aria-label={`Cue ${i+1} text`} required value={cue.text} onChange={(event) => editCue(i,{text:event.target.value})}/>
+          <div><input aria-label={`Cue ${i+1} text`} required value={cue.text} onChange={(event) => editCue(i,{text:event.target.value})}/>
+            <CaptionModeSelect mode={cue.textMode} onChange={(textMode) => editCue(i,{textMode})}/></div>
           {(["start","end"] as const).map((key) => <input key={key} aria-label={`Cue ${i+1} source ${key}`}
             type="number" step="any" min={0} max={duration} value={cue[key]} onChange={(event) => {
               if (Number.isFinite(event.target.valueAsNumber)) editCue(i,{[key]:event.target.valueAsNumber});

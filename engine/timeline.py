@@ -44,19 +44,23 @@ def validate(plan, duration, minimum, maximum):
 
 
 def validate_captions(captions, duration):
-    previous = 0
+    previous = {"dialogue":0,"overlay":0}
     if not isinstance(captions, list):
         raise ValueError("Captions must be a list")
     for cue in captions:
         if not isinstance(cue, dict):
             raise ValueError("Invalid caption")
+        mode = cue.get("textMode","verbatim")
+        if mode not in ("verbatim","condensed","overlay"):
+            raise ValueError("Invalid caption text mode")
+        lane = "overlay" if mode=="overlay" else "dialogue"
         a, b = seconds(cue.get("start")), seconds(cue.get("end"))
-        if not previous <= a < b <= duration:
+        if not (previous[lane]<=a<b and b<=duration+1e-9):
             raise ValueError("Caption timestamps must be ordered and inside the reference timeline")
         text = cue.get("text")
         if not isinstance(text,str) or not text.strip() or any(c in text for c in "{}\\\r\n\x00"):
             raise ValueError("Use plain single-line caption text")
-        previous = b
+        previous[lane] = b
 
 
 def story_mapping(clip, duration, source_id=None):

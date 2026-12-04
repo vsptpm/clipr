@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Clapperboard, Film, PanelsTopLeft, Plus, Scissors, CirclePlay, Captions, Trash2 } from "lucide-react";
 import { StoryEditor, StoryPlayback, type StoryTimeline } from "./story-editor";
+import { CaptionModeSelect, CaptionReviewNotice, type Cue, type CaptionReview } from "./caption-review";
 
 type Style = "minimal" | "karaoke" | "bold" | "dynamic";
-type Cue = { start: number; end: number; text: string };
 type Timeline = {
   title: string; startSeconds: number; endSeconds: number; captions?: Cue[];
   captionAppearance?: { template: Style; size?: number; position?: string; font?: string; color?: string; activeColor?: string; stroke?: number; shadow?: number; wrap?: string };
@@ -20,6 +20,9 @@ type Clip = {
   };
   timeline: Timeline | StoryTimeline; decision: string; revision: number; hasMedia: boolean; mediaVersion: string | null;
   generatedCaptions: Cue[]; generatedSegmentCaptions: Record<string,Cue[]>;
+  captionFidelity?: CaptionReview | null;
+  editorialCompleteness?: { status: string; reason: string };
+  editorialRefinement?: { strategy: string; timeline: Timeline | StoryTimeline } | null;
 };
 type Job = { id: string; kind: string; state: string; stage: string; detail: string; retryAt?: number };
 type Project = {
@@ -237,6 +240,7 @@ export default function Studio() {
             <section>
               {editing ? <>
                 <button className="button back" onClick={() => setEditing(null)}>Back to clips</button>
+                <CaptionReviewNotice review={editing.captionFidelity}/>
                 {"segments" in editing.timeline ?
                   <StoryEditor key={editing.id+editing.revision} initial={editing.timeline} duration={detail.duration}
                     source={detail.hasSource ? "/api/projects/"+detail.id+"/source" : undefined}
@@ -266,6 +270,8 @@ export default function Studio() {
                   `${timestamp(clip.timeline.startSeconds)} – ${timestamp(clip.timeline.endSeconds)}`} · {clip.decision}</small>
                 <h3>{clip.timeline.title}</h3>
                 <p>{clip.candidate.rationale}</p>
+                {clip.editorialCompleteness ? <p className="hint">{clip.editorialCompleteness.reason}</p> : null}
+                <CaptionReviewNotice review={clip.captionFidelity}/>
                 {clip.candidate.multimodalEvidence ? <details><summary>AI selection evidence</summary>
                   {clip.candidate.multimodalEvidence.speech ? <p>Speech · {clip.candidate.multimodalEvidence.speech}</p> : null}
                   {clip.candidate.multimodalEvidence.visual ? <p>Picture · {clip.candidate.multimodalEvidence.visual}</p> : null}
@@ -274,6 +280,10 @@ export default function Studio() {
                 {typeof clip.candidate.editorialScore==="number" ? <p className="score">AI editorial score {clip.candidate.editorialScore}/100</p> : null}
                 <div className="actions"><button onClick={() => {setPreview(clip.id); setEditing(null);}}>Preview</button>
                 <button onClick={() => {setEditing(clip); setPreview(clip.id);}}>Edit</button>
+                {clip.editorialRefinement ? <button onClick={() => {
+                  setEditing({...clip,timeline:clip.editorialRefinement?.timeline ?? clip.timeline});
+                  setPreview(clip.id);
+                }}>Review payoff edit</button> : null}
                 {["approved","rejected"].map((decision) => <button key={decision} disabled={working || clip.decision===decision}
                   onClick={() => void act(() => request("clips/"+clip.id,"PATCH",{revision:clip.revision,timeline:clip.timeline,decision}))}>{decision==="approved" ? "Approve" : "Reject"}</button>)}</div>
               </article>) : <div className="empty"><Captions size={28}/>Candidates appear after analysis.</div>}
@@ -476,7 +486,7 @@ function Editor({ initial, generatedCaptions, duration, busy, onSave, onStory }:
   const setAppearance = (patch: Partial<NonNullable<Timeline["captionAppearance"]>>) =>
     change({captionAppearance:{...appearance,...patch}});
   function setCue(index: number, patch: Partial<Cue>) {
-    change({ captions: draft.captions?.map((cue,i) => i===index ? { ...cue,...patch } : cue) });
+    change({ captions: draft.captions?.map((cue,i) => i===index ? { ...cue,...patch,words:undefined } : cue) });
   }
   const span = draft.endSeconds-draft.startSeconds;
   function submit(action: (timeline: Timeline) => Promise<void>) {
@@ -484,9 +494,10 @@ function Editor({ initial, generatedCaptions, duration, busy, onSave, onStory }:
     const offset = draft.startSeconds-initial.startSeconds;
     const captions = changedTrim && draft.captions===initial.captions ? draft.captions?.flatMap((cue) => {
       const start = Math.max(0,cue.start-offset), end = Math.min(span,cue.end-offset);
-      return start<end ? [{start,end,text:cue.text}] : [];
+      return start<end ? [{...cue,start,end,words:undefined}] : [];
     }) : draft.captions;
-    if (!(span>0) || captions?.some((cue) => cue.end>span || cue.start>=cue.end)) {
+    if (!(span>0) || captions?.some((cue) => !Number.isFinite(cue.start) || !Number.isFinite(cue.end) ||
+        cue.start<0 || cue.end>span+1e-9 || cue.start>=cue.end)) {
       setInvalid("Set valid clip and caption times before saving."); return;
     }
     setInvalid("");
@@ -532,7 +543,8 @@ function Editor({ initial, generatedCaptions, duration, busy, onSave, onStory }:
         // Millisecond precision without binary floating-point noise such as 6.100000000000001.
         ...cue,start:Math.round(cue.start*1000)/1000,end:Math.round(cue.end*1000)/1000}))})}>Load rendered captions</button></div> : null}
     {draft.captions?.map((cue,index) => <div className="cue" key={index}>
-      <input aria-label={"Caption "+(index+1)} value={cue.text} required onChange={(e) => setCue(index,{text:e.target.value})}/>
+      <div><input aria-label={"Caption "+(index+1)} value={cue.text} required onChange={(e) => setCue(index,{text:e.target.value})}/>
+        <CaptionModeSelect mode={cue.textMode} onChange={(textMode) => setCue(index,{textMode})}/></div>
       <input aria-label="Cue start seconds" type="number" step="any" min="0" value={cue.start} onChange={(e) => setCue(index,{start:e.target.valueAsNumber})}/>
       <input aria-label="Cue end seconds" type="number" step="any" min="0" value={cue.end} onChange={(e) => setCue(index,{end:e.target.valueAsNumber})}/>
       <button type="button" onClick={() => change({captions:draft.captions?.filter((_,i) => i!==index)})}>Remove</button>
