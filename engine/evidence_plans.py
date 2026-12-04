@@ -48,7 +48,8 @@ def compile_plan(payload, args, director, source, candidates, track=None):
     if director.output=="highlight" and kind!="highlight":
         raise ValueError("A highlight was requested")
     pool = {row["id"]:row for row in candidates}
-    last_end = 0
+    assigned = []
+    reorder = getattr(args,"ground_temporal",False)
     cuts = []
     seen = set()
     for choice in choices:
@@ -61,9 +62,11 @@ def compile_plan(payload, args, director, source, candidates, track=None):
         seen.add(identifier)
         start = seconds(choice.get("start",candidate["startSeconds"]))
         end = seconds(choice.get("end",candidate["endSeconds"]))
-        if not max(candidate["startSeconds"],last_end)<=start<end<=candidate["endSeconds"]:
-            raise ValueError("Cuts must stay inside saved evidence and preserve chronological order")
-        last_end = end
+        if not candidate["startSeconds"]<=start<end<=candidate["endSeconds"]:
+            raise ValueError("Cuts must stay inside saved evidence")
+        if any(max(start,a)<min(end,b) for a,b in assigned) or (not reorder and assigned and start<assigned[-1][1]):
+            raise ValueError("Cuts overlap or violate the required chronological order")
+        assigned.append((start,end))
         evidence = candidate["evidence"]
         has_cues = track and any(c.start<end and c.end>start for c in track.cues)
         layout = choice.get("layout")

@@ -2,14 +2,20 @@
 
 ## Resume here
 
-- **Current milestone:** Source routing and analysis reuse have been stabilised offline. The 11-export blind review package is ready for independent ratings before editorial-quality changes. [Routing and cache](ANALYSIS_CACHE.md) · [Editorial evaluation](EDITORIAL_EVALUATION.md)
+- **Current milestone:** The opt-in timed-observation contract and saved-evidence grounding are implemented and tested offline. The four-request live comparison awaits explicit approval. Independent editorial ratings remain pending. [Temporal evidence](TEMPORAL_EVIDENCE.md) · [Editorial evaluation](EDITORIAL_EVALUATION.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `6821bcc` adds persistent editor browser regression coverage. The editorial evaluation reuses the existing exported files and saved analysis.
-- **Last verification:** On December 4, 2026 all 56 Windows tests passed, as did Next.js type checking and the production build. The browser regression suite (`python tests/run_browser_regression.py`, 129 tests in seven suites) passed twice in a row on an isolated sandbox with zero provider usage. [How to run it](STUDIO.md#browser-regression-suite)
+- **Last verification:** On December 4, 2026 all 66 Windows backend tests and 129 isolated browser checks passed. TypeScript and the isolated Next.js production build passed. Provider usage stayed unchanged. [How to run the browser suite](STUDIO.md#browser-regression-suite)
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 4, 2026 · Visual evidence and temporal grounding
+
+- Trace separation now covers raw candidates, independent observations, validation, the planning pool and the selected intervals. Model observations remain labelled, and retained evidence can extend beyond accepted candidates.
+- Replayed legacy failures and exercised changed behaviour with mocked provider responses and reviewed food and travel windows. Full and compact both assembled the reviewed intervals locally. No autonomous discovery claim follows from this.
+- The proposed four-request comparison holds native media, 0.25 fps sampling and the model fixed. Offline admission capture estimates 69,516 input tokens reserved and 587.732 YouTube seconds. Await approval before sending any provider request. [Protocol and budget](TEMPORAL_EVIDENCE.md)
 
 ### December 4, 2026 · Source routing and analysis cache
 

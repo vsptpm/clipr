@@ -2,6 +2,10 @@
 
 Updated December 4, 2026.
 
+## Temporal evidence extraction
+
+An opt-in visual response contract keeps source-valid observations independently of candidate cuts. Saved-evidence planners can use those intervals, and the experimental grounding check scopes down recognised claims without support. Default analysis, Studio, rendering and the full schema remain unchanged. A four-request live comparison awaits explicit approval. Human editorial ratings remain pending. [Audit and live experiment proposal](TEMPORAL_EVIDENCE.md)
+
 ## Source routing and analysis reuse
 
 Studio now snapshots verified YouTube metadata by video ID. Cosmetic project titles do not affect the route or request cache. Evidence and saved-evidence plans have separate compatibility records, and project edits remain independent. Older rows without a request fingerprint remain available for inspection and explicit evidence reuse. Full remains the default. Human editorial ratings are still pending. [Routing and compatibility details](ANALYSIS_CACHE.md) · [Editorial evaluation](EDITORIAL_EVALUATION.md)

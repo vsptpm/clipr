@@ -1,5 +1,9 @@
 # Benchmark record
 
+## Temporal evidence extraction · offline
+
+The archived food and travel reports reproduced the missing-result failures. A mocked native response retained a valid late observation outside every accepted clip, and an invalid candidate envelope did not erase it. The two reviewed fixtures fed four food observations and two travel observations into both planners. They compiled to 42 s and 33 s respectively, with both reveal orders supported in the travel fixture. These are source-review fixtures and mocked responses. Autonomous discovery and provider frame coverage remain unknown. [Audit, fixture results and live comparison budget](TEMPORAL_EVIDENCE.md)
+
 ## Gaming and food live validation · December 4, 2026
 
 Both queued Studio jobs ran on their first attempt after the 13:30 IST quota reset. Titles alone left both sources locally unclassified, so each took the visual-first route because no caption track was available. Figures come from `python -m studio.measure`.

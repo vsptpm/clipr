@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from .editorial import clean_fields
 from .routing import digest
 from .timeline import seconds
+from .temporal_evidence import MODALITIES, collect
 
 VERSION = "editing-director-v1"
 OUTPUTS = ("auto","highlight","story")
@@ -206,6 +207,13 @@ def cached_evidence(report, source, duration, version):
                     candidate = observed.setdefault(item["id"],item)
                     candidate["evidence"] = dict(item["evidence"],**candidate["evidence"])
                 observed[sequence[0]["evidenceId"]].setdefault("narrativeContexts",[]).append(context)
+    timed,_ = collect(report.get("timedObservations"),source,duration)
+    for observation in timed:
+        field = MODALITIES[observation["modality"]]
+        item = interval(observation,{field:observation["description"]})
+        candidate = observed.setdefault(item["id"],item)
+        candidate["evidence"].setdefault(field,observation["description"])
+        candidate.setdefault("timedObservations",[]).append(observation)
     if not observed:
         raise ValueError("Saved evidence has no usable candidate intervals")
     return list(observed.values())

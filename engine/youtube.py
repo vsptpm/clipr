@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from .captions import choose, language_tag, normalize
 from .content import CATEGORIES, classify, decide_route
-from . import analysis_cache, editorial, evidence_plans, story_selection
+from . import analysis_cache, editorial, evidence_plans, story_selection, temporal_evidence
 from .director import EditingDirector, OUTPUTS, PACING, cached_evidence
 from .evidence_audit import provider_candidates
 from .editorial_quality import assess, evidence_windows
@@ -79,7 +79,7 @@ def interval(item):
     return "–".join(str(value)[:30] if type(value) in (int,float) else "?" for value in values)+" s"
 
 
-def editorial_clips(text, args, bounds, track, *, mode=None, enriched=False, reasons=None):
+def editorial_clips(text, args, bounds, track, *, mode=None, enriched=False, reasons=None, observations=None):
     data = json.loads(text)
     if not isinstance(data, dict) or not isinstance(data.get("clips"), list):
         raise ValueError("Invalid editorial response")
@@ -128,9 +128,10 @@ def editorial_clips(text, args, bounds, track, *, mode=None, enriched=False, rea
             editorial.enrich(proposals,context["profile"],mode)
             clean.update({key:value for key,value in proposals.items()
                           if key not in ("evidence","direction","dimensionScores")})
-        valid.append(clean)
+        valid.append(clean if observations is None else temporal_evidence.ground(clean,observations))
     clips = []
-    for clip in sorted(valid,key=lambda item:item["editorialScore"],reverse=True):
+    for clip in sorted(valid,key=lambda item:(
+        item.get("editorialGrounding",{}).get("status")!="missing-evidence",item["editorialScore"]),reverse=True):
         if len(clips)==args.clips:
             break
         try:
@@ -205,6 +206,13 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
     if story_budget:
         prefs.append(story_selection.VERSION)
     visual_story = bool(director and story_budget and mode in ("low","static","segment","agentic"))
+    temporal = getattr(args,"temporal_evidence",False)
+    extract_timed = temporal and not windows and mode in ("low","static","segment","agentic")
+    supplied_timed = [event for item in cached for event in item.get("timedObservations",[])]
+    plan_timed = mode=="evidence" and (temporal or bool(supplied_timed))
+    args.ground_temporal = plan_timed
+    if extract_timed or plan_timed:
+        prefs.append(temporal_evidence.VERSION)
     comparison = getattr(args,"compare_visual_prompt",None)
     if comparison:
         if not visual_story:
@@ -239,7 +247,7 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
         "Always leave transcriptExcerpt empty. Return fewer clips if necessary. "
         f"Editorial preferences: {json.dumps(args.preferences,ensure_ascii=False)}"
     )
-    schema = json.loads(json.dumps(SCHEMA)) if flag_visual or context or story_budget or director else SCHEMA
+    schema = json.loads(json.dumps(SCHEMA)) if flag_visual or context or story_budget or director or extract_timed else SCHEMA
     if context:
         editorial.configure(schema)
         prompt += " " + editorial.editorial_guidance(context["profile"],context["strategy"],mode)
@@ -296,6 +304,16 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
             "Use a relationship only if the linked timed observations support it. Retain the later outcome "
             "when the edit promises it, or omit the unsupported claim."
         )
+    if extract_timed:
+        temporal_evidence.configure(schema)
+        prompt += temporal_evidence.PROMPT
+    if plan_timed:
+        prompt += (
+            " Use timedObservations for grounding outcomes and treat approximate model observations as uncertain "
+            "source evidence. Candidate prose may overstate what is visible. If a result is missing, select a "
+            "step-level highlight without promising the outcome. Use chrono order unless a reveal-first cut "
+            "is useful and leaves a comprehensible sequence."
+        )
     # Reserve the full video length for provider duration quota even on a bounded segment.
     text_only = mode in ("transcript","evidence")
     quota_seconds = args.duration * (len(windows) or 1) if not text_only else 0
@@ -313,12 +331,13 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
         inputs.append(source)
     output_tokens = 768 if compact else 4096
     config = describe_request(inputs,schema,90,output_tokens,estimate)
-    if visual_story:
+    if visual_story or extract_timed:
         config.update(promptDigest=digest(prompt),videoInputDigest=digest(inputs[1:]),
                       modelIdentifiers=model_list,
                       videoSampling=[{key:part[key] for key in ("processing","resolution") if key in part}
                                      for part in inputs[1:]],
-                      visualEvidencePrompt="revised" if locate_visual_payoff else "original")
+                      visualEvidencePrompt=temporal_evidence.VERSION if extract_timed else
+                      ("revised" if locate_visual_payoff else "original"))
     if cached:
         config.update(evidenceInputDigest=digest(source),evidenceInputIds=[item["id"] for item in cached])
     attempts = []
@@ -361,18 +380,35 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
                     raise ValueError(f"Interaction status {result.status}")
                 if mode=="agentic" and not report["agenticVerified"]:
                     raise ValueError("Response did not contain a linked processing call and result")
-                if visual_story:
+                timed = supplied_timed
+                candidate_text = result.output_text
+                if extract_timed:
+                    document = json.loads(result.output_text)
+                    if not isinstance(document,dict):
+                        raise ValueError("Expected a visual analysis object")
+                    raw = document.get("timedObservations")
+                    timed,dropped = temporal_evidence.collect(raw,identifier,args.duration,provider=True,bounds=(bounds,))
+                    report["timedObservationCounts"] = dict(returned=len(raw) if isinstance(raw,list) else 0,
+                                                            kept=len(timed),rejected=dropped)
+                    report["retainedTimedObservations"] = timed
+                    if timed and not isinstance(document.get("clips"),list):
+                        report["candidateEnvelopeError"] = "Missing or invalid clip candidate list"
+                        candidate_text = json.dumps(dict(document,clips=[]))
+                if visual_story or extract_timed:
                     report["providerCandidates"] = provider_candidates(result.output_text)
                 if compact:
                     compiled = evidence_plans.compile_plan(json.loads(result.output_text),args,director,identifier,cached,track)
                     clips,stories = compiled["clips"],compiled["stories"]
+                    if plan_timed:
+                        clips = [temporal_evidence.ground(clip,timed) for clip in clips]
                     rejected = rejected_stories = 0
                 else:
                     reasons = report["rejectionReasons"] = []
-                    clips,rejected = editorial_clips(result.output_text,args,bounds,track,
-                                                     mode="transcript" if cached else mode,reasons=reasons)
+                    clips,rejected = editorial_clips(candidate_text,args,bounds,track,
+                                                     mode="transcript" if cached else mode,reasons=reasons,
+                                                     observations=timed if extract_timed or plan_timed else None)
                     stories, rejected_stories = story_selection.proposals(
-                        result.output_text,args,bounds,identifier,mode,director=director,track=track,cached=cached,
+                        candidate_text,args,bounds,identifier,mode,director=director,track=track,cached=cached,
                         reasons=reasons
                     ) if story_budget else ([],0)
                     del reasons[12:]
@@ -382,13 +418,24 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
                         inspected = next((c for c in cached if c["startSeconds"]<=clip["startSeconds"]<
                                           clip["endSeconds"]<=c["endSeconds"]),None)
                         if inspected is not None:
-                            supported.append(dict(clip,multimodalEvidence=inspected["evidence"]))
+                            grounding = clip.get("editorialGrounding",{}).get("status")
+                            item = clip if grounding in ("missing-evidence","model-observations") else dict(
+                                clip,multimodalEvidence=inspected["evidence"])
+                            supported.append(item)
                     rejected += len(clips)-len(supported)
                     clips = supported
+                if extract_timed or plan_timed:
+                    grounded = [temporal_evidence.ground(story,timed) for story in stories]
+                    rejected_grounding = [story["editorialGrounding"] for story in grounded
+                                          if story["editorialGrounding"]["status"]=="missing-evidence"]
+                    if rejected_grounding:
+                        report["rejectedStoryGrounding"] = rejected_grounding
+                    rejected_stories += len(rejected_grounding)
+                    stories = [story for story in grounded if story["editorialGrounding"]["status"]!="missing-evidence"]
                 report["rejectedClips"] = rejected
                 if story_budget:
                     report["rejectedStories"] = rejected_stories
-                if (rejected or rejected_stories) and not (clips or stories):
+                if (rejected or rejected_stories) and not (clips or stories or (extract_timed and timed)):
                     raise ValueError("All candidate clips failed deterministic validation")
                 report["status"] = "ok"
             except Exception as exc:
@@ -406,9 +453,13 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
                 value = dict(videoId=identifier,sourceDurationSeconds=args.duration,sourceVersion=args.version,
                              promptVersion=PROMPT_VERSION,mode=mode,model=model,clips=clips,
                              validation="source bounds checked; editorial and timing review pending")
-                if visual_story:
+                if visual_story or extract_timed:
                     value["evidenceCoverage"] = dict(
                         actualProviderFrameTimestamps=None,providerCandidates=report.pop("providerCandidates"))
+                if extract_timed or plan_timed:
+                    value["timedObservations"] = timed
+                if extract_timed:
+                    report.pop("retainedTimedObservations")
                 if story_budget or compact:
                     value["stories"] = stories
                 if context and not text_only:
@@ -424,6 +475,11 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
                             preferredOutput=editorial_response["type"],reason=editorial_response.get("rationale"),
                             objective=editorial_response.get("objective"),pacing=editorial_response.get("style"))}
                     value["director"] = director.choose(editorial_response,clips,stories)
+                    if (extract_timed or plan_timed) and director.output=="auto" and stories and clips and all(
+                        clip["editorialGrounding"]["status"]=="missing-evidence" for clip in clips
+                    ) and any(story["editorialGrounding"]["status"] in ("located-observations","model-observations")
+                              for story in stories):
+                        value["director"].update(selectedOutput="story",reason="The story includes located evidence for its outcome.")
                     value["evidenceReused"] = bool(cached)
                     value["generationOrigin"] = "gemini"
                 if cached:
@@ -483,6 +539,8 @@ def arguments(parser):
     parser.add_argument("--plan-schema",choices=("full","compact"),default="full")
     parser.add_argument("--compare-visual-prompt",choices=("original","revised"),
                         help="Benchmark the visual prompt in an isolated comparison cache")
+    parser.add_argument("--temporal-evidence",action="store_true",
+                        help="Trial independent visual observations and ground saved-evidence plans")
     parser.add_argument("--local-fallback",action="store_true",help="Try local assembly from saved evidence on provider unavailability")
     parser.add_argument("--local-only",action="store_true",help="Evaluate local assembly without contacting Gemini")
     parser.add_argument("--source-description",default="",help="Known description for local classification")
@@ -578,6 +636,13 @@ def execute(args):
             if unavailable:
                 director = EditingDirector.from_args(args)
                 local = evidence_plans.assemble_local(args,director,identifier,args.evidence_candidates,available_track)
+                if getattr(args,"temporal_evidence",False) or any("timedObservations" in item for item in args.evidence_candidates):
+                    timed = [event for item in args.evidence_candidates for event in item.get("timedObservations",[])]
+                    local["clips"] = [temporal_evidence.ground(clip,timed) for clip in local["clips"]]
+                    local["stories"] = [story for story in
+                        (temporal_evidence.ground(story,timed) for story in local["stories"])
+                        if story["editorialGrounding"]["status"]!="missing-evidence"]
+                    data["timedObservations"] = timed
                 if local["clips"] or local["stories"]:
                     for plan in local["clips"]+local["stories"]:
                         plan["generationOrigin"] = "deterministic-fallback"

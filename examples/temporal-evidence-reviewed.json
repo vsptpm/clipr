@@ -1,0 +1,25 @@
+{
+  "note": "Source-review annotations derived from the local source inspection documented in EDITORIAL_EVALUATION.md. Timing is approximate. These annotations are for offline downstream tests and must never be supplied to a live discovery arm.",
+  "food": {
+    "videoId": "RU-0vjjvSiI",
+    "sourceDurationSeconds": 177.969,
+    "sourceVersion": null,
+    "clips": [],
+    "timedObservations": [
+      {"videoId":"RU-0vjjvSiI","startSeconds":4.5,"endSeconds":26.5,"modality":"picture","kind":"demonstration","description":"The cook cuts and soaks tofu.","timing":"approximate","origin":"local-media-review"},
+      {"videoId":"RU-0vjjvSiI","startSeconds":107,"endSeconds":119,"modality":"picture","kind":"action","description":"The cook adds ingredients and stirs the wok mixture.","timing":"approximate","origin":"local-media-review"},
+      {"videoId":"RU-0vjjvSiI","startSeconds":154,"endSeconds":160,"modality":"picture","kind":"completion","description":"The cook transfers the preparation from the wok to a plate.","timing":"approximate","origin":"local-media-review"},
+      {"videoId":"RU-0vjjvSiI","startSeconds":165,"endSeconds":167,"modality":"picture","kind":"result","description":"The camera shows a close-up of the finished plated mapo tofu.","timing":"approximate","origin":"local-media-review"}
+    ]
+  },
+  "travel": {
+    "videoId": "GvVR1SV95UU",
+    "sourceDurationSeconds": 115.897,
+    "sourceVersion": null,
+    "clips": [],
+    "timedObservations": [
+      {"videoId":"GvVR1SV95UU","startSeconds":21,"endSeconds":44,"modality":"picture","kind":"action","description":"A hiker walks through the forest and stops with a camera.","timing":"approximate","origin":"local-media-review"},
+      {"videoId":"GvVR1SV95UU","startSeconds":104,"endSeconds":114,"modality":"picture","kind":"reveal","description":"The closing shots show the large rock arch.","timing":"approximate","origin":"local-media-review"}
+    ]
+  }
+}
