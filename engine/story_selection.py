@@ -29,7 +29,7 @@ def configure(schema, budget):
         "type":"object","properties":fields,"required":list(fields)}}
 
 
-def proposals(text, args, bounds, source, mode, *, director=None, track=None, cached=(), reasons=None):
+def proposals(text, args, bounds, source, mode, *, director=None, track=None, cached=(), reasons=None, strict_timestamps=False):
     data = json.loads(text).get("stories",[])
     if not isinstance(data,list):
         return [],1
@@ -53,7 +53,7 @@ def proposals(text, args, bounds, source, mode, *, director=None, track=None, ca
                 for key, limit, direction in (("startSeconds",bounds[0],-1),("endSeconds",bounds[1],1)):
                     value = segment.get(key)
                     # Same rounding allowance as continuous clips.
-                    if type(value) in (int,float) and 0<(value-limit)*direction<=2:
+                    if not strict_timestamps and type(value) in (int,float) and 0<(value-limit)*direction<=2:
                         segment[key] = limit
                 start, end = seconds(segment.get("startSeconds")), seconds(segment.get("endSeconds"))
                 if not bounds[0]<=start<end<=bounds[1] or any(max(start,a)<min(end,b) for a,b in signature):

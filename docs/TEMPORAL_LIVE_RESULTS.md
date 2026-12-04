@@ -1,5 +1,7 @@
 # Controlled temporal evidence experiment
 
+The subsequent offline audit confirmed that the eight original rows cannot be recovered. V2 now captures safe, field-level diagnostics for future responses. This historical report still describes the observed v1 run. [Observation contract and audit](OBSERVATION_CONTRACT.md)
+
 December 4, 2026, 15:58–15:59 IST · Windows · analysis code `c762385`
 
 **Outcome.** The trial produced eight independent observation rows across two sources. All eight failed local validation. Neither arm selected the finished dish or the rock arch. The trial named the arch but put it beyond the source duration. Autonomous discovery of a usable timestamp did not improve in this run.

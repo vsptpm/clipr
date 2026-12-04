@@ -2,14 +2,20 @@
 
 ## Resume here
 
-- **Current milestone:** The approved four-request temporal evidence comparison is complete. None of the eight trial observations passed validation, and no selected clip reached either payoff. Review these results before any implementation or sampling work. Independent editorial ratings remain pending. [Live results](TEMPORAL_LIVE_RESULTS.md) · [Editorial evaluation](EDITORIAL_EVALUATION.md)
+- **Current milestone:** Observation contract v2, strict temporal validation and redacted replay are ready offline. Wait for approval before the proposed one-request Travel verification. Independent editorial ratings remain pending. [Observation contract](OBSERVATION_CONTRACT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `6821bcc` adds persistent editor browser regression coverage. The editorial evaluation reuses the existing exported files and saved analysis.
-- **Last verification:** On December 4, 2026 all 66 Windows backend tests and 129 isolated browser checks passed. TypeScript and the isolated Next.js production build passed. Provider usage stayed unchanged. [How to run the browser suite](STUDIO.md#browser-regression-suite)
+- **Last verification:** On December 4, 2026 all 68 Windows backend tests and 129 isolated browser checks passed. TypeScript, the isolated Next.js production build and offline response replay passed. Provider usage stayed unchanged. [How to run the browser suite](STUDIO.md#browser-regression-suite)
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 4, 2026 · Observation contract and timestamp reliability
+
+- The previous schema advertised observation fields without requiring them in each row. V2 aligns the schema and validator, saves bounded diagnostics and supports offline replay.
+- Archived reports and cache records do not contain the eight original rejected rows. The historical travel range was already outside the source on arrival. Its provider cause remains unresolved.
+- Expanded claim detection catches the food trial's completeness phrasing. The recommended footage remains reviewable with a scoped description. The single-request verification has not run. [Contract and budget](OBSERVATION_CONTRACT.md)
 
 ### December 4, 2026 · Controlled temporal evidence run
 

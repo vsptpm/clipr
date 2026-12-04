@@ -22,6 +22,8 @@ Cache lookup precedes quota admission. The shared analysis lock serialises looku
 
 ## Offline coverage
 
+The opt-in v2 temporal contract changes its schema, prompt and validation fingerprint. Existing v1 reports remain inspectable. Replaying diagnostics requires a v2 replay envelope. [Observation contract](OBSERVATION_CONTRACT.md)
+
 The regression uses the archived gaming titles, a fake Gemini responder and temporary SQLite databases. It checks renamed and parallel projects, independent edits, explicit overrides, source isolation, model and prompt versions, schema and sampling changes, transcript contents, invalidation, and failure and cancellation. This covers the local routing, cache and quota logic. Live Gemini cache behaviour was outside this validation.
 
 The backend suite passed 61 tests. The isolated Windows browser run passed 129 checks across all seven suites and recorded zero provider usage. TypeScript and the isolated production build also passed. Read-only live measurements before and after were identical. The ledger held 71 calls, 330,340 input tokens and 15,921 output tokens. Current-day usage stayed at 8 calls and 562.898 reserved YouTube seconds. The active worker and job counts were unchanged.

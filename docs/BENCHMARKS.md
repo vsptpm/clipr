@@ -1,5 +1,9 @@
 # Benchmark record
 
+## Observation contract and timestamp validation · offline
+
+The v2 schema declares the six observation fields as required and the validator records structured errors without changing source time. An offline replay reproduced field and interval failures from a redacted synthetic response. The historical eight rejected rows remain unavailable. The food completeness wording is covered by regression, and the travel out-of-range claim stays rejected. One Travel request is proposed for provider-contract verification at unchanged sampling. [Offline audit and proposed budget](OBSERVATION_CONTRACT.md)
+
 ## Controlled temporal evidence comparison · live
 
 Four Gemini requests ran at matching 0.25 fps, resolution and model, using the food and travel control/trial pairs. The trials produced eight independent observation rows. All eight failed local validation. The travel trial named the arch at 140–155.897 s of a 115.897-second source, so that proposed cut was rejected. The food trial exceeded its own evidence by claiming an entire cooking process in an early 4–53 s excerpt. No selected or rendered clip shows either payoff. Usage totalled 27,206 input and 3,585 output tokens with 587.732 reserved YouTube seconds. The four cache-only repeats added zero requests. [Run record and local comparison](TEMPORAL_LIVE_RESULTS.md)

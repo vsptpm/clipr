@@ -207,7 +207,7 @@ def cached_evidence(report, source, duration, version):
                     candidate = observed.setdefault(item["id"],item)
                     candidate["evidence"] = dict(item["evidence"],**candidate["evidence"])
                 observed[sequence[0]["evidenceId"]].setdefault("narrativeContexts",[]).append(context)
-    timed,_ = collect(report.get("timedObservations"),source,duration)
+    timed,_ = collect(report.get("timedObservations"),source,duration,revision=version)
     for observation in timed:
         field = MODALITIES[observation["modality"]]
         item = interval(observation,{field:observation["description"]})

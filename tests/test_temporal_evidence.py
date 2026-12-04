@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from engine import evidence_plans, story_selection, temporal_evidence, youtube
 from engine.director import EditingDirector, cached_evidence
+from engine.observation_replay import capture, replay
 from engine.routing import Router
 from test_youtube import example
 
@@ -22,15 +23,70 @@ FIXTURES = Path(__file__).resolve().parents[1]/"examples"/"temporal-evidence-rev
 class TemporalEvidenceTests(unittest.TestCase):
     def test_invalid_observations_and_provider_provenance(self):
         row = dict(startSeconds=1,endSeconds=2,description="A drum sounds",modality="sound",
-                   kind="audio-event",timing="approximate",origin="local-media-review")
+                   kind="audio-event",timing="approximate")
         rows = [row,row,dict(row,startSeconds=-1),dict(row,endSeconds=11),dict(row,endSeconds=1),
                 dict(row,startSeconds=True),dict(row,endSeconds=float("nan")),dict(row,description=" "),
-                dict(row,timing="certain"),dict(row,modality="unknown")]
+                dict(row,timing="certain"),dict(row,modality="unknown"),dict(row,origin="local-media-review")]
         events,rejected = temporal_evidence.collect(rows,"fixture",10,provider=True)
-        self.assertEqual(rejected,{"invalid":5,"out-of-range":3,"duplicate":1,"limit":0})
+        self.assertEqual(rejected["counts"],{"duplicate":1,"outside-source":2,"invalid-interval":1,
+            "incorrect-field-type":1,"non-finite-timestamp":1,"empty-description":1,
+            "unsupported-uncertainty":1,"unknown-modality":1,"unexpected-field":1})
         self.assertEqual(events[0]["origin"],"model")
         self.assertEqual(events[0]["kind"],"audio-event")
         self.assertEqual(temporal_evidence.collect(rows,"fixture",10,provider=True,bounds=((3,5),))[0],[])
+
+    def test_redacted_replay_preserves_diagnostics_and_normalisation(self):
+        secret = "example-secret-value-must-never-be-persisted"
+        good = dict(startSeconds=" 104.25 ",endSeconds=114,kind=" REVEAL ",modality="Picture",
+                    description=secret,timing="Approximate")
+        bad = dict(good,endSeconds=None,modality=["picture"],kind="unknown",timing="exact",description=" ")
+        bad.pop("startSeconds")
+        bad["startMs"] = 104250
+        input_rows = [good,bad,good,dict(good,startSeconds=102),dict(good,startSeconds=104000,endSeconds=114000),
+                      dict(good,description=secret*100),dict(good,endSeconds=float("inf")),None]
+        config = dict(promptDigest="prompt",schemaDigest="schema",videoInputDigest="video")
+        text = json.dumps({"timedObservations":input_rows,"other":secret})
+        original,envelope = capture(text,config,"source",115.897,"revision",((104,115.897),))
+        self.assertNotIn(secret,json.dumps(envelope))
+        kept, live = temporal_evidence.collect(original["timedObservations"],"source",115.897,
+            provider=True,bounds=((104,115.897),),revision="revision")
+        self.assertNotIn(secret,json.dumps(live))
+        offline = replay(json.loads(json.dumps(envelope)))
+        self.assertEqual(offline["counts"],live["counts"])
+        self.assertEqual([item["id"] for item in offline["issues"]],[item["id"] for item in live["issues"]])
+        self.assertEqual(offline["kept"],1)
+        self.assertEqual(kept[0]["startSeconds"],104.25)
+        self.assertIn("outside-segment",offline["counts"])
+        self.assertIn("outside-source",offline["counts"])
+        self.assertIn("missing-field",offline["counts"])
+        self.assertIn("unexpected-field",offline["counts"])
+        self.assertEqual(next(item["received"] for item in offline["issues"]
+                              if item["reason"]=="unsupported-uncertainty"),"exact")
+        self.assertEqual(offline["fingerprints"]["schemaDigest"],"schema")
+        _, invalid = capture('{"item":'+secret,config,"source",10,None,((0,10),))
+        self.assertEqual(replay(invalid)["parse"]["status"],"invalid-json")
+        self.assertNotIn(secret,json.dumps(invalid))
+        for structured in ({}, {"timedObservations":None}, {"timedObservations":{}}, {"timedObservations":[]}):
+            _, envelope = capture(json.dumps(structured),config,"source",10,None,((0,10),))
+            expected = ({"missing-observation-list":1} if not structured else
+                        {"incorrect-container-type":1} if structured["timedObservations"]!=[] else {})
+            self.assertEqual(replay(envelope)["counts"],expected)
+        _, bounded = capture(json.dumps({"timedObservations":[good]*120}),config,"source",115.897,None,((0,115.897),))
+        self.assertEqual(len(bounded["payload"]["rows"]),96)
+        self.assertEqual(replay(bounded)["counts"]["observation-limit"],24)
+
+    def test_revision_uncertainty_and_legacy_rounding(self):
+        entry = dict(videoId="source",sourceVersion="v2",startSeconds=104,endSeconds=115.897,description="Scenery",
+                     kind="reveal",modality="picture",timing="uncertain",origin="local-media-review")
+        good,issues = temporal_evidence.collect([entry,dict(entry,videoId="other")],"source",115.897,revision="v2")
+        self.assertEqual(issues["counts"],{"source-mismatch":1})
+        self.assertEqual(temporal_evidence.collect([entry],"source",115.897,revision="old")[1]["counts"],{"revision-mismatch":1})
+        clip = dict(example(100,115.897),title="Final reveal")
+        self.assertEqual(temporal_evidence.ground(clip,good)["editorialGrounding"]["status"],"missing-evidence")
+        args = SimpleNamespace(duration=115.897,min_duration=15,max_duration=60,clips=2,allow_excerpt=False)
+        encoded=json.dumps({"clips":[example(96,116)]})
+        self.assertEqual(youtube.editorial_clips(encoded,args,(0,115.897),None)[0][0]["endSeconds"],115.897)
+        self.assertEqual(youtube.editorial_clips(encoded,args,(0,115.897),None,observations=[])[0],[])
 
     def test_saved_ranges_without_payoffs_and_genre_generalisation(self):
         # The food and travel ranges come from the saved benchmark. The added claims
@@ -39,6 +95,9 @@ class TemporalEvidenceTests(unittest.TestCase):
             ("Scenic overlook",(19.5,53),"reveal"),
             ("Finished dish",(103,136),"result"),
             ("A comprehensive, and engaging demonstration",(0,60),"result"),
+            ("This shows the entire step-by-step cooking process",(4,53),"completion"),
+            ("Complete step-by-step demonstration",(8,24),"completion"),
+            ("Complete explanation",(19.32,69.92),"completion"),
             ("Gameplay outcome",(54,103),"completion"),
             ("Full recipe",(4.5,26.5),"completion"),
             ("Complete journey",(8,23),"completion"),
@@ -49,7 +108,7 @@ class TemporalEvidenceTests(unittest.TestCase):
             with self.subTest(title=title):
                 clip = temporal_evidence.ground(dict(example(*span),title=title,description=title),[])
                 self.assertEqual(clip["title"],"Source excerpt")
-                self.assertEqual(clip["description"],"")
+                self.assertIn("lacks eligible evidence",clip["description"])
                 self.assertEqual(clip["editorialScore"],0)
                 self.assertEqual(clip["editorialGrounding"]["missingKinds"],[kind])
                 self.assertEqual(clip["editorialGrounding"]["scope"],"step-level")
@@ -150,6 +209,9 @@ class TemporalEvidenceTests(unittest.TestCase):
             self.assertNotEqual(report["cacheIdentity"],control["cacheIdentity"])
             self.assertEqual(report["attempts"][0]["rejectedClips"],1)
             self.assertEqual(report["attempts"][0]["timedObservationCounts"]["kept"],1)
+            capture_result = replay(report["attempts"][0]["observationReplay"])
+            self.assertEqual(capture_result["counts"],{"outside-source":1})
+            self.assertEqual(capture_result["kept"],1)
             self.assertIsNone(report["evidenceCoverage"]["actualProviderFrameTimestamps"])
             self.assertEqual(report["clips"][0]["editorialGrounding"]["status"],"missing-evidence")
             evidence = cached_evidence(report,report["videoId"],115.897,None)

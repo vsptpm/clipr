@@ -1,5 +1,7 @@
 # Visual evidence extraction and temporal grounding
 
+The observation contract has since been updated to v2. See the [current contract, offline replay and one-request verification proposal](OBSERVATION_CONTRACT.md). The procedures and figures below describe the preceding v1 comparison.
+
 ## Audit
 
 | Stage | Confirmed behaviour and limitation |

@@ -2,6 +2,10 @@
 
 Updated December 4, 2026.
 
+## Observation contract and timestamp reliability
+
+V2 adds required row fields, field-level diagnostics and redacted offline replay. The experimental path validates absolute source times without rounding model output. Unsupported completeness claims keep their footage and lose score priority. Temporal extraction remains opt-in, and full remains default. The one-request Travel verification awaits explicit approval. [Contract and budget](OBSERVATION_CONTRACT.md)
+
 ## Temporal evidence extraction
 
 An opt-in visual response contract keeps source-valid observations independently of candidate cuts. The approved four-request comparison produced eight independent rows, all rejected locally. Neither arm included the reviewed food or travel payoff. The temporal contract stays opt-in, full stays default and independent editorial ratings remain pending. Further implementation and sampling experiments await review of the results. [Live results](TEMPORAL_LIVE_RESULTS.md) · [Pipeline audit](TEMPORAL_EVIDENCE.md)
