@@ -8,6 +8,10 @@ Augment a saved analysis JSON with `editorialEvidence` records. Each record has 
 
 Import the augmented report into Studio or use it as saved evidence. When the chosen range excludes a reviewed payoff, **Review payoff edit** opens a draft. Clipr proposes a nearby extension only if it fits the requested duration. For a later distinct interval, it can propose a chronological two-cut story that fits the same limits. Review speech, joins and composition before saving or approving. The verdict `payoff-included` means the located interval is in the edit. Narrative truth, pacing and publishability still require review.
 
+Saved-evidence planning carries forward timed observations and their roles from existing story proposals as well as continuous candidates. A stored narrative can represent setup and payoff, action and outcome, question and answer, preparation and result, journey and destination, before and after, demonstration and verdict, or setup and punchline. Each retained cut needs a source-matched interval, a purpose and a concrete speech, visual or sound observation. A malformed or overlapping sequence is skipped. Both planners can reuse the supported intervals, and the association retains unverified status. The same interval and assembled-duration checks apply. An older report with no observation for the payoff still requires source review.
+
+Fresh visual story requests ask the model to locate the outcome, including in later scenes, and to use separate cuts when a continuous edit would exceed the duration limit. The change uses the existing story response schema and adds no request to the pipeline. Live validation of the revised instruction remains pending. [Travel investigation](BENCHMARKS.md)
+
 ## Caption fidelity
 
 Verbatim dialogue is the default caption text mode. Choose **Condensed dialogue** for deliberate summaries and **Editorial overlay** for independent text. Overlays use the upper preview and render position and do not enter dialogue comparisons. Condensed dialogue and overlays do not use word-level highlighting.

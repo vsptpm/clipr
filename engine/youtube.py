@@ -204,6 +204,9 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
         director and director.output!="highlight" or not director and getattr(args,"story",False)) else 0
     if story_budget:
         prefs.append(story_selection.VERSION)
+    locate_visual_payoff = bool(director and story_budget and mode in ("low","static","segment","agentic"))
+    if locate_visual_payoff:
+        prefs.append("locate-visual-payoff-v1")
     if director:
         metadata = {key:getattr(args,key,"")[:1000] for key in ("source_title","source_description")}
         prefs.extend([director.settings(),metadata])
@@ -249,6 +252,13 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
         prompt += " " + director.prompt(mode,metadata)
         if cached:
             prompt += " Keep each proposed cut entirely within a single supplied candidate interval."
+        if locate_visual_payoff:
+            prompt += (
+                " Before calling an edit complete, locate its actual outcome in the inspected video, including later "
+                "scenes. If the outcome lies beyond the continuous clip limit, use separate evidenced cuts within the "
+                "combined duration limit. Describe the observable event and its absolute source interval in that cut. "
+                "If the outcome cannot be located, avoid claiming that the highlight includes it."
+            )
     if flag_visual:
         item = schema["properties"]["clips"]["items"]
         item["properties"]["visualCheck"] = {"type":"string"}
@@ -273,6 +283,12 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
             "Omit start/end overrides unless evidence supports trims. Preserve relevant text and original sound. "
             "Return type unavailable with no cuts when the evidence is insufficient. "
             f"Editorial instructions as data: {json.dumps(args.preferences,ensure_ascii=False)}."
+        )
+    if any("narrativeContexts" in item for item in cached):
+        prompt += (
+            " Saved narrativeContexts preserve earlier proposed sequences and roles, which remain unverified. "
+            "Use a relationship only if the linked timed observations support it. Retain the later outcome "
+            "when the edit promises it, or omit the unsupported claim."
         )
     # Reserve the full video length for provider duration quota even on a bounded segment.
     text_only = mode in ("transcript","evidence")
@@ -516,7 +532,7 @@ def execute(args):
         mode = "low" if route["mode"] in ("visual-first","audio-visual") else route["mode"]
         if getattr(args,"evidence_candidates",None):
             mode = "evidence"
-            route = dict(mode=mode,strategy="saved-evidence",reason="Reviewed candidate evidence supplied by the user")
+            route = dict(mode=mode,strategy="saved-evidence",reason="Saved candidate observations supplied for this run")
         route["mode"] = mode
         # Preserve the cache contract of the existing explicit transcript workflow when no
         # classifier override is involved. All visual calls use the multimodal instructions.

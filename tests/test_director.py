@@ -11,7 +11,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from engine import youtube
-from engine.director import EditingDirector, compile_segment
+from engine.director import EditingDirector, cached_evidence, compile_segment
+from engine.editorial_quality import assess
+from engine.evidence_plans import compile_plan
 from engine.editorial_review import STORY_RUBRIC, evaluate_review, review_sheet
 from engine.media import rendered_streams
 from engine.routing import Router
@@ -33,6 +35,34 @@ def mock_story():
 
 
 class DirectorTests(unittest.TestCase):
+    def test_reuse_keeps_timed_story_evidence_and_unverified_relationship(self):
+        setup = dict(sourceVideoId=ID,startSeconds=19.5,endSeconds=53,
+                     purpose="Journey",evidence={"visual":"Hiker on a forest trail"})
+        payoff = dict(sourceVideoId=ID,startSeconds=104,endSeconds=114,
+                      purpose="Destination reveal",evidence={"visual":"Rock arch"})
+        story = dict(narrativeStructure="Journey and destination",segments=[setup,payoff])
+        report = dict(videoId=ID,sourceDurationSeconds=115.897,sourceVersion=None,mode="low",
+                      clips=[dict(title="Forest hike",startSeconds=19.5,endSeconds=53)],stories=[story])
+        evidence = cached_evidence(report,ID,115.897,None)
+        self.assertEqual([row["startSeconds"] for row in evidence],[19.5,104])
+        context, = evidence[0]["narrativeContexts"]
+        self.assertEqual(context["status"],"unverified")
+        self.assertEqual(context["sequence"],[
+            {"evidenceId":row["id"],"role":segment["purpose"]} for row,segment in zip(evidence,story["segments"])])
+        result = compile_plan(dict(type="story",title="Journey to the rock arch",objective="Keep the destination",
+            rationale="Connect the two observed steps",cuts=context["sequence"]),
+            SimpleNamespace(duration=115.897,min_duration=15,max_duration=60),
+            EditingDirector("auto","auto",None,"travel"),ID,evidence)
+        edit, = result["stories"]
+        self.assertEqual(edit["intendedDurationSeconds"],43.5)
+        self.assertEqual(assess(edit,"travel")["status"],"unverified")
+        for broken in (dict(payoff,evidence={}),dict(payoff,sourceVideoId="another"),
+                       dict(payoff,endSeconds=118),dict(payoff,startSeconds=49)):
+            report["stories"] = [dict(story,segments=[setup,broken])]
+            unchanged, = cached_evidence(report,ID,115.897,None)
+            self.assertNotIn("narrativeContexts",unchanged)
+            self.assertEqual(unchanged["evidence"],{})
+
     def test_safe_compilation_and_continuous_fallback(self):
         director = EditingDirector("auto","educational",30,"education")
         choice = director.choose({"director":{"preferredOutput":"story"}},[{}],[])

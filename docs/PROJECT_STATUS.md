@@ -2,6 +2,12 @@
 
 Updated December 4, 2026.
 
+## Editorial intelligence validation
+
+Saved travel evidence contained only the hike, with no usable timed observation of the 104–114 s rock-arch reveal. Both schema variants received the same earlier evidence and missed the payoff. The corrected 42-second story depends on a human-reviewed interval, so autonomous editorial completeness remains unproven. Saved-evidence planning now retains supported story cuts and roles with unverified provenance. The revised visual instruction still needs a live benchmark.
+
+Education retains all nine timed cues and the published English wording. The offline narration check recovered the restored sentence and flagged minor wording differences for listening review. Sampled captions sit below the diagrams. The measured 33 ms video start offset is fixed, with no detected accumulation. Gaming and food remain in the shared quota queue, with independent review and live schema comparisons pending. [Benchmark record](BENCHMARKS.md) · [Development handoff](WORK_LOG.md)
+
 ## Editorial completeness and caption fidelity
 
 The travel edit now reaches the reviewed scenic payoff. The education revision restores reference dialogue and keeps its cue timing, with a caption layout below the diagram. Both revisions were exported locally with zero Gemini calls. Studio flags unsupported payoff claims and caption differences while preserving user edits. The education render's one-frame container offset remains open. The gaming and food live jobs and independent editorial assessments remain pending. [Editorial checks](EDITORIAL_QUALITY.md) · [Benchmarks](BENCHMARKS.md)

@@ -17,6 +17,8 @@ The local evidence check later located the promised travel payoff at 104–114 s
 
 Gaming and food remain pending for both schema variants. Both original Studio analysis jobs were scheduled for 13:30 IST on December 4. At the checkpoint the daily ledger held 22,976.691 reserved YouTube seconds against a 23,040-second safety allowance. The full schema remains the default and compact remains configurable.
 
+The editorial intelligence audit rechecked both original queue entries and reused only existing analysis reports. No new requests or quota adjustments were made. The full travel analysis plus a full evidence plan consumed 6,107 and 1,329 total tokens respectively, or 7,436 together. With the compact planner it consumed 6,588. Education consumed 1,234 for initial analysis and 1,594 or 779 for the respective plans, or 2,828 and 2,013 together. These totals isolate the successful baseline requests and exclude earlier unsuccessful development attempts. Token savings on the planning request do not establish equivalent stories. Both travel plans were missing timed evidence for the later reveal, and both reproduced the same editorial mistake. [Root cause and provenance](BENCHMARKS.md)
+
 The existing billing-disabled project and shared quota ledger were used. All diagnostic and planning requests used the official Python SDK Interactions method and the discovered model `models/gemini-3.1-flash-lite`. The live requests in this checkpoint were text-only, with `store=false` and no automatic retry. They used no YouTube video seconds. [Gemini troubleshooting](https://ai.google.dev/gemini-api/docs/troubleshooting)
 
 ## Historical observations

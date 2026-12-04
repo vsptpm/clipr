@@ -142,35 +142,67 @@ def cached_evidence(report, source, duration, version):
     if (not isinstance(report,dict) or report.get("videoId")!=source or
             seconds(report.get("sourceDurationSeconds"))!=duration or report.get("sourceVersion")!=version):
         raise ValueError("Saved evidence must match this video, its duration and its source revision")
-    observed = []
-    seen = set()
+    observed = {}
     clips = report.get("clips")
     if not isinstance(clips,list):
         raise ValueError("Saved evidence must contain candidate clips")
-    for clip in clips[:10]:
+    def interval(clip, evidence):
         if not isinstance(clip,dict):
-            continue
+            return None
         try:
             start,end = seconds(clip.get("startSeconds")),seconds(clip.get("endSeconds"))
         except ValueError:
+            return None
+        if not 0<=start<end<=duration:
+            return None
+        identifier = digest([source,version,float(start),float(end)])[:16]
+        item = clean_fields(clip,("title","summary","hook","rationale"))
+        item.update(id=identifier,startSeconds=start,endSeconds=end,evidence=evidence)
+        item["provenance"] = {"videoId":source,"sourceVersion":version,"analysisMode":report.get("mode"),
+                              "model":report.get("model"),"visualStatus":clip.get("visualStatus"),
+                              "sourceHasAudio":report["sourceHasAudio"] if type(report.get("sourceHasAudio")) is bool else None}
+        return item
+
+    fields = ("speech","visual","audioEvent")
+    for clip in clips[:10]:
+        if not isinstance(clip,dict):
             continue
-        if 0<=start<end<=duration:
-            identifier = digest([source,version,float(start),float(end)])[:16]
-            if identifier in seen:
+        item = interval(clip,clean_fields(clip.get("multimodalEvidence"),fields))
+        if item is None or item["id"] in observed:
+            continue
+        score = clip.get("editorialScore")
+        if type(score) in (int,float) and 0<=score<=100:
+            item["originalEditorialScore"] = score
+        item.update(clean_fields(clip,("storyGroup","storyRole")))
+        observed[item["id"]] = item
+
+    stories = report.get("stories")
+    if isinstance(stories,list):
+        for story in stories[:2]:
+            segments = story.get("segments") if isinstance(story,dict) else None
+            structure = clean_fields(story,("narrativeStructure",)).get("narrativeStructure")
+            if not structure or not isinstance(segments,list) or not 2<=len(segments)<=5:
                 continue
-            seen.add(identifier)
-            item = clean_fields(clip,("title","summary","hook","rationale"))
-            item.update(id=identifier,
-                        startSeconds=start,endSeconds=end,evidence=clean_fields(
-                clip.get("multimodalEvidence"),("speech","visual","audioEvent")))
-            item["provenance"] = {"videoId":source,"sourceVersion":version,"analysisMode":report.get("mode"),
-                                  "model":report.get("model"),"visualStatus":clip.get("visualStatus"),
-                                  "sourceHasAudio":report["sourceHasAudio"] if type(report.get("sourceHasAudio")) is bool else None}
-            score = clip.get("editorialScore")
-            if type(score) in (int,float) and 0<=score<=100:
-                item["originalEditorialScore"] = score
-            item.update(clean_fields(clip,("storyGroup","storyRole")))
-            observed.append(item)
+            related = []
+            for segment in segments:
+                if not isinstance(segment,dict) or segment.get("sourceVideoId")!=source:
+                    break
+                role = clean_fields(segment,("purpose",)).get("purpose")
+                evidence = clean_fields(segment.get("evidence"),fields)
+                item = interval(segment,evidence)
+                if not role or not evidence or item is None or any(
+                    item["startSeconds"]<previous["endSeconds"] and previous["startSeconds"]<item["endSeconds"]
+                    for previous,_ in related
+                ):
+                    break
+                related.append((item,role))
+            else:
+                sequence = [dict(evidenceId=item["id"],role=role) for item,role in related]
+                context = dict(structure=structure,sequence=sequence,status="unverified")
+                for item,_ in related:
+                    candidate = observed.setdefault(item["id"],item)
+                    candidate["evidence"] = dict(item["evidence"],**candidate["evidence"])
+                observed[sequence[0]["evidenceId"]].setdefault("narrativeContexts",[]).append(context)
     if not observed:
         raise ValueError("Saved evidence has no usable candidate intervals")
-    return observed
+    return list(observed.values())

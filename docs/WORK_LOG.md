@@ -2,14 +2,21 @@
 
 ## Resume here
 
-- **Current milestone:** The travel payoff and education caption wording are repaired in separate reviewed exports. Gaming and food still await the existing 13:30 IST quota reset on December 4. Resume the active local queue after admission. [Editorial checks](EDITORIAL_QUALITY.md) · [Benchmarks](BENCHMARKS.md)
+- **Current milestone:** Travel root-cause audit and education sync measurements are complete. The new review pack separates autonomous cuts from the assisted travel repair and education caption revisions. Both waiting jobs are eligible again from 13:30 IST on December 4 if the existing quota guard admits them. [Editorial checks](EDITORIAL_QUALITY.md) · [Benchmarks](BENCHMARKS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
-- **Code baseline:** `ceef75f` on `main` recorded the real-world review. This checkpoint extends it with local validation and revised exports.
-- **Last verification:** On December 4, 2026 all 52 Windows tests passed with `.venv/Scripts/python.exe -m unittest discover -s tests -q`. `npm.cmd run build` passed. Actual rendered frames and caption timing were checked, and the ten-export archive passed ZIP integrity checks. [Benchmark measurements](BENCHMARKS.md)
+- **Code baseline:** `63e2599` recorded the editorial completeness and caption fidelity work. This checkpoint traces the original evidence and preserves supported narrative connections when plans are reused.
+- **Last verification:** On December 4, 2026 all 53 Windows tests passed with `.venv/Scripts/python.exe -m unittest discover -s tests -q`. `npm.cmd run build` passed. The extended archive passed ZIP integrity checks. [Benchmark measurements](BENCHMARKS.md)
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 4, 2026 · Editorial intelligence audit
+
+- Neither saved-evidence Director run received a timed rock-arch observation. The initial visual request nominally sampled the reveal window but persisted no relevant range. Its only recorded rejected candidate began outside the source. A chronological two-cut story fits the original duration bounds.
+- Both planners reuse observations and role sequences from valid saved story proposals. These associations remain unverified. The fresh visual prompt asks for located outcomes without expanding the constrained schema. No fresh Gemini call was made in this checkpoint.
+- The education export retained all nine cues. Local PCM correlation and frame time inspection found no accumulated drift. The cached local ASR cross-check recovered the restored narration and flagged small wording differences for listening review. Caption modes and audio sync code are untouched.
+- The extended review pack is `storage/validation/review-editorial-intelligence-2026-12-04.zip`. Independent ratings remain blank. After quota admission, archive each original gaming and food result before any correction, export and inspect the autonomous edit first, then compare the full and compact planners against the same saved evidence. Keep the full schema as default.
 
 ### December 4, 2026 · Editorial completeness and caption fidelity
 
