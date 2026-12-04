@@ -2,14 +2,21 @@
 
 ## Resume here
 
-- **Current milestone:** Live full and compact Gemini stories succeeded from saved evidence. The compact story was played, exported, reordered and re-exported in Chrome. Resume with independent review and a broader rights-cleared sample. The feature freeze remains active. [Gemini reliability](GEMINI_RELIABILITY.md) · [Benchmarks](BENCHMARKS.md)
+- **Current milestone:** Travel and education exports have a decoded quality review and measured full-versus-compact pairs. Gaming and food are still queued for 13:30 IST on December 4. Resume the existing queue when the local quota guard admits it. [Gemini reliability](GEMINI_RELIABILITY.md) · [Benchmarks](BENCHMARKS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
-- **Code baseline:** `dc5ead0` on `main` delivered multi-segment editing. The Editing Director extends that implementation.
-- **Last verification:** On December 3, 2026, 38 Windows tests passed and `npm.cmd run build` succeeded in `apps/web`. The live compact report and exports were verified in the isolated Chrome workflow. Request logs and independent review materials are under ignored `storage/stabilisation`. [Benchmark measurements](BENCHMARKS.md)
+- **Code baseline:** `e562b6f` on `main` adds the verified travel and education workflow fixes and Windows launcher.
+- **Last verification:** On December 4, 2026 all 46 Windows tests and `npm.cmd run build` passed. The eight-export ZIP passed integrity checks. Decoded quality, cue timing, audio and crop measurements are under ignored `storage/validation`. [Benchmark measurements](BENCHMARKS.md)
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 4, 2026 · Local quality and regression checkpoint
+
+- Measured the letterbox correction, two-cut travel variants and education re-export. Found that the travel highlight does not reach the advertised scenic payoff. The education caption correction preserves timing but omits part of the spoken sentence. Reported the one-frame education video offset separately.
+- Added regressions for the combined Gemini schema, narrow source-end rounding, real multipart upload above 10 MB, human-readable queued-job failures, millisecond subtitle offsets and export preview version replacement. Earlier sampled letterbox checks still apply.
+- Measured compact token savings of 63.8% on travel and 51.1% on education. Full remains the default. Included attribution, timelines, measurements, schema figures and blank independent ratings in the review pack.
+- Gaming and food have clearly labelled local layout checks. Their live Studio analyses and controlled full-versus-compact pairs are still pending. The trailer excerpt has no sampled HUD, so it cannot establish HUD preservation. Mandarin edit continuity needs independent review.
 
 ### December 3, 2026 · Stabilisation and live story acceptance
 

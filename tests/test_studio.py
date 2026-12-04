@@ -76,7 +76,8 @@ class StudioTests(unittest.TestCase):
                 upload = client.post(route+"/assets",data={"kind":"source","rights":"true"},files={"file":("test.mp4",file)})
             self.assertEqual(upload.status_code,200,upload.text)
             self.assertEqual(client.post(route+"/assets",data={"kind":"subtitles","rights":"true"},
-                                        files={"file":("test.srt","1\n00:00:00,500 --> 00:00:02,000\nTest caption\n")}).status_code,200)
+                                        files={"file":("test.srt","1\n00:00:00,537 --> 00:00:01,649\nTest caption\n\n"
+                                                       "2\n00:00:01,648 --> 00:00:02,003\nNext sentence\n")}).status_code,200)
             edit = dict(clip["timeline"],framing={"mode":"split","left":0.22,"right":0.78},normaliseAudio=True)
             patch_body = dict(decision="approved",revision=clip["revision"],timeline=edit)
             self.assertEqual(client.patch(clip_route,json=patch_body).status_code,200)
@@ -87,9 +88,23 @@ class StudioTests(unittest.TestCase):
             work(once=True)
             summary = client.get(route).json()
             self.assertEqual(summary["jobs"][0]["state"],"completed",summary["jobs"][0])
+            rendered = summary["clips"][0]
+            self.assertEqual(rendered["mediaVersion"],retry)
+            first_cue,second_cue = rendered["generatedCaptions"]
+            self.assertAlmostEqual(first_cue["start"],0.037)
+            self.assertAlmostEqual(first_cue["end"],1.148)
+            self.assertEqual(first_cue["sourceEnd"],1.649)
+            self.assertAlmostEqual(second_cue["sourceStart"],1.648)
+            self.assertAlmostEqual(second_cue["end"],1.5)
+            same_revision_job = client.post(clip_route+"/render",json={"consent":True}).json()["job"]
+            work(once=True)
+            summary = client.get(route).json()
+            self.assertEqual(summary["clips"][0]["revision"],rendered["revision"])
+            self.assertEqual(summary["clips"][0]["mediaVersion"],same_revision_job)
             self.assertIn("rendering-media",client.get("/api/jobs/"+retry+"/events").text)
             media = client.get(clip_route+"/media",headers={"Range":"bytes=0-31"})
             self.assertEqual(media.status_code,206)
+            self.assertEqual(media.headers["cache-control"],"no-store")
             self.assertIn(b"ftyp",media.content)
             self.assertEqual(client.get(route+"/cache").json()["entries"],0)
             story = client.post(route+"/story-map",json=summary["clips"][0]["timeline"]).json()

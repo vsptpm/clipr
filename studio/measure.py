@@ -23,7 +23,11 @@ def analysis_record(folder, job, stages):
     report = reports[-1] if reports else {}
     attempts = [attempt for item in reports for attempt in item.get("attempts",[])]
     usage = report.get("projectUsage",{})
-    tokens = usage.get("knownTokens",{})
+    def measured_tokens(key):
+        samples = [attempt.get("tokens",{}).get(key) for attempt in attempts]
+        known = [count for count in samples if count is not None]
+        return sum(known) if known else (0 if reports and not attempts else None)
+
     route = report.get("analysisRoute",{})
     profile = report.get("contentIntelligence",{})
     return dict(
@@ -33,9 +37,11 @@ def analysis_record(folder, job, stages):
         observedCategory=report.get("observedClassification",{}).get("primary"),
         selectedOutput=report.get("director",{}).get("selectedOutput"),
         candidates=len(report.get("clips",[])),stories=len(report.get("stories",[])),
-        apiCalls=usage.get("requests",len(attempts)),failedRequests=sum(a.get("status")!="ok" for a in attempts),
-        cacheHits=usage.get("cacheHits"),inputTokens=tokens.get("input"),outputTokens=tokens.get("output"),
-        totalTokens=tokens.get("total"),youtubeSecondsReserved=usage.get("youtubeSecondsReserved"),
+        apiCalls=len(attempts),failedRequests=sum(a.get("status")!="ok" for a in attempts),
+        requestsWithUnreportedTokens=sum(a.get("tokens",{}).get("total") is None for a in attempts),
+        cacheHits=sum(item.get("projectUsage",{}).get("cacheHits",0) for item in reports),
+        inputTokens=measured_tokens("input"),outputTokens=measured_tokens("output"),totalTokens=measured_tokens("total"),
+        youtubeSecondsReserved=sum(a.get("youtubeSecondsReserved",0) for a in attempts),
         providerLatencySeconds=[a.get("latencySeconds") for a in attempts],
         engineWallSeconds=usage.get("wallSeconds"),jobWallSeconds=stages,
         rejectionReasons=[reason for a in attempts for reason in a.get("rejectionReasons",[])],

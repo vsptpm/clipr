@@ -32,7 +32,7 @@ Answer `wouldPublish` with yes or no, and add free-text notes on anything that w
   preference sheet.
 
 Every source is Creative Commons licensed. Attribution and licence are in `sources.json`.
-No score in this pack was produced by a model or filled in by the developer.
+The independent review sheets are blank. The separate AI score file contains model suggestions.
 """
 
 
@@ -98,7 +98,7 @@ if __name__=="__main__":
     parser.add_argument("--output",type=Path,required=True)
     parser.add_argument("--include",type=Path,action="append",default=[],help="Extra file or folder to add")
     options = parser.parse_args()
-    if options.output.exists():
-        shutil.rmtree(options.output)
+    if options.output.exists() or options.output.with_suffix(".zip").exists():
+        parser.error("Choose a new output name so existing review files are preserved")
     archive, count = build(options.output.resolve(),json.loads(options.sources.read_text(encoding="utf-8-sig")),options.include)
     print(f"{count} exports packaged in {archive}")

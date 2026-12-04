@@ -62,23 +62,20 @@ def video_part(canonical_url, mode, bounds):
     return part
 
 
-EDGE_TOLERANCE = 2.0
-
-
-def snap(item, bounds):
-    """Pull a boundary that overshoots the inspected range by rounding back onto it.
+def snap(item, bounds, source_duration):
+    """Recognise a whole-second source-end rounding without changing other cuts.
 
     Players round durations up, so models often end a final clip at 116 s of a 115.9 s file.
     """
-    for key, limit, direction in (("startSeconds",bounds[0],-1),("endSeconds",bounds[1],1)):
-        value = item.get(key)
-        if type(value) in (int,float) and 0<(value-limit)*direction<=EDGE_TOLERANCE:
-            item[key] = limit
+    value = item.get("endSeconds")
+    if (bounds[1]==source_duration and type(value) in (int,float)
+            and source_duration < value == math.ceil(source_duration)):
+        item["endSeconds"] = source_duration
 
 
 def interval(item):
     values = [item.get(key) for key in ("startSeconds","endSeconds")]
-    return "–".join(f"{value:g}" if type(value) in (int,float) else "?" for value in values)+" s"
+    return "–".join(str(value)[:30] if type(value) in (int,float) else "?" for value in values)+" s"
 
 
 def editorial_clips(text, args, bounds, track, *, mode=None, enriched=False, reasons=None):
@@ -91,7 +88,7 @@ def editorial_clips(text, args, bounds, track, *, mode=None, enriched=False, rea
         if not isinstance(clip,dict):
             reasons.append("Clip is not an object")
             continue
-        snap(clip,bounds)
+        snap(clip,bounds,args.duration)
         try:
             validate({"version":1,"clips":[clip]},args.duration,args.min_duration,args.max_duration)
         except ValueError as exc:

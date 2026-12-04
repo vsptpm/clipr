@@ -7,7 +7,7 @@ from .story import TimelineMap, source_annotations, timecode
 
 
 def seconds(value):
-    if type(value) not in (int, float) or not math.isfinite(value):
+    if type(value) not in (int, float) or (type(value) is float and not math.isfinite(value)):
         raise ValueError("Timestamps must be finite numbers in seconds")
     return value
 

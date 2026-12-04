@@ -1,6 +1,10 @@
 ﻿# Clipr project status
 
-Updated December 3, 2026.
+Updated December 4, 2026.
+
+## Real-world validation
+
+Travel and education completed live Studio analysis and export, with zero Gemini calls for corrections and re-export. Decoded review found a missing scenic payoff in the travel highlight and an incomplete caption correction in the education revision. Gaming and food have manual technical exports. Both live Studio jobs are queued for the quota reset. Their schema comparisons await the live results. Independent ratings remain blank. [Benchmarks](BENCHMARKS.md) · [Gemini reliability](GEMINI_RELIABILITY.md)
 
 ## Stabilisation
 

@@ -1,5 +1,20 @@
 # Gemini reliability and the compact planning experiment
 
+## Real-world schema pairs · December 4, 2026
+
+The saved-evidence pairs used the same source candidate evidence per video and reserved zero YouTube seconds. Each row made one successful request and returned zero rejected cuts or stories.
+
+| Source | Schema | Input | Output | Total | Provider latency | Selected source range |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Travel | Full | 804 | 525 | 1,329 | 3.40 s | 19.5–53.0 s |
+| Travel | Compact | 310 | 171 | 481 | 2.46 s | 19.5–53.0 s |
+| Education | Full | 1,092 | 502 | 1,594 | 3.46 s | 19.32–69.92 s |
+| Education | Compact | 617 | 162 | 779 | 6.57 s | 19.32–69.92 s |
+
+Compact saved 63.8% of total tokens for travel and 51.1% for education. It ran faster on travel and slower on education. Both pairs compiled to complete one-cut timelines. The full responses supplied richer caption and editing notes. The compact plans supplied the required cut, layout and rationale. Travel's matching timestamps did not validate the model's promised overlook reveal. Education used different titles and caption guidance despite matching cut bounds. Independent editorial equivalence is still unverified.
+
+Gaming and food remain pending for both schema variants. Both original Studio analysis jobs were scheduled for 13:30 IST on December 4. At the checkpoint the daily ledger held 22,976.691 reserved YouTube seconds against a 23,040-second safety allowance. The full schema remains the default and compact remains configurable.
+
 The existing billing-disabled project and shared quota ledger were used. All diagnostic and planning requests used the official Python SDK Interactions method and the discovered model `models/gemini-3.1-flash-lite`. The live requests in this checkpoint were text-only, with `store=false` and no automatic retry. They used no YouTube video seconds. [Gemini troubleshooting](https://ai.google.dev/gemini-api/docs/troubleshooting)
 
 ## Historical observations

@@ -1,5 +1,29 @@
 # Benchmark record
 
+## Real-world validation · December 4, 2026
+
+The [source manifest](../examples/validation-sources.json) records attribution and local-source durations. Fresh travel analysis used visual-first routing and 5,397 input plus 710 output tokens. Education selected hybrid routing and completed in its transcript stage with 816 input plus 418 output tokens. No visual verification request was needed for that educational cut. Both completed with one provider request. Corrections and re-exports used the saved timelines with zero Gemini calls.
+
+| Export checked | Verified media and editorial observations |
+| --- | --- |
+| Travel original, 19.5–53 s | The full-frame composition preserves scenery but the visible source occupies about 520 of 1,920 vertical pixels in sampled frames. The opening is dark trail and walking detail. The sequence shows the forest, hiker and camera work. The selected ending does not deliver the clear overlook payoff the AI metadata promises. |
+| Travel corrected, 21–53 s | The centre crop removes the baked-in bars and fills the canvas at most sampled positions. Hiker, camera and hand details are larger. Several close-ups clip faces or lose wider scenery. The trim improves spatial emphasis, but keeps the same ending. |
+| Travel manual story and reorder | Both 42-second exports contain 1,260 frames and equal A/V durations. The additional 104–114 s range shows a scenic rock arch. In chronological order it gives the forest sequence a distinct ending. The reordered version was a technical control. |
+| Education original and caption correction, 19.32–69.92 s | Full-frame composition preserves arrows, field diagrams and the anatomy graphic. The first line presents the mechanism directly. The cut proceeds from protons through radiofrequency excitation to tissue contrast and stands on its own. Caption contrast is good on the dark canvas. Several six-second cues occupy three lines and split a phrase across cues. The edited opening cue removes words still present in the narration and leaves the next cue beginning mid-thought. It needs a text correction before release. |
+
+The education renders preserve all nine cue ranges and their source boundaries to millisecond precision. The decoded audio checksums match across both revisions. Each audio stream lasts 50.600 s. Video begins 33 ms later and contains 1,517 frames at 30 fps, one frame short of the nominal interval. This is a container timing measurement. Verify perceptual sync independently. Travel A/V stream starts and lengths match in all four renders. The audio scan found no interval of at least 350 ms below −45 dB. Travel's original sample peak rounded to 0.0 dBFS and the corrected export peaked at −0.4 dBFS. Those figures alone do not establish clean audio transitions or clipping. [Travel source](https://commons.wikimedia.org/wiki/File:CZECH_SWITZERLAND_-_4K_TRAVEL_VIDEO.webm) · [Education source](https://commons.wikimedia.org/wiki/File:How_Does_an_MRI_Work-.webm)
+
+Gaming and food have **manual, local picture-preservation checks**. The gaming 58–82 s continuous excerpt keeps maps and baked-in location labels in frame. The sampled trailer shots have no gameplay HUD to assess. The food draft keeps ingredients, hands, wok, bowl, baked-in Chinese captions and the plated dish visible across 22–33 s, 107–119 s and 154–168 s. The three ranges are in source order. The omitted preparation and Mandarin narration at joins need review before treating it as a coherent recipe edit. These exports do not count as live AI benchmarks. Both Studio analysis jobs were still queued for December 4 at 13:30 IST. [Gaming source](https://commons.wikimedia.org/wiki/File:0_A.D._Alpha_21_Ulysses_Trailer_-_YouTube.webm) · [Source attribution manifest](../examples/validation-sources.json)
+
+| Manual technical export | Video frames and A/V duration | FFmpeg path / total wall | CPU / peak process-tree RSS | Temporary render files / output bytes |
+| --- | --- | --- | --- | --- |
+| Gaming | 720 frames, 24.0 s each | 6.57 s / 6.80 s | 23.20 CPU-s / 310,046,720 B | 0 B / 8,811,599 B |
+| Food | 1,110 frames, 37.0 s each | 7.97 s / 8.06 s | 23.11 CPU-s / 336,560,128 B | 0 B / 6,968,230 B |
+
+Both manual checks exported at 1080 × 1920 and 30 fps, with zero measured A/V start offset, Gemini calls or local transcription.
+
+The independent review pack at `storage/validation/review-2026-12-04.zip` separates Studio exports, local technical drafts, AI output and blank human scoring sheets. Provider request counts and rejected suggestions for the controlled schema pairs are in [Gemini reliability](GEMINI_RELIABILITY.md).
+
 ## Stabilisation · December 3, 2026
 
 The live Manhattan compact response selected three reviewed evidence IDs. Its 13–18 s, 138–143 s and 223–228 s cuts compiled to a 15-second timeline. Chrome loaded the production Studio, played across cuts, approved and played the first export, then moved the opening cut and played the re-export. Both exports have 450 frames at 1080 × 1920 and zero additional Gemini requests or local transcription. The source has no audio stream. Independently decoded grayscale samples matched the intended source range in all six positions. Mean absolute differences were 0.41–0.63 levels against the correct range, versus at least 42.6 against alternative ranges. [Manhattan source and licence](https://commons.wikimedia.org/wiki/File:Flight_over_mid_Manhattan_New_York.webm)

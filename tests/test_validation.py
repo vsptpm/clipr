@@ -2,13 +2,16 @@
 import json
 import os
 import subprocess
+import struct
 import tempfile
 import unittest
 from argparse import Namespace
 from pathlib import Path
 from unittest.mock import patch
+from types import SimpleNamespace
 
-from engine import story_selection
+from engine import editorial, story_selection
+from engine.director import EditingDirector
 from engine.media import letterbox, probe, render
 from engine.youtube import CLIP_FIELDS, SCHEMA, editorial_clips
 
@@ -17,7 +20,7 @@ try:
     from studio import __main__ as launcher
     from studio.api import app
     from studio.store import database, enqueue
-    from studio.worker import explain, heartbeat
+    from studio.worker import claim, execute, explain, heartbeat
 except ImportError:
     TestClient = None
 
@@ -30,7 +33,9 @@ class LiveResponseTests(unittest.TestCase):
     def test_story_schema_has_no_array_limits(self):
         # Gemini rejected the combined Director and multimodal schema with HTTP 400 while these were declared.
         schema = json.loads(json.dumps(SCHEMA))
+        editorial.configure(schema)
         story_selection.configure(schema,2)
+        EditingDirector("story","auto",None,"travel").configure(schema)
         self.assertNotRegex(json.dumps(schema),"minItems|maxItems")
 
     def test_rounded_end_is_snapped_and_rejections_are_explained(self):
@@ -44,6 +49,11 @@ class LiveResponseTests(unittest.TestCase):
         self.assertTrue(all("duration bounds" in reason for reason in reasons))
         # A boundary well past the source remains an error.
         self.assertEqual(editorial_clips(json.dumps({"clips":[candidate(90,120)]}),args,(0,115.897),None)[0],[])
+        for start, end in ((-0.1,20),(80,116.1),(80,float("inf")),(80,float("nan")),(True,30),(80,"116"),(80,10**400)):
+            with self.subTest(start=start,end=end):
+                self.assertEqual(editorial_clips(json.dumps({"clips":[candidate(start,end)]}),
+                                                args,(0,args.duration),None)[0],[])
+        self.assertEqual(editorial_clips(json.dumps({"clips":[candidate(50,81)]}),args,(40,80.9),None)[0],[])
 
 
 class LetterboxTests(unittest.TestCase):
@@ -77,6 +87,59 @@ class StudioUsabilityTests(unittest.TestCase):
         self.assertIn("temporarily unavailable",explain({"code":None,"type":"APITimeoutError"}))
         self.assertIn("checks",explain({"code":None,"type":"ValueError","validation":"All candidate clips failed"}))
         self.assertNotIn("{",explain({"code":418,"type":"Odd"}))
+
+    def test_analysis_failure_is_readable_in_project_status(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict(os.environ,{"CLIPR_STUDIO_DIR":tmp}),
+            TestClient(app) as client,
+        ):
+            project = client.post("/api/projects",json={"url":"https://youtu.be/OHOpb2fS-cM","duration":60}).json()
+            route = "/api/projects/"+project["id"]
+            client.post(route+"/analysis",json={"consent":True}).raise_for_status()
+
+            def reject(command, **_):
+                path = Path(command[command.index("--output")+1])
+                path.write_text(json.dumps({"attempts":[{"failure":{"code":400,"type":"BadRequestError"}}]}))
+                return SimpleNamespace(returncode=1,poll=lambda:1)
+
+            with patch("studio.worker.subprocess.Popen",side_effect=reject):
+                execute(claim())
+            failed = client.get(route).json()["jobs"][0]
+            self.assertEqual(failed["state"],"failed")
+            self.assertIn("Gemini rejected the analysis request (HTTP 400)",failed["detail"])
+            self.assertNotIn("BadRequestError",failed["detail"])
+
+    def test_large_loopback_upload_and_size_limit(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict(os.environ,{"CLIPR_STUDIO_DIR":tmp,"CLIPR_MAX_BYTES":str(16*2**20)}),
+            TestClient(app) as client,
+        ):
+            project = client.post("/api/projects",json={"url":"https://youtu.be/OHOpb2fS-cM","duration":1}).json()
+            route = "/api/projects/"+project["id"]
+            source = Path(tmp)/"large.mp4"
+            subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i","testsrc2=s=160x90:r=24","-t","1",
+                            "-c:v","libx264",str(source)],check=True)
+            # A valid free atom grows the real file beyond Next.js's usual 10 MB proxy body limit.
+            with source.open("r+b") as file:
+                file.seek(0,2)
+                file.write(struct.pack(">I4s",12*2**20,b"free"))
+                file.seek(12*2**20-9,1)
+                file.write(b"\x00")
+            headers = {"Origin":"http://127.0.0.1:3011"}
+            with source.open("rb") as file:
+                upload = client.post(route+"/assets",data={"kind":"source","rights":"true"},
+                                     headers=headers,files={"file":("large.mp4",file)})
+            self.assertEqual(upload.status_code,200,upload.text)
+            self.assertEqual(upload.headers.get("access-control-allow-origin"),headers["Origin"])
+            with patch.dict(os.environ,{"CLIPR_MAX_BYTES":str(10*2**20)}), source.open("rb") as file:
+                rejected = client.post(route+"/assets",data={"kind":"source","rights":"true"},
+                                       headers=headers,files={"file":("large.mp4",file)})
+            self.assertEqual(rejected.status_code,422)
+            self.assertIn("size limit",rejected.json()["detail"])
+            stored, = (Path(tmp)/"assets"/project["id"]).glob("*.mp4")
+            self.assertEqual(stored.stat().st_size,source.stat().st_size)
 
     def test_metadata_status_upload_origin_and_delete(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{
