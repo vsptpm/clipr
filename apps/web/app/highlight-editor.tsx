@@ -183,7 +183,7 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
     </div>
     {invalid ? <p className="error" role="alert">{invalid}</p> : null}
     <div className="editorPanels">
-      <aside className="segmentRail"><h2>Source cut</h2>
+      <aside className="segmentRail" aria-label="Segments"><h2>Source cut</h2>
         <div className="singleSegment"><Scissors size={16}/><div><strong>Highlight</strong>
           <small>{clock(draft.startSeconds,true)}–{clock(draft.endSeconds,true)}</small></div></div>
       </aside>
@@ -192,7 +192,7 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
         {source ? <HighlightPlayback source={source} timeline={draft} seek={seek} onPosition={setPlayhead}/> :
           <iframe title="YouTube segment preview" allowFullScreen src={`https://www.youtube.com/embed/${videoId}?start=${Math.floor(draft.startSeconds)}&end=${Math.ceil(draft.endSeconds)}`}/>}
       </section>
-      <aside className="inspector">
+      <aside className="inspector" aria-label="Inspector">
         <InspectorTabs panels={[
           {name:"Video",content:<><label>Title<input value={draft.title} onChange={event => change({title:event.target.value})}/></label>
             <div className="formGrid">{(["startSeconds","endSeconds"] as const).map(key => <label key={key}>
@@ -211,7 +211,7 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
     <section className="timelinePanel"><h2>Timeline <small>{clock(span,true)}</small></h2>
       <TimeRuler duration={Math.max(0,span)} playhead={playhead} seek={source ? scrub : undefined}>
         <div className="storyTrack"><div className="highlightTrack"><Scissors size={16}/> Highlight</div></div>
-        <div className="captionTrack" aria-label="Caption track">{span>0 ? draft.captions?.map((cue,index) =>
+        <div className="captionTrack" role="group" aria-label="Caption track">{span>0 ? draft.captions?.map((cue,index) =>
           <i key={index} title={cue.text} style={{left:`${100*cue.start/span}%`,width:`${100*(cue.end-cue.start)/span}%`}}/>) : null}</div>
       </TimeRuler>
     </section>

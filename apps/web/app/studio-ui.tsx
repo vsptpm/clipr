@@ -45,8 +45,10 @@ export type Confirmation = {title: string; description: string; action: string; 
 
 export function ConfirmDialog({value, dismiss}: {value: Confirmation; dismiss: () => void}) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   const id = useId();
-  useEffect(() => { dialog.current?.showModal(); }, []);
+  // A modal dialog focuses its first control, which is Close. Start on the safe choice instead.
+  useEffect(() => { dialog.current?.showModal(); cancel.current?.focus(); }, []);
   return <dialog ref={dialog} className="dialog" aria-labelledby={id} onClose={dismiss} onClick={event => {
     if (event.target===event.currentTarget) dialog.current?.close();
   }}>
@@ -55,7 +57,7 @@ export function ConfirmDialog({value, dismiss}: {value: Confirmation; dismiss: (
         <button className="iconButton" title="Close" aria-label="Close" onClick={() => dialog.current?.close()}><X size={18}/></button></header>
       <p>{value.description}</p>
       <div className="actions">
-        <button autoFocus className="button" onClick={() => dialog.current?.close()}>Cancel</button>
+        <button ref={cancel} className="button" onClick={() => dialog.current?.close()}>Cancel</button>
         <button className={value.danger ? "button danger" : "primary"} onClick={() => {
           dialog.current?.close(); value.run();
         }}>{value.action}</button>

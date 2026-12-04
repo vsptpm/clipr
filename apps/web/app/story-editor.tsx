@@ -289,7 +289,7 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
     </div>
     {invalid ? <p role="alert" className="error">{invalid}</p> : null}
     <div className="editorPanels">
-      <aside className="segmentRail">
+      <aside className="segmentRail" aria-label="Segments">
         <h2>Segments</h2>
         <ol className="storySegments">{draft.segments.map((item,i) => <li key={item.id}>
           <button type="button" aria-pressed={item.id===segment.id} onClick={() => select(item.id)}>
@@ -317,7 +317,7 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
           !source ? <EmptyState title="No local source">Attach the matching video to preview the sequence.</EmptyState> :
           <LoadingState label={invalid ? "Preview unavailable for these cut times" : "Updating the timeline"}/>}
       </section>
-      <aside className="inspector">
+      <aside className="inspector" aria-label="Inspector">
         <InspectorTabs panels={[
           {name:"Video",content:<><label>Story title<input value={draft.title}
             onChange={event => change({...draft,title:event.target.value},false)}/></label>
@@ -344,13 +344,13 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
     <section className="timelinePanel">
       <h2>Timeline {mapping ? <small>{seconds(mapping.durationSeconds)}</small> : null}</h2>
       {mapping ? <TimeRuler duration={mapping.durationSeconds} playhead={playhead} seek={source ? scrub : undefined}>
-        <div className="storyTrack" aria-label="Output segments">
+        <div className="storyTrack" role="group" aria-label="Output segments">
           {mapping.segments.map((cut,i) => <button type="button" key={cut.id} aria-pressed={segment.id===cut.id}
-            aria-label={`Segment ${i+1}, ${seconds(cut.outputStartSeconds)} to ${seconds(cut.outputEndSeconds)}`}
+            aria-label={`${i+1} ${draft.segments.find(item=>item.id===cut.id)?.purpose || "Segment"}, ${seconds(cut.outputStartSeconds)} to ${seconds(cut.outputEndSeconds)}`}
             style={{flexBasis:`${100*cut.durationSeconds/mapping.durationSeconds}%`}} onClick={() => select(cut.id)}>
             <span>{i+1}</span> {draft.segments.find(item=>item.id===cut.id)?.purpose || "Segment"}</button>)}
         </div>
-        <div className="captionTrack" aria-label="Caption track">
+        <div className="captionTrack" role="group" aria-label="Caption track">
           {mapping.segments.flatMap(cut => {
             const item = draft.segments.find(value => value.id===cut.id);
             return (item?.captionsEnabled===false ? [] : item?.captions ?? []).map((cue,index) => {

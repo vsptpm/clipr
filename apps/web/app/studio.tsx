@@ -261,7 +261,7 @@ export default function Studio() {
 
   return <div className={editing ? "shell editingShell" : "shell"}>
     <a className="skipLink" href="#main-content">Skip to content</a>
-    <aside className="sidebar">
+    <aside className="sidebar" aria-label="Studio sidebar">
       <button className="brand" aria-label="Clipr projects" onClick={() => leaveEditor(() => navigate(null))}>
         <span><Scissors size={19}/></span><strong translate="no">Clipr</strong>
       </button>
@@ -413,7 +413,7 @@ export default function Studio() {
                 const story = "segments" in clip.timeline;
                 const length = clipDuration(clip.timeline);
                 return <article className={`panel candidate ${previewId===clip.id ? "candidateSelected" : ""}`} key={clip.id}>
-                  <button className="candidateMedia" aria-label={`Preview ${clip.timeline.title}`} onClick={() => choosePreview(clip)}>
+                  <button className="candidateMedia" aria-label={`${length!==undefined ? clock(length,true)+" " : ""}Preview ${clip.timeline.title}`} onClick={() => choosePreview(clip)}>
                     {clip.hasMedia ? <video key={clip.mediaVersion} src={mediaUrl(clip)} preload="metadata" muted playsInline/> :
                       <ProjectPoster project={detail}/>}
                     <span className="candidatePlay"><CirclePlay size={22}/></span>
@@ -478,7 +478,7 @@ function ExportPreview({clip,project,source,rendering,wasExported,busy,close,onE
   const blocker = !source ? "Attach the matching local video under Source assets to export." :
     clip.decision!=="approved" ? "Approve the clip to enable export." :
     rendering ? "A video export is already in progress." : "";
-  return <aside className="panel preview">
+  return <aside className="panel preview" aria-label="Clip preview">
     <div className="sectionHead"><div><h2>{clip.hasMedia ? "Export preview" : "Clip preview"}</h2><p className="hint">{timeline.title}</p></div>
       <button className="iconButton" aria-label="Close preview" title="Close preview" onClick={close}><X size={18}/></button></div>
     <div className="previewWell">

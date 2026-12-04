@@ -11,6 +11,12 @@
 
 ## Checkpoints
 
+### December 4, 2026 · Appearance stabilisation
+
+The confirmation dialog now opens with focus on Cancel; a modal dialog otherwise focuses Close, its first control. An axe-core audit of 18 views (nine per appearance, 1366 × 768) first reported three issues and now reports none: the clip preview button's name omitted its visible duration, the sidebar, preview, segment rail and inspector landmarks were unnamed, and the caption and segment tracks carried a label without a role. No contrast violations were reported in either appearance.
+
+Light mode at 1280 × 720 and 1366 × 768 showed no horizontal overflow or clipped controls across dashboard, setup, Settings, clips, captions and both editors. Native selects resolve `color-scheme` to the active appearance, and to dark inside the draft monitor. Browser tooltips are drawn by the operating system and were not restyled. One unchanged timeline was exported once in Light and once in Dark: the decoded video and audio MD5 values were identical across the two render jobs. All checks ran in a sandbox copy of Studio on spare ports with no analysis requests. Screens are in `storage/validation/editor-sprint/shots`.
+
 ### December 4, 2026 · Gaming and food live validation
 
 Both queued analyses ran at the reset on the first attempt. Gaming gave one cut and food two; all were approved and exported through Studio in Chrome. Decoded frames showed every automatic export padded with black, so automatic plans now recommend blurred fit instead of full frame (`engine/editorial.py`, `engine/director.py`, `engine/evidence_plans.py`, `engine/story_selection.py`, and `studio/store.py` for saved analyses). Full frame remains a manual choice. A rerun export failed because the cut ended 40 ms past the picture stream; render validation now clamps up to 0.5 s (`END_SLACK` in `engine/timeline.py`). The review pack numbered exports per project and overwrote two when projects shared a source; it now numbers per source.
