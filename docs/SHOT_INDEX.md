@@ -4,7 +4,7 @@ December 4, 2026 · EVD-018 · Baseline `4986b61` · Zero provider requests
 
 The shot index records where the picture changes in a source file. It is measured locally with FFmpeg, saved in its own cache and reused until the file or the detection settings change. It gives exact source times that do not depend on Gemini.
 
-**A boundary is not an event.** It says the picture changed at that time. It does not say the moment is interesting, and nothing in Clipr treats it that way. The index is not yet used by analysis, planning or rendering. Coverage mapping and targeted checks are later tasks (EVD-022, EVD-021).
+**A boundary is not an event.** It says the picture changed at that time. It does not say the moment is interesting, and nothing in Clipr treats it that way. The index is not used by analysis, planning or rendering. The [coverage map](EVIDENCE_COVERAGE.md) reads it (EVD-022). Targeted checks are a later task (EVD-021).
 
 ## Use
 

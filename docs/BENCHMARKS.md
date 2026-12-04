@@ -1,5 +1,32 @@
 # Benchmark record
 
+## Evidence coverage map · offline
+
+Zero provider requests. Nine saved reports against the four fixture shot indexes. Reference events were used for evaluation only. [Method and limits](EVIDENCE_COVERAGE.md)
+
+| Report | No evidence, s | Uncertain or disputed, s | Covered, s | In a candidate, s | Targets | Target seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Travel, Studio analysis | 115.8 | 0 | 0 | 33.5 | 5 | 85.2 |
+| Travel, temporal control | 35.8 | 80.0 | 0 | 77.0 | 6 | 86.2 |
+| Travel, temporal trial | 115.8 | 0 | 0 | 17.0 | 5 | 85.2 |
+| Travel, V2 contract | 70.3 | 45.6 | 0 | 60.0 | 6 | 87.5 |
+| Food, Studio analysis | 132.9 | 44.4 | 0 | 55.0 | 6 | 85.2 |
+| Food, temporal control | 78.4 | 98.9 | 0 | 43.0 | 6 | 88.2 |
+| Food, temporal trial | 117.4 | 59.9 | 0 | 49.0 | 6 | 89.1 |
+| Gaming, Studio analysis | 53.8 | 49.6 | 0 | 49.0 | 6 | 79.2 |
+| Education, Studio analysis | 80.8 | 0 | 0 | 50.6 | 6 | 80.8 |
+
+| Measurement | Result |
+| --- | --- |
+| Independently timed evidence by modality | Picture 40.0 s in one report. Speech 0 s. Sound 0 s. |
+| Reference events overlapped by candidates | 0.0 s in all nine reports |
+| Event start inside a target, 6 windows and 90 s | Arch 4 of 4, plating 3 of 3, finished dish 3 of 3 |
+| Event start inside a target, 4 windows and 60 s | Arch 0 of 4, plating 3 of 3, finished dish 0 of 3 |
+| Event start inside a target, 3 windows and 45 s | Arch 0 of 4, plating 3 of 3, finished dish 0 of 3 |
+| Build time per fixture report | 1 to 5 ms, 12 to 44 KiB peak |
+| Build time, 640 shots and 505 synthetic observations | 126 ms, 1.2 MiB peak |
+| Cache hit | 0.8 ms |
+
 ## Local shot index · offline
 
 Zero provider requests. Two decoder threads on the Windows development machine. The reference boundaries were labelled by one developer from decoded frames. [Method and limits](SHOT_INDEX.md)

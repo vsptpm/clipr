@@ -4,12 +4,16 @@ Updated December 4, 2026.
 
 ## Current checkpoint
 
-- **Baseline:** `4986b61` on `main` plus the local shot index. 99 backend tests pass. The browser suite last passed 129 checks at `6821bcc`.
-- **Active sprint:** awaiting approval to resend the timestamp-format experiment (EVD-017). Its first attempt failed with HTTP 503 and was not retried. No implementation sprint is open. The local shot index (EVD-018) is complete. The next task that needs no approval is EVD-022 in [the roadmap](ROADMAP.md#active-sprint).
+- **Baseline:** `f7fbbfe` on `main` plus the evidence coverage map. 114 backend tests pass. The browser suite last passed 129 checks at `6821bcc`.
+- **Active sprint:** awaiting approval to resend the timestamp-format experiment (EVD-017). Its first attempt failed with HTTP 503 and was not retried. No implementation sprint is open. The local shot index (EVD-018) and the evidence coverage map (EVD-022) are complete. The next task that needs no approval is CAP-002 in [the roadmap](ROADMAP.md#active-sprint).
 - **Major blockers:** Clipr has not yet located a late payoff unaided (EVD-009). Human editorial ratings are blank (EVL-001). Further live Gemini experiments need explicit approval.
-- **Open work:** 72 tasks, 3 of them P0. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
+- **Open work:** 71 tasks, 3 of them P0. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
 
 The sections below summarise each area as it stood at its own checkpoint, newest first. Older sections are kept as history and can name work as pending that later sections report as done.
+
+## Evidence coverage map
+
+`engine/evidence_coverage.py` joins the shot index of a source with one saved analysis report. Each shot gets the observations that overlap it, their modality, timing and origin, whether a candidate or the selected cut includes it, and one of five classes from no reported evidence to independently corroborated. Coverage means something was reported, not that it is true, and candidate inclusion never counts as evidence. Rejected and out-of-source claims are kept exactly as written. The map then ranks uncovered intervals as verification targets within a budget, taking turns from the closing, middle and opening thirds. On nine saved reports no shot is covered by credible timed evidence. The provider's candidates overlap the arch, the plating and the finished dish by 0.0 s, and at the default budget of six windows every event start is inside a target. At smaller budgets the arch and the dish drop out. It made zero provider requests and nothing in analysis, planning or rendering uses it. [Evidence coverage](EVIDENCE_COVERAGE.md)
 
 ## Local shot index
 

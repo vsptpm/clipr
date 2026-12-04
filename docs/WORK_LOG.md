@@ -13,6 +13,19 @@
 
 ## Checkpoints
 
+### December 4, 2026 · Evidence coverage map
+
+- Completed EVD-022. Added `engine/evidence_coverage.py`, a command-line entry and 15 tests. It joins a shot index with one saved analysis report and changes neither. [Evidence coverage](EVIDENCE_COVERAGE.md)
+- Each shot records overlapping observations, modality, timing, origin, candidate and selected inclusion and one of five classes. Candidate inclusion is never evidence. A description attached to a whole candidate and an observation that touches three or more shots are uncertain. Rejected and out-of-source claims are kept exactly as written and labelled, never moved.
+- Targets: open shots become windows of at most 20 s, scored by class, activity, boundary grade and candidate overlap, then chosen in turn from the closing, middle and opening thirds within a budget. Each lists its reasons. No genre, fixture or event time is in the code.
+- Inputs with a different video ID, revision or duration, or an incomplete index, are refused. The cache is its own SQLite file keyed by the shot index, evidence and settings fingerprints.
+- Measured on nine saved reports: no shot is covered by credible timed evidence, speech and sound have no timed evidence, and candidates overlap the three reference events by 0.0 s. At six windows and 90 s every event start is inside a target. At four windows the arch and the finished dish drop out. The default budget takes 74–100% of these short sources.
+- One scoring rule was revised after the first run: a window now takes the best boundary grade inside it, not the grade of its first boundary. The report says so.
+- Proposed, not run: native windows against labelled frames on the closing-third targets of travel and food. Six windows on a short source cost about as much as a full pass.
+- Roadmap: EVD-022 completed. EVD-017 stays blocked, BUG-002 open, EVD-023 pending, the Malayalam vlog deferred.
+- Verification: `python -m unittest discover -s tests`, 114 of 114. Ledger unchanged at 77 calls, 363,183 input and 20,297 output tokens, 24,359.115 reserved seconds. Measurements used a separate state folder. Studio and its worker were not touched.
+- Next: EVD-017 needs a fresh approval. Without it, CAP-002.
+
 ### December 4, 2026 · Local shot index
 
 - Completed EVD-018. Added `engine/shot_index.py`, a command-line entry and 12 tests. One FFmpeg pass gives a per-frame scene score, mean luma and a half-second lag score, each with its exact frame timestamp. [Shot index](SHOT_INDEX.md)
