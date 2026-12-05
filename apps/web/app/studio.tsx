@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Activity, ArrowLeft, ArrowRight, ChevronRight, CirclePlay, Download, Film,
   PanelsTopLeft, Link2, Plus, Scissors, Settings, Trash2, X } from "lucide-react";
 import { StoryEditor, StoryPlayback, type StoryTimeline } from "./story-editor";
-import { CaptionReviewNotice, type Cue, type CaptionReview } from "./caption-review";
+import { CaptionReviewNotice, type CaptionPlacement, type Cue, type CaptionReview } from "./caption-review";
 import { AppearanceSwitcher, clock, ConfirmDialog, EmptyState, LoadingState, StatusPill, type Confirmation } from "./studio-ui";
 import { HighlightEditor, HighlightPlayback, styles, type Timeline } from "./highlight-editor";
 
@@ -108,6 +108,8 @@ export default function Studio() {
   const projectId = detail?.id;
   const mapStory = useCallback((story: Timeline | StoryTimeline, signal?: AbortSignal) =>
     request<StoryTimeline>("projects/"+projectId+"/story-map","POST",story,signal),[projectId]);
+  const placeCaptions = useCallback((timeline: object, signal: AbortSignal) =>
+    request<CaptionPlacement>("projects/"+projectId+"/caption-placement","POST",timeline,signal),[projectId]);
 
   const refresh = useCallback(async () => {
     const sequence = ++latestRequest.current;
@@ -346,12 +348,12 @@ export default function Studio() {
         </> : !detail ? <LoadingState label="Loading project"/> : editing ? <>
           {"segments" in editing.timeline ?
             <StoryEditor key={editing.id+editing.revision} initial={editing.timeline} duration={detail.duration}
-              source={source} existingCaptions={editing.generatedSegmentCaptions} mapStory={mapStory}
+              source={source} existingCaptions={editing.generatedSegmentCaptions} mapStory={mapStory} placeCaptions={placeCaptions}
               review={editing.captionFidelity} warning={editing.editorialCompleteness?.reason} onDirty={() => setDraftDirty(true)}
               onSave={saveTimeline} busy={working}/>
             : <HighlightEditor key={editing.id+editing.revision} initial={editing.timeline} generatedCaptions={editing.generatedCaptions}
               source={source} videoId={detail.video} review={editing.captionFidelity} warning={editing.editorialCompleteness?.reason}
-              duration={detail.duration} busy={working} onDirty={() => setDraftDirty(true)} onSave={saveTimeline} onStory={draft => act(async () => {
+              placeCaptions={placeCaptions} duration={detail.duration} busy={working} onDirty={() => setDraftDirty(true)} onSave={saveTimeline} onStory={draft => act(async () => {
                 const timeline = await mapStory(draft);
                 setDraftDirty(true);
                 setEditing({...editing,timeline});

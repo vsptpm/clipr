@@ -8,7 +8,7 @@ import subprocess
 import time
 from pathlib import Path
 from .routing import slot
-from .caption_styles import settings, header, bgr
+from .caption_styles import PLACEMENTS, settings, header, bgr
 from .timeline import story_mapping
 
 INPUT = ["-protocol_whitelist", "file", "-f", "mov"]
@@ -99,7 +99,9 @@ def video_filters(clip, work, prefix=""):
         filters = re.sub(r"\[([a-z]+)\]",lambda match:f"[{prefix}{match[1]}]",filters)
     if clip.get("captions"):
         style = settings(clip.get("captionAppearance"))
-        lines = [line for caption in clip["captions"] for line in caption_lines(caption,style)]
+        placed = clip.get("captionPositions") or []
+        lines = [line for index,caption in enumerate(clip["captions"])
+                 for line in caption_lines(caption,style,placed[index] if index<len(placed) else None)]
         filename = f"{prefix}captions.ass"
         (work / filename).write_text(header(style) + "\n".join(lines), encoding="utf-8")
         fonts = os.getenv("CLIPR_FONT_DIR")
@@ -128,20 +130,24 @@ def render(source: Path, meta, clip, output, work):
     if "segments" in clip:
         return render_story(source,meta,clip,output,work,threads)
     crop = letterbox(source,meta,clip["startSeconds"],clip["endSeconds"])
-    filters = video_filters(dict(clip,sourceCrop=crop),work)
+    from .caption_placement import for_clip
+    placement = for_clip(source,meta,dict(clip,sourceCrop=crop),clip["startSeconds"],clip["endSeconds"])
+    filters = video_filters(dict(clip,sourceCrop=crop,captionPositions=placement and placement["positions"]),work)
     run(["ffmpeg", "-nostdin", "-v", "error", "-n", "-threads", threads, "-ss", str(clip["startSeconds"]),
          *INPUT, "-i", str(source), "-t", str(clip["endSeconds"] - clip["startSeconds"]),
          "-map", f"0:{meta['videoStream']}", "-map", "0:a:0?", "-map_metadata", "-1", "-filter_threads", threads,
          "-vf", filters, *encoder(threads,clip.get("output",{})),
          *(["-af","loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000"] if clip.get("normaliseAudio") and meta["hasAudio"] else []),
          str(output)], cwd=work)
-    return {"sourceCrop":list(crop)} if crop else {}
+    return dict({"sourceCrop":list(crop)} if crop else {},**({"captionPlacement":placement} if placement else {}))
 
 
 def render_story(source, meta, clip, output, work, threads):
     mapping = story_mapping(clip,meta["duration"])
     options = clip.get("output",{})
     inputs, graph, video, audio = [], [], [], []
+    from .caption_placement import for_clip
+    placements = {}
     segments = clip["segments"]
     for index, segment in enumerate(segments):
         cut = mapping.cuts[segment["id"]]
@@ -153,6 +159,10 @@ def render_story(source, meta, clip, output, work, threads):
         captions = list(cut.captions(segment.get("captions",[]))) if segment.get("captionsEnabled",True) else []
         framed = dict(segment,output=options,framing=cut.framing(segment.get("framing",{"mode":"full-frame"})),
                       captions=captions,sourceCrop=letterbox(source,meta,float(cut.source_start),float(cut.source_end)))
+        placement = for_clip(source,meta,framed,float(cut.source_start),float(cut.source_end),speed)
+        if placement:
+            placements[segment["id"]] = placement
+            framed["captionPositions"] = placement["positions"]
         filters = video_filters(framed,work,prefix)
         video.append(f"[v{index}]")
         graph.append(f"[{index}:{meta['videoStream']}]setpts=(PTS-STARTPTS)/{speed:.12f},{filters},"
@@ -186,7 +196,7 @@ def render_story(source, meta, clip, output, work, threads):
             audio and (info["audioDurationSeconds"] is None or info["avDurationDifferenceSeconds"]>tolerance
                        or info["avStartOffsetSeconds"]>tolerance)):
         raise ValueError("Story export does not match the planned frame count or audio/video timing")
-    return dict(mapping=mapping.describe(),streamStats=info,filterGraphSeconds=verify_started-encode_started,
+    return dict(**({"captionPlacement":placements} if placements else {}),mapping=mapping.describe(),streamStats=info,filterGraphSeconds=verify_started-encode_started,
                 verificationSeconds=time.monotonic()-verify_started,temporaryBytes=sum(
         p.stat().st_size for p in work.rglob("*") if p.is_file() and output.parent not in p.parents))
 
@@ -205,11 +215,16 @@ def rendered_streams(output):
                 sizeBytes=output.stat().st_size)
 
 
-def caption_lines(caption, style=None):
-    """Highlight only intervals backed by audio alignment matching the current text."""
+def caption_lines(caption, style=None, position=None):
+    """Highlight only intervals backed by audio alignment matching the current text.
+
+    `position` places this cue at a named position instead of the style's own.
+    """
     style = style or settings(None)
+    align,margin = PLACEMENTS[position] if position else (None,0)
+    place = "{\\an%d}" % align if position else ""
     def line(start, end, text):
-        return f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Clipr,,0,0,0,,{text}"
+        return f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Clipr,,0,0,{margin},,{place}{text}"
 
     text = caption["text"]
     mode = caption.get("textMode","verbatim")

@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next task:** CAP-002, intelligent caption placement. EVD-017 is complete: the provider copies clock digits into numeric times on travel, and on food it places late events beyond the source in both forms (EVD-024). [Result](TEMPORAL_LOCALISATION.md#second-attempt--result)
+- **Next task:** EDT-006, then UIX-002. CAP-002 is built and measured but not closed: see the December 5 entry and CAP-009 to CAP-011. EVD-017 is complete: the provider copies clock digits into numeric times on travel, and on food it places late events beyond the source in both forms (EVD-024). [Result](TEMPORAL_LOCALISATION.md#second-attempt--result)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,6 +12,21 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 5, 2026 · Intelligent caption placement (CAP-002)
+
+- Added `engine/caption_placement.py`. Position `auto` in `captionAppearance` scores seven positions per cue on the laid-out picture (detail, movement near detail, YuNet faces when configured, known backdrop) and picks one per clip. Named positions are never analysed. No position means the template's own, as before.
+- Renderer: a placed cue gets a margin and an alignment tag on its subtitle line. Unplaced lines are byte-identical to before. The render report carries `captionPlacement`.
+- Studio: `POST /api/projects/{id}/caption-placement` returns the placement of a draft with the export's own function. Both editors show cues at the returned position. The story editor gained a Position menu per segment.
+- Found during validation and fixed: without a face detector the first version moved captions onto the speaker's hair in a centre crop, then onto the wok via the middle position. Upper and middle positions are now withheld on canvas-filling pictures when no detector is present. A story segment kept Bold on a thin diagram overlap, so a position with nothing under it now beats a template position that touches something.
+- Education, 9 cues: Bold 9 → 0 on the diagram in full frame and blurred fit, other templates 0 → 0. Centre crop 9 → 9 for all four. Not met there.
+- Other genres, 6 evaluation cues each, Bold in fitted layouts: face 2 → 0, arch 3 → 0, food subtitles 6 → 0, gaming titles 6 → 0. Talking head centre crop Bold 6 → 0. Gaming centre crop Bold 0 → 6, worse. Travel centre crop 6 → 6.
+- 0 position changes in 72 automatic exports. Overhead 0.5–3.4 s per export. Labels were drawn by hand for evaluation and are not read by the engine. Four of five clips used evaluation sentences because they have no speech captions.
+- A machine sleep stalled two evaluation renders for 52 minutes. They were run again.
+- Tests: 130 of 130 backend (16 new), 130 of 130 browser (1 new), TypeScript clean, isolated production build made by the browser runner. The first full browser run failed the new check on its own timing: the editor merges same-field edits within 0.9 s into one undo step. The check now spaces its edits.
+- Usage: no provider request. Ledger unchanged at 79 calls, 377,062 input and 23,148 output tokens, 24,652.981 YouTube seconds over 37 reservations. The live Studio was not restarted and serves its earlier build.
+- Added CAP-009 (no free area), CAP-010 (burnt-in text and HUDs), CAP-011 (face detection by default, split layouts).
+- Next: EDT-006. The Malayalam vlog and the Oracle deployment stay deferred.
 
 ### December 5, 2026 · Studio restart and EVD-017 result
 

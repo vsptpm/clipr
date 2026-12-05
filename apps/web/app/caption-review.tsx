@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 export type CaptionMode = "verbatim" | "condensed" | "overlay";
 export type Cue = { start: number; end: number; text: string; textMode?: CaptionMode; words?: unknown[] };
 export type CaptionReview = {
@@ -71,4 +73,56 @@ export function CaptionCueList({cues,selected,current,seek,change,remove,max}: {
       {cue.end<=0 || cue.start>=max ? <p className="hint">Outside the current cut. It is not exported.</p> : null}
     </div>
   </div>)}</div>;
+}
+
+/** Where the server's automatic placement puts each cue. A highlight has `cues`, a story has `segments` by id. */
+export type CaptionPlacement = {
+  cues?: (string | null)[]; segments?: Record<string,(string | null)[]>; approximate?: boolean;
+};
+export type PlaceCaptions = (timeline: object, signal: AbortSignal) => Promise<CaptionPlacement>;
+export type CaptionAppearance = { template?: string; position?: string };
+const positionNames: Record<string,string> = {
+  lower: "lower safe area", "lower-edge": "lower edge", upper: "upper safe area", "upper-edge": "upper edge",
+  raised: "above the lower area", dropped: "below the upper area", middle: "middle",
+};
+
+/** The position the export uses for a cue: a named choice, the template's own, or the automatic one. */
+export function captionPosition(appearance: CaptionAppearance | undefined, placed?: string | null) {
+  const own = appearance?.template==="bold" ? "middle" : "lower";
+  if (appearance?.position==="auto") return placed || own;
+  return appearance?.position || own;
+}
+
+export function CaptionPositionSelect({ value, onChange }: { value?: string; onChange: (value?: string) => void }) {
+  return <label>Position<select value={value || ""} onChange={event => onChange(event.target.value || undefined)}>
+    <option value="">Template default</option><option value="auto">Automatic, avoid the picture</option>
+    <option value="upper">Upper safe area</option><option value="middle">Middle</option>
+    <option value="lower">Lower safe area</option></select></label>;
+}
+
+/** Asks the server where automatic placement puts the cues of a draft. Export measures the same way. */
+export function useCaptionPlacement(wanted: boolean, timeline: object, place?: PlaceCaptions) {
+  const key = wanted && place ? JSON.stringify(timeline) : "";
+  const [result,setResult] = useState<{key: string; placement?: CaptionPlacement; failed?: boolean}>({key:""});
+  useEffect(() => {
+    if (!key || !place) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      place(JSON.parse(key) as object,controller.signal).then(placement => setResult({key,placement}))
+        .catch(() => { if (!controller.signal.aborted) setResult({key,failed:true}); });
+    },350);
+    return () => { clearTimeout(timer); controller.abort(); };
+  },[key,place]);
+  const current = result.key===key ? result : undefined;
+  return {placement:key ? current?.placement : undefined, working:Boolean(key) && !current, failed:Boolean(current?.failed)};
+}
+
+export function CaptionPlacementNote({ state, positions }: {
+  state: ReturnType<typeof useCaptionPlacement>; positions?: (string | null)[];
+}) {
+  const used = [...new Set((positions ?? []).filter(Boolean) as string[])];
+  return <p className="hint" role="status" data-placement={state.working ? "working" : state.failed ? "failed" : used.join(" ")}>
+    {state.working ? "Measuring the picture…" : state.failed ? "Placement could not be measured. Export uses the template position."
+      : used.length ? `Automatic: ${used.map(name => positionNames[name] ?? name).join(", then ")}.${state.placement?.approximate ? " Estimated until export sets the layout." : ""}`
+      : "Automatic placement applies when the clip has captions."}</p>;
 }

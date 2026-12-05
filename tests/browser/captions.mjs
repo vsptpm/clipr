@@ -494,6 +494,64 @@ await suite("captions", async t => {
     await t.waitFor("!document.querySelector('.editorPanels')",10,"left the editor");
   });
 
+  await t.test("automatic caption position: preview and export use the measured position, a named position overrides it, undo and redo keep working", async () => {
+    // Cut C is 22.34–29.9. The fixture is flat grey, so no position is better than another and the template's own is kept.
+    await openClip(2);
+    await tab("Captions");
+    await addCues([{start:1.2,end:2.4,text:"FIRST"},{start:3.1,end:4.7,text:"SECOND"}]);
+    const wanted = [[1.2,2.4,"FIRST"],[3.1,4.7,"SECOND"]];
+    const choose = value => ev(`const el = field("Position"); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(el,${q(value)});
+      el.dispatchEvent(new Event("change",{bubbles:true}));`);
+    const placing = () => ev(`return {select:field("Position").value,note:$('.inspector [data-placement]')?.dataset.placement ?? null,
+      preview:[...($('.editMonitor .sourceCaption:not(.sourceOverlay)')?.classList ?? [])].find(name => name.startsWith("caption-")) ?? null};`);
+    const measured = () => until(`const n = $('.inspector [data-placement]'); return Boolean(n) && !["","working","failed"].includes(n.dataset.placement);`,"placement measured",30);
+    const own = (await ev(`return field("Template").value;`))==="bold" ? "middle" : "lower";
+    await scrub(1.5);
+    t.equal(await placing(),{select:"",note:null,preview:"caption-"+own},"template position before automatic is chosen");
+    t.equal(await ev(`return [...field("Position").options].map(o => o.value);`),["","auto","upper","middle","lower"],"position choices");
+
+    await choose("auto");
+    await measured();
+    t.equal(await placing(),{select:"auto",note:own,preview:"caption-"+own},"automatic on a flat picture keeps the template position");
+    // The editor merges edits to one field made within 0.9 s into a single undo step. These are meant as separate steps.
+    const pause = () => new Promise(done => setTimeout(done,1000));
+    await pause();
+    await choose("upper");
+    await until(`return !$('.inspector [data-placement]');`,"note removed for a named position");
+    t.equal(await placing(),{select:"upper",note:null,preview:"caption-upper"},"a named position overrides automatic placement");
+    await pause();
+    await choose("auto");
+    await measured();
+    t.equal((await placing()).select,"auto","automatic chosen again");
+    await t.clickSelector("[aria-label=Undo]");
+    await until(`return field("Position").value==="upper";`,"undo returns to the named position");
+    await t.clickSelector("[aria-label=Redo]");
+    await until(`return field("Position").value==="auto";`,"redo returns to automatic");
+    await measured();
+    t.equal((await cues()).map(c => [c.start,c.end,c.text]),wanted,"cue wording and timing are untouched by the position changes");
+
+    await save();
+    const saved = (await clipOf(clipC.id)).timeline;
+    t.equal(saved.captionAppearance.position,"auto","saved caption position");
+    t.equal(plain(saved.captions).map(c => [c.start,c.end,c.text]),wanted,"saved cues");
+    const answer = await api.post(`projects/${project.id}/caption-placement`,saved);
+    t.equal([answer.cues,answer.approximate,answer.details.status,answer.details.lowConfidence],[[own,own],false,"measured",2],"placement the preview is given");
+
+    await t.evaluate(`${cardButton(2,"Approve")}.click()`);
+    await t.waitFor(`${cardButton(2,"Approve")}.disabled && ${card(2)}.textContent.includes('Approved')`,15,"clip approved");
+    await t.evaluate(`${cardButton(2,"Preview")}.click()`);
+    await t.waitFor("Boolean(document.querySelector('.preview'))",10,"preview panel");
+    await exportFromPreview(2,clipC.id,"Export MP4","Export this clip?");
+    const detail = await waitForExport(project.id,clipC.id,null,240);
+    const job = jobOutput(detail.clips.find(item => item.id===clipC.id).mediaVersion);
+    t.equal(job.report.captionPlacement.positions,answer.cues,"positions the export used equal the positions the preview showed");
+    t.equal([job.report.captionPlacement.status,job.report.captionPlacement.changes],["measured",0],"export placement status");
+    t.equal(plain(job.rendered.captions).map(c => [c.start,c.end,c.text]),wanted,"cues in the rendered timeline");
+    t.equal(job.rendered.captionAppearance.position,"auto","rendered timeline keeps the automatic setting");
+    const shown = frameSpread(exported(clipC.id),1.8), gap = frameSpread(exported(clipC.id),2.8);
+    t.assert(gap<1.5 && shown>gap+2,`burned-in caption inside the cue only: inside ${shown}, gap ${gap}`);
+  });
+
   await t.test("story editor: per-segment cues, current cue, navigation, caption track and saved timeline", async () => {
     await openClip(3);
     // Segment 2 is source 40–46, output 6–12.

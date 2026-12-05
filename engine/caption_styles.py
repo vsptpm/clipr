@@ -8,6 +8,8 @@ TEMPLATES = {
     "dynamic": dict(size=72, stroke=5, shadow=2, position="lower", color="#ffffff", activeColor="#9effbf"),
 }
 POSITIONS = {"lower":(2,300), "middle":(2,655), "upper":(8,245)}
+# Automatic placement may also use these. Each is (ASS alignment, vertical margin) on the 1080 x 1920 canvas.
+PLACEMENTS = dict(POSITIONS,**{"lower-edge":(2,220), "upper-edge":(8,150), "raised":(2,480), "dropped":(8,420)})
 STYLE_FIELDS = {"template","font","size","stroke","shadow","position","color","activeColor","wrap"}
 
 
@@ -22,7 +24,7 @@ def settings(value):
     style = dict(TEMPLATES[template],template=template,font="Arial",wrap="smart") | value
     if not isinstance(style["font"], str) or not re.fullmatch(r"[\w -]{1,70}",style["font"]):
         raise ValueError("Invalid caption font family")
-    if style["position"] not in POSITIONS or style["wrap"] not in ("smart","even"):
+    if style["position"] not in (*POSITIONS,"auto") or style["wrap"] not in ("smart","even"):
         raise ValueError("Invalid caption position or wrapping")
     for name,lo,hi in (("size",24,105),("stroke",0,12),("shadow",0,10)):
         if type(style[name]) is not int or not lo<=style[name]<=hi:
@@ -38,7 +40,8 @@ def bgr(color):
 
 
 def header(style):
-    align,margin = POSITIONS[style["position"]]
+    # "auto" is decided per cue. The style itself keeps the template's own position as the fallback.
+    align,margin = POSITIONS[TEMPLATES[style["template"]]["position"] if style["position"]=="auto" else style["position"]]
     bold = -1 if style["template"] in ("bold","dynamic") else 0
     wrap = 0 if style["wrap"]=="smart" else 3
     return f"""[Script Info]

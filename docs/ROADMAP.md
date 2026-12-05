@@ -5,36 +5,37 @@ Updated December 5, 2026. This file is the single list of Clipr's work: what is 
 ## Current development checkpoint
 
 - **Committed baseline:** `f7fbbfe` on `main`, plus the evidence coverage map. It holds observation contract v2 with field-level diagnostics and offline replay, the request-fingerprint cache, the editorial baseline and the browser regression suite.
-- **Tests:** 114 of 114 backend tests pass. The browser suite passed 129 of 129 on the isolated sandbox at `6821bcc`, and no frontend file has changed since `9cec6d0`.
+- **Tests:** 130 of 130 backend tests pass. The browser suite passed 130 of 130 on the isolated sandbox on December 5 with the caption placement changes.
 - **Latest live result:** EVD-017 ran on December 5 with two requests. Travel: the reveal row carried 143.6 as its number and 1:43 as its clock time, and the clock reading of 103–115 s lies on the rock arch (102.5–115.8 s). The provider copies clock digits into the numeric field. Food: every number agrees with its clock string, yet the last two rows run to 4:05 on a 2:58 source, so food has a different fault. Disputed rows were rejected, nothing was repaired and no cut reached a late event. [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md#second-attempt--result)
 - **Local shot index:** built and measured offline (EVD-018). It found 67 of 72 known boundaries on four fixtures and places a cut at the start of all three reference events. Only the coverage map reads it. [SHOT_INDEX.md](SHOT_INDEX.md)
 - **Evidence coverage map:** built and measured offline (EVD-022). It joins the shot index with a saved analysis and ranks uncovered intervals as verification targets. In nine saved reports no shot is covered by credible timed evidence, and the candidates never overlap a reference event. At the default budget of six windows every reference event start is inside a target. Analysis, planning and rendering do not use it. [EVIDENCE_COVERAGE.md](EVIDENCE_COVERAGE.md)
+- **Caption placement:** captions can choose their position from local picture measurements, opt-in per clip (CAP-002, in progress). On the education fixture no cue is on the diagram in full frame or blurred fit for any template. In a centre crop every cue still is. [INTELLIGENT_CAPTION_PLACEMENT.md](INTELLIGENT_CAPTION_PLACEMENT.md)
 - **Provider usage:** 79 recorded calls, 377,062 input and 23,148 output tokens, with 1,676.290 of 23,040 YouTube seconds reserved for the quota day. EVD-017 made three requests in all: one failed on December 4 and two succeeded on December 5.
 - **Live Studio:** restarted on December 5 with a fresh build that includes the six fixes of `9cec6d0` (UIX-001). Projects, clips and jobs were intact.
 - **Main blocker:** Clipr cannot yet find a late payoff unaided. Across five live requests in two experiments no cut reached the finished dish or the rock arch, and the provider placed the travel reveal beyond the end of the source in three responses. The provider reports the late events, but writes the travel time as clock digits and places the food events on a timeline longer than the source. Planner, scoring and story work wait on reliable timed evidence.
 
 ## Active sprint
 
-**CAP-002, intelligent caption placement, is the next independent implementation sprint.** EVD-017 and UIX-001 are complete. No further live experiment is approved.
+**CAP-002, intelligent caption placement, was built and measured on December 5 and stays in progress.** Its criterion is met in full frame and blurred fit and not in a centre crop. The remainder is recorded as CAP-009, CAP-010 and CAP-011. No live experiment is approved.
 
 Decisions that need the owner:
 
 1. Whether clock strings should replace numeric timestamps in the observation contract (EVD-019). EVD-017 supports it for the travel fault. It is a production contract change and is not approved.
 2. Whether to investigate the food timeline overrun offline (EVD-024) before more live work on EVD-009.
 
-**Next actionable task:** CAP-002, then EDT-006 and UIX-002. EVD-024 needs no provider request. EVD-020 and EVD-021 can be prepared offline, and their live comparisons need approval.
+**Next actionable task:** EDT-006, then UIX-002. CAP-009 closes what is left of CAP-002. The live Studio shows the new Position choice after its next approved restart. EVD-024 needs no provider request. EVD-020 and EVD-021 can be prepared offline, and their live comparisons need approval.
 
 ## Task counts
 
-105 tasks. 70 are open: 2 at P0, 17 at P1, 29 at P2 and 22 at P3.
+108 tasks. 73 are open: 2 at P0, 17 at P1, 32 at P2 and 22 at P3.
 
 | Priority | Completed | In progress | Pending | Blocked | Deferred | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | P0 | 17 | 0 | 1 | 0 | 1 | 19 |
-| P1 | 9 | 0 | 16 | 1 | 0 | 26 |
-| P2 | 9 | 0 | 24 | 4 | 1 | 38 |
+| P1 | 9 | 1 | 15 | 1 | 0 | 26 |
+| P2 | 9 | 0 | 27 | 4 | 1 | 41 |
 | P3 | 0 | 0 | 10 | 0 | 12 | 22 |
-| Total | 35 | 0 | 51 | 5 | 14 | 105 |
+| Total | 35 | 1 | 53 | 5 | 14 | 108 |
 
 ## Completion rules
 
@@ -91,7 +92,7 @@ The Verification column records how far the evidence goes. These states are not 
 | RFM-002 | Multi-person and moving-subject tracking, including active-speaker selection. | P1 | Pending | Not implemented | — | Benchmarked on annotated speaker handoffs against the fixed crop. Face-loss and camera-change behaviour is reported. | YuNet uses picture detections only. TalkNet is unmeasured: [STUDIO.md](STUDIO.md). |
 | RFM-003 | Preservation of important objects, diagrams, slides, on-screen text and gameplay HUD. | P1 | Pending | Full-frame preservation only | EVL-005 | Labelled regions on education and HUD fixtures stay visible and legible in decoded output. Captions do not cover them. | Full frame `dc5ead0`. Blurred fit default `30dc823`. |
 | RFM-004 | Portrait legibility of landscape sources: blurred fit leaves the picture in about a third of the frame. | P1 | Pending | Not implemented | RFM-001 | A measured increase in picture area on the gaming and food fixtures with no loss of labelled content. | [REAL_WORLD_VALIDATION.md](REAL_WORLD_VALIDATION.md), [BENCHMARKS.md](BENCHMARKS.md). |
-| CAP-002 | Caption placement that avoids important picture content automatically. | P1 | Pending | Manual lower placement only | — | Decoded frames on the education fixture show no caption box over labelled diagram regions for any template. | Education 2 Bold text overlaps diagrams: [EDITORIAL_EVALUATION.md](EDITORIAL_EVALUATION.md). |
+| CAP-002 | Caption placement that avoids important picture content automatically. | P1 | In progress | Offline verified in full frame and blurred fit. Not met in a centre crop | — | Decoded frames on the education fixture show no caption box over labelled diagram regions for any template. | Built as an opt-in position measured locally. Education: Bold 9 of 9 cues on the diagram → 0 of 9 in full frame and blurred fit, other templates 0. Centre crop: 9 of 9 for every template, no free area (CAP-009). Manual positions, wording and timing unchanged, preview equals export, 0 position changes in 72 exports. 16 tests and one browser check. [INTELLIGENT_CAPTION_PLACEMENT.md](INTELLIGENT_CAPTION_PLACEMENT.md) |
 | CAP-003 | Caption accuracy and segmentation: speech accuracy against an independent reference, and cue splitting (three-line cues that break mid-sentence). | P1 | Pending | Agreement with the supplied track only | CAP-004 | WER and cue offset against annotated references. Cues respect a line and word limit at clause boundaries on the education fixture. | [CAPTION_PIPELINE.md](CAPTION_PIPELINE.md), [EDITORIAL_QUALITY.md](EDITORIAL_QUALITY.md). |
 | EVD-019 | Clock-digit diagnostic: label accepted numeric times that also read as a clock time inside the source. A label only. No value is changed or rejected by it. | P1 | Pending | Prototype offline verified | EVD-017 | Reports carry the label per field. Tests cover the saved travel and food values. Decide after EVD-017 whether clock strings replace numeric fields in the contract. | `tests/temporal_grounding_prototype.py`, [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md). EVD-017 confirmed digit copying on travel. Replacing numeric fields is a contract change and needs approval. |
 | EVD-024 | Timeline overrun: the provider places late food events beyond the end of the source while its numeric and clock forms agree (completion at 3:50–4:05 on a 2:58 source). Find the cause offline. | P1 | Pending | Observed in one response, consistent with two earlier ones | EVD-017 | A written analysis compares every saved food time with decoded footage for scale and drift, checks the sampling configuration and states what is ruled out. No correction is applied. Any live probe is proposed separately with its budget. | [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md#second-attempt--result). Earlier food rows at 196–230 s and 103–136 s fit the same pattern. |
@@ -107,6 +108,9 @@ The Verification column records how far the evidence goes. These states are not 
 | CAP-006 | Verify authorised YouTube caption retrieval. | P2 | Pending | Not verified | — | Retrieval works on a source with permitted captions and is refused, with a reason, where it is not permitted. | [CAPTION_PIPELINE.md](CAPTION_PIPELINE.md). |
 | CAP-007 | Mandarin caption and narration review by a fluent listener, and handling of source-baked subtitles. | P2 | Blocked | Not reviewed | — | A fluent reviewer signs off the food exports' text and joins. Baked-in subtitles are either preserved legibly or reported. | Blocked on a reviewer. |
 | CAP-008 | Exports have no captions when there is no subtitle file and no local speech model is configured. | P2 | Pending | Known behaviour | CAP-004 | Studio states before export that the clip will have no captions and why, or a configured local model supplies them. | [REAL_WORLD_VALIDATION.md](REAL_WORLD_VALIDATION.md). |
+| CAP-009 | Caption placement when the picture fills the canvas and no area is free (centre crop of slides or scenery, close split). | P2 | Pending | Flag only | CAP-002 | When placement reports `obstructed`, the editor says so and offers a layout with free area, or captions are scaled to fit one. Education in a centre crop no longer exports with every cue on the diagram unwarned. | Education and travel centre crop: every cue on the labelled region. [INTELLIGENT_CAPTION_PLACEMENT.md](INTELLIGENT_CAPTION_PLACEMENT.md) |
+| CAP-010 | Caption placement does not recognise burnt-in text, titles or HUDs. | P2 | Pending | Measured | CAP-002 | On a gaming source with a HUD or titles, automatic placement is never worse than the template position, measured on labelled regions. | Gaming centre crop, Bold: 0 → 6 cues on the map titles under automatic placement. A still-detail cue was tried and changed nothing. [INTELLIGENT_CAPTION_PLACEMENT.md](INTELLIGENT_CAPTION_PLACEMENT.md) |
+| CAP-011 | Face-aware caption placement without manual setup, and in split layouts. | P2 | Pending | One fixture, model optional | CAP-002, INF-009 | A face detector is available by default after its licence check. Captions avoid both faces of a split on an annotated fixture, and several talking-head sources are measured. | No detector is installed by default, so upper and middle positions are withheld on canvas-filling pictures. Split with two close faces has no clear position. [INTELLIGENT_CAPTION_PLACEMENT.md](INTELLIGENT_CAPTION_PLACEMENT.md) |
 | AUD-001 | Audio intelligence: laughter, applause, music changes and other sound events as validated evidence. | P2 | Pending | Probe only | EVD-008 | Sound observations pass the contract and are compared with reviewer marks. Loudness alone never selects a highlight. | The inline audio probe passed with no timing reference: [PROJECT_STATUS.md](PROJECT_STATUS.md). |
 | AUD-002 | Dialogue preservation: cut boundaries on sentence or silence boundaries. | P2 | Pending | Not implemented | — | On speech fixtures no cut starts or ends inside a word, measured against aligned transcripts. | Planned in the project brief. The engine has no voice-activity step. |
 | AUD-003 | Audio join quality and clipping at cuts. | P2 | Pending | Not measured | — | Joins in multi-cut exports are free of clicks by measurement and by listening review. True peak stays below 0 dBFS. | Travel peak 0.0 dBFS: [BENCHMARKS.md](BENCHMARKS.md). |

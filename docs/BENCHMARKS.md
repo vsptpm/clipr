@@ -1,5 +1,27 @@
 # Benchmark record
 
+## Automatic caption placement · local
+
+December 5, 2026. Development laptop, CPU only, no provider request. Exports at 720 × 1280 were decoded and compared with the same export without captions. Cells give cues with burned pixels on a hand-labelled region: template position → automatic placement. Labels are evaluation data only. [Method and limits](INTELLIGENT_CAPTION_PLACEMENT.md)
+
+| Fixture, region, cues | Layout | Minimal | Karaoke | Bold | Dynamic | Placement seconds |
+| --- | --- | --- | --- | --- | --- | ---: |
+| Education, diagram, 9 | Full frame | 0 → 0 | 0 → 0 | 9 → 0 | 0 → 0 | 2.8–3.4 |
+| | Blurred fit | 0 → 0 | 0 → 0 | 9 → 0 | 0 → 0 | 3.0–3.1 |
+| | Centre crop | 9 → 9 | 9 → 9 | 9 → 9 | 9 → 9 | 3.1–3.4 |
+| Talking head, face, 6 | Centre crop | 0 → 0 | 0 → 0 | 6 → 0 | 0 → 0 | 0.5–0.9 |
+| | Fit and full frame | 0 → 0 | 0 → 0 | 2 → 0 | 0 → 0 | 0.5–0.9 |
+| Travel, arch, 6 | Centre crop | 6 → 6 | 6 → 6 | 6 → 6 | 6 → 6 | 2.2–2.4 |
+| | Fit and full frame | 0 → 0 | 0 → 0 | 3 → 0 | 0 → 0 | 2.2–2.4 |
+| Food, subtitles, 6 | Centre crop | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0.8–1.0 |
+| | Fit and full frame | 0 → 0 | 0 → 0 | 6 → 0 | 0 → 0 | 0.8–1.0 |
+| Food, wok, 6 | Centre crop | 0 → 0 | 0 → 0 | 6 → 2 | 2 → 2 | 0.8–1.0 |
+| | Fit and full frame | 0 → 0 | 0 → 0 | 2 → 0 | 0 → 0 | 0.8–1.0 |
+| Gaming, titles, 6 | Centre crop | 6 → 6 | 6 → 6 | 0 → 6 | 6 → 6 | 1.5–1.8 |
+| | Fit and full frame | 0 → 0 | 0 → 0 | 6 → 0 | 0 → 0 | 1.5–1.8 |
+
+Position changes between consecutive cues: 0 in 72 automatic exports. Burned pixels inside the predicted caption box: 98.9% or more per cue. The talking-head rows are the same with the YuNet model configured. Education uses its nine saved cues. The other clips have no speech captions and used six evaluation sentences. Ledger unchanged at 79 calls.
+
 ## Dual-format timestamp requests · live, second attempt
 
 December 5, 2026. Gemini 3.1 Flash Lite, low resolution, 0.25 fps, 4,096-token output cap, one request per source, no retries. [Result](TEMPORAL_LOCALISATION.md#second-attempt--result)

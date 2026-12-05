@@ -15,6 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from engine.captions import Track, language_tag, parse
 from engine.caption_fidelity import inspect as caption_fidelity
+from engine.caption_placement import plan as place_captions
 from engine.editorial_quality import assess, evidence_windows, refine
 from engine.content import CATEGORIES
 from engine.director import PACING
@@ -374,6 +375,36 @@ def preview_story(key: str, timeline: dict):
             return timeline
         except (KeyError,TypeError,ValueError) as exc:
             raise HTTPException(422,str(exc)) from exc
+
+
+@lru_cache(maxsize=32)
+def placed_captions(path, modified, video, timeline):
+    """Automatic caption positions for a draft, measured exactly as the export measures them."""
+    source = Path(path)
+    return place_captions(source,probe(source),json.loads(timeline),video)
+
+
+@app.post("/api/projects/{key}/caption-placement")
+def caption_placement(key: str, timeline: dict):
+    """Read-only: where automatic placement will put each cue of this draft. Nothing is saved."""
+    with database() as db:
+        row = required(db,"projects",key)
+    if not row["source"]:
+        raise HTTPException(404,"Attach the matching local video")
+    path = root()/"assets"/key/row["source"]
+    try:
+        validate({"version":3 if "segments" in timeline else 2,"youtubeId":row["video"],"clips":[timeline]},
+                 row["duration"],1,180)
+        result = placed_captions(str(path),path.stat().st_mtime_ns,row["video"],json.dumps(timeline,sort_keys=True))
+    except (KeyError,TypeError,ValueError,OSError) as exc:
+        raise HTTPException(422,str(exc)) from exc
+    def brief(found):
+        return found and {name:found.get(name) for name in ("status","reason","base","changes","lowConfidence","faceDetector","elapsedSeconds")}
+    details = result["placement"]
+    if "segments" in result:
+        return dict(segments=result["segments"],approximate=result["approximate"],
+                    details={name:brief(found) for name,found in details.items()})
+    return dict(cues=result["cues"],approximate=result["approximate"],details=brief(details))
 
 
 @app.post("/api/projects/{key}/analysis",status_code=202)

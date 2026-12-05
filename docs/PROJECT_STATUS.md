@@ -4,12 +4,17 @@ Updated December 5, 2026.
 
 ## Current checkpoint
 
+- **Latest change:** intelligent caption placement (CAP-002), December 5. 130 backend tests and 130 browser checks pass.
 - **Baseline:** `f7fbbfe` on `main` plus the evidence coverage map. 114 backend tests pass. The browser suite last passed 129 checks at `6821bcc`.
-- **Active sprint:** CAP-002, intelligent caption placement, is next. The timestamp-format experiment (EVD-017) and the Studio restart (UIX-001) were completed on December 5. [Roadmap](ROADMAP.md#active-sprint)
+- **Active sprint:** CAP-002 is built, measured and still in progress: its criterion holds in full frame and blurred fit and fails in a centre crop. EDT-006 is next. The timestamp-format experiment (EVD-017) and the Studio restart (UIX-001) were completed on December 5. [Roadmap](ROADMAP.md#active-sprint)
 - **Major blockers:** Clipr has not yet located a late payoff unaided (EVD-009). Human editorial ratings are blank (EVL-001). Further live Gemini experiments need explicit approval.
-- **Open work:** 70 tasks, 2 of them P0. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
+- **Open work:** 73 tasks, 2 of them P0. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
 
 The sections below summarise each area as it stood at its own checkpoint, newest first. Older sections are kept as history and can name work as pending that later sections report as done.
+
+## Intelligent caption placement
+
+A caption position of `auto` lets Clipr choose where captions go from local measurements of the laid-out picture: detail, movement, faces when the optional YuNet model is configured, and the known backdrop of fitted layouts. It measures pixels and recognises nothing. One position is chosen per clip, single cues move only off a clearly obstructed spot, and any doubt or failure falls back to the template position. Named positions, wording, timing and saved projects are unchanged, and the editor preview asks the server for the same placement the export computes. On the education fixture Bold went from 9 of 9 cues on the diagram to 0 in full frame and blurred fit, and the other templates stayed at 0. Faces, the travel arch, burnt-in food subtitles and gaming titles were cleared in fitted layouts. It is not met where the picture fills the canvas: education and travel in a centre crop keep every cue on the region, and on the gaming centre crop Bold got worse because burnt-in titles are not recognised. No position changed between cues in 72 exports. Overhead was 0.5–3.4 s per export. No provider request was made. [Design, results and limits](INTELLIGENT_CAPTION_PLACEMENT.md)
 
 ## Timestamp-format experiment and Studio restart
 
@@ -41,7 +46,7 @@ Studio now snapshots verified YouTube metadata by video ID. Cosmetic project tit
 
 ## Editor regression suite
 
-`python tests/run_browser_regression.py` runs 129 browser tests in seven suites against an isolated local Studio on generated footage: timeline editing, undo and redo, shortcuts, captions and preview, workspace and accessibility, export integrity and an end-to-end smoke pass. It makes no provider request and does not touch the running Studio. Two consecutive full runs passed on Windows with Chrome. Writing it exposed six editor defects, now fixed. [Coverage and limits](STUDIO.md#browser-regression-suite) · [Checkpoint](WORK_LOG.md)
+`python tests/run_browser_regression.py` runs 130 browser tests in seven suites against an isolated local Studio on generated footage: timeline editing, undo and redo, shortcuts, captions and preview, workspace and accessibility, export integrity and an end-to-end smoke pass. It makes no provider request and does not touch the running Studio. Two consecutive full runs passed on Windows with Chrome. Writing it exposed six editor defects, now fixed. [Coverage and limits](STUDIO.md#browser-regression-suite) · [Checkpoint](WORK_LOG.md)
 
 ## Professional Studio interface
 

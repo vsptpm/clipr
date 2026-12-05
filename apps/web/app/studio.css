@@ -293,6 +293,11 @@ textarea { min-height: 59px; resize: vertical; }
 .sourceCaption { position: absolute; inset: auto 6% 9%; font-size: clamp(.63rem,1vw,.86rem); padding: 4px 5px; border-radius: 4px; background: var(--canvas-chip); color: var(--canvas-ink); text-align: center; }
 .sourceOverlay,.caption-upper { inset: 7% 6% auto; }
 .caption-middle { inset: 46% 6% auto; }
+/* Positions that only automatic placement uses, stepped from the three named positions above. */
+.caption-lower-edge { inset: auto 6% 5%; }
+.caption-raised { inset: auto 6% 25%; }
+.caption-upper-edge { inset: 3% 6% auto; }
+.caption-dropped { inset: 22% 6% auto; }
 .monitorControls { display: flex; padding: 11px 5px 3px; justify-content: center; align-items: center; gap: 8px; color: var(--muted); font-size: .77rem; }
 .preview .sourceMonitor { height: min(38vh,360px); }
 .inspector { border-left: 1px solid var(--line); }

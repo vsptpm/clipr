@@ -4,7 +4,8 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "reac
 import { PanelLeft, PanelRight, Plus, Redo2, Scissors, Undo2 } from "lucide-react";
 import { commandKey, ShortcutHelp, useEditorShortcuts, useHistory, usePanels } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
-import { CaptionCueList, CaptionReviewNotice, type Cue, type CaptionReview } from "./caption-review";
+import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, useCaptionPlacement,
+  type Cue, type CaptionReview, type PlaceCaptions } from "./caption-review";
 import { clock, InspectorTabs, TimeRuler } from "./studio-ui";
 
 type Style = "minimal" | "karaoke" | "bold" | "dynamic";
@@ -30,7 +31,8 @@ function cuesInCut(cues: Cue[] | undefined, span: number) {
   });
 }
 
-export function HighlightPlayback({source,timeline,seek,onPosition,ref}: {
+export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: {
+  placed?: (string | null)[];
   source: string; timeline: Timeline;
   seek?: {time: number}; onPosition?: (time: number) => void; ref?: Ref<{toggle: () => void}>;
 }) {
@@ -102,7 +104,8 @@ export function HighlightPlayback({source,timeline,seek,onPosition,ref}: {
         onTimeUpdate={event => position(event.currentTarget)} onSeeked={event => position(event.currentTarget)}
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
         onError={() => setPlaybackError("The source video could not be opened.")}/>
-      {spoken ? <p className={`sourceCaption caption-${timeline.captionAppearance?.position ?? "lower"}`}>{spoken.text}</p> : null}
+      {spoken ? <p className={`sourceCaption caption-${captionPosition(timeline.captionAppearance,
+        placed?.[timeline.captions?.indexOf(spoken) ?? -1])}`}>{spoken.text}</p> : null}
       {overlay ? <p className="sourceCaption sourceOverlay">{overlay.text}</p> : null}
     </div>
     <div className="monitorControls"><button className="button" type="button" disabled={span<=0} onClick={() => void toggle()}>
@@ -111,7 +114,8 @@ export function HighlightPlayback({source,timeline,seek,onPosition,ref}: {
   </div>;
 }
 
-export function HighlightEditor({ initial, generatedCaptions, duration, source, videoId, review, warning, busy, onDirty, onSave, onStory }: {
+export function HighlightEditor({ initial, generatedCaptions, duration, source, videoId, review, warning, busy, onDirty, onSave, onStory, placeCaptions }: {
+  placeCaptions?: PlaceCaptions;
   initial: Timeline; generatedCaptions: Cue[]; duration: number; busy: boolean;
   source?: string; videoId: string; review?: CaptionReview | null; warning?: string;
   onDirty: () => void;
@@ -148,6 +152,10 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
   }
   const span = draft.endSeconds-draft.startSeconds;
   const shown = cuesInCut(draft.captions,Math.max(0,span));
+  // Only what placement depends on is sent, so unrelated edits do not measure again.
+  const placement = useCaptionPlacement(appearance.position==="auto" && Boolean(source) && Boolean(shown?.length) && span>=MINIMUM_CUT,
+    {title:draft.title,startSeconds:draft.startSeconds,endSeconds:draft.endSeconds,framing:draft.framing,
+      captionAppearance:appearance,captions:shown?.map(({start,end,text,textMode}) => ({start,end,text,textMode}))},placeCaptions);
   function submit(action: (timeline: Timeline) => Promise<void>) {
     const changedTrim = draft.startSeconds!==initial.startSeconds || draft.endSeconds!==initial.endSeconds;
     if (!draft.title.trim() || !(span>0 && draft.startSeconds>=0 && draft.endSeconds<=duration) ||
@@ -189,9 +197,8 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
     <CaptionReviewNotice review={review}/>
     <label>Template<select value={appearance.template} onChange={event => setAppearance({template:event.target.value as Style})}>
       {styles.map(([id,name]) => <option key={id} value={id}>{name}</option>)}</select></label>
-    <label>Position<select value={appearance.position || ""} onChange={event => setAppearance({position:event.target.value || undefined})}>
-      <option value="">Template default</option><option value="upper">Upper safe area</option>
-      <option value="middle">Middle</option><option value="lower">Lower safe area</option></select></label>
+    <CaptionPositionSelect value={appearance.position} onChange={position => setAppearance({position})}/>
+    {appearance.position==="auto" ? <CaptionPlacementNote state={placement} positions={placement.placement?.cues}/> : null}
     <details className="formDisclosure">
       <summary>Advanced caption styling</summary><div className="formGrid">
         <label>Font family<input value={appearance.font ?? ""} placeholder="Default"
@@ -246,7 +253,8 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
       </aside>
       <section className="editMonitor" aria-label="Draft preview">
         <header><h2>Preview</h2><span>9:16</span></header>
-        {source ? <HighlightPlayback ref={player} source={source} timeline={{...draft,captions:shown}} seek={seek} onPosition={setPlayhead}/> :
+        {source ? <HighlightPlayback ref={player} source={source} timeline={{...draft,captions:shown}} seek={seek} onPosition={setPlayhead}
+          placed={placement.placement?.cues}/> :
           <iframe title="YouTube segment preview" allowFullScreen src={`https://www.youtube.com/embed/${videoId}?start=${Math.floor(draft.startSeconds)}&end=${Math.ceil(draft.endSeconds)}`}/>}
       </section>
       <aside className="inspector" aria-label="Inspector" hidden={!panels.inspector}>

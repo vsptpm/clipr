@@ -4,7 +4,8 @@ import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type 
 import { ArrowDown, ArrowUp, Copy, PanelLeft, PanelRight, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
 import { commandKey, ShortcutHelp, useEditorShortcuts, useHistory, usePanels } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
-import { CaptionCueList, CaptionReviewNotice, type CaptionReview, type Cue } from "./caption-review";
+import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, useCaptionPlacement,
+  type CaptionReview, type Cue, type PlaceCaptions } from "./caption-review";
 import { clock, EmptyState, InspectorTabs, LoadingState, TimeRuler } from "./studio-ui";
 
 type Layout = "center" | "full-frame" | "fit" | "split" | "track" | "auto";
@@ -12,7 +13,7 @@ type Template = "minimal" | "karaoke" | "bold" | "dynamic";
 type Segment = {
   id: string; sourceVideoId: string; startSeconds: number; endSeconds: number; playbackSpeed?: number;
   framing?: { mode: Layout; centre?: number; left?: number; right?: number };
-  captions?: Cue[]; captionsEnabled?: boolean; captionAppearance?: { template: Template };
+  captions?: Cue[]; captionsEnabled?: boolean; captionAppearance?: { template: Template; position?: string };
   normaliseAudio?: boolean; audioFadeMs?: number; purpose?: string;
   directorDecision?: { subject?: string; regionOfInterest?: string };
   evidence?: Partial<Record<"speech" | "visual" | "audioEvent",string>>;
@@ -51,7 +52,8 @@ function estimate(segments: Segment[]): Cut[] {
   });
 }
 
-export function StoryPlayback({ source, mapping, segments, seek, onPosition, ref }: {
+export function StoryPlayback({ source, mapping, segments, seek, onPosition, placed, ref }: {
+  placed?: Record<string,(string | null)[]>;
   source: string; mapping: Mapping; segments: Segment[]; seek?: Seek; onPosition?: (output: number) => void;
   ref?: Ref<PlaybackHandle>;
 }) {
@@ -151,7 +153,10 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, ref
   const segment = segments.find(item => item.id===cuts[index.current]?.id);
   const visible = segment?.captionsEnabled!==false ?
     segment?.captions?.filter(item => item.start<=sourceTime && sourceTime<item.end) : undefined;
-  const caption = visible?.find(item => item.textMode!=="overlay")?.text;
+  const spoken = visible?.find(item => item.textMode!=="overlay");
+  const caption = spoken?.text;
+  const position = captionPosition(segment?.captionAppearance,
+    segment && spoken ? placed?.[segment.id]?.[segment.captions?.indexOf(spoken) ?? -1] : undefined);
   const overlay = visible?.find(item => item.textMode==="overlay")?.text;
   return <div className="storyPlayback">
     <div className={`sourceMonitor framing-${segment?.framing?.mode ?? "full-frame"}`}><video ref={video} src={source} preload="metadata" playsInline aria-label="Source sequence preview"
@@ -163,7 +168,7 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, ref
           playing.current = false;
           setActive(null);
         }
-      }}/>{caption ? <p className="sourceCaption">{caption}</p> : null}
+      }}/>{caption ? <p className={`sourceCaption caption-${position}`}>{caption}</p> : null}
       {overlay ? <p className="sourceCaption sourceOverlay">{overlay}</p> : null}</div>
     <div className="monitorControls"><button className="button" type="button" onClick={() => void play()}>
       {active===null ? "Play source sequence" : "Pause"}</button>
@@ -172,7 +177,8 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, ref
   </div>;
 }
 
-export function StoryEditor({ initial, duration, source, existingCaptions, mapStory, review, warning, onDirty, onSave, busy }: {
+export function StoryEditor({ initial, duration, source, existingCaptions, mapStory, review, warning, onDirty, onSave, busy, placeCaptions }: {
+  placeCaptions?: PlaceCaptions;
   initial: StoryTimeline; duration: number; source?: string; existingCaptions: Record<string,Cue[]>;
   mapStory: (story: StoryTimeline, signal?: AbortSignal) => Promise<StoryTimeline>;
   review?: CaptionReview | null; warning?: string;
@@ -192,6 +198,13 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
   const segment = draft.segments.find((item) => item.id===selected) ?? draft.segments[0];
   const segmentIndex = draft.segments.indexOf(segment);
   const mapping = mapped?.draft===draft ? mapped.mapping : draft.mapping;
+  // Only what placement depends on is sent, so unrelated edits do not measure again.
+  const placement = useCaptionPlacement(Boolean(source) && Boolean(mapping) && draft.segments.some(item =>
+    item.captionAppearance?.position==="auto" && item.captionsEnabled!==false && item.captions?.length),
+    {title:draft.title,output:draft.output,segments:draft.segments.map(item => ({id:item.id,sourceVideoId:item.sourceVideoId,
+      startSeconds:item.startSeconds,endSeconds:item.endSeconds,playbackSpeed:item.playbackSpeed,framing:item.framing,
+      captionsEnabled:item.captionsEnabled,captionAppearance:item.captionAppearance,
+      captions:item.captions?.map(({start,end,text,textMode}) => ({start,end,text,textMode}))}))},placeCaptions);
 
   useEffect(() => {
     if (draft.mapping) return;
@@ -320,6 +333,9 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
         <option value="minimal">Minimal</option><option value="karaoke">Karaoke</option>
         <option value="bold">Bold creator</option><option value="dynamic">Dynamic emphasis</option>
       </select></label>
+      <CaptionPositionSelect value={segment.captionAppearance?.position}
+        onChange={position => edit({captionAppearance:{...segment.captionAppearance,template:segment.captionAppearance?.template ?? "karaoke",position}})}/>
+      {segment.captionAppearance?.position==="auto" ? <CaptionPlacementNote state={placement} positions={placement.placement?.segments?.[segment.id]}/> : null}
       <p className="hint">Cue times refer to the source video.</p>
       <CaptionCueList cues={segment.captions} max={duration} selected={selectedCue} current={currentCue<0 ? null : currentCue} change={editCue} remove={index => {
         setSelectedCue(null);
@@ -389,7 +405,7 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
       <section className="editMonitor" aria-label="Draft preview">
         <header><h2>Preview</h2><span>9:16</span></header>
         {source && mapping ? <StoryPlayback ref={player} key={JSON.stringify(mapping)} source={source} mapping={mapping}
-          segments={draft.segments} seek={seek} onPosition={setPlayhead}/> :
+          segments={draft.segments} seek={seek} onPosition={setPlayhead} placed={placement.placement?.segments}/> :
           !source ? <EmptyState title="No local source">Attach the matching video to preview the sequence.</EmptyState> :
           <LoadingState label={invalid ? "Preview unavailable for these cut times" : "Updating the timeline"}/>}
       </section>
