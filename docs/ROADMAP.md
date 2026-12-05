@@ -26,19 +26,21 @@ Decisions that need the owner:
 1. Whether clock strings should replace numeric timestamps in the observation contract (EVD-019). EVD-017 supports it for the travel fault. It is a production contract change and is not approved.
 2. Whether to investigate the food timeline overrun offline (EVD-024) before more live work on EVD-009.
 
-**Next actionable task:** EDT-006, recommendation diversity and deduplication, with the podcast validation set (EVL-011) chosen alongside it. Then CAP-006 and EDT-007. UIX-002 and CAP-009 are now M2. The live Studio shows the new Position choice after its next approved restart. EVD-024 needs no provider request. EVD-020 and EVD-021 can be prepared offline, and their live comparisons need approval.
+**Long sources are now a release requirement.** A preflight on the held-out vlog found it is 3 h 10 min, three times the limit, and stopped before any request ([MALAYALAM_VLOG_BASELINE.md](MALAYALAM_VLOG_BASELINE.md)). The audit, design and offline feasibility are in [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md), and the work is LFA-001 to LFA-008. The limits are unchanged.
+
+**Next actionable task:** LFA-001, a whole-source transcript, and LFA-003, the stage store. Neither needs a provider. EDT-006 and the podcast validation set (EVL-011) proceed alongside. Then CAP-006 and EDT-007. UIX-002 and CAP-009 are now M2. The live Studio shows the new Position choice after its next approved restart. EVD-024 needs no provider request. EVD-020 and EVD-021 can be prepared offline, and their live comparisons need approval.
 
 ## Task counts
 
-115 tasks. 80 are open: 2 at P0, 24 at P1, 32 at P2 and 22 at P3. By MVP milestone: 20 in M0, 14 in M1, 29 in M2 and 17 in M3.
+123 tasks. 88 are open: 2 at P0, 31 at P1, 32 at P2 and 23 at P3. By MVP milestone: 26 in M0, 15 in M1, 30 in M2 and 17 in M3.
 
 | Priority | Completed | In progress | Pending | Blocked | Deferred | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | P0 | 17 | 0 | 1 | 0 | 1 | 19 |
-| P1 | 9 | 1 | 22 | 1 | 0 | 33 |
+| P1 | 9 | 1 | 29 | 1 | 0 | 40 |
 | P2 | 9 | 0 | 27 | 4 | 1 | 41 |
-| P3 | 0 | 0 | 10 | 0 | 12 | 22 |
-| Total | 35 | 1 | 60 | 5 | 14 | 115 |
+| P3 | 0 | 0 | 11 | 0 | 12 | 23 |
+| Total | 35 | 1 | 68 | 5 | 14 | 123 |
 
 ## Completion rules
 
@@ -108,6 +110,13 @@ The Verification column records how far the evidence goes. These states are not 
 | EVL-013 | Podcast MVP readiness review. | P1 | Pending | Not run | EVL-012 | A written decision from the measured gates: ready, or the list of gates not met. Readiness is not declared without the evidence. | Added by the MVP plan: [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md) |
 | EVL-014 | Lifestyle vlog validation set: rights-cleared family, moving-camera and long-form vlogs with annotated setup, progression and payoff. | P1 | Pending | Not chosen | — | Sources V1 to V3 of the release plan are named with their rights and annotated events. The held-out source of EVL-006 is not part of this set. | Added by the MVP plan: [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md) |
 | EVL-015 | End-to-end lifestyle vlog validation against the release gates. | P1 | Pending | Not run | EVL-014, EDT-002, EVD-009, RFM-002, EVL-012 | Every gate has a measured or independently rated result on V1 to V3. The held-out run (EVL-006) follows only after this passes and is approved. | Added by the MVP plan: [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md) |
+| LFA-001 | Whole-source timed transcript for long sources: a supplied file, owner-authorised captions, or resumable local speech recognition over an authorised local file. | P1 | Pending | Not implemented. Recognition runs per exported clip only | CAP-004 | A source of two hours or more yields one timed transcript, built in pieces that survive an interruption, with its origin and coverage recorded. Accuracy is reported against the CAP-004 references. | Third-party videos have no authorised caption route: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md) |
+| LFA-002 | Chunked transcript discovery and global ranking for long sources. | P1 | Pending | Planning functions tested offline | LFA-001, LFA-003, EDT-007, EDT-006 | Every chunk nominates candidates with transcript-derived times, duplicates from overlaps are merged, and the final ranking draws on the whole source. On a long annotated podcast the recommendations are not concentrated in the first hour. | `engine/long_form.py`, `tests/test_long_form.py`, [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md) |
+| LFA-003 | Resumable analysis: a stage store, budget enforcement and continuation after deferral or partial failure. | P1 | Pending | Scheduling function tested offline | — | A job interrupted after some stages continues from the first unfinished one and repeats no provider request. Nothing over the run's token, request or YouTube-second budget is sent. A failed stage is reported with the interval it left unread. | No record of finished stages exists today: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md) |
+| LFA-004 | Reservation accuracy for long sources: the transcript estimate uses bytes, and what the provider charges for a bounded window is unknown. | P1 | Pending | Measured offline for bytes. Provider accounting not measured | PRV-006 | The text estimate comes from a token count. One approved measurement records what a bounded window is charged in tokens and YouTube time, and the ledger reserves accordingly. | A Malayalam transcript stops fitting one request at about 59 minutes on bytes alone: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md) |
+| LFA-005 | Raise the 60-minute limits in Studio, the engine and the local-media probe for the progressive route, and export from a long local file. | P1 | Pending | Limits unchanged | LFA-002, LFA-003, PLT-003 | Sources up to four hours are accepted on the transcript route only after LFA-002 and LFA-003 pass. A clip from the last hour of a long local file exports with correct timing. Whole-video analysis stays limited to what one request can carry. | `studio/api.py`, `engine/youtube.py`, `engine/media.py`, `apps/web/app/studio.tsx`: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md) |
+| LFA-006 | Selective audiovisual verification on long sources within a fixed budget. | P1 | Pending | Not implemented beyond the hybrid checks | LFA-002, LFA-004 | Short windows around the top candidates are verified with times mapped locally from the window offset. The budget is enforced and the cost per source is recorded. | Six checks on a three-hour source reserve 64,800 YouTube seconds today: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md) |
+| LFA-007 | Long vlogs: per-shot local signals, a timestamp-labelled frame survey sampled by shot, and coverage-driven verification with a reserved share for uncovered and late intervals. | P1 | Pending | Not implemented. Shot index measured at four hours on synthetic footage | LFA-003, EVD-021, EVD-022, AUD-001 | On an annotated long vlog a silent visual event in the last third is surveyed and reaches verification. The share of shots with no evidence is reported. | Design only. EVD-009 has not yet found a late payoff: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md) |
 
 ### P2 · Broader capabilities and product maturity
 
@@ -127,7 +136,7 @@ The Verification column records how far the evidence goes. These states are not 
 | EVL-002 | Blind preference between the two saved food cuts (full against compact planner). | P2 | Blocked | Sheet blank | — | At least two reviewers record a preference or none. | Blocked on reviewers. Same pack as EVL-001. |
 | EVL-004 | Broader genre and source validation. Four of the fourteen Phase 4 categories have been run. | P2 | Pending | Not run | EVD-009 | Independently reviewed exports for tech review, daily or lifestyle vlog, podcast or interview, and beauty, each rights-cleared, plus one multi-segment story. Live requests need approval. | Acceptance list in [PHASE_4_PLAN.md](PHASE_4_PLAN.md). |
 | EVL-005 | A rights-cleared gaming fixture with a HUD and a known game action. | P2 | Pending | Not sourced | — | Source, licence, annotated HUD regions and the action time are in `examples/`. | The 0 A.D. trailer has no HUD: [EDITORIAL_EVALUATION.md](EDITORIAL_EVALUATION.md). |
-| EVL-007 | Long-form sources of 30 to 60 minutes. | P2 | Pending | Earlier attempts deferred or failed | — | One complete analysis and export per duration band with measured cost, on approved sources. | 41-minute and 59-minute runs were deferred or returned HTTP 503: [BENCHMARKS.md](BENCHMARKS.md). |
+| EVL-007 | Long-form sources of 30 to 60 minutes. | P2 | Pending | Earlier attempts deferred or failed. Audit and offline feasibility done for longer sources | — | One complete analysis and export per duration band with measured cost, on approved sources. | 41-minute and 59-minute runs were deferred or returned HTTP 503: [BENCHMARKS.md](BENCHMARKS.md). Sources over 60 minutes are refused by design and are now an MVP requirement, tracked as LFA-001 to LFA-007: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md). |
 | EVL-008 | Listening review of the education wording differences and perceived audio-video sync. | P2 | Blocked | Not reviewed | — | A reviewer records a verdict on each flagged word and on sync for the education exports. | Blocked on a reviewer. |
 | PRV-001 | Full against compact schema: quality and cost. | P2 | Pending | Cost live verified; quality unevaluated | EVL-002 | Quality is compared on identical evidence over several sources with real choices, using human preference. Full stays default until then. | Compact saved 51–64% of planning tokens on four pairs and chose a different food cut: [GEMINI_RELIABILITY.md](GEMINI_RELIABILITY.md). |
 | PRV-002 | Live provider cache verification through Studio under request fingerprints. | P2 | Pending | Offline verified; CLI repeats live verified | — | After an approved Studio analysis, an identical one reports a cache hit with zero provider calls and zero reservation. A changed setting misses and lists the differing fields. | `6f5b1f2` offline. CLI repeats made zero calls in `ea5e076`. |
@@ -151,11 +160,11 @@ The first release targets podcasts and conversational videos, then lifestyle and
 
 | Milestone | Meaning | Open tasks |
 | --- | --- | ---: |
-| M0 | Podcast MVP release blockers | 20 |
-| M1 | Lifestyle vlog MVP release blockers | 14 |
-| M2 | Shared improvements after the MVP | 29 |
+| M0 | Podcast MVP release blockers | 26 |
+| M1 | Lifestyle vlog MVP release blockers | 15 |
+| M2 | Shared improvements after the MVP | 30 |
 | M3 | Other genres and infrastructure | 17 |
-| Total | | 80 |
+| Total | | 88 |
 
 M1 also depends on the shared M0 work on framing, captions, dialogue boundaries, audio and quota. M2 and M3 tasks are deferred until the MVP ships. Their status column still says what state the work is in. Completed tasks are history and are not classified.
 
@@ -181,10 +190,16 @@ M1 also depends on the shared M0 work on framing, captions, dialogue boundaries,
 | EVL-011 | P1 | Pending | Podcast validation set: rights-cleared single-speaker, two-person, multi-person, Malayalam, English,… | Every gate needs reference data |
 | EVL-012 | P1 | Pending | End-to-end podcast validation against the release gates, with measured and human results kept apart. | Measures the gates |
 | EVL-013 | P1 | Pending | Podcast MVP readiness review. | The release decision |
+| LFA-001 | P1 | Pending | Whole-source timed transcript for long sources: a supplied file, owner-authorised captions, or resumable… | Transcript-first analysis has nothing to read without it |
+| LFA-002 | P1 | Pending | Chunked transcript discovery and global ranking for long sources. | Podcasts are long |
+| LFA-003 | P1 | Pending | Resumable analysis: a stage store, budget enforcement and continuation after deferral or partial failure. | A long analysis spans several requests and possibly days |
+| LFA-004 | P1 | Pending | Reservation accuracy for long sources: the transcript estimate uses bytes, and what the provider charges… | Without it long Malayalam sources split needlessly and checks are unaffordable |
+| LFA-005 | P1 | Pending | Raise the 60-minute limits in Studio, the engine and the local-media probe for the progressive route, and… | The source that prompted this is 3 h 10 min |
+| LFA-006 | P1 | Pending | Selective audiovisual verification on long sources within a fixed budget. | Confirms who is on screen for podcast clips |
 | PRV-002 | P2 | Pending | Live provider cache verification through Studio under request fingerprints. | Repeat analyses must cost nothing |
 | PRV-006 | P3 | Pending | The quota ledger reserves the whole source duration for every native request, including failed ones. | A long source exhausts the daily allowance quickly |
 
-Order of work: EDT-006 with EVL-011, then CAP-006 and EDT-007, then AUD-002, AUD-003 and EDT-008, then RFM-002, then CAP-004 followed by CAP-003, CAP-005, CAP-008, INF-009, CAP-011 and the rest of CAP-002, then EVL-007, PRV-006 and PRV-002, then EVL-012 and EVL-013.
+Order of work: LFA-001 and LFA-003 first, since long sources block everything measured on real podcasts, then LFA-004, LFA-002, LFA-005 and LFA-006 as their dependencies allow. Alongside: EDT-006 with EVL-011, then CAP-006 and EDT-007, then AUD-002, AUD-003 and EDT-008, then RFM-002, then CAP-004 followed by CAP-003, CAP-005, CAP-008, INF-009, CAP-011 and the rest of CAP-002, then EVL-007, PRV-006 and PRV-002, then EVL-012 and EVL-013.
 
 ### M1 · Lifestyle vlog MVP release blockers
 
@@ -204,6 +219,7 @@ Order of work: EDT-006 with EVL-011, then CAP-006 and EDT-007, then AUD-002, AUD
 | EVL-006 | P2 | Deferred | Real-world long-form Malayalam vlog acceptance test on the held-out source https://youtu.be/r2nlcsUDopQ. | Final held-out acceptance. Stays deferred until then |
 | EVL-014 | P1 | Pending | Lifestyle vlog validation set: rights-cleared family, moving-camera and long-form vlogs with annotated… | Reference data for the vlog gates |
 | EVL-015 | P1 | Pending | End-to-end lifestyle vlog validation against the release gates. | Measures the vlog gates |
+| LFA-007 | P1 | Pending | Long vlogs: per-shot local signals, a timestamp-labelled frame survey sampled by shot, and coverage-driven… | Late and silent events are the vlog risk |
 
 ### M2 · Shared improvements after the MVP
 
@@ -238,6 +254,7 @@ Order of work: EDT-006 with EVL-011, then CAP-006 and EDT-007, then AUD-002, AUD
 | DOC-002 | P3 | Pending | Stale descriptions in AI_PIPELINE.md, VIDEO_PROCESSING.md, PROJECT_STRUCTURE_AND_SCOPE.md,… | Useful to both targets, not needed to release |
 | EVD-010 | P0 | Deferred | Sampling coverage experiment: change one sampling setting with the contract held fixed. | Useful to both targets, not needed to release |
 | EVD-023 | P2 | Pending | Shot index accuracy on overlays and weak changes: animated titles read as gradual changes, a periodic… | Useful to both targets, not needed to release |
+| LFA-008 | P3 | Pending | A cancelled shot index leaves its temporary folder behind. | Housekeeping |
 
 ### M3 · Other genres and infrastructure
 
@@ -277,6 +294,7 @@ Order of work: EDT-006 with EVL-011, then CAP-006 and EDT-007, then AUD-002, AUD
 | TST-003 | An endpoint-security script injected into Chrome stalls hydration. Only the test runner filters it. | P3 | Pending | Worked around | — | A documented workaround for normal use, or the page tolerates the injected script. | [BENCHMARKS.md](BENCHMARKS.md), `CLIPR_TEST_BLOCK_URLS`. |
 | RFM-005 | Tracking sampled at 4 fps and at 2 fps has no crop-quality comparison. | P3 | Pending | Timing measured only | — | Crop stability is compared on one fixture at both rates. | [BENCHMARKS.md](BENCHMARKS.md). |
 | DOC-002 | Stale descriptions in AI_PIPELINE.md, VIDEO_PROCESSING.md, PROJECT_STRUCTURE_AND_SCOPE.md, STUDIO_UI_SPRINT.md and STORY_TIMELINE.md, which predate the Director, the four caption templates and drag editing. | P3 | Pending | — | — | Each file either describes the current behaviour or carries a dated note pointing to the current document. | Listed under "Documentation responsibilities" below. |
+| LFA-008 | A cancelled shot index leaves its temporary folder behind. | P3 | Pending | Measured: 2.9 MB after one cancellation | — | Cancelling a running index leaves no temporary files. A test stops one and checks. | `storage/validation/long-form/feasibility.json`, [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md) |
 | EVL-009 | Five earlier review packs have blank sheets and overlap the current pack. | P3 | Pending | — | EVL-001 | Each pack is either rated or marked superseded in BENCHMARKS.md. | `storage/validation/review-*.zip`, `storage/stabilisation/review`. |
 
 Limits that are facts about the provider, not tasks: Gemini does not expose which frames it sampled, a request already sent can count against quota after a cancel, and other traffic on the same account shares the limits.
@@ -316,7 +334,7 @@ Executed experiments and what they left open:
 
 | ID | Task | Priority | Status | Verification | Depends on | Acceptance criteria | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| EVL-006 | Real-world long-form Malayalam vlog acceptance test on the held-out source https://youtu.be/r2nlcsUDopQ. | P2 | Deferred | Not run | CAP-005, EDT-002, EVD-009 | Run once, unmodified, after its dependencies are complete and after explicit approval. Until then it is not analysed, not downloaded and never used for prompt tuning. Rights are confirmed before any media is fetched. | Held out by decision on December 4, 2026. |
+| EVL-006 | Real-world long-form Malayalam vlog acceptance test on the held-out source https://youtu.be/r2nlcsUDopQ. | P2 | Deferred | Not run | CAP-005, EDT-002, EVD-009 | Run once, unmodified, after its dependencies are complete and after explicit approval. Until then it is not analysed, not downloaded and never used for prompt tuning. Rights are confirmed before any media is fetched. It also needs long-form support (LFA-005, LFA-007), an authorised local copy and a Malayalam transcript route. | Held out by decision on December 4, 2026. |
 | UIX-009 | Timeline snapping, resizable panels, adjustable timeline height, waveforms, thumbnails and touch input. | P3 | Deferred | — | — | Scoped and approved as its own sprint. | Out of scope in the December 4 sprints. |
 | UIX-010 | Batch download, export and caption defaults in Settings, and server-sent progress. | P3 | Deferred | — | — | Scoped and approved as its own sprint. | Project brief items that were not built. |
 | TST-004 | A frontend unit-test runner. | P3 | Deferred | — | — | Adopted only if the browser suites stop being sufficient. | Decision in `6821bcc`: no framework. |
@@ -393,6 +411,7 @@ Commit history in order: `b2a1b33` Studio and pipeline · `dc5ead0` routing and 
 | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | Architecture-level delivery strategy by milestone. |
 | [PHASE_4_PLAN.md](PHASE_4_PLAN.md) | Design and delivery order for multimodal editing. |
 | [BENCHMARKS.md](BENCHMARKS.md) | Measurements and validation evidence. |
+| [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md) | Limits on long sources, the progressive design, the cost model and offline feasibility. |
 | [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md) | MVP scope, non-goals, release gates and validation set. Tasks and their milestones stay here in the roadmap. |
 | [README.md](../README.md) | Introduction, setup and navigation. |
 

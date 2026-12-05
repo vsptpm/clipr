@@ -51,7 +51,7 @@ Measured and committed, from the roadmap and its evidence:
 
 ## Release blockers
 
-### M0 · Podcast MVP: 20 tasks
+### M0 · Podcast MVP: 26 tasks
 
 | Area | Tasks |
 | --- | --- |
@@ -59,15 +59,16 @@ Measured and committed, from the roadmap and its evidence:
 | Framing | RFM-002 multi-person tracking and active-speaker selection |
 | Captions | CAP-004 recognition and alignment benchmark · CAP-003 accuracy and cue segmentation · CAP-005 Malayalam, English and mixed speech end to end · CAP-006 YouTube caption retrieval · CAP-008 no captions without a model · CAP-002 placement (in progress) · CAP-011 face-aware placement and split layouts · INF-009 YuNet and FFmpeg licence check |
 | Dialogue and audio | AUD-002 sentence and silence boundaries · AUD-003 join quality |
-| Long sources and quota | EVL-007 sources of 30 to 60 minutes · PRV-006 ledger reserves the whole duration per request · PRV-002 live cache verification |
+| Long sources and quota | LFA-001 whole-source transcript · LFA-002 chunked discovery and ranking · LFA-003 resumable stages and budgets · LFA-004 reservation accuracy · LFA-005 raise the 60-minute limits · LFA-006 selective verification · EVL-007 sources of 30 to 60 minutes · PRV-006 ledger reserves the whole duration per request · PRV-002 live cache verification |
 | Validation | EVL-011 podcast validation set · EVL-012 end-to-end podcast validation · EVL-013 readiness review |
 
-### M1 · Lifestyle vlog MVP: 14 tasks
+### M1 · Lifestyle vlog MVP: 15 tasks
 
 | Area | Tasks |
 | --- | --- |
 | Temporal grounding | EVD-009 autonomous payoff discovery · EVD-019 clock-digit label · EVD-024 timeline overrun · BUG-002 wrong footage inside the source · EVD-020 bounded windows · EVD-021 frame checks on uncovered intervals |
 | Storytelling | EDT-003 timed roles · EDT-001 narrative understanding · EDT-005 duration and pacing · EDT-002 autonomous multi-segment editing · AUD-001 sound events |
+| Long vlogs | LFA-007 per-shot signals, labelled-frame survey and coverage-driven verification |
 | Validation | EVL-014 vlog validation set · EVL-015 end-to-end vlog validation · EVL-006 held-out Malayalam vlog, run last |
 
 M1 also needs everything in M0 that is shared: framing, captions, dialogue boundaries, audio and quota.
@@ -78,12 +79,12 @@ The order follows the requested sequence, moved where a dependency requires it. 
 
 | Step | Work | Tasks | Why here |
 | --- | --- | --- | --- |
-| 1 | Recommendation diversity and deduplication. Choose the podcast fixtures and confirm rights. | EDT-006, EVL-011 | No dependency. The shortfall affects every later measurement. |
+| 1 | Recommendation diversity and deduplication. Choose the podcast fixtures and confirm rights. Whole-source transcript and the stage store. | EDT-006, EVL-011, LFA-001, LFA-003 | No dependency. The shortfall affects every later measurement. |
 | 2 | Transcript-grounded podcast highlights | CAP-006, EDT-007 | Needs a transcript source. Timestamps come from the transcript, which avoids the provider timestamp faults. |
 | 3 | Dialogue boundaries, audio joins, then multi-cut podcast stories | AUD-002, AUD-003, EDT-008 | Stories need clean boundaries at every join. |
 | 4 | Person-aware and active-speaker reframing | RFM-002 | Independent of 2 and 3. Needs the annotated handoffs from EVL-011. |
 | 5 | Caption benchmark, then accuracy, languages and placement | CAP-004, CAP-003, CAP-005, CAP-008, INF-009, CAP-011, CAP-002 | The benchmark sets the baseline the gates are checked against. |
-| 6 | Long sources and quota | EVL-007, PRV-006, PRV-002 | PRV-002 needs approval for one live analysis and an identical repeat. |
+| 6 | Long sources and quota | LFA-004, LFA-002, LFA-005, LFA-006, EVL-007, PRV-006, PRV-002 | LFA-001 and LFA-003 start at step 1, because sources over 60 minutes are refused today and real podcasts and vlogs exceed that. PRV-002 and the LFA-004 measurement need approval. [Design](LONG_FORM_ANALYSIS.md) |
 | 7 | End-to-end podcast validation | EVL-012 | Needs 1 to 6 and an independent reviewer. |
 | 8 | Podcast MVP readiness review | EVL-013 | Decides from the measured gates. |
 | 9 | Vlog evidence and storytelling | EVD-019, EVD-024, BUG-002, EVD-020, EVD-021, EVD-009, AUD-001, EDT-003, EDT-001, EDT-005, EDT-002, EVL-014 | Live provider work. Each experiment needs approval. |
@@ -147,12 +148,14 @@ Rules:
 | Active-speaker selection without a new model may be weak | Framing gate fails | Try mouth motion with the audio envelope first. A new model needs a recorded decision |
 | Provider timestamps are still wrong for late visual events | M1 storytelling cannot be trusted | M0 avoids it by grounding in the transcript. M1 keeps the open evidence tasks as blockers |
 | A 60-minute source reserves 3,600 of 23,040 daily YouTube seconds per request | Few analyses per day | PRV-006 and PRV-002 are M0 blockers |
+| Real sources exceed the 60-minute limit. The held-out vlog is 3 h 10 min | They cannot be analysed at all | LFA-001 to LFA-007. Whole-video analysis cannot scale past about an hour, so the route is transcript-first with selective checks |
+| Third-party videos have no authorised caption route | No transcript, so no transcript-first analysis | LFA-001: local recognition on an authorised file, measured by CAP-004 |
 | A transcript has no timings or poor timings | Cut points drift | Forced alignment through CAP-004, checked by the timestamp gate |
 | Open defects carried into the MVP: BUG-001 (33 ms offset), UIX-002 to UIX-008 | Polish, not function | Classified M2 and listed, not hidden |
 
 ## Post-MVP expansion
 
-- **M2 · Shared improvements, 29 tasks.** Human-validated scoring, subject-aware reframing for objects, the draft monitor, editor polish and accessibility, performance and worker limits, remaining regression coverage, and the archived human review.
+- **M2 · Shared improvements, 30 tasks.** Human-validated scoring, subject-aware reframing for objects, the draft monitor, editor polish and accessibility, performance and worker limits, remaining regression coverage, and the archived human review.
 - **M3 · Genre expansion and infrastructure, 17 tasks.** Gaming, education, food and Mandarin work, broader genre validation, advanced provider modes, other operating systems and deployment.
 
 Order after the MVP is decided then, from measured results and user need.

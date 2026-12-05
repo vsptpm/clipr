@@ -4,14 +4,18 @@ Updated December 5, 2026.
 
 ## Current checkpoint
 
-- **Product focus:** the first release targets podcasts and conversational videos, then lifestyle and family vlogs. 20 open tasks block the podcast MVP (M0) and 14 more block the vlog MVP (M1). 46 are deferred until after it. No release gate has been measured. [Release plan](MVP_RELEASE_PLAN.md) · [Classification](ROADMAP.md#mvp-classification)
+- **Product focus:** the first release targets podcasts and conversational videos, then lifestyle and family vlogs. 26 open tasks block the podcast MVP (M0) and 15 more block the vlog MVP (M1). 47 are deferred until after it. Sources over 60 minutes are refused today and are now a release requirement ([long-form design](LONG_FORM_ANALYSIS.md)). No release gate has been measured. [Release plan](MVP_RELEASE_PLAN.md) · [Classification](ROADMAP.md#mvp-classification)
 - **Latest change:** intelligent caption placement (CAP-002), December 5. 130 backend tests and 130 browser checks pass.
 - **Baseline:** `f7fbbfe` on `main` plus the evidence coverage map. 114 backend tests pass. The browser suite last passed 129 checks at `6821bcc`.
 - **Active sprint:** CAP-002 is built, measured and still in progress: its criterion holds in full frame and blurred fit and fails in a centre crop. EDT-006 is next, with the podcast validation set (EVL-011). The timestamp-format experiment (EVD-017) and the Studio restart (UIX-001) were completed on December 5. [Roadmap](ROADMAP.md#active-sprint)
 - **Major blockers:** Clipr has not yet located a late payoff unaided (EVD-009). Human editorial ratings are blank (EVL-001). Further live Gemini experiments need explicit approval.
-- **Open work:** 80 tasks, 2 of them P0. Seven were added by the MVP plan. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
+- **Open work:** 88 tasks, 2 of them P0. Seven were added by the MVP plan and eight by the long-form audit. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
 
 The sections below summarise each area as it stood at its own checkpoint, newest first. Older sections are kept as history and can name work as pending that later sections report as done.
+
+## Long-form sources
+
+A preflight on the held-out Malayalam vlog stopped before any request: the source is 3 h 10 min, Studio and the engine refuse anything over 60 minutes, one whole-video request would need about 606,000 tokens against a 200,000 allowance, and no authorised copy or transcript route exists. The source is still unseen. The audit found that the 60-minute limit and the per-minute token allowance are the same wall, that windowed video over a whole long source costs days of YouTube allowance under the current reservation rule, and that text is cheap: a four-hour English transcript fits one request. The proposed route is transcript-first with chunked discovery, global ranking and a few short verification windows, and for vlogs a per-shot frame survey with budget reserved for uncovered and late intervals. Offline, on a synthetic four-hour file, the shot index took 31 s and 88 MiB and found every known cut, windows covered the source without gaps, times mapped back exactly and duplicates merged. This is arithmetic, not editorial evidence. Nothing is wired into production and the limits are unchanged. [Preflight](MALAYALAM_VLOG_BASELINE.md) · [Design](LONG_FORM_ANALYSIS.md)
 
 ## Focused MVP
 

@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next task:** EDT-006 with EVL-011, the first step of the podcast MVP (M0). Milestones are in [ROADMAP.md](ROADMAP.md#mvp-classification) and the plan in [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md). Earlier note: EDT-006, then UIX-002. CAP-002 is built and measured but not closed: see the December 5 entry and CAP-009 to CAP-011. EVD-017 is complete: the provider copies clock digits into numeric times on travel, and on food it places late events beyond the source in both forms (EVD-024). [Result](TEMPORAL_LOCALISATION.md#second-attempt--result)
+- **Next task:** LFA-001 (whole-source transcript) and LFA-003 (stage store), with EDT-006 and EVL-011 alongside. Long sources are a release requirement: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md). Earlier note: EDT-006 with EVL-011, the first step of the podcast MVP (M0). Milestones are in [ROADMAP.md](ROADMAP.md#mvp-classification) and the plan in [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md). Earlier note: EDT-006, then UIX-002. CAP-002 is built and measured but not closed: see the December 5 entry and CAP-009 to CAP-011. EVD-017 is complete: the provider copies clock digits into numeric times on travel, and on food it places late events beyond the source in both forms (EVD-024). [Result](TEMPORAL_LOCALISATION.md#second-attempt--result)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,6 +12,19 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 5, 2026 · Vlog preflight stop and long-form audit
+
+- A baseline run on the held-out Malayalam vlog was requested with one approved request. Preflight stopped it: 11,441 s against a 3,600 s limit, an estimated 606,000 input tokens against 200,000, no open licence, no authorised copy, and only an auto-generated Malayalam caption track. No request was sent and nothing was downloaded. The source stays held out under EVL-006. Recorded in `docs/MALAYALAM_VLOG_BASELINE.md`.
+- Audit of long-source limits: three 3,600 s limits (Studio, engine, media probe), the token allowance that makes them necessary, whole-source YouTube reservation per window, byte-based transcript estimates, no whole-source transcript route for third-party videos, no stage record for recovery, no job time or memory ceiling.
+- Design in `docs/LONG_FORM_ANALYSIS.md`: transcript-first for podcasts, per-shot survey and coverage-driven verification for vlogs, a cost model for 30 to 240 minutes marked as estimates, resumable stages with budgets.
+- Added `engine/long_form.py` (windows, time mapping, transcript chunks, merging, cost model, stage keys, scheduling) and 14 tests. Not called by the pipeline. The limits are unchanged.
+- Offline feasibility on a generated four-hour file: shot index 30.7 s, 87.9 MiB, 847 of 847 known cuts; 9 windows with no gap; exact time mapping; 878 overlapping reports merged to 846. Dense Malayalam text is 56 bytes a second, so one request holds about 59 minutes under the current estimate. Synthetic footage shows nothing about editorial quality.
+- Defect found: a cancelled shot index leaves its temporary folder, 2.9 MB in the test (LFA-008). One such folder from the test remains in the system temporary directory.
+- Added LFA-001 to LFA-008. 123 tasks, 88 open. M0 26, M1 15, M2 30, M3 17.
+- Tests: 144 of 144 backend. No frontend change. No provider request: ledger unchanged at 79 calls.
+- EVD-009, EVD-024 and BUG-002 stay open. The design avoids provider absolute times where it can and does not fix them.
+- Next: LFA-001 and LFA-003, with EDT-006 and EVL-011.
 
 ### December 5, 2026 · Focused MVP roadmap
 
