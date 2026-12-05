@@ -1,5 +1,20 @@
 # Benchmark record
 
+## Malayalam model comparison, step 1 · local
+
+December 5, 2026. Same laptop and settings as the section below. `smcproject/vegam-whisper-medium-ml-int8` at revision `9f9d8e6b`, a Malayalam fine-tune of Whisper Medium, on the same 60 FLEURS Malayalam clips (898 s), each recognised alone, language forced, no word timings. [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)#comparative-benchmark-step-1-result
+
+| Measure | Whisper Small, stock | Fine-tune, whole clip | Fine-tune, windows of at most 9 s |
+| --- | ---: | ---: | ---: |
+| WER | 99.3% | 51.2% | 38.1% |
+| CER | 99.4% | 36.7% | 13.6% |
+| Output in Malayalam script | 0.4% | 100% | 100% |
+| Deleted words of 903 | nearly all | 269 | 28 |
+| Real-time factor | 0.85 | 1.75 median per clip | 3.96 |
+| Peak memory | 1,044 MiB | 914 MiB | 914 MiB |
+
+English control, 10 FLEURS clips: 8.5% WER for the fine-tune against 9.1% for Small. Music, 60 s: 35 invented words. One whole-clip run took 9,960 s for 13.8 s of sound, cause not established. The model card lists FLEURS as training data, so the clips may not be unseen. Word timings, unseen speech and mixed speech were not measured.
+
 ## Multilingual transcription · local
 
 December 5, 2026. Development laptop, Intel i5-1345U, CPU INT8, four threads, no GPU, no provider request. Recogniser: `faster-whisper` 1.2.1 with `Systran/faster-whisper-small` at revision `536b0662`. References written by people. Normalisation rules, fixtures and provenance: [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)

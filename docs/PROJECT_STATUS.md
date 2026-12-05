@@ -8,7 +8,7 @@ Updated December 5, 2026.
 - **Latest change:** real multilingual transcription, December 5. Whisper Small multilingual is installed and measured on real recordings. English works, including a recording of 2 h 9 min at 6.5% word error. Malayalam fails at 99% error because of the model. 191 backend tests pass. No frontend change, so the browser suite was not rerun (130 of 130 at CAP-002). No provider request. [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)
 - **Baseline:** `f7fbbfe` on `main` plus the evidence coverage map. 114 backend tests pass. The browser suite last passed 129 checks at `6821bcc`.
 - **Active sprint:** CAP-002 is built, measured and still in progress: its criterion holds in full frame and blurred fit and fails in a centre crop. EDT-006 is next, with the podcast validation set (EVL-011). The timestamp-format experiment (EVD-017) and the Studio restart (UIX-001) were completed on December 5. [Roadmap](ROADMAP.md#active-sprint)
-- **Major blockers:** No usable Malayalam speech recognition (CAP-012). Clipr has not yet located a late payoff unaided (EVD-009). Human editorial ratings are blank (EVL-001). Further live Gemini experiments need explicit approval.
+- **Major blockers:** No usable Malayalam speech recognition yet: a candidate is accurate enough and too slow (CAP-012). Clipr has not yet located a late payoff unaided (EVD-009). Human editorial ratings are blank (EVL-001). Further live Gemini experiments need explicit approval.
 - **Open work:** 91 tasks of 129, 2 of them P0. The speech benchmark closed LFA-001 and LFA-010 and added CAP-012 and CAP-013. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
 
 The sections below summarise each area as it stood at its own checkpoint, newest first. Older sections are kept as history and can name work as pending that later sections report as done.
@@ -23,7 +23,7 @@ Measured on December 5 with the one approved model, Whisper Small multilingual, 
 - **Malayalam fails.** 99% word and character error, and the output is not Malayalam script. Model identity, settings, audio, normalisation, voice activity filtering and chunking were each ruled out. Hindi is 57.9%.
 - **Not measured.** Mixed Malayalam and English, two-person podcasts, conversational Malayalam and Malayalam word timings. No rights-cleared recording with an independent reference was found (EVL-011, in progress).
 - **Also found.** The model invents short words over music (CAP-013). Its segments cut continuous speech mid-sentence and carry no speaker (CAP-003).
-- **Next decision.** A comparison of Malayalam recognisers on identical audio is proposed and needs approval (CAP-012). The speech backend is chosen by name, so a replacement does not change the pipeline.
+- **Next decision.** Step 1 of the Malayalam comparison ran with approval (CAP-012, in progress). A Malayalam fine-tune of Whisper Medium writes correct script at 13.6% character error when the sound is cut into windows of at most 9 s, against 99% for the stock model. It runs at 3.96 times real time, has no established word timings and may have seen the test clips in training, so it is not adopted. Next: speed work, an unseen check and timings, none needing a download. The speech backend is chosen by name, so a replacement does not change the pipeline.
 
 [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)
 

@@ -7,7 +7,7 @@ This is the first time real speech has gone through Clipr's whole-source transcr
 ## Summary
 
 - **English works.** A real recording of 2 h 9 min with twelve speakers came out as one timed transcript at 6.5% word error, in 14 resumable chunks, with no repeated or out-of-order text at the joins. Read English scored 13.4% and a four-person meeting with overlapping speech 38.6%.
-- **Malayalam does not work with this model.** Word error is 99% and character error 99% on 60 read sentences. The output is not Malayalam script. The investigation below shows this is the model, not the pipeline.
+- **Malayalam does not work with this model.** Word error is 99% and character error 99% on 60 read sentences. The output is not Malayalam script. The investigation below shows this is the model, not the pipeline. A Malayalam fine-tune of Whisper Medium, tried afterwards, reaches 13.6% character error and is too slow: see [step 1](#comparative-benchmark-step-1-result).
 - **Hindi is poor.** 57.9% word error, in the right script.
 - **Word timings are good on English.** Median start error 0.05 s on 1,858 words of meeting speech, with 83% within 250 ms.
 - **Not measured:** code-switched Malayalam and English, two-person podcasts, conversational Malayalam, Malayalam word timings and long-form Malayalam. No rights-cleared recording with an independent reference was found for any of them. They are listed under [Missing fixtures](#missing-fixtures).
@@ -339,6 +339,65 @@ FLEURS is read speech, and fine-tuned models may have trained on its other split
 
 Estimated effort: about half a day for steps 1 and 2 once the references exist. Recognition time is under an hour per candidate.
 
+## Comparative benchmark, step 1 result
+
+Run on December 5 after the owner approved step 1. One model was downloaded: `smcproject/vegam-whisper-medium-ml-int8`, revision `9f9d8e6b7e8e00302c5b579798f6348af335cbb8`, MIT. `model.bin` is 784,900,980 bytes, SHA-256 `d0dec145f7d27254249397f7f07755ced015458efb261ddcb857fd89f601e857`, equal to the hub's. It is in `storage/models`, outside Git. The repository has no tokenizer file, so the multilingual Whisper tokenizer was copied from the Small model's folder. No other model was downloaded and no provider request was made.
+
+The same 60 FLEURS Malayalam clips, 898 s of sound, each recognised alone with the language forced to `ml`, four threads, CPU INT8, library defaults, no word timings. Script: `tests/malayalam_clip_study.py`.
+
+| Measure | Whisper Small, stock | Fine-tune, whole clip | Fine-tune, windows of at most 9 s |
+| --- | ---: | ---: | ---: |
+| Word error | 99.3% | 51.2% | 38.1% |
+| Character error | 99.4% | 36.7% | 13.6% |
+| Character error per clip, median | 100% | 34.9% | 6.6% |
+| Output in Malayalam script | 0.4% | 100% | 100% |
+| Deleted words of 903 | nearly all | 269 | 28 |
+| Inserted words | — | 18 | 100 |
+| Real-time factor | 0.85 | 1.75 median per clip | 3.96 overall, 3.01 median per clip |
+| Peak memory | 1,044 MiB | 914 MiB | 914 MiB |
+
+The stock column is the joined-file run reported above. Per-clip stock runs gave 100% character error on all eight clips tried.
+
+What this shows:
+
+- **The fine-tune writes Malayalam.** Every output word is in Malayalam script, and with short windows the median clip has 6.6% character error.
+- **Whole clips are cut short.** Malayalam costs about 21 Whisper tokens per second of speech. Whisper allows 224 tokens for a 30 s window, which is about 11 s of Malayalam. Stock Whisper continues from its last timestamp. This fine-tune emits no timestamps, so the rest of the window is lost: 47 of 60 clips hit the limit and 269 words were dropped.
+- **Short windows fix the truncation.** Each clip was cut at its quietest point every 5 to 9 s and each piece recognised alone. Deletions fall from 269 to 28. Twenty pieces still hit the limit.
+- **It is too slow here.** Every short piece still pays for a full 30 s encoder pass, and failed pieces are retried at higher temperatures. 3.96 times real time means about eight hours for a two-hour podcast on this laptop.
+- **One whole-clip run took 9,960 s for a 13.8 s clip.** The cause was not established. The laptop may have been suspended. Without that clip the whole-clip mode ran at about 1.5 times real time.
+- **Word timings are not established.** One trial with word timings on a 20 s clip took 204 s and returned nine words across a truncated segment.
+
+Controls:
+
+| Control | Fine-tune | Whisper Small |
+| --- | --- | --- |
+| English, first 10 FLEURS clips, 80 s, language `en`, single pass | 8.5% word error, 3.8% character error, 1.15 real-time factor | 9.1% and 3.1%, 0.39 |
+| Music without speech, first 60 s, language `ml` | 35 invented words, one phrase repeated | 18 one-word segments in 116 s |
+
+English is not damaged by the fine-tuning on this small sample. Invented words over music are worse.
+
+Against the proposed rule:
+
+| Rule | Result |
+| --- | --- |
+| Character error at most 15%, at least 95% Malayalam script | Met with short windows: 13.6% and 100%. Not met as a drop-in: 36.7% |
+| English control no more than 5 points worse | Met on 10 clips |
+| Peak memory at most 3 GB | Met: 0.9 GB |
+| Real-time factor at most 1.5 | **Not met: 3.96** |
+| Word timings, or an alignment plan | **Not met** |
+| English kept in Latin script in mixed speech | Not measured: no fixture |
+
+**Verdict: promising on accuracy, not adoptable yet.** Three cautions apply to the accuracy figure. The model card lists FLEURS among its training data, so these clips may not be unseen. The clips are read speech. And 38% word error is still high for captions: Malayalam words are long, so one wrong letter costs a whole word.
+
+Next steps, none needing a download:
+
+1. Speed, in the adapter: recognise the short pieces in batches, use a single greedy pass without retries, and try more threads. The target is the 1.5 limit.
+2. An unseen check: the FLEURS test split, which fine-tuning events hold out, and the owner's reference for the unscripted recording.
+3. Timings: align the recognised text to the sound per short piece, and measure against the sentence edges already on disk.
+4. Mixed Malayalam and English speech, once the owner supplies a recording with a reference.
+
+Steps 2 to 4 of the original plan (Large V3 Turbo, IndicConformer, Gemini) stay unapproved. They are worth running only if step 1 above cannot reach the speed limit.
+
 ## Keeping the backend interchangeable
 
 `engine/transcript.py` holds a registry, `BACKENDS`, of named recognisers. A recogniser is a function from an audio chunk, a language and a cancellation check to segments with times relative to the chunk, optionally with words. A second function names the model for cache keys and the transcript's origin. Chunking, absolute time mapping, joining, duplicate removal, caching, cancellation and recovery sit outside the recogniser and are the same for all of them.
@@ -367,6 +426,6 @@ Estimated effort: about half a day for steps 1 and 2 once the references exist. 
 | LFA-001 | Completed | A source over two hours yields one timed transcript, built in pieces that survived a cancellation and a kill, with origin and coverage recorded and accuracy reported against the references. Shown for English. Malayalam recognition is CAP-012 and Studio use is LFA-009 |
 | CAP-004 | In progress | English has a word list with timings and measured results. Malayalam and Hindi have sentence text only. Mixed speech has nothing |
 | EVL-011 | In progress | Fixtures with rights and references exist for some classes. Sources P1 to P6 are not named, and six classes are missing |
-| CAP-012 | Blocked, new | Choose a Malayalam recogniser by the comparative benchmark. Needs approval to download |
+| CAP-012 | In progress, new | Step 1 run: a Malayalam fine-tune reaches 13.6% character error with short windows and fails the speed and timing rules |
 | CAP-013 | Pending, new | Invented words over music and silence |
 | CAP-005 | Pending | Unchanged. It now has a measured reason: Malayalam recognition fails |

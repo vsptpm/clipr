@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next task:** EDT-006 with EVL-011, then EDT-007, which together unblock LFA-002 (chunked discovery over the transcript and stage store). English long-form transcripts are real now. Malayalam recognition fails with the approved model: the owner decides on the comparative benchmark, CAP-012, in [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)#proposed-comparative-benchmark. The long-form foundation is opt-in: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md#foundation-built).
+- **Next task:** EDT-006 with EVL-011, then EDT-007, which together unblock LFA-002 (chunked discovery over the transcript and stage store). English long-form transcripts are real now. Malayalam recognition fails with the stock model. CAP-012 step 1 found a fine-tune that is accurate enough with short windows and too slow: continue with speed, an unseen check and timings, as set out in [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)#proposed-comparative-benchmark. The long-form foundation is opt-in: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md#foundation-built).
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,6 +12,20 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 5, 2026 · Malayalam model comparison, step 1
+
+- Task: CAP-012. Baseline `b93e3ab`. The owner approved step 1 of the proposed benchmark.
+- Downloaded one model, `smcproject/vegam-whisper-medium-ml-int8` at revision `9f9d8e6b`, 785 MB, MIT, hash equal to the hub's, into `storage/models`. The tokenizer file was copied from the Small model's folder. Nothing else was installed. No provider request.
+- `tests/malayalam_clip_study.py` recognises the 60 FLEURS Malayalam clips one at a time, whole and in windows of at most 9 s cut at quiet points. `tests/transcription_benchmark.py` takes the model folder from `CLIPR_BENCH_MODEL`.
+- Result: whole clip 51.2% word and 36.7% character error with 269 of 903 words lost. Short windows 38.1% and 13.6% with 28 lost. All output in Malayalam script. The stock model scored 99%.
+- Cause of the loss: about 21 tokens per second of Malayalam against Whisper's 224 tokens per 30 s window, and the fine-tune emits no timestamps to continue from.
+- Speed: 3.96 times real time with short windows. One whole-clip run took 9,960 s for a 13.8 s clip. The cause was not established.
+- Controls: English 8.5% word error against 9.1% for Small on 10 clips. 35 invented words over 60 s of music.
+- Not adopted: speed and timing rules are not met, the clips may have been in its training data, and mixed speech is unmeasured.
+- Status: CAP-012 in progress. 129 tasks, 91 open.
+- Tests: 191 of 191 backend. Provider ledger unchanged at 79 calls. Studio API answered 200 and was not restarted.
+- Next: batch the short pieces and decode in one greedy pass to reach the speed limit, check unseen speech, add timings by alignment. Mixed speech waits for the owner's recording and reference. [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)#comparative-benchmark-step-1-result
 
 ### December 5, 2026 · Real multilingual transcription and podcast validation
 

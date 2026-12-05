@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 HOME = ROOT/"storage"/"validation"/"transcription"
 RAW, MEDIA, REFERENCES, RESULTS, TEMP = HOME/"raw", HOME/"media", HOME/"references", HOME/"results", HOME/"temp"
-MODEL = ROOT/"storage"/"models"/"faster-whisper-small"
+MODEL = ROOT/"storage"/"models"/os.getenv("CLIPR_BENCH_MODEL", "faster-whisper-small")    # a folder name under storage/models
 os.environ.setdefault("CLIPR_TEMP_DIR", str(TEMP))
 os.environ.pop("CLIPR_YOUTUBE_TOKEN", None)
 
