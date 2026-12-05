@@ -1,5 +1,16 @@
 # Benchmark record
 
+## Dual-format timestamp requests · live, second attempt
+
+December 5, 2026. Gemini 3.1 Flash Lite, low resolution, 0.25 fps, 4,096-token output cap, one request per source, no retries. [Result](TEMPORAL_LOCALISATION.md#second-attempt--result)
+
+| Source | Input | Output | Seconds | YouTube seconds | Fields compared | Agree | Clock digits copied | Rows kept |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Travel, 115.9 s | 5,671 | 1,439 | 13.1 | 115.897 | 12 | 10 | 2 | 2 of 3 |
+| Food, 178.0 s | 8,208 | 1,412 | 12.0 | 177.969 | 16 | 16 | 0 | 3 of 5 |
+
+The travel reveal's clock reading of 103–115 s lies on the arch at 102.5–115.8 s. Two food rows end beyond the source although both forms agree. Ledger after: 79 calls, 377,062 input and 23,148 output tokens, 1,676.290 of 23,040 YouTube seconds for the quota day.
+
 ## Evidence coverage map · offline
 
 Zero provider requests. Nine saved reports against the four fixture shot indexes. Reference events were used for evaluation only. [Method and limits](EVIDENCE_COVERAGE.md)

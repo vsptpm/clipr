@@ -1,39 +1,40 @@
 # Clipr roadmap
 
-Updated December 4, 2026. This file is the single list of Clipr's work: what is done, what is next, what is blocked and what counts as finished. Read it before starting any task and update it before stopping. [Working rules](../AGENTS.md) · [Current state](PROJECT_STATUS.md) · [History](WORK_LOG.md)
+Updated December 5, 2026. This file is the single list of Clipr's work: what is done, what is next, what is blocked and what counts as finished. Read it before starting any task and update it before stopping. [Working rules](../AGENTS.md) · [Current state](PROJECT_STATUS.md) · [History](WORK_LOG.md)
 
 ## Current development checkpoint
 
 - **Committed baseline:** `f7fbbfe` on `main`, plus the evidence coverage map. It holds observation contract v2 with field-level diagnostics and offline replay, the request-fingerprint cache, the editorial baseline and the browser regression suite.
 - **Tests:** 114 of 114 backend tests pass. The browser suite passed 129 of 129 on the isolated sandbox at `6821bcc`, and no frontend file has changed since `9cec6d0`.
-- **Latest live result:** the approved one-request travel verification ran at 16:17 IST on December 4. Two of three rows were source-valid. The third placed a reveal at 144–155 s on a 115.897 s source and was rejected. The rock arch at 104–114 s was not located. [Result](OBSERVATION_TRAVEL_RESULT.md)
-- **Latest offline result:** all three out-of-source travel rows land on the arch when their digits are read as a clock time (144 as 1:44, 104 s). The arch starts at 102.50–102.75 s. An accepted in-range food candidate shows the same pattern. The explanation is unconfirmed. The approved test request (EVD-017) was sent once at 16:48 IST and failed with HTTP 503, so it produced no evidence. [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md)
+- **Latest live result:** EVD-017 ran on December 5 with two requests. Travel: the reveal row carried 143.6 as its number and 1:43 as its clock time, and the clock reading of 103–115 s lies on the rock arch (102.5–115.8 s). The provider copies clock digits into the numeric field. Food: every number agrees with its clock string, yet the last two rows run to 4:05 on a 2:58 source, so food has a different fault. Disputed rows were rejected, nothing was repaired and no cut reached a late event. [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md#second-attempt--result)
 - **Local shot index:** built and measured offline (EVD-018). It found 67 of 72 known boundaries on four fixtures and places a cut at the start of all three reference events. Only the coverage map reads it. [SHOT_INDEX.md](SHOT_INDEX.md)
 - **Evidence coverage map:** built and measured offline (EVD-022). It joins the shot index with a saved analysis and ranks uncovered intervals as verification targets. In nine saved reports no shot is covered by credible timed evidence, and the candidates never overlap a reference event. At the default budget of six windows every reference event start is inside a target. Analysis, planning and rendering do not use it. [EVIDENCE_COVERAGE.md](EVIDENCE_COVERAGE.md)
-- **Provider usage:** 77 recorded calls, with 1,382.424 of 23,040 YouTube seconds reserved for the quota day.  The localisation investigation, the shot index and the coverage map made zero provider requests. EVD-017 made one, which failed.
-- **Live Studio:** running the `dd01a3a` build. It does not serve the six fixes of `9cec6d0` until restarted (UIX-001).
-- **Main blocker:** Clipr cannot yet find a late payoff unaided. Across five live requests in two experiments no cut reached the finished dish or the rock arch, and the provider placed the travel reveal beyond the end of the source in three responses. The provider did report the arch each time, so the loss is in how the time was written. Planner, scoring and story work wait on reliable timed evidence.
+- **Provider usage:** 79 recorded calls, 377,062 input and 23,148 output tokens, with 1,676.290 of 23,040 YouTube seconds reserved for the quota day. EVD-017 made three requests in all: one failed on December 4 and two succeeded on December 5.
+- **Live Studio:** restarted on December 5 with a fresh build that includes the six fixes of `9cec6d0` (UIX-001). Projects, clips and jobs were intact.
+- **Main blocker:** Clipr cannot yet find a late payoff unaided. Across five live requests in two experiments no cut reached the finished dish or the rock arch, and the provider placed the travel reveal beyond the end of the source in three responses. The provider reports the late events, but writes the travel time as clock digits and places the food events on a timeline longer than the source. Planner, scoring and story work wait on reliable timed evidence.
 
 ## Active sprint
 
-**Awaiting approval to resend the timestamp-format experiment.** The first attempt failed at the provider with HTTP 503 and was not retried. The opt-in code and its tests are in place. No implementation sprint is open.
+**CAP-002, intelligent caption placement, is the next independent implementation sprint.** EVD-017 and UIX-001 are complete. No further live experiment is approved.
 
-1. Review [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md).
-2. Approve or decline a second attempt at EVD-017 under the same limits: one request on travel and one on food if travel is usable, about 14,050 input tokens and 293.866 YouTube seconds in total.
+Decisions that need the owner:
 
-**Next actionable task:** EVD-017 is the highest priority and is blocked on approval. EVD-018 (local shot index) and EVD-022 (coverage map) are complete. The highest-priority work that needs neither a provider request nor a reviewer is CAP-002, then EDT-006 and UIX-002. EVD-020 and EVD-021 can be prepared offline, and their live comparisons need approval.
+1. Whether clock strings should replace numeric timestamps in the observation contract (EVD-019). EVD-017 supports it for the travel fault. It is a production contract change and is not approved.
+2. Whether to investigate the food timeline overrun offline (EVD-024) before more live work on EVD-009.
+
+**Next actionable task:** CAP-002, then EDT-006 and UIX-002. EVD-024 needs no provider request. EVD-020 and EVD-021 can be prepared offline, and their live comparisons need approval.
 
 ## Task counts
 
-104 tasks. 71 are open: 3 at P0, 16 at P1, 30 at P2 and 22 at P3.
+105 tasks. 70 are open: 2 at P0, 17 at P1, 29 at P2 and 22 at P3.
 
 | Priority | Completed | In progress | Pending | Blocked | Deferred | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| P0 | 16 | 0 | 1 | 1 | 1 | 19 |
-| P1 | 9 | 0 | 15 | 1 | 0 | 25 |
-| P2 | 8 | 0 | 24 | 5 | 1 | 38 |
+| P0 | 17 | 0 | 1 | 0 | 1 | 19 |
+| P1 | 9 | 0 | 16 | 1 | 0 | 26 |
+| P2 | 9 | 0 | 24 | 4 | 1 | 38 |
 | P3 | 0 | 0 | 10 | 0 | 12 | 22 |
-| Total | 33 | 0 | 50 | 7 | 14 | 104 |
+| Total | 35 | 0 | 51 | 5 | 14 | 105 |
 
 ## Completion rules
 
@@ -74,8 +75,7 @@ The Verification column records how far the evidence goes. These states are not 
 
 | ID | Task | Priority | Status | Verification | Depends on | Acceptance criteria | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| EVD-009 | Autonomous payoff discovery: with no reviewed timings in the request, return a source-valid observation that overlaps a reviewed event and include it in the final cut. | P0 | Pending | Two experiments executed, capability unproven | EVD-008, EVD-015, EVD-017 | On fixtures with known events (food plating 154–160 s and dish 166 s, travel arch 104–114 s) report discovery rate and median absolute start and end error. Omitted events are listed with the stage that lost them. Live requests need approval. | Four-request comparison `ea5e076`: 0 of 3 reference events retained. One-request V2 run: the arch was still not located. The provider reported the arch in three responses with unusable times: [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md). |
-| EVD-017 | Timestamp-format experiment. Ask for each time as a clock string beside the numeric field and compare the two within one response. | P0 | Blocked | Implemented and offline verified. One live attempt failed at the provider | EVD-015 | Needs a fresh approval to resend. One request on travel and optionally one on food, one attempt each. The report states whether a numeric value is the digit form of its own clock value, with usage before and after. No retry and no rewording after a failure. | Protocol and budget in [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md). Opt-in option and `tests/test_dual_clock.py`. First attempt on December 4: HTTP 503, no tokens, 115.897 YouTube seconds reserved, food not sent: [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md#first-attempt--provider-failure). |
+| EVD-009 | Autonomous payoff discovery: with no reviewed timings in the request, return a source-valid observation that overlaps a reviewed event and include it in the final cut. | P0 | Pending | Two experiments executed, capability unproven | EVD-008, EVD-015, EVD-017 | On fixtures with known events (food plating 154–160 s and dish 166 s, travel arch 104–114 s) report discovery rate and median absolute start and end error. Omitted events are listed with the stage that lost them. Live requests need approval. | Four-request comparison `ea5e076`: 0 of 3 reference events retained. One-request V2 run: the arch was still not located. The provider reported the arch in three responses with unusable times: [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md). EVD-017: the arch's clock times were right, but the row was rejected as disputed, so no cut reached it. |
 
 ### P1 · Core editorial intelligence
 
@@ -93,7 +93,8 @@ The Verification column records how far the evidence goes. These states are not 
 | RFM-004 | Portrait legibility of landscape sources: blurred fit leaves the picture in about a third of the frame. | P1 | Pending | Not implemented | RFM-001 | A measured increase in picture area on the gaming and food fixtures with no loss of labelled content. | [REAL_WORLD_VALIDATION.md](REAL_WORLD_VALIDATION.md), [BENCHMARKS.md](BENCHMARKS.md). |
 | CAP-002 | Caption placement that avoids important picture content automatically. | P1 | Pending | Manual lower placement only | — | Decoded frames on the education fixture show no caption box over labelled diagram regions for any template. | Education 2 Bold text overlaps diagrams: [EDITORIAL_EVALUATION.md](EDITORIAL_EVALUATION.md). |
 | CAP-003 | Caption accuracy and segmentation: speech accuracy against an independent reference, and cue splitting (three-line cues that break mid-sentence). | P1 | Pending | Agreement with the supplied track only | CAP-004 | WER and cue offset against annotated references. Cues respect a line and word limit at clause boundaries on the education fixture. | [CAPTION_PIPELINE.md](CAPTION_PIPELINE.md), [EDITORIAL_QUALITY.md](EDITORIAL_QUALITY.md). |
-| EVD-019 | Clock-digit diagnostic: label accepted numeric times that also read as a clock time inside the source. A label only. No value is changed or rejected by it. | P1 | Pending | Prototype offline verified | EVD-017 | Reports carry the label per field. Tests cover the saved travel and food values. Decide after EVD-017 whether clock strings replace numeric fields in the contract. | `tests/temporal_grounding_prototype.py`, [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md). |
+| EVD-019 | Clock-digit diagnostic: label accepted numeric times that also read as a clock time inside the source. A label only. No value is changed or rejected by it. | P1 | Pending | Prototype offline verified | EVD-017 | Reports carry the label per field. Tests cover the saved travel and food values. Decide after EVD-017 whether clock strings replace numeric fields in the contract. | `tests/temporal_grounding_prototype.py`, [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md). EVD-017 confirmed digit copying on travel. Replacing numeric fields is a contract change and needs approval. |
+| EVD-024 | Timeline overrun: the provider places late food events beyond the end of the source while its numeric and clock forms agree (completion at 3:50–4:05 on a 2:58 source). Find the cause offline. | P1 | Pending | Observed in one response, consistent with two earlier ones | EVD-017 | A written analysis compares every saved food time with decoded footage for scale and drift, checks the sampling configuration and states what is ruled out. No correction is applied. Any live probe is proposed separately with its budget. | [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md#second-attempt--result). Earlier food rows at 196–230 s and 103–136 s fit the same pattern. |
 | EVL-001 | Independent human editorial ratings of the 11 archived exports. | P1 | Blocked | Pack ready, sheets blank | — | At least two independent reviewers per clip complete `ratings.csv`. Publishability is reported as numerator and denominator with every N/A. Autonomous and assisted clips are reported separately. AI scores stay in a separate file. | Blocked on reviewers. Pack at `storage/validation/editorial-quality-evaluation`, baseline `11d0b75`. |
 | EVL-003 | Set the publishability target from the measured human baseline. | P1 | Pending | — | EVL-001 | A numeric target per genre is written into this roadmap with the baseline it came from. | Criteria in [EDITORIAL_EVALUATION.md](EDITORIAL_EVALUATION.md). |
 
@@ -118,7 +119,6 @@ The Verification column records how far the evidence goes. These states are not 
 | PRV-002 | Live provider cache verification through Studio under request fingerprints. | P2 | Pending | Offline verified; CLI repeats live verified | — | After an approved Studio analysis, an identical one reports a cache hit with zero provider calls and zero reservation. A changed setting misses and lists the differing fields. | `6f5b1f2` offline. CLI repeats made zero calls in `ea5e076`. |
 | PRV-003 | Advanced Gemini modes: agentic analysis, batched windows and other models. | P2 | Blocked | HTTP 503 on every attempt | — | A capability probe passes, then a comparison against low mode on the same source with measured tokens. Needs approval. | Blocked on provider availability and approval. [BENCHMARKS.md](BENCHMARKS.md). |
 | PRV-004 | Local classification leaves some sources unknown (the gaming trailer title, the Chinese-titled food video). | P2 | Pending | Known limitation | — | Offline fixtures for both titles classify without a provider call, or the report shows the route as unknown with the fallback used. | [REAL_WORLD_VALIDATION.md](REAL_WORLD_VALIDATION.md). |
-| UIX-001 | Restart the live Studio so it serves the six editor fixes. | P2 | Blocked | Fixes sandbox verified | — | The Activity tab shows nothing queued or running, the user approves, `start.cmd` rebuilds, and one fix is confirmed in the live editor. | Blocked on approval. The live build is from 14:34 and `9cec6d0` is from 15:19 on December 4. |
 | UIX-006 | The draft monitor does not show final reframing, tracking, caption styling or audio treatment. | P2 | Pending | Known limitation | — | Either the preview matches the export for layout and caption style on the smoke fixture, or the monitor states what it omits. | [STUDIO.md](STUDIO.md). |
 | UIX-007 | Editor usability and accessibility: a screen-reader pass and a second browser. | P2 | Pending | axe clean in Chrome only | — | A recorded screen-reader walk through both editors, and the suite passing in one more browser. | [STUDIO_UI_SPRINT.md](STUDIO_UI_SPRINT.md). |
 | TST-002 | Remaining editor regression coverage: analysis dialogs with a mocked provider, burned-in caption wording, and the fixed waits. | P2 | Pending | — | — | Each gap in the suite's "Not covered" list is either tested or stated as out of scope with a reason. | [STUDIO.md](STUDIO.md#browser-regression-suite). |
@@ -135,7 +135,7 @@ P3 work is deployment and deferred features, listed in their own sections below.
 
 | ID | Task | Priority | Status | Verification | Depends on | Acceptance criteria | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| BUG-002 | An in-range timestamp can point at the wrong footage and pass validation. The Studio food candidate at 103–136 s is described as the beef stir-fry, which is on screen at 63–96 s. It was accepted and exported. | P1 | Pending | Observed on one candidate, one reviewer | EVD-017 | Either timestamps arrive in a form that cannot be misread, or such rows are labelled for review before export. No automatic shift of the value. | [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md). |
+| BUG-002 | An in-range timestamp can point at the wrong footage and pass validation. The Studio food candidate at 103–136 s is described as the beef stir-fry, which is on screen at 63–96 s. It was accepted and exported. | P1 | Pending | Observed on one candidate, one reviewer | EVD-017 | Either timestamps arrive in a form that cannot be misread, or such rows are labelled for review before export. No automatic shift of the value. | [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md). EVD-017: clock strings catch the travel case. They do not catch the food case, where both forms agree and are still wrong (EVD-024). |
 | BUG-001 | Rendered video starts about 33 ms after audio and is one frame short. The offset is constant and does not accumulate. | P2 | Pending | Measured | — | Video and audio start within one millisecond of each other in the container and the frame count matches the duration. | [BENCHMARKS.md](BENCHMARKS.md). Earlier status text called the offset "fixed", meaning constant. It is not repaired. |
 | UIX-002 | End trim handles expose no `aria-valuemax`. | P2 | Pending | — | — | Both handles expose minimum, maximum and current value in source seconds. The workspace suite asserts it. | Found by the workspace suite, `6821bcc`. |
 | UIX-003 | Arrow keys still seek while a plain button has focus. | P3 | Pending | — | — | Arrow keys leave the playhead alone while a button, summary or link has focus. The shortcuts suite asserts it. | Shortcuts suite report, `6821bcc`. |
@@ -157,8 +157,7 @@ Each of these needs a provider request, a reviewer or both. Nothing here may be 
 
 | Task | Needs | Gate |
 | --- | --- | --- |
-| EVD-017 | A second attempt: one request on travel, then one on food if travel is usable. About 14,050 input tokens and 293.866 YouTube seconds in total | Fresh approval |
-| EVD-009 | Provider requests on the food and travel fixtures | Approval, after EVD-017 |
+| EVD-009 | Provider requests on the food and travel fixtures | Approval |
 | EVL-001, EVL-002 | Two reviewers per clip | Reviewers return `ratings.csv` |
 | CAP-007, EVL-008 | A fluent Mandarin listener, a listening review | Reviewer |
 | PRV-002 | One approved Studio analysis and an identical repeat | Approval |
@@ -167,7 +166,7 @@ Each of these needs a provider request, a reviewer or both. Nothing here may be 
 
 | ID | Task | Priority | Status | Verification | Depends on | Acceptance criteria | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| EVD-010 | Sampling coverage experiment: change one sampling setting with the contract held fixed. | P0 | Deferred | Not run | EVD-017 | Run only if EVD-017 shows that correctly written times still miss short or late events. It does not wait for EVD-009 to succeed, because EVD-009 may need its result. Separate budget and approval. One variable changes per comparison. | Hold recorded in [TEMPORAL_LIVE_RESULTS.md](TEMPORAL_LIVE_RESULTS.md) and repeated in the V2 travel result. |
+| EVD-010 | Sampling coverage experiment: change one sampling setting with the contract held fixed. | P0 | Deferred | Not run | EVD-017 | Run only if EVD-017 shows that correctly written times still miss short or late events. It does not wait for EVD-009 to succeed, because EVD-009 may need its result. Separate budget and approval. One variable changes per comparison. | Hold recorded in [TEMPORAL_LIVE_RESULTS.md](TEMPORAL_LIVE_RESULTS.md) and repeated in the V2 travel result. EVD-017 result: the late events were reported in both sources, so sampling is not shown to be the cause. |
 
 Executed experiments and what they left open:
 
@@ -175,7 +174,8 @@ Executed experiments and what they left open:
 | --- | --- | --- |
 | Four-request temporal comparison, `ea5e076` | 8 of 8 trial rows rejected locally. No payoff in any cut. | EVD-009 |
 | One-request V2 travel verification, `1627123` | 2 of 3 rows source-valid. Reveal placed at 144–155 s, beyond the source. Arch not located. | EVD-009, EVD-017 |
-| Dual-format travel request, EVD-017, first attempt | HTTP 503 after 43.9 s. No response, no retry. | EVD-017, EVD-009 |
+| Dual-format travel request, EVD-017, first attempt | HTTP 503 after 43.9 s. No response, no retry. | — |
+| Dual-format travel and food requests, EVD-017, second attempt | Travel: digit copying confirmed on the reveal row, clock time on the arch. Food: forms agree, late events beyond the source. No cut reached a late event. | EVD-009, EVD-024 |
 | Original against revised travel prompt, `09723ab` | Both arms deferred by the quota guard. Superseded by the comparison above. | EVD-009 |
 | Full against compact planning, four pairs | Same cut on three single-candidate pairs, a different cut on food. Compact used 51–64% fewer planning tokens. | PRV-001 |
 | Agentic and batched visual modes | HTTP 503 on every attempt. | PRV-003 |
@@ -238,6 +238,7 @@ Completed means the stated criteria were met at the stated level of verification
 | EVD-014 | Controlled four-request temporal comparison. An executed experiment with a negative result. The capability stays under EVD-009. | P0 | Completed | Live executed | EVD-013 | Four requests with matched arms, usage and cuts recorded. | `ea5e076`, [TEMPORAL_LIVE_RESULTS.md](TEMPORAL_LIVE_RESULTS.md). |
 | EVD-015 | Out-of-source timestamps: offline investigation of why the provider placed the travel reveal beyond the end of the source. | P0 | Completed | Offline verified, cause unconfirmed | EVD-008 | Met: a written analysis tests duration mismatch, offset, scale, segment offsets, parsing and units against the accepted rows and decoded footage and states which are ruled out. No provider request. The live probe is proposed separately as EVD-017. | [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md). Leading explanation: clock digits written as a number. 83 of 83 tests. |
 | EVD-016 | Accuracy of accepted observations against decoded source frames. | P0 | Completed | Offline verified, one reviewer | EVD-008 | Met: each accepted row in the saved live reports is recorded against frames decoded every second. Shares are reported with denominators. | [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md): 2 timed rows, 1 corroborated and 1 partly, neither with both boundaries inside 4 s. 11 candidates: 5 corroborated, 4 partly, 2 contradicted. Too few for a rate. |
+| EVD-017 | Timestamp-format experiment. Ask for each time as a clock string beside the numeric field and compare the two within one response. | P0 | Completed | Live executed, two requests, one reviewer | EVD-015 | Met: one request on travel and one on food, one attempt each, no retry. The report states for every field whether the numeric value is the digit form of its own clock value, with usage before and after. | [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md#second-attempt--result): travel reveal written as 143.6 beside clock 1:43, and the clock reading 103–115 s lies on the arch. Food: 16 of 16 fields agree, yet two rows and one candidate run to 4:05 on a 2:58 source, so that fault is not the written form (EVD-024). 13,879 input tokens and 293.866 YouTube seconds. First attempt on December 4 failed with HTTP 503. |
 | EVD-018 | Local shot index: hard cuts and gradual changes measured with FFmpeg, with exact source times, saved in its own cache by file revision and settings. | P1 | Completed | Offline verified on four fixtures, one reviewer | — | Met: built and cached with zero provider requests. A boundary lies within 0.5 s of each reference event start on travel and food. Limits on dissolves, dark footage, overlays and motion are documented. Analysis, planning and rendering are unchanged because nothing uses the index yet. | [SHOT_INDEX.md](SHOT_INDEX.md): 67 of 72 known boundaries found, 14 of 81 reported are false, all 27 high-grade cuts true. `tests/test_shot_index.py`, 99 of 99 tests. |
 | EVD-022 | Coverage map: join the local shot index with the saved evidence of one analysis, classify every shot by the evidence reported for it and rank uncovered intervals as targets for later checks. A target is never a finding. | P1 | Completed | Offline verified on nine saved reports, one reviewer | EVD-018 | Met: the map lists every shot with the observations that overlap it, their modality, timing and origin, and candidate and selected inclusion. Uncovered shots are listed with their times. Incompatible inputs are refused. Built with zero provider requests and not used to choose cuts. | [EVIDENCE_COVERAGE.md](EVIDENCE_COVERAGE.md): candidates overlap the three reference events by 0.0 s. At the default budget every event start is inside a target. At smaller budgets the arch and the finished dish drop out. `tests/test_evidence_coverage.py`, 114 of 114 tests. |
 | EVL-010 | Editorial quality baseline and blind review pack for 11 exports. | P1 | Completed | Prepared; ratings are EVL-001 | — | Inventory, criteria and an anonymous pack exist. | `11d0b75`, [EDITORIAL_EVALUATION.md](EDITORIAL_EVALUATION.md). |
@@ -248,6 +249,7 @@ Completed means the stated criteria were met at the stated level of verification
 | UIX-012 | Light, Dark and System appearance. | P2 | Completed | Offline verified | — | axe clean. Light and Dark exports decode identically. | `f524d6c`, `0f61554`. |
 | UIX-013 | Interactive timeline: drag reorder, trim handles, scrubbing, zoom, undo and redo, shortcuts and panels. | P2 | Completed | Offline verified | — | Covered by the browser suites. | `dd01a3a`. |
 | UIX-014 | Six editor defects found by the regression suite. | P2 | Completed | Sandbox verified; live restart is UIX-001 | — | Each has a passing test. | `9cec6d0`. |
+| UIX-001 | Restart the live Studio so it serves the six editor fixes. | P2 | Completed | Live bundle verified, not clicked through | — | Met on December 5 with approval: nothing was queued or running, `start.cmd --no-open` rebuilt the interface, the API, web interface and worker answered, and all 6 projects, 7 clips and 22 jobs were intact. The served bundle contains the text of two of the six fixes. The regression driver refuses the live ports by design, so no fix was exercised by hand in the live editor. | Build at 10:04 IST on December 5, after `9cec6d0`. |
 
 Commit history in order: `b2a1b33` Studio and pipeline · `dc5ead0` routing and stories · `68335bb` stabilisation · `e562b6f`, `ceef75f` real-world validation · `63e2599`, `fa7c3bd` payoff and caption fidelity · `09723ab` evidence instrumentation · `cb840ae` Studio redesign · `f524d6c`, `0f61554` appearance · `30dc823` layout and source-end fixes · `dd01a3a` interactive editing · `9cec6d0` editor fixes · `6821bcc` browser suite · `11d0b75` editorial baseline · `6f5b1f2` routing and cache · `c762385` temporal evidence · `ea5e076` live temporal results · `0b0e707` observation contract v2 · `1627123` V2 travel verification.
 

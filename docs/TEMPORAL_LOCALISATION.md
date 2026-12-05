@@ -198,7 +198,60 @@ Before sending, the runner checked offline that the unchanged V2 request still p
 
 **What was built for it.** `--dual-clock-timestamps` is a hidden, opt-in option of the analysis command, valid only together with temporal evidence. It adds `startClock` and `endClock` to candidates and observations, adds one sentence to the prompt and takes its own cache identity. `engine/clock_timestamps.py` compares the two forms and records both exactly as received. A row whose forms dispute each other is rejected with a named diagnostic and a disputed candidate is withheld from planning. Nothing is repaired. Stories carry no clock fields yet. Studio never sets the option. Five tests in `tests/test_dual_clock.py` cover the comparison, rejection, redacted replay, a mocked request and the cache.
 
-The experiment remains open. Sending it again needs a fresh approval, because the approved budget covered one attempt per source without retries. The remaining approved allowance was not used: one food request and 177.969 YouTube seconds.
+The experiment remained open after this attempt. A fresh approval was given on December 5.
+
+## Second attempt · result
+
+December 5, 2026 · 10:06 and 10:07 IST · Approved as EVD-017 · Two requests, no retries
+
+The configuration was unchanged: the same model, low resolution at 0.25 fps, the V2 prompt with the dual-clock sentence, a 4,096-token output cap. The runner again confirmed offline that the plain V2 request still hits its saved result. The first food start was stopped by the runner's own one-minute spacing check before any request was made, and was started again 26 s later. It was sent once.
+
+**Travel answers the question. The provider copied clock digits into the numeric field.**
+
+| Row | Numeric | Clock | Comparison | Footage, decoded locally |
+| --- | --- | --- | --- | --- |
+| Introduction, on a bridge over the landscape | 4.144–9.5 | 0:04–0:09 | Agree | The hiker walks along the railed walkway from before 3 s until about 10 s. Corroborated. |
+| Action, hiking through the forest | 23.5–28.0 | 0:23–0:28 | Agree | The hiker is in the forest from 22 s and walks away from the camera from 24 s to 28 s. Corroborated. |
+| Reveal | 143.6–115.897 | 1:43–1:55 | Start: clock digits copied. End: agree. | The rock arch is on screen from 102.53 s to the end at 115.83 s. The clock reading of 103–115 s is on it at both ends, within one second. |
+| Candidate "The Stone Arch Reveal" | 143.619–115.897 | 1:43–1:55 | Start: clock digits copied. End: agree. | As above |
+| Candidate 4.144–20.353 | | 0:04–0:20 | Agree | The viewpoint, with close-ups from 11 s. The forest path begins at 20 s. Corroborated. |
+| Candidate 27.674–44.474 | | 0:27–0:44 | Agree | Sun through the trees at 29–32 s and a creek at 36 s, then a dark shot and a photographer. Partly. |
+
+Ten of twelve fields agree and two are the digit form of their own clock value. Inside one row the start was written as digits (143.6 for 1:43) and the end as true seconds (115.897 for 1:55). The fault is therefore per field, not per response. This is the fourth travel response with a reveal beyond the source and the first in which the provider's own clock string shows what it meant.
+
+**Food shows a different fault. The two forms agree and the times are still wrong.**
+
+| Row | Numeric | Clock | Comparison | Footage, decoded locally |
+| --- | --- | --- | --- | --- |
+| Introduction, speech | 0–4 | 0:00–0:04 | Agree | The chef speaks to camera until about 4.5 s. Corroborated. |
+| Demonstration, slicing tofu and beef | 8–35 | 0:08–0:35 | Agree | Tofu is cut at 8–12 s, soaked until about 27 s, and beef is cut from 30 s to 38 s. Partly. |
+| Action, stir-frying in the wok | 100–135 | 1:40–2:15 | Agree | The beef and seasonings are fried at 64–100 s. From 100 s the sauce simmers and the tofu goes in at 112 s. Partly: a wok, but the later step. |
+| State change | 150–225 | 2:30–3:45 | Agree | Ends 47 s beyond the source |
+| Completion | 230–245 | 3:50–4:05 | Agree | Wholly beyond the source. The finished dish is on screen at 163.7–169 s. |
+| Candidates 50–140 and 150–240 | | 0:50–2:20, 2:30–4:00 | Agree | Rejected for length and for running beyond the source |
+
+All sixteen fields agree. The source lasts 177.969 s, 2:58. The provider placed the completion at 3:50–4:05 in both forms, so it was not miscopying a clock value. Its own timeline for this video runs long. The early rows are close and the late rows are far out, which is the pattern of the earlier food rows at 196–230 s and of the BUG-002 candidate at 103–136 s. Input tokens were 8,208, in line with 41 per second for 178 s, so the provider was not given a longer video. The cause is not established. It is recorded as EVD-024. No scale or offset was fitted or applied.
+
+**What the experiment settles.**
+
+- Confirmed on travel: a numeric time can be the digits of a clock time. A clock string beside it exposes the error, and here the clock string was right.
+- Not general: the clock-digit explanation does not account for food. Clock strings would not have caught any of the food errors.
+- The comparison works as built. The disputed travel row was rejected with a named diagnostic and its candidate was withheld. Nothing was repaired, so neither cut reached the arch or the dish.
+- BUG-002 stays open. Its example is a food candidate.
+- No contract change was made. Whether clock strings should replace the numeric fields is a separate decision.
+
+| Item | Travel | Food |
+| --- | --- | --- |
+| Requests | 1, completed in 13.1 s | 1, completed in 12.0 s |
+| Input tokens | 5,671 | 8,208 |
+| Output tokens | 1,439 | 1,412 |
+| Local admission estimate | 16,869 | 20,137 |
+| YouTube seconds reserved | 115.897 | 177.969 |
+| Rows returned, kept | 3, 2 | 5, 3 |
+| Offline replay matches the live diagnostics | Yes | Yes |
+| Identical repeat served from cache with zero requests | Yes | Yes |
+
+Totals for this attempt: 2 requests, 13,879 input and 2,851 output tokens, 293.866 YouTube seconds, 0 retries. Ledger 77 → 79 calls, 363,183 → 377,062 input and 20,297 → 23,148 output tokens. Quota day 1,382.424 → 1,676.290 of 23,040 s. One reviewer compared the rows with frames decoded every one to four seconds. Reports are in `storage/validation/dual-clock`, which Git ignores.
 
 ## Verification
 

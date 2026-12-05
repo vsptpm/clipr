@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next decision:** approve or decline a second attempt at the timestamp-format experiment EVD-017. The first attempt failed with HTTP 503 and returned no evidence. The offline investigation suggests the provider reported the travel arch with clock digits written as a number. [Investigation](TEMPORAL_LOCALISATION.md)
+- **Next task:** CAP-002, intelligent caption placement. EVD-017 is complete: the provider copies clock digits into numeric times on travel, and on food it places late events beyond the source in both forms (EVD-024). [Result](TEMPORAL_LOCALISATION.md#second-attempt--result)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,6 +12,17 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 5, 2026 · Studio restart and EVD-017 result
+
+- UIX-001: started Studio with `start.cmd --no-open` after approval. It had stopped when the previous session ended. The interface was rebuilt at 10:04 IST. API and web answered 200, the worker was active, and the database held the same 6 projects, 7 clips, 22 jobs (19 completed, 3 failed) and an empty schedule as before. The served bundle contains the text of two of the six fixes of `9cec6d0`. The regression driver refuses the live ports, so no fix was clicked through in the live editor.
+- EVD-017: two approved requests, one per source, no retries. The first-attempt records were moved to `storage/validation/dual-clock/attempt-1`.
+- Travel: 10 of 12 fields agree. The reveal start is 143.6 beside clock 1:43. The clock reading 103–115 s is on the arch (102.53–115.83 s). Digit copying confirmed, per field.
+- Food: 16 of 16 fields agree, and two rows and a candidate still run beyond the source, to 4:05 on 2:58. A different fault, cause not established. Added EVD-024.
+- Nothing was repaired. The disputed row was rejected and its candidate withheld. No cut reached the arch or the dish. BUG-002 stays open. No contract change.
+- Usage: 13,879 input and 2,851 output tokens, 293.866 YouTube seconds. Ledger 77 → 79 calls. Replay matched and the cache repeat made zero requests for both.
+- A first start of the food run was stopped by the runner's one-minute spacing check before any request. It was started again and sent once.
+- Next: CAP-002. The Malayalam vlog and the Oracle deployment stay deferred.
 
 ### December 4, 2026 · Evidence coverage map
 

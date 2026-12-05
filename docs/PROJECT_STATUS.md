@@ -1,15 +1,19 @@
 ﻿# Clipr project status
 
-Updated December 4, 2026.
+Updated December 5, 2026.
 
 ## Current checkpoint
 
 - **Baseline:** `f7fbbfe` on `main` plus the evidence coverage map. 114 backend tests pass. The browser suite last passed 129 checks at `6821bcc`.
-- **Active sprint:** awaiting approval to resend the timestamp-format experiment (EVD-017). Its first attempt failed with HTTP 503 and was not retried. No implementation sprint is open. The local shot index (EVD-018) and the evidence coverage map (EVD-022) are complete. The next task that needs no approval is CAP-002 in [the roadmap](ROADMAP.md#active-sprint).
+- **Active sprint:** CAP-002, intelligent caption placement, is next. The timestamp-format experiment (EVD-017) and the Studio restart (UIX-001) were completed on December 5. [Roadmap](ROADMAP.md#active-sprint)
 - **Major blockers:** Clipr has not yet located a late payoff unaided (EVD-009). Human editorial ratings are blank (EVL-001). Further live Gemini experiments need explicit approval.
-- **Open work:** 71 tasks, 3 of them P0. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
+- **Open work:** 70 tasks, 2 of them P0. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
 
 The sections below summarise each area as it stood at its own checkpoint, newest first. Older sections are kept as history and can name work as pending that later sections report as done.
+
+## Timestamp-format experiment and Studio restart
+
+EVD-017 ran with two approved requests. On travel the provider wrote the reveal as 143.6 beside the clock string 1:43, and the clock reading of 103–115 s lies on the rock arch. That confirms that a numeric time can be clock digits. On food every number agrees with its clock string, yet the completion is placed at 3:50–4:05 on a source of 2:58, so food has a different, unexplained fault (EVD-024). Disputed rows were rejected and nothing was repaired, so no cut reached a late event and BUG-002 stays open. The experiment used 13,879 input tokens and 293.866 YouTube seconds. The live Studio was restarted with approval and now serves a build that includes the six editor fixes. All 6 projects, 7 clips and 22 jobs were intact. [Result](TEMPORAL_LOCALISATION.md#second-attempt--result)
 
 ## Evidence coverage map
 
