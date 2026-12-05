@@ -8,9 +8,10 @@
 2. Read the current checkpoint in docs/PROJECT_STATUS.md.
 3. Read the latest relevant entries in docs/WORK_LOG.md.
 4. Inspect the code and the repository state: `git status`, `git log` and the files the task touches. Another session may have uncommitted work in the tree. Leave it alone and do not commit it.
-5. Name the roadmap task IDs the work belongs to. If none fits, add one before starting.
-6. Check each task's dependencies, blockers and acceptance criteria.
-7. Check which approvals the task needs (see Standing rules) and get them first.
+5. Name the roadmap task IDs the work belongs to. If none fits, add one before starting and give it an MVP milestone.
+6. Check the task's milestone in the roadmap's MVP classification. The first release targets podcasts, then lifestyle vlogs: take M0 work before M1, and leave M2 and M3 until the MVP ships unless the owner asks. [Release plan](docs/MVP_RELEASE_PLAN.md)
+7. Check each task's dependencies, blockers and acceptance criteria.
+8. Check which approvals the task needs (see Standing rules) and get them first.
 
 ## During development
 

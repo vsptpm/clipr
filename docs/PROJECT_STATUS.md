@@ -4,13 +4,18 @@ Updated December 5, 2026.
 
 ## Current checkpoint
 
+- **Product focus:** the first release targets podcasts and conversational videos, then lifestyle and family vlogs. 20 open tasks block the podcast MVP (M0) and 14 more block the vlog MVP (M1). 46 are deferred until after it. No release gate has been measured. [Release plan](MVP_RELEASE_PLAN.md) · [Classification](ROADMAP.md#mvp-classification)
 - **Latest change:** intelligent caption placement (CAP-002), December 5. 130 backend tests and 130 browser checks pass.
 - **Baseline:** `f7fbbfe` on `main` plus the evidence coverage map. 114 backend tests pass. The browser suite last passed 129 checks at `6821bcc`.
-- **Active sprint:** CAP-002 is built, measured and still in progress: its criterion holds in full frame and blurred fit and fails in a centre crop. EDT-006 is next. The timestamp-format experiment (EVD-017) and the Studio restart (UIX-001) were completed on December 5. [Roadmap](ROADMAP.md#active-sprint)
+- **Active sprint:** CAP-002 is built, measured and still in progress: its criterion holds in full frame and blurred fit and fails in a centre crop. EDT-006 is next, with the podcast validation set (EVL-011). The timestamp-format experiment (EVD-017) and the Studio restart (UIX-001) were completed on December 5. [Roadmap](ROADMAP.md#active-sprint)
 - **Major blockers:** Clipr has not yet located a late payoff unaided (EVD-009). Human editorial ratings are blank (EVL-001). Further live Gemini experiments need explicit approval.
-- **Open work:** 73 tasks, 2 of them P0. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
+- **Open work:** 80 tasks, 2 of them P0. Seven were added by the MVP plan. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
 
 The sections below summarise each area as it stood at its own checkpoint, newest first. Older sections are kept as history and can name work as pending that later sections report as done.
+
+## Focused MVP
+
+The roadmap was reorganised on December 5 without any code change. Podcasts come first because their highlights can be grounded in a timed transcript, which avoids the provider timestamp faults that still block visual payoffs. The podcast blockers are recommendation diversity, transcript-grounded highlights and stories, active-speaker framing, measured caption accuracy in English, Malayalam and mixed speech, dialogue boundaries and audio joins, long sources within quota, and an end-to-end validation with an independent reviewer. The vlog blockers are the open temporal-evidence and storytelling tasks. Gaming, education, food and deployment work is classified M3. The release gates are proposed targets with no baseline yet, and the held-out Malayalam vlog stays untouched until the end. [Release plan](MVP_RELEASE_PLAN.md)
 
 ## Intelligent caption placement
 

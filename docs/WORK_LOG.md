@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next task:** EDT-006, then UIX-002. CAP-002 is built and measured but not closed: see the December 5 entry and CAP-009 to CAP-011. EVD-017 is complete: the provider copies clock digits into numeric times on travel, and on food it places late events beyond the source in both forms (EVD-024). [Result](TEMPORAL_LOCALISATION.md#second-attempt--result)
+- **Next task:** EDT-006 with EVL-011, the first step of the podcast MVP (M0). Milestones are in [ROADMAP.md](ROADMAP.md#mvp-classification) and the plan in [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md). Earlier note: EDT-006, then UIX-002. CAP-002 is built and measured but not closed: see the December 5 entry and CAP-009 to CAP-011. EVD-017 is complete: the provider copies clock digits into numeric times on travel, and on food it places late events beyond the source in both forms (EVD-024). [Result](TEMPORAL_LOCALISATION.md#second-attempt--result)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,6 +12,18 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 5, 2026 · Focused MVP roadmap
+
+- Product decision: the MVP targets podcasts and conversational videos first, then lifestyle and family vlogs. The general-purpose goal is unchanged.
+- Planning and documentation only. No code change, no provider request, no Studio interruption.
+- Added `docs/MVP_RELEASE_PLAN.md`: scope, non-goals, blockers, ordered milestones, proposed release gates with measured and human evidence kept apart, a ten-source validation set and risks.
+- Roadmap: every open task now has a milestone in a new MVP classification section. M0 podcast blockers 20, M1 vlog blockers 14, M2 29, M3 17. Priorities, statuses, dependencies and evidence are unchanged.
+- Added seven tasks the scope needs and the roadmap lacked: EDT-007 and EDT-008 (transcript-grounded highlights and stories), EVL-011 to EVL-013 (podcast set, validation, readiness review), EVL-014 and EVL-015 (vlog set and validation). 115 tasks, 80 open.
+- Deferred by classification: gaming HUD and title handling (RFM-003, CAP-010, EVL-005), diagram handling (CAP-009), food and Mandarin review (EVL-002, CAP-007), other platforms and deployment.
+- Not hidden: EVD-009, EVD-024 and BUG-002 stay open and block the vlog MVP. BUG-001 and the editor defects stay open in M2. No gate has been measured and readiness is not declared.
+- Needs the owner: validation sources with rights, an independent reviewer, confirmation of the gate targets.
+- Next: EDT-006 with EVL-011.
 
 ### December 5, 2026 · Intelligent caption placement (CAP-002)
 

@@ -16,26 +16,29 @@ Updated December 5, 2026. This file is the single list of Clipr's work: what is 
 
 ## Active sprint
 
+**The roadmap was reorganised around a focused MVP on December 5: podcasts first, then lifestyle vlogs.** Every open task has a milestone in [MVP classification](#mvp-classification), and the scope and release gates are in [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md). No gate has been measured and MVP readiness is not declared.
+
 **CAP-002, intelligent caption placement, was built and measured on December 5 and stays in progress.** Its criterion is met in full frame and blurred fit and not in a centre crop. The remainder is recorded as CAP-009, CAP-010 and CAP-011. No live experiment is approved.
 
 Decisions that need the owner:
 
+0. The podcast validation sources and their rights (EVL-011), an independent reviewer for the human gates, and whether the proposed gate targets stand.
 1. Whether clock strings should replace numeric timestamps in the observation contract (EVD-019). EVD-017 supports it for the travel fault. It is a production contract change and is not approved.
 2. Whether to investigate the food timeline overrun offline (EVD-024) before more live work on EVD-009.
 
-**Next actionable task:** EDT-006, then UIX-002. CAP-009 closes what is left of CAP-002. The live Studio shows the new Position choice after its next approved restart. EVD-024 needs no provider request. EVD-020 and EVD-021 can be prepared offline, and their live comparisons need approval.
+**Next actionable task:** EDT-006, recommendation diversity and deduplication, with the podcast validation set (EVL-011) chosen alongside it. Then CAP-006 and EDT-007. UIX-002 and CAP-009 are now M2. The live Studio shows the new Position choice after its next approved restart. EVD-024 needs no provider request. EVD-020 and EVD-021 can be prepared offline, and their live comparisons need approval.
 
 ## Task counts
 
-108 tasks. 73 are open: 2 at P0, 17 at P1, 32 at P2 and 22 at P3.
+115 tasks. 80 are open: 2 at P0, 24 at P1, 32 at P2 and 22 at P3. By MVP milestone: 20 in M0, 14 in M1, 29 in M2 and 17 in M3.
 
 | Priority | Completed | In progress | Pending | Blocked | Deferred | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | P0 | 17 | 0 | 1 | 0 | 1 | 19 |
-| P1 | 9 | 1 | 15 | 1 | 0 | 26 |
+| P1 | 9 | 1 | 22 | 1 | 0 | 33 |
 | P2 | 9 | 0 | 27 | 4 | 1 | 41 |
 | P3 | 0 | 0 | 10 | 0 | 12 | 22 |
-| Total | 35 | 1 | 53 | 5 | 14 | 108 |
+| Total | 35 | 1 | 60 | 5 | 14 | 115 |
 
 ## Completion rules
 
@@ -98,6 +101,13 @@ The Verification column records how far the evidence goes. These states are not 
 | EVD-024 | Timeline overrun: the provider places late food events beyond the end of the source while its numeric and clock forms agree (completion at 3:50–4:05 on a 2:58 source). Find the cause offline. | P1 | Pending | Observed in one response, consistent with two earlier ones | EVD-017 | A written analysis compares every saved food time with decoded footage for scale and drift, checks the sampling configuration and states what is ruled out. No correction is applied. Any live probe is proposed separately with its budget. | [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md#second-attempt--result). Earlier food rows at 196–230 s and 103–136 s fit the same pattern. |
 | EVL-001 | Independent human editorial ratings of the 11 archived exports. | P1 | Blocked | Pack ready, sheets blank | — | At least two independent reviewers per clip complete `ratings.csv`. Publishability is reported as numerator and denominator with every N/A. Autonomous and assisted clips are reported separately. AI scores stay in a separate file. | Blocked on reviewers. Pack at `storage/validation/editorial-quality-evaluation`, baseline `11d0b75`. |
 | EVL-003 | Set the publishability target from the measured human baseline. | P1 | Pending | — | EVL-001 | A numeric target per genre is written into this roadmap with the baseline it came from. | Criteria in [EDITORIAL_EVALUATION.md](EDITORIAL_EVALUATION.md). |
+| EDT-007 | Transcript-grounded podcast highlights: self-contained conversational moments chosen from a timed transcript, with cut points taken from the transcript. | P1 | Pending | Not implemented | CAP-006 | On the podcast validation set every recommended highlight starts and ends on a transcript sentence boundary, and the standalone and relevance gates of the release plan are measured. No reviewed interval is supplied. | Added by the MVP plan: [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md) |
+| EDT-008 | Transcript-grounded multi-cut podcast stories: question, answer and payoff with tangents removed. | P1 | Pending | Not implemented | EDT-007, AUD-002 | Studio proposes a story of two or more cuts on a podcast source with no human-supplied interval. Every join passes the dialogue-boundary and audio-join checks. | Added by the MVP plan: [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md) |
+| EVL-011 | Podcast validation set: rights-cleared single-speaker, two-person, multi-person, Malayalam, English, mixed-language and long-form sources with reference transcripts, sentence boundaries and speaker turns. | P1 | Pending | Not chosen | — | Sources P1 to P6 of the release plan are named with their rights. Each has an independent transcript reference and annotated boundaries and turns. No production code reads the annotations. | Added by the MVP plan: [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md) |
+| EVL-012 | End-to-end podcast validation against the release gates, with measured and human results kept apart. | P1 | Pending | Not run | EVL-011, EDT-006, EDT-007, EDT-008, RFM-002, CAP-003, CAP-005, CAP-011, AUD-002, AUD-003, EVL-007 | Every gate in the release plan has a measured or independently rated result on P1 to P6, recorded in BENCHMARKS.md with provider usage. Failures are reported as failures. | Added by the MVP plan: [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md) |
+| EVL-013 | Podcast MVP readiness review. | P1 | Pending | Not run | EVL-012 | A written decision from the measured gates: ready, or the list of gates not met. Readiness is not declared without the evidence. | Added by the MVP plan: [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md) |
+| EVL-014 | Lifestyle vlog validation set: rights-cleared family, moving-camera and long-form vlogs with annotated setup, progression and payoff. | P1 | Pending | Not chosen | — | Sources V1 to V3 of the release plan are named with their rights and annotated events. The held-out source of EVL-006 is not part of this set. | Added by the MVP plan: [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md) |
+| EVL-015 | End-to-end lifestyle vlog validation against the release gates. | P1 | Pending | Not run | EVL-014, EDT-002, EVD-009, RFM-002, EVL-012 | Every gate has a measured or independently rated result on V1 to V3. The held-out run (EVL-006) follows only after this passes and is approved. | Added by the MVP plan: [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md) |
 
 ### P2 · Broader capabilities and product maturity
 
@@ -134,6 +144,122 @@ The Verification column records how far the evidence goes. These states are not 
 | EVD-023 | Shot index accuracy on overlays and weak changes: animated titles read as gradual changes, a periodic flicker and a fade start read as weak cuts, and jump cuts in busy shots and slow dark fades can be missed. | P2 | Pending | Measured on four fixtures | EVD-018 | An independent annotation of at least four further sources. False boundaries fall without losing the dark cuts now found. No threshold is fitted to a single source. | [SHOT_INDEX.md](SHOT_INDEX.md): 14 false and 5 missed boundaries listed by cause. |
 
 P3 work is deployment and deferred features, listed in their own sections below.
+
+## MVP classification
+
+The first release targets podcasts and conversational videos, then lifestyle and family vlogs. [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md) holds the scope, the release gates and the validation set. This section assigns every open task to a milestone. It is separate from priority: IDs, priorities, statuses, dependencies and evidence are unchanged, and nothing was deleted or completed by the classification. Work is taken from M0 first.
+
+| Milestone | Meaning | Open tasks |
+| --- | --- | ---: |
+| M0 | Podcast MVP release blockers | 20 |
+| M1 | Lifestyle vlog MVP release blockers | 14 |
+| M2 | Shared improvements after the MVP | 29 |
+| M3 | Other genres and infrastructure | 17 |
+| Total | | 80 |
+
+M1 also depends on the shared M0 work on framing, captions, dialogue boundaries, audio and quota. M2 and M3 tasks are deferred until the MVP ships. Their status column still says what state the work is in. Completed tasks are history and are not classified.
+
+### M0 · Podcast MVP release blockers
+
+| ID | Priority | Status | Task | Why this milestone |
+| --- | --- | --- | --- | --- |
+| EDT-006 | P1 | Pending | Semantic deduplication and recommendation diversity, including the candidate shortfall (one or two… | Shortfall and repeats affect every recommendation |
+| EDT-007 | P1 | Pending | Transcript-grounded podcast highlights: self-contained conversational moments chosen from a timed… | Core of the podcast product |
+| EDT-008 | P1 | Pending | Transcript-grounded multi-cut podcast stories: question, answer and payoff with tangents removed. | Multi-cut stories are in scope |
+| RFM-002 | P1 | Pending | Multi-person and moving-subject tracking, including active-speaker selection. | Multi-person and active-speaker framing |
+| CAP-002 | P1 | In progress | Caption placement that avoids important picture content automatically. | Captions must not cover faces. Remaining work is in CAP-011 |
+| CAP-003 | P1 | Pending | Caption accuracy and segmentation: speech accuracy against an independent reference, and cue splitting… | Caption accuracy gate |
+| CAP-004 | P2 | Pending | Whisper and forced-alignment benchmark on annotated English, Malayalam, Hindi and mixed speech. | Gives the caption baseline |
+| CAP-005 | P2 | Pending | Malayalam, English, Hindi and mixed-language speech support end to end, from recognition to shaped captions. | English, Malayalam and mixed captions |
+| CAP-006 | P2 | Pending | Verify authorised YouTube caption retrieval. | Transcript source for grounding |
+| CAP-008 | P2 | Pending | Exports have no captions when there is no subtitle file and no local speech model is configured. | A podcast clip without captions is not releasable |
+| CAP-011 | P2 | Pending | Face-aware caption placement without manual setup, and in split layouts. | Faces and split layouts are the podcast picture |
+| INF-009 | P3 | Deferred | Licence checks before bundling: YuNet weights and the FFmpeg build. | Needed before a face model is on by default (CAP-011) |
+| AUD-002 | P2 | Pending | Dialogue preservation: cut boundaries on sentence or silence boundaries. | Dialogue boundary gate |
+| AUD-003 | P2 | Pending | Audio join quality and clipping at cuts. | Audio gate at joins |
+| EVL-007 | P2 | Pending | Long-form sources of 30 to 60 minutes. | Podcasts are long |
+| EVL-011 | P1 | Pending | Podcast validation set: rights-cleared single-speaker, two-person, multi-person, Malayalam, English,… | Every gate needs reference data |
+| EVL-012 | P1 | Pending | End-to-end podcast validation against the release gates, with measured and human results kept apart. | Measures the gates |
+| EVL-013 | P1 | Pending | Podcast MVP readiness review. | The release decision |
+| PRV-002 | P2 | Pending | Live provider cache verification through Studio under request fingerprints. | Repeat analyses must cost nothing |
+| PRV-006 | P3 | Pending | The quota ledger reserves the whole source duration for every native request, including failed ones. | A long source exhausts the daily allowance quickly |
+
+Order of work: EDT-006 with EVL-011, then CAP-006 and EDT-007, then AUD-002, AUD-003 and EDT-008, then RFM-002, then CAP-004 followed by CAP-003, CAP-005, CAP-008, INF-009, CAP-011 and the rest of CAP-002, then EVL-007, PRV-006 and PRV-002, then EVL-012 and EVL-013.
+
+### M1 · Lifestyle vlog MVP release blockers
+
+| ID | Priority | Status | Task | Why this milestone |
+| --- | --- | --- | --- | --- |
+| EVD-009 | P0 | Pending | Autonomous payoff discovery: with no reviewed timings in the request, return a source-valid observation… | Vlog payoff needs unaided discovery |
+| EVD-019 | P1 | Pending | Clock-digit diagnostic: label accepted numeric times that also read as a clock time inside the source. A… | General temporal grounding |
+| EVD-020 | P2 | Pending | Bounded-window evidence acquisition with deterministic mapping to source time, overlap handling and… | Evidence on long vlogs |
+| EVD-021 | P2 | Pending | Timestamp-labelled frame checks for intervals that no accepted observation covers, so that verification is… | Verifies intervals no observation covers |
+| EVD-024 | P1 | Pending | Timeline overrun: the provider places late food events beyond the end of the source while its numeric and… | General temporal fault, seen on food |
+| BUG-002 | P1 | Pending | An in-range timestamp can point at the wrong footage and pass validation. The Studio food candidate at… | Wrong footage would pass into a vlog story |
+| EDT-001 | P1 | Pending | Narrative understanding and story assembly from autonomously acquired evidence. | Vlog storytelling |
+| EDT-002 | P1 | Pending | Autonomous multi-segment editing end to end in Studio: analysis proposes a story with no human-supplied… | Autonomous multi-cut vlog stories |
+| EDT-003 | P1 | Pending | Hook, setup, progression, payoff and reaction detection as timed, validated roles. | Setup, progression and payoff as timed roles |
+| EDT-005 | P1 | Pending | Intelligent clip duration and pacing: choose several cuts or a longer bound when one continuous range… | Several cuts when one range cannot reach the payoff |
+| AUD-001 | P2 | Pending | Audio intelligence: laughter, applause, music changes and other sound events as validated evidence. | Reactions and laughter as evidence |
+| EVL-006 | P2 | Deferred | Real-world long-form Malayalam vlog acceptance test on the held-out source https://youtu.be/r2nlcsUDopQ. | Final held-out acceptance. Stays deferred until then |
+| EVL-014 | P1 | Pending | Lifestyle vlog validation set: rights-cleared family, moving-camera and long-form vlogs with annotated… | Reference data for the vlog gates |
+| EVL-015 | P1 | Pending | End-to-end lifestyle vlog validation against the release gates. | Measures the vlog gates |
+
+### M2 · Shared improvements after the MVP
+
+| ID | Priority | Status | Task | Why this milestone |
+| --- | --- | --- | --- | --- |
+| EDT-004 | P1 | Pending | Adaptive genre-aware editorial scoring, validated against human ratings. | Useful to both targets, not needed to release |
+| RFM-001 | P1 | Pending | General subject-aware vertical reframing for objects, hands, food, products and scenery. | Objects, food and products. People tracking is RFM-002 |
+| RFM-004 | P1 | Pending | Portrait legibility of landscape sources: blurred fit leaves the picture in about a third of the frame. | Useful to both targets, not needed to release |
+| RFM-005 | P3 | Pending | Tracking sampled at 4 fps and at 2 fps has no crop-quality comparison. | Useful to both targets, not needed to release |
+| CAP-009 | P2 | Pending | Caption placement when the picture fills the canvas and no area is free (centre crop of slides or scenery,… | Mostly slides and scenery. Close splits are handled under CAP-011 |
+| EVL-001 | P1 | Blocked | Independent human editorial ratings of the 11 archived exports. | Rates non-podcast exports. MVP human review is EVL-012 |
+| EVL-003 | P1 | Pending | Set the publishability target from the measured human baseline. | The MVP uses the gates of the release plan |
+| EVL-009 | P3 | Pending | Five earlier review packs have blank sheets and overlap the current pack. | Useful to both targets, not needed to release |
+| PRV-001 | P2 | Pending | Full against compact schema: quality and cost. | Useful to both targets, not needed to release |
+| PRV-004 | P2 | Pending | Local classification leaves some sources unknown (the gaming trailer title, the Chinese-titled food video). | Evidence is a gaming and a food title |
+| PRV-005 | P3 | Pending | Studio cannot detect a source replaced behind the same YouTube ID and duration. | Useful to both targets, not needed to release |
+| UIX-002 | P2 | Pending | End trim handles expose no `aria-valuemax`. | Useful to both targets, not needed to release |
+| UIX-003 | P3 | Pending | Arrow keys still seek while a plain button has focus. | Useful to both targets, not needed to release |
+| UIX-004 | P3 | Pending | Undoing every edit leaves the editor marked as edited. | Useful to both targets, not needed to release |
+| UIX-005 | P3 | Pending | The editor preview has no volume or mute control. | Useful to both targets, not needed to release |
+| UIX-006 | P2 | Pending | The draft monitor does not show final reframing, tracking, caption styling or audio treatment. | Useful to both targets, not needed to release |
+| UIX-007 | P2 | Pending | Editor usability and accessibility: a screen-reader pass and a second browser. | Useful to both targets, not needed to release |
+| UIX-008 | P3 | Pending | No deep links for projects and tabs. | Useful to both targets, not needed to release |
+| UIX-009 | P3 | Deferred | Timeline snapping, resizable panels, adjustable timeline height, waveforms, thumbnails and touch input. | Useful to both targets, not needed to release |
+| UIX-010 | P3 | Deferred | Batch download, export and caption defaults in Settings, and server-sent progress. | Useful to both targets, not needed to release |
+| TST-002 | P2 | Pending | Remaining editor regression coverage: analysis dialogs with a mocked provider, burned-in caption wording,… | Useful to both targets, not needed to release |
+| TST-003 | P3 | Pending | An endpoint-security script injected into Chrome stalls hydration. Only the test runner filters it. | Useful to both targets, not needed to release |
+| TST-004 | P3 | Deferred | A frontend unit-test runner. | Useful to both targets, not needed to release |
+| PLT-002 | P2 | Pending | Performance and resource optimisation: repeated measurements, hardware encoding and long sources. | Useful to both targets, not needed to release |
+| PLT-003 | P2 | Pending | Hard memory, disk and concurrency limits for the worker. | Useful to both targets, not needed to release |
+| BUG-001 | P2 | Pending | Rendered video starts about 33 ms after audio and is one frame short. The offset is constant and does not… | Constant 33 ms, inside the proposed 45 ms gate. Stays open |
+| DOC-002 | P3 | Pending | Stale descriptions in AI_PIPELINE.md, VIDEO_PROCESSING.md, PROJECT_STRUCTURE_AND_SCOPE.md,… | Useful to both targets, not needed to release |
+| EVD-010 | P0 | Deferred | Sampling coverage experiment: change one sampling setting with the contract held fixed. | Useful to both targets, not needed to release |
+| EVD-023 | P2 | Pending | Shot index accuracy on overlays and weak changes: animated titles read as gradual changes, a periodic… | Useful to both targets, not needed to release |
+
+### M3 · Other genres and infrastructure
+
+| ID | Priority | Status | Task | Why this milestone |
+| --- | --- | --- | --- | --- |
+| RFM-003 | P1 | Pending | Preservation of important objects, diagrams, slides, on-screen text and gameplay HUD. | Diagrams, slides and HUD: genre-specific |
+| CAP-007 | P2 | Blocked | Mandarin caption and narration review by a fluent listener, and handling of source-baked subtitles. | Mandarin and food |
+| CAP-010 | P2 | Pending | Caption placement does not recognise burnt-in text, titles or HUDs. | Burnt-in titles and HUD: genre-specific |
+| EVL-002 | P2 | Blocked | Blind preference between the two saved food cuts (full against compact planner). | Food |
+| EVL-004 | P2 | Pending | Broader genre and source validation. Four of the fourteen Phase 4 categories have been run. | Other genres |
+| EVL-005 | P2 | Pending | A rights-cleared gaming fixture with a HUD and a known game action. | Gaming |
+| EVL-008 | P2 | Blocked | Listening review of the education wording differences and perceived audio-video sync. | Education |
+| PRV-003 | P2 | Blocked | Advanced Gemini modes: agentic analysis, batched windows and other models. | Deployment and platform work, after the MVP |
+| PLT-001 | P2 | Pending | macOS and Ubuntu compatibility. | Deployment and platform work, after the MVP |
+| INF-001 | P3 | Deferred | Oracle Cloud readiness: read-only host inspection. | Deployment and platform work, after the MVP |
+| INF-002 | P3 | Deferred | Resource isolation: CPU, memory and thread ceilings chosen from measured host headroom. | Deployment and platform work, after the MVP |
+| INF-003 | P3 | Deferred | Authentication and ingress for anything beyond loopback. | Deployment and platform work, after the MVP |
+| INF-004 | P3 | Deferred | Security hardening: URL fetch restrictions, upload validation, worker permissions, secret redaction and… | Deployment and platform work, after the MVP |
+| INF-005 | P3 | Deferred | Storage lifecycle management: retention, orphan cleanup and limits. | Deployment and platform work, after the MVP |
+| INF-006 | P3 | Deferred | Operational monitoring, backup and recovery. | Deployment and platform work, after the MVP |
+| INF-007 | P3 | Deferred | Production deployment. | Deployment and platform work, after the MVP |
+| INF-008 | P3 | Deferred | Additional scalability: more than one worker, object storage. | Deployment and platform work, after the MVP |
 
 ## Known bugs and technical debt
 
@@ -267,6 +393,7 @@ Commit history in order: `b2a1b33` Studio and pipeline · `dc5ead0` routing and 
 | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | Architecture-level delivery strategy by milestone. |
 | [PHASE_4_PLAN.md](PHASE_4_PLAN.md) | Design and delivery order for multimodal editing. |
 | [BENCHMARKS.md](BENCHMARKS.md) | Measurements and validation evidence. |
+| [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md) | MVP scope, non-goals, release gates and validation set. Tasks and their milestones stay here in the roadmap. |
 | [README.md](../README.md) | Introduction, setup and navigation. |
 
 Topic references: [STUDIO.md](STUDIO.md), [ANALYSIS_CACHE.md](ANALYSIS_CACHE.md), [TEMPORAL_EVIDENCE.md](TEMPORAL_EVIDENCE.md), [TEMPORAL_LIVE_RESULTS.md](TEMPORAL_LIVE_RESULTS.md), [OBSERVATION_CONTRACT.md](OBSERVATION_CONTRACT.md), [OBSERVATION_TRAVEL_RESULT.md](OBSERVATION_TRAVEL_RESULT.md), [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md), [SHOT_INDEX.md](SHOT_INDEX.md), [EDITORIAL_EVALUATION.md](EDITORIAL_EVALUATION.md), [EDITORIAL_QUALITY.md](EDITORIAL_QUALITY.md), [GEMINI_RELIABILITY.md](GEMINI_RELIABILITY.md), [REAL_WORLD_VALIDATION.md](REAL_WORLD_VALIDATION.md), [ORACLE_READINESS.md](ORACLE_READINESS.md), [CAPTION_PIPELINE.md](CAPTION_PIPELINE.md), [YOUTUBE_ANALYSIS.md](YOUTUBE_ANALYSIS.md), [STORY_TIMELINE.md](STORY_TIMELINE.md).
