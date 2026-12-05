@@ -212,6 +212,15 @@ def extract(source, span, path, cancelled=None):
         raise ValueError("Audio could not be decoded: "+err.decode(errors="replace")[-300:])
 
 
+def model_identity(model):
+    """Names a local model by its folder name, weight size and configuration, not by where it sits on this machine."""
+    weights, config = model/"model.bin", model/"config.json"
+    if not weights.is_file():
+        raise ValueError("Whisper needs a local model directory")
+    digest = hashlib.sha256(config.read_bytes()).hexdigest()[:12] if config.is_file() else "none"
+    return f"faster-whisper:{model.name}:{weights.stat().st_size}:{digest}:cpu-int8"
+
+
 def whisper_recogniser(model):
     """The existing local recogniser (faster-whisper with a local model directory), asked for measured word times."""
     from .providers import load_whisper
@@ -232,6 +241,15 @@ def whisper_recogniser(model):
             rows.append(dict(row, words=words) if words else row)
         return dict(language=info.language, probability=round(info.language_probability, 3), segments=rows)
     return recognise
+
+
+# Speech backends. Each entry is (make, identify): `make(model)` returns a recogniser, a callable
+# (audio path, language, chunk span, cancelled) -> {"language", "probability", "segments": [{"start", "end", "text",
+# optional "confidence", optional "words": [{"start", "end", "text", "probability"}]}]} with times relative to the
+# chunk, and `identify(model)` returns the text that names the model in cache keys and in the transcript's origin.
+# Another recogniser is added here, or passed to `build(recogniser=..., model_id=...)`. Chunking, time mapping,
+# joining, caching and recovery are the same for all of them.
+BACKENDS = {"faster-whisper": (whisper_recogniser, model_identity)}
 
 
 # ---- routes -------------------------------------------------------------------------------------------
@@ -367,7 +385,7 @@ def recognise_route(source, sha, duration, language, model_id, recogniser, store
 # ---- entry --------------------------------------------------------------------------------------------
 
 def build(source=None, *, language="auto", subtitles=None, automatic=False, video=None, model=None, recogniser=None,
-          model_id=None, duration=None, store=None, run_id=None, attempts=3, allow_partial=False, refresh=False,
+          backend="faster-whisper", model_id=None, duration=None, store=None, run_id=None, attempts=3, allow_partial=False, refresh=False,
           caption_cache="storage/transcripts/cache.sqlite3"):
     """Return the whole-source transcript, reusing a compatible one. Raises ValueError naming every route that failed."""
     language = "auto" if language == "auto" else language_tag(language)
@@ -389,8 +407,10 @@ def build(source=None, *, language="auto", subtitles=None, automatic=False, vide
             identity = dict(sha256=None, bytes=None, videoId=video)
             revision = "video:"+str(video or file_sha(subtitles))
         if recogniser is None and model:
-            from .providers import file_id
-            recogniser, model_id = whisper_recogniser(Path(model)), model_id or json.dumps(file_id(Path(model)))
+            if backend not in BACKENDS:
+                raise ValueError(f"Unknown speech backend. Available: {', '.join(sorted(BACKENDS))}")
+            make, identify = BACKENDS[backend]
+            recogniser, model_id = make(Path(model)), model_id or identify(Path(model))
         routes = []
         if subtitles:
             routes.append(("subtitle-file", dict(sha256=file_sha(subtitles), automatic=bool(automatic))))
@@ -424,7 +444,9 @@ def build(source=None, *, language="auto", subtitles=None, automatic=False, vide
                     rows, origin, extra = recognise_route(source, revision, duration, language, model_id, recogniser,
                                                           store, run_id, attempts, allow_partial, key)
                 segments, dropped = clean(rows, duration)
-                if not segments:
+                # A recording with no speech is a valid result of listening to it. A caption file with no usable
+                # cue is not: it says nothing about the source, so the next route is tried.
+                if not segments and (route != "local-recognition" or extra.get("partial")):
                     raise ValueError("The route produced no usable timed text")
                 return assemble(identity, duration, language, origin, segments, dropped, **extra)
 
@@ -458,7 +480,8 @@ def arguments(cmd):
     cmd.add_argument("--automatic", action="store_true", help="The subtitle file was machine generated")
     cmd.add_argument("--youtube-id")
     cmd.add_argument("--duration", type=float, help="Source duration when no local file is given")
-    cmd.add_argument("--whisper-model", type=Path, help="Local faster-whisper model directory")
+    cmd.add_argument("--whisper-model", type=Path, help="Local model directory for the speech backend")
+    cmd.add_argument("--backend", default="faster-whisper", help="Speech backend: "+", ".join(sorted(BACKENDS)))
     cmd.add_argument("--run", help="Name of the run, so a later call can resume or cancel it")
     cmd.add_argument("--cancel", action="store_true", help="Ask the named run to stop")
     cmd.add_argument("--allow-partial", action="store_true")
@@ -477,7 +500,7 @@ def execute(args):
             return 0
         try:
             result = build(args.input, language=args.language, subtitles=args.subtitles, automatic=args.automatic,
-                           video=args.youtube_id, model=args.whisper_model, duration=args.duration, store=store,
+                           video=args.youtube_id, model=args.whisper_model, backend=args.backend, duration=args.duration, store=store,
                            run_id=args.run, allow_partial=args.allow_partial, refresh=args.refresh)
         except Cancelled:
             print("Transcript cancelled. Finished chunks are kept.")

@@ -1,5 +1,38 @@
 # Benchmark record
 
+## Multilingual transcription · local
+
+December 5, 2026. Development laptop, Intel i5-1345U, CPU INT8, four threads, no GPU, no provider request. Recogniser: `faster-whisper` 1.2.1 with `Systran/faster-whisper-small` at revision `536b0662`. References written by people. Normalisation rules, fixtures and provenance: [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)
+
+| Fixture | Length | WER | CER | Real-time factor | Peak memory |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| English narration over music | 81 s | 7.2% | 2.5% | 0.20 | 622 MiB |
+| English read sentences, FLEURS | 607 s | 13.4% | 8.5% | 0.27 | 801 MiB |
+| English meeting, four speakers with overlap, AMI | 1,273 s | 38.6% | 30.6% | 0.28 | 814 MiB |
+| English argument, twelve speakers | 7,744 s | 6.5% | 4.4% | 0.34 | 929 MiB |
+| Hindi read sentences, FLEURS | 723 s | 57.9% | 30.5% | 1.33 | 1,110 MiB |
+| Malayalam read sentences, FLEURS, language forced | 958 s | 99.3% | 99.4% | 0.85 | 1,044 MiB |
+| Malayalam read sentences, FLEURS, language detected | 958 s | 98.8% | 100.1% | not clean | — |
+
+| Measure | Result |
+| --- | --- |
+| Word start error, AMI meeting, 1,858 hand-timed words | Median 0.05 s, 90th percentile 0.49 s. 68.1% within 100 ms, 83.2% within 250 ms, 90.3% within 500 ms |
+| Cue start and end, narration subtitles | Median 0.20 s and 0.21 s |
+| Sentence start and end, FLEURS English, edges measured from the sound | Median 0.41 s and 1.07 s |
+| Late-source time mapping, two-hour recording | Median 0.00 s, at least 95% within 100 ms at 50, 90, 117 and 127 minutes. Same recogniser on both sides: mapping, not accuracy |
+| Segment ends at sentence ends | Precision 0.85 and recall 0.93 on read English. Precision 0.32 and recall 0.63 on the argument |
+| Reading speed of recogniser segments, argument | Median 19.0 characters per second. 42.8% over 20 |
+| Long-form joins, two-hour recording | 14 chunks, 77 duplicates removed, 0 repeats left, 0 out-of-order segments |
+| Cancellation and kill, two-hour recording | Cancelled in 1.1 s. Killed with 4 chunks complete, resumed with 4 reused and 10 recognised |
+| Reuse of a finished transcript | 0.35 s |
+| Peak temporary storage | 18.3 MiB. 0 left |
+| Words on no speech | Silence 1 with detection and 0 with Malayalam forced. Pink noise 0. Music 18 one-word segments |
+| Thread scaling, five minutes of meeting audio | 0.30, 0.24 and 0.22 of real time at 2, 4 and 8 threads |
+
+The meeting figure is a ceiling: its reference interleaves four speakers and 310 word pairs overlap. The argument's reference is tidied by the reporters. The Malayalam output is 99.6% Latin letters, and the recogniser reported a mean confidence of 0.49 for it, so confidence is not evidence of accuracy.
+
+Not measured: code-switched Malayalam and English, two-person podcasts, conversational Malayalam, Malayalam and Hindi word timings, and long-form Malayalam. No fixture with an independent reference exists for them. Forced alignment was not tried.
+
 ## Long-form transcript foundation · local
 
 December 5, 2026. Development laptop, CPU only, no provider request. A synthetic four-hour sound file (a 0.4 s tone every 7.3 s, 7.2 MB) and a stand-in recogniser that finds tones by loudness. These are measurements of the pipeline around a recogniser. **No speech model ran, so they say nothing about recognition time or accuracy.** [Design and contract](LONG_FORM_ANALYSIS.md#foundation-built)
@@ -16,7 +49,7 @@ December 5, 2026. Development laptop, CPU only, no provider request. A synthetic
 | Imported subtitles, 4,800 cues | 0.26 s. Reuse 0.013 s |
 | Stopped shot index, four-hour file | 524 KB temporary folder, removed by the sweep. No process left |
 
-Not measured: real speech recognition on any file (the library is not installed), and a real recording over an hour.
+Not measured at that time: real speech recognition. It was measured later the same day, in the section above.
 
 ## Automatic caption placement · local
 

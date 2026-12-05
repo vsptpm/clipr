@@ -43,8 +43,8 @@ Measured and committed, from the roadmap and its evidence:
 
 - URL and local-file analysis, candidate review, the editor, story timelines, four caption templates, loudness normalisation as an option and vertical export work end to end on four non-podcast sources.
 - Single-face tracking and stable two-face splits use YuNet picture detections. Nothing chooses the active speaker (RFM-002).
-- Captions come from a supplied subtitle file or a configured local speech model. Speech accuracy has never been measured against an independent reference (CAP-003, CAP-004). A Malayalam request once returned English editorial copy (CAP-005).
-- A whole-source transcript stage and a persistent stage store exist behind an opt-in interface, verified offline on a synthetic four-hour source (LFA-001 and LFA-003, in progress). Local speech recognition has never run through them: the library is not installed and no multilingual model is approved (LFA-010). Analysis does not read the transcript yet. [Foundation](LONG_FORM_ANALYSIS.md#foundation-built)
+- Captions come from a supplied subtitle file or a configured local speech model. English recognition is measured against independent references: 6.5% word error on a two-hour recording and 38.6% on a four-person meeting with overlap (CAP-004, in progress). Malayalam recognition fails with the installed model, at 99% error (CAP-012). Mixed speech is unmeasured. A Malayalam request once returned English editorial copy (CAP-005). [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)
+- A whole-source transcript stage and a persistent stage store exist behind an opt-in interface. A real English recording of 2 h 9 min yields one timed transcript in resumable chunks (LFA-001 and LFA-010 completed, LFA-003 in progress). Analysis does not read the transcript yet. [Foundation](LONG_FORM_ANALYSIS.md#foundation-built)
 - Recommendations fall short and repeat: one or two candidates returned of five requested (EDT-006).
 - Provider timestamps are unreliable for late visual events (EVD-009, EVD-024, BUG-002). Clipr has not yet located a late payoff unaided.
 - Human editorial ratings are blank (EVL-001).
@@ -112,7 +112,7 @@ Two kinds of evidence are kept apart. **Measured** gates come from local tools a
 | Processing time | Local stages for a 60-minute source finish within 10 minutes on the development laptop. Export takes at most twice the clip duration. Provider latency is reported separately | — |
 | Provider quota | At most two requests per source analysis. YouTube seconds reserved at most once the source duration. An identical repeat makes no request | — |
 
-The caption error targets have no baseline yet. CAP-004 produces it, and the targets are confirmed or changed then.
+The caption error targets now have an English baseline from CAP-004 and none that is usable for Malayalam or mixed speech. The targets are confirmed or changed once CAP-012 has chosen a Malayalam recogniser. [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)
 
 ## Validation strategy
 
@@ -133,7 +133,7 @@ A small set, each source rights-cleared before any media is fetched, with a tran
 
 Rules:
 
-- The sources are not chosen yet. Choosing them and confirming rights is EVL-011 and EVL-014.
+- The sources are not chosen yet. Stand-in speech fixtures exist for English and for read Malayalam and Hindi (`examples/transcription-fixtures.json`), and they are not podcasts. Choosing them and confirming rights is EVL-011 and EVL-014.
 - Annotations are evaluation data. No production code reads them.
 - Tuning uses P1 to P6 and V1 to V3. The held-out vlog is not analysed, downloaded or used for tuning until its dependencies are complete and its run is approved. It is run once, unmodified.
 - Every live provider request beyond normal Studio use needs approval first, with its estimated tokens and YouTube seconds.
@@ -145,12 +145,12 @@ Rules:
 | --- | --- | --- |
 | No independent reviewer is available. EVL-001 has been blocked on this. | Human gates cannot be met, so readiness cannot be declared | Name a reviewer before step 7. Measured gates still proceed |
 | Rights-cleared Malayalam and mixed-language podcasts are hard to find | P4 and P5 are missing | The owner may supply or record sources |
-| Local speech recognition for Malayalam may miss the target on a CPU | Caption gate fails | Measure first in CAP-004. Supplied or YouTube captions are the fallback |
+| Local speech recognition for Malayalam fails with the approved model: 99% word error, measured | Caption and transcript gates fail for Malayalam podcasts | CAP-012: compare a Malayalam fine-tune and other recognisers on identical audio, after approval. Supplied or YouTube captions are the fallback |
 | Active-speaker selection without a new model may be weak | Framing gate fails | Try mouth motion with the audio envelope first. A new model needs a recorded decision |
 | Provider timestamps are still wrong for late visual events | M1 storytelling cannot be trusted | M0 avoids it by grounding in the transcript. M1 keeps the open evidence tasks as blockers |
 | A 60-minute source reserves 3,600 of 23,040 daily YouTube seconds per request | Few analyses per day | PRV-006 and PRV-002 are M0 blockers |
 | Real sources exceed the 60-minute limit. The held-out vlog is 3 h 10 min | They cannot be analysed at all | LFA-001 to LFA-007. Whole-video analysis cannot scale past about an hour, so the route is transcript-first with selective checks |
-| Third-party videos have no authorised caption route | No transcript, so no transcript-first analysis | LFA-001: local recognition on an authorised file, measured by CAP-004. The route is built. It needs the speech library and an approved multilingual model (LFA-010) |
+| Third-party videos have no authorised caption route | No transcript, so no transcript-first analysis | LFA-001: local recognition on an authorised file, measured by CAP-004. The route is built and works for English. Malayalam waits for CAP-012 |
 | A transcript has no timings or poor timings | Cut points drift | Forced alignment through CAP-004, checked by the timestamp gate |
 | Open defects carried into the MVP: BUG-001 (33 ms offset), UIX-002 to UIX-008 | Polish, not function | Classified M2 and listed, not hidden |
 

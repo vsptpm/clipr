@@ -236,6 +236,29 @@ class RecognitionTests(Base):
         self.assertEqual((again["cache"]["status"], len(recogniser.calls)), ("hit", calls))
         self.assertEqual(again["segments"], result["segments"])
 
+    def test_a_source_with_no_speech_gives_an_empty_transcript_not_an_error(self):
+        quiet = lambda audio, language, span, cancelled: dict(language=None, probability=None, segments=[])
+        result = transcript.build(self.source, language="auto", recogniser=quiet, model_id="hears-nothing", store=self.store)
+        self.assertEqual((result["segments"], result["complete"], result["coverage"]["speechSeconds"]), ([], True, 0))
+        self.assertEqual((result["timing"]["words"], result["confidence"], result["language"]["detected"]), ("none", None, None))
+        self.assertEqual(result["coverage"]["longestGapSeconds"], result["source"]["durationSeconds"])
+        self.assertEqual(transcript.build(self.source, language="auto", recogniser=quiet, model_id="hears-nothing", store=self.store)["cache"]["status"], "hit")
+        lines = ["1", "00:00:01,000 --> 00:00:02,000", "♪♪", ""]
+        empty = self.subtitles(chr(10).join(lines), "empty.srt")       # a caption file with nothing usable is still refused
+        with self.assertRaisesRegex(ValueError, "no usable timed text"):
+            transcript.build(subtitles=empty, duration=100, video="abcdefghijk", language="en", store=self.store)
+
+    def test_the_speech_backend_is_chosen_by_name(self):
+        made = []
+        fake = (lambda model: made.append(model) or tone_recogniser(), lambda model: "other-backend:test")
+        with patch.dict(transcript.BACKENDS, {"other": fake}):
+            result = transcript.build(self.source, language="auto", model=self.media, backend="other", store=self.store)
+            self.assertEqual((result["origin"]["model"], len(made)), ("other-backend:test", 1))
+            self.check_times(result)
+            with self.assertRaisesRegex(ValueError, "Unknown speech backend"):
+                transcript.build(self.source, language="auto", model=self.media, backend="missing", store=self.store)
+        self.assertEqual(sorted(transcript.BACKENDS), ["faster-whisper"])
+
     def test_segment_only_recognition_reports_no_word_timing(self):
         result = self.build(tone_recogniser(words=False))
         self.assertEqual(result["timing"]["words"], "none")

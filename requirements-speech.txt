@@ -1,0 +1,6 @@
+# Optional: local speech recognition for captions and whole-source transcripts.
+# Model weights are not installed by this file. See docs/MULTILINGUAL_TRANSCRIPTION.md.
+faster-whisper==1.2.1
+ctranslate2==4.9.2
+# PyAV 19 removed an argument that faster-whisper 1.2.1 passes when it opens a file.
+av>=11,<19

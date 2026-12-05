@@ -156,6 +156,7 @@ def stop_tree(process):
             item.kill()
         except (psutil.Error, OSError):
             pass
+    psutil.wait_procs(children, timeout=10)     # so a sweep or recovery that follows sees the owners gone
 
 
 def run(args, cwd=None, timeout=None, cancelled=None):

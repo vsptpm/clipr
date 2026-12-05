@@ -1,0 +1,66 @@
+{
+  "note": "Speech fixtures for CAP-004 and EVL-011, December 2026. Media and reference files stay outside Git under storage/validation/transcription. References are written by people and are read only by tests/transcription_benchmark.py and engine/transcript_eval.py, never by production code. Rebuild with: python tests/transcription_benchmark.py prepare",
+  "fixtures": [
+    {
+      "key": "narration", "covers": "English, single speaker, scripted narration over music", "durationSeconds": 80.852,
+      "source": "How Does an MRI Scan Work? (NIBIB), the education source of examples/validation-sources.json",
+      "url": "https://commons.wikimedia.org/wiki/File:How_Does_an_MRI_Work-.webm", "licence": "CC BY 3.0",
+      "reference": "Wikimedia Commons TimedText, English: 9 cues with display times, written by a person"
+    },
+    {
+      "key": "fleurs-en", "covers": "English, single speaker per sentence, read speech, several speakers", "durationSeconds": 607,
+      "source": "Google FLEURS, en_us, dev split, the first 60 recordings in the archive",
+      "url": "https://huggingface.co/datasets/google/fleurs", "licence": "CC BY 4.0",
+      "reference": "The dataset's sentence text. Sentence edges are measured from the sound: first and last 10 ms frame above a tenth of the clip's peak",
+      "preparation": "Recordings joined in file-name order with 1.0 s of silence between them"
+    },
+    {
+      "key": "fleurs-ml", "covers": "Malayalam, single speaker per sentence, read speech", "durationSeconds": 958,
+      "source": "Google FLEURS, ml_in, dev split, the first 60 recordings in the archive",
+      "url": "https://huggingface.co/datasets/google/fleurs", "licence": "CC BY 4.0",
+      "reference": "As fleurs-en. 54 distinct sentences. English loan words are written in Malayalam script, so this is not code-switched text",
+      "preparation": "As fleurs-en"
+    },
+    {
+      "key": "fleurs-hi", "covers": "Hindi, single speaker per sentence, read speech", "durationSeconds": 723,
+      "source": "Google FLEURS, hi_in, dev split, the first 60 recordings in the archive",
+      "url": "https://huggingface.co/datasets/google/fleurs", "licence": "CC BY 4.0",
+      "reference": "As fleurs-en", "preparation": "As fleurs-en"
+    },
+    {
+      "key": "ami-meeting", "covers": "English, four people, unscripted conversation with laughter, interruptions and overlapping speech", "durationSeconds": 1272.6,
+      "source": "AMI Meeting Corpus, meeting ES2002a, headset mix",
+      "url": "https://groups.inf.ed.ac.uk/ami/corpus/", "licence": "CC BY 4.0",
+      "reference": "Manual annotations 1.6.2: 2,600 words with start and end times per speaker, 50 annotated laughs. Words are ordered by start time, so overlapping speech has no single correct order"
+    },
+    {
+      "key": "court-argument", "covers": "English, twelve speakers, real long-form recording of 2 h 9 min with interruptions", "durationSeconds": 7744.48,
+      "source": "Supreme Court of the United States, oral argument in No. 23-719, February 8, 2024",
+      "url": "https://www.supremecourt.gov/oral_arguments/audio/2023/23-719", "licence": "Public domain: a work of the United States government",
+      "reference": "The official transcript by the Court's reporters: 710 speaker turns, 23,684 words. No times. The reporters tidy false starts and fillers, so it is not strictly verbatim"
+    },
+    {
+      "key": "music-no-speech", "covers": "Music and ambience without speech", "durationSeconds": 115.897,
+      "source": "CZECH SWITZERLAND // 4K TRAVEL VIDEO (Danny Rest), the travel source of examples/validation-sources.json",
+      "url": "https://commons.wikimedia.org/wiki/File:CZECH_SWITZERLAND_-_4K_TRAVEL_VIDEO.webm", "licence": "CC BY 3.0",
+      "reference": "No speech. Every word recognised is invented"
+    },
+    {"key": "silence", "covers": "Digital silence, 120 s", "source": "Generated", "licence": "Not applicable", "reference": "No speech"},
+    {"key": "noise", "covers": "Pink noise, 120 s", "source": "Generated", "licence": "Not applicable", "reference": "No speech"},
+    {
+      "key": "wikitongues-ml", "covers": "Malayalam, single speaker, natural unscripted speech", "durationSeconds": 243.7,
+      "source": "WIKITONGUES: Netha speaking Malayalam, the recording already used in the Phase 2 benchmark (examples/phase2-benchmark.json)",
+      "url": "https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Netha_speaking_Malayalam.webm",
+      "licence": "Creative Commons, as stated on its Wikimedia Commons page",
+      "reference": "None. Output is shown as an example only and no accuracy is claimed"
+    }
+  ],
+  "missing": [
+    {"need": "Malayalam and English mixed in one conversation", "reason": "No rights-cleared recording with a reference written by a fluent person was found. Code-switching accuracy is therefore not measured"},
+    {"need": "Two-person podcast, in Malayalam and in English", "reason": "No rights-cleared recording with a reference transcript and speaker turns"},
+    {"need": "Malayalam conversation with several speakers, laughter or background noise", "reason": "The only Malayalam fixture with a reference is read speech recorded one sentence at a time"},
+    {"need": "Malayalam word-level timing reference", "reason": "FLEURS gives sentence text only. Only sentence edges can be checked"},
+    {"need": "Long-form Malayalam recording", "reason": "The held-out vlog is not to be used. No other authorised source over an hour exists"},
+    {"need": "Podcast recordings as such", "reason": "The meeting and the court argument are conversations, not podcasts. The release plan's sources P1 to P6 are still to be chosen by the owner"}
+  ]
+}

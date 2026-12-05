@@ -5,13 +5,27 @@ Updated December 5, 2026.
 ## Current checkpoint
 
 - **Product focus:** the first release targets podcasts and conversational videos, then lifestyle and family vlogs. 28 open tasks block the podcast MVP (M0) and 15 more block the vlog MVP (M1). 48 are deferred until after it. Sources over 60 minutes are refused today and are now a release requirement ([long-form design](LONG_FORM_ANALYSIS.md)). No release gate has been measured. [Release plan](MVP_RELEASE_PLAN.md) · [Classification](ROADMAP.md#mvp-classification)
-- **Latest change:** the long-form podcast foundation, December 5: a whole-source transcript stage, a persistent stage store and owned temporary folders, all opt-in and verified offline. 179 backend tests pass. No frontend change, so the browser suite was not rerun (130 of 130 at CAP-002). No provider request.
+- **Latest change:** real multilingual transcription, December 5. Whisper Small multilingual is installed and measured on real recordings. English works, including a recording of 2 h 9 min at 6.5% word error. Malayalam fails at 99% error because of the model. 191 backend tests pass. No frontend change, so the browser suite was not rerun (130 of 130 at CAP-002). No provider request. [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)
 - **Baseline:** `f7fbbfe` on `main` plus the evidence coverage map. 114 backend tests pass. The browser suite last passed 129 checks at `6821bcc`.
 - **Active sprint:** CAP-002 is built, measured and still in progress: its criterion holds in full frame and blurred fit and fails in a centre crop. EDT-006 is next, with the podcast validation set (EVL-011). The timestamp-format experiment (EVD-017) and the Studio restart (UIX-001) were completed on December 5. [Roadmap](ROADMAP.md#active-sprint)
-- **Major blockers:** Clipr has not yet located a late payoff unaided (EVD-009). Human editorial ratings are blank (EVL-001). Further live Gemini experiments need explicit approval.
-- **Open work:** 91 tasks, 2 of them P0. Seven were added by the MVP plan, eight by the long-form audit and four by the long-form foundation. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
+- **Major blockers:** No usable Malayalam speech recognition (CAP-012). Clipr has not yet located a late payoff unaided (EVD-009). Human editorial ratings are blank (EVL-001). Further live Gemini experiments need explicit approval.
+- **Open work:** 91 tasks of 129, 2 of them P0. The speech benchmark closed LFA-001 and LFA-010 and added CAP-012 and CAP-013. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
 
 The sections below summarise each area as it stood at its own checkpoint, newest first. Older sections are kept as history and can name work as pending that later sections report as done.
+
+## Multilingual transcription
+
+Measured on December 5 with the one approved model, Whisper Small multilingual, on the laptop's CPU. Opt-in and command line only. Studio, analysis, export and the 60-minute limits are unchanged.
+
+- **Installed (LFA-010, completed).** `faster-whisper` 1.2.1 and a 464 MB model outside Git. CPU INT8, no GPU.
+- **English (LFA-001, completed).** A recording of 2 h 9 min with twelve speakers gives one timed transcript at 6.5% word error in about 43 minutes, with 0.9 GB peak memory. Read sentences score 13.4% and a four-person meeting with overlapping speech 38.6%. Word starts are within 250 ms for 83% of words.
+- **Long-form checks on the real recording.** 14 chunks, no repeats or disorder at the joins, correct times at the end of the source, cancellation in 1.1 s, and a killed run resumed without repeating finished chunks.
+- **Malayalam fails.** 99% word and character error, and the output is not Malayalam script. Model identity, settings, audio, normalisation, voice activity filtering and chunking were each ruled out. Hindi is 57.9%.
+- **Not measured.** Mixed Malayalam and English, two-person podcasts, conversational Malayalam and Malayalam word timings. No rights-cleared recording with an independent reference was found (EVL-011, in progress).
+- **Also found.** The model invents short words over music (CAP-013). Its segments cut continuous speech mid-sentence and carry no speaker (CAP-003).
+- **Next decision.** A comparison of Malayalam recognisers on identical audio is proposed and needs approval (CAP-012). The speech backend is chosen by name, so a replacement does not change the pipeline.
+
+[MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)
 
 ## Long-form foundation
 

@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next task:** EDT-006 with EVL-011, then EDT-007, which together unblock LFA-002 (chunked discovery over the new transcript and stage store). LFA-010, the speech library and a multilingual model, needs the owner's approval. The long-form foundation (LFA-001, LFA-003, LFA-008) is built and opt-in: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md#foundation-built). Earlier note: EDT-006 with EVL-011, the first step of the podcast MVP (M0). Milestones are in [ROADMAP.md](ROADMAP.md#mvp-classification) and the plan in [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md). Earlier note: EDT-006, then UIX-002. CAP-002 is built and measured but not closed: see the December 5 entry and CAP-009 to CAP-011. EVD-017 is complete: the provider copies clock digits into numeric times on travel, and on food it places late events beyond the source in both forms (EVD-024). [Result](TEMPORAL_LOCALISATION.md#second-attempt--result)
+- **Next task:** EDT-006 with EVL-011, then EDT-007, which together unblock LFA-002 (chunked discovery over the transcript and stage store). English long-form transcripts are real now. Malayalam recognition fails with the approved model: the owner decides on the comparative benchmark, CAP-012, in [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)#proposed-comparative-benchmark. The long-form foundation is opt-in: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md#foundation-built).
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,6 +12,24 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 5, 2026 · Real multilingual transcription and podcast validation
+
+- Tasks: LFA-010, LFA-001, CAP-004, EVL-011. Baseline `250d34c`.
+- Installed with approval: `faster-whisper` 1.2.1, `ctranslate2` 4.9.2, PyAV 18.1.1 (pinned below 19, which breaks faster-whisper), and one model, `Systran/faster-whisper-small` at revision `536b0662`, 464 MB in `storage/models`. `requirements-speech.txt` records it. The environment grew from 264 MB to 505 MB. CPU INT8: the laptop has no supported GPU.
+- Fixtures with rights and references in `examples/transcription-fixtures.json`: Commons narration, FLEURS English, Malayalam and Hindi (CC BY 4.0), AMI meeting ES2002a (CC BY 4.0), a public-domain court argument of 2 h 9 min, and no-speech files. Media stays under `storage/validation/transcription`. No standard-licence YouTube video was downloaded. The held-out vlog was not touched.
+- `engine/transcript_eval.py`: documented normalisation, exact alignment, WER and CER, missing and invented runs, word timing, boundary agreement and readability. `tests/transcription_benchmark.py` prepares fixtures, runs them through the transcript stage and scores them.
+- Results: English 7.2% (narration), 13.4% (read), 38.6% (meeting with overlap) and 6.5% (two-hour argument) word error. Hindi 57.9%. Malayalam 99.3% forced and 98.8% detected, output in Latin letters. Word starts on the meeting: median 0.05 s, 83.2% within 250 ms. Recognition at 0.20 to 0.34 of real time for English on four threads and 0.85 to 1.55 for Malayalam and Hindi. Peak memory 0.6 to 1.1 GB.
+- Long-form on the real recording: 14 chunks, 77 duplicates removed, none left, no disorder, times correct at 127 minutes, cancellation in 1.1 s, killed run resumed with 4 chunks reused.
+- Malayalam investigation: model hash equals the hub's, task is transcribe, language detected as Malayalam at 0.975, pipeline chunk identical to the source samples, raw model output is the same garbage in four settings, voice activity filter off, and the raw model also drops the first 30 s. A recognition failure, not a pipeline defect.
+- Fixed: `stop_tree` did not wait for the process tree to exit, so recovery straight after a kill released nothing. A recording with no speech raised an error and now gives an empty transcript. The scorer could not align texts with nothing in common. PyAV 19 was installed first and replaced.
+- Added a named registry of speech backends and a `--backend` option, so another recogniser is one adapter.
+- Researched alternatives without installing anything: stock Whisper Medium, Large V3 Turbo and Large V3, a Malayalam fine-tune of Whisper Medium, AI4Bharat IndicConformer and Gemini audio-only. A small comparative benchmark on identical audio is proposed as CAP-012 and needs approval.
+- Missing fixtures reported, not fabricated: mixed Malayalam and English, two-person podcasts, conversational Malayalam, Malayalam word timings, long-form Malayalam, and sources P1 to P6.
+- Status: LFA-010 and LFA-001 completed against their criteria, on English. CAP-004 and EVL-011 in progress. New: CAP-012 (Malayalam recogniser, blocked on approval) and CAP-013 (invented words over music). 129 tasks, 91 open. M0 28, M1 15, M2 31, M3 17.
+- Tests: 191 of 191 backend (12 new). No frontend change: browser suite, TypeScript and build not rerun. Provider ledger before and after: 79 calls, 377,062 input and 23,148 output tokens, 37 YouTube reservations totalling 24,652.981 s. No request was made. Studio API answered 200 and was not restarted.
+- The kill test on the real recording was not repeated after the `stop_tree` fix. The unit tests cover it.
+- EVD-009, EVD-024 and BUG-002 stay open. Next: EDT-006 with EVL-011, and the owner's decision on CAP-012.
 
 ### December 5, 2026 · Long-form podcast foundation
 

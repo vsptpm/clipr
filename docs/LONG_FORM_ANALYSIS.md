@@ -245,25 +245,45 @@ Development laptop, CPU only. The four-hour source is synthetic sound, a 0.4 s t
 
 Tests: 35 new (`tests/test_transcript.py` 18, `tests/test_stages.py` 10, `tests/test_workspace.py` 7). 179 of 179 backend.
 
+### Real speech
+
+December 5, 2026, after the approved installation of `faster-whisper` and Whisper Small multilingual (LFA-010). Full record: [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md).
+
+| Check on a real recording of 2 h 9 min, twelve speakers, English | Result |
+| --- | --- |
+| One transcript | 2,474 segments, 22,095 words with measured timings, coverage 0.0 to 7,744.1 s, nothing unread |
+| Accuracy against the official transcript | 6.5% word error, 4.4% character error |
+| Chunk joins | 14 chunks, 13 joins, 77 duplicates removed, 0 repeated runs left, 0 out-of-order segments |
+| Absolute times late in the source | Excerpts recognised alone at 50, 90, 117 and 127 minutes agree with the whole-source words: median 0.00 s, at least 95% within 100 ms |
+| Recognition time | 0.34 of real time on four threads: about 43 minutes for the source |
+| Peak memory and temporary storage | 929 MiB and 18.3 MiB. Nothing left |
+| Cancellation | 1.1 s from request to exit. Finished chunks kept |
+| Killed process | 4 chunks complete when killed. The next run reused them, recognised the other 10 and swept the 19.2 MB folder |
+| Reuse | 0.35 s |
+
+Two defects were found and fixed: stopping a process tree did not wait for it to exit, so recovery straight after a kill released nothing, and a recording with no speech raised an error instead of giving an empty transcript.
+
+**Malayalam fails with this model**: 99% word and character error on read sentences, with output that is not Malayalam script. The pipeline was ruled out. Long-form Malayalam therefore has no local route until CAP-012 chooses a recogniser.
+
 ### Not verified
 
-- **Real speech recognition.** `faster-whisper` is not installed in this environment and the only model on disk is English-only. The recogniser adapter is tested against a stand-in module. No recording has been transcribed, so recognition time, memory, word timings and accuracy on a long file are all unmeasured (LFA-010, CAP-004).
+- **Malayalam, mixed speech and podcasts.** Real recognition is verified on English only. Malayalam fails with the installed model (CAP-012). No mixed-language or podcast recording with a reference exists (EVL-011). [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)
 - **Owner captions through the API.** Tested with a stand-in response. The live route is CAP-006.
 - **Provider stages.** None exists. "Repeats no provider request" is shown for local stages only.
 - **Studio.** The worker does not run stages and Studio shows no stage progress (LFA-009).
-- **Real long media.** No rights-cleared recording over an hour is in the fixtures. Hashing a multi-gigabyte file on every call was not timed.
+- **Real long media beyond one recording.** One public-domain recording of 2 h 9 min is measured. Nothing longer, and no long Malayalam source. Hashing a multi-gigabyte file on every call was not timed.
 
 ## Blockers
 
-Updated December 5 after the foundation.
+Updated December 5 after the foundation and the speech benchmark.
 
-1. **Local recognition cannot run here.** The whole-source route exists (LFA-001), but the speech library is not installed and no multilingual model is on disk (LFA-010). Third-party videos have no other route.
-2. **Malayalam recognition is unmeasured** (CAP-004). The podcast and vlog targets both need it.
+1. **Local recognition works for English only.** The library and Whisper Small multilingual are installed (LFA-010, completed) and a two-hour English source is transcribed at 6.5% word error (LFA-001, completed).
+2. **Malayalam recognition fails** with the approved model: 99% error (CAP-004, CAP-012). The podcast and vlog targets both need it. A comparison of other recognisers is proposed and needs approval. [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)#proposed-comparative-benchmark
 3. **Reservation rules.** The whole-source reservation per window (PRV-006) makes verification on long sources unaffordable, and the byte-based transcript estimate turns one Malayalam request into several.
 4. **Unknown provider accounting** for bounded windows. One approved measurement would settle it.
 5. **The stage store is not wired in.** It exists and recovers local stages (LFA-003). The Studio worker and analysis do not use it yet (LFA-009).
 6. **Timestamp faults stay open** (EVD-009, EVD-024, BUG-002). The design avoids provider absolute times where it can. It does not fix them.
-7. **Authorised long media.** No rights-cleared source over an hour is in the fixtures.
+7. **Authorised long media.** One public-domain English recording over two hours is in the fixtures. No long Malayalam source and no podcast.
 8. **Worker ceilings** (PLT-003) are absent for analysis and rendering. The transcript stage has its own limits, and the shot index no longer leaves its folder (LFA-008, completed).
 
 ## Smallest implementation sequence
