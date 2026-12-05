@@ -29,7 +29,11 @@ def main():
             cmd.add_argument("--output", type=Path, default=Path("exports"))
             cmd.add_argument("--min-duration", type=float, default=1)
             cmd.add_argument("--max-duration", type=float, default=60)
+    from . import transcript
+    transcript.arguments(commands.add_parser("transcript", help="Build or resume a whole-source timed transcript (opt-in)"))
     args = parser.parse_args()
+    if args.command=="transcript":
+        raise SystemExit(transcript.execute(args))
     if args.command=="youtube":
         raise SystemExit(youtube.execute(args))
     if args.command=="resume":

@@ -14,6 +14,7 @@ import psutil
 
 from engine import analysis_cache
 from engine.routing import Router, load_settings, slot
+from engine.workspace import sweep
 from .store import database, defer, root, record_candidates, source_title, transition
 
 
@@ -175,6 +176,7 @@ def run_job(job, pending=None):
                     state = db.execute("SELECT state FROM jobs WHERE id=?",(key,)).fetchone()[0]
                 if state=="cancelling":
                     stop(process)
+                    sweep()   # a stopped process cannot remove its own temporary folder
                     break
                 heartbeat()
                 time.sleep(0.4)
@@ -233,6 +235,7 @@ def run_job(job, pending=None):
 def work(once=False):
     load_settings()
     with slot("studio-worker"):
+        sweep()   # folders left by a worker that was interrupted
         with database() as db:
             for row in db.execute("SELECT id,state FROM jobs WHERE state IN ('running','cancelling')"):
                 state = "cancelled" if row["state"]=="cancelling" else "failed"

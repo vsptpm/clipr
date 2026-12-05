@@ -44,6 +44,7 @@ Measured and committed, from the roadmap and its evidence:
 - URL and local-file analysis, candidate review, the editor, story timelines, four caption templates, loudness normalisation as an option and vertical export work end to end on four non-podcast sources.
 - Single-face tracking and stable two-face splits use YuNet picture detections. Nothing chooses the active speaker (RFM-002).
 - Captions come from a supplied subtitle file or a configured local speech model. Speech accuracy has never been measured against an independent reference (CAP-003, CAP-004). A Malayalam request once returned English editorial copy (CAP-005).
+- A whole-source transcript stage and a persistent stage store exist behind an opt-in interface, verified offline on a synthetic four-hour source (LFA-001 and LFA-003, in progress). Local speech recognition has never run through them: the library is not installed and no multilingual model is approved (LFA-010). Analysis does not read the transcript yet. [Foundation](LONG_FORM_ANALYSIS.md#foundation-built)
 - Recommendations fall short and repeat: one or two candidates returned of five requested (EDT-006).
 - Provider timestamps are unreliable for late visual events (EVD-009, EVD-024, BUG-002). Clipr has not yet located a late payoff unaided.
 - Human editorial ratings are blank (EVL-001).
@@ -51,7 +52,7 @@ Measured and committed, from the roadmap and its evidence:
 
 ## Release blockers
 
-### M0 · Podcast MVP: 26 tasks
+### M0 · Podcast MVP: 28 tasks
 
 | Area | Tasks |
 | --- | --- |
@@ -59,7 +60,7 @@ Measured and committed, from the roadmap and its evidence:
 | Framing | RFM-002 multi-person tracking and active-speaker selection |
 | Captions | CAP-004 recognition and alignment benchmark · CAP-003 accuracy and cue segmentation · CAP-005 Malayalam, English and mixed speech end to end · CAP-006 YouTube caption retrieval · CAP-008 no captions without a model · CAP-002 placement (in progress) · CAP-011 face-aware placement and split layouts · INF-009 YuNet and FFmpeg licence check |
 | Dialogue and audio | AUD-002 sentence and silence boundaries · AUD-003 join quality |
-| Long sources and quota | LFA-001 whole-source transcript · LFA-002 chunked discovery and ranking · LFA-003 resumable stages and budgets · LFA-004 reservation accuracy · LFA-005 raise the 60-minute limits · LFA-006 selective verification · EVL-007 sources of 30 to 60 minutes · PRV-006 ledger reserves the whole duration per request · PRV-002 live cache verification |
+| Long sources and quota | LFA-001 whole-source transcript · LFA-002 chunked discovery and ranking · LFA-003 resumable stages and budgets · LFA-004 reservation accuracy · LFA-005 raise the 60-minute limits · LFA-006 selective verification · LFA-009 stages in the Studio worker · LFA-010 local speech recognition is not installed · EVL-007 sources of 30 to 60 minutes · PRV-006 ledger reserves the whole duration per request · PRV-002 live cache verification |
 | Validation | EVL-011 podcast validation set · EVL-012 end-to-end podcast validation · EVL-013 readiness review |
 
 ### M1 · Lifestyle vlog MVP: 15 tasks
@@ -84,7 +85,7 @@ The order follows the requested sequence, moved where a dependency requires it. 
 | 3 | Dialogue boundaries, audio joins, then multi-cut podcast stories | AUD-002, AUD-003, EDT-008 | Stories need clean boundaries at every join. |
 | 4 | Person-aware and active-speaker reframing | RFM-002 | Independent of 2 and 3. Needs the annotated handoffs from EVL-011. |
 | 5 | Caption benchmark, then accuracy, languages and placement | CAP-004, CAP-003, CAP-005, CAP-008, INF-009, CAP-011, CAP-002 | The benchmark sets the baseline the gates are checked against. |
-| 6 | Long sources and quota | LFA-004, LFA-002, LFA-005, LFA-006, EVL-007, PRV-006, PRV-002 | LFA-001 and LFA-003 start at step 1, because sources over 60 minutes are refused today and real podcasts and vlogs exceed that. PRV-002 and the LFA-004 measurement need approval. [Design](LONG_FORM_ANALYSIS.md) |
+| 6 | Long sources and quota | LFA-004, LFA-002, LFA-005, LFA-006, EVL-007, PRV-006, PRV-002 | LFA-001 and LFA-003 started at step 1 and are built and in progress, because sources over 60 minutes are refused today and real podcasts and vlogs exceed that. PRV-002 and the LFA-004 measurement need approval. [Design](LONG_FORM_ANALYSIS.md) |
 | 7 | End-to-end podcast validation | EVL-012 | Needs 1 to 6 and an independent reviewer. |
 | 8 | Podcast MVP readiness review | EVL-013 | Decides from the measured gates. |
 | 9 | Vlog evidence and storytelling | EVD-019, EVD-024, BUG-002, EVD-020, EVD-021, EVD-009, AUD-001, EDT-003, EDT-001, EDT-005, EDT-002, EVL-014 | Live provider work. Each experiment needs approval. |
@@ -149,7 +150,7 @@ Rules:
 | Provider timestamps are still wrong for late visual events | M1 storytelling cannot be trusted | M0 avoids it by grounding in the transcript. M1 keeps the open evidence tasks as blockers |
 | A 60-minute source reserves 3,600 of 23,040 daily YouTube seconds per request | Few analyses per day | PRV-006 and PRV-002 are M0 blockers |
 | Real sources exceed the 60-minute limit. The held-out vlog is 3 h 10 min | They cannot be analysed at all | LFA-001 to LFA-007. Whole-video analysis cannot scale past about an hour, so the route is transcript-first with selective checks |
-| Third-party videos have no authorised caption route | No transcript, so no transcript-first analysis | LFA-001: local recognition on an authorised file, measured by CAP-004 |
+| Third-party videos have no authorised caption route | No transcript, so no transcript-first analysis | LFA-001: local recognition on an authorised file, measured by CAP-004. The route is built. It needs the speech library and an approved multilingual model (LFA-010) |
 | A transcript has no timings or poor timings | Cut points drift | Forced alignment through CAP-004, checked by the timestamp gate |
 | Open defects carried into the MVP: BUG-001 (33 ms offset), UIX-002 to UIX-008 | Polish, not function | Classified M2 and listed, not hidden |
 

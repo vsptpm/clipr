@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next task:** LFA-001 (whole-source transcript) and LFA-003 (stage store), with EDT-006 and EVL-011 alongside. Long sources are a release requirement: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md). Earlier note: EDT-006 with EVL-011, the first step of the podcast MVP (M0). Milestones are in [ROADMAP.md](ROADMAP.md#mvp-classification) and the plan in [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md). Earlier note: EDT-006, then UIX-002. CAP-002 is built and measured but not closed: see the December 5 entry and CAP-009 to CAP-011. EVD-017 is complete: the provider copies clock digits into numeric times on travel, and on food it places late events beyond the source in both forms (EVD-024). [Result](TEMPORAL_LOCALISATION.md#second-attempt--result)
+- **Next task:** EDT-006 with EVL-011, then EDT-007, which together unblock LFA-002 (chunked discovery over the new transcript and stage store). LFA-010, the speech library and a multilingual model, needs the owner's approval. The long-form foundation (LFA-001, LFA-003, LFA-008) is built and opt-in: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md#foundation-built). Earlier note: EDT-006 with EVL-011, the first step of the podcast MVP (M0). Milestones are in [ROADMAP.md](ROADMAP.md#mvp-classification) and the plan in [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md). Earlier note: EDT-006, then UIX-002. CAP-002 is built and measured but not closed: see the December 5 entry and CAP-009 to CAP-011. EVD-017 is complete: the provider copies clock digits into numeric times on travel, and on food it places late events beyond the source in both forms (EVD-024). [Result](TEMPORAL_LOCALISATION.md#second-attempt--result)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,6 +12,23 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 5, 2026 · Long-form podcast foundation
+
+- Tasks: LFA-001, LFA-003, LFA-008. Baseline `6a08c9e`.
+- `engine/transcript.py`: whole-source transcript with one contract (`transcript-v1`) for subtitle files, owner YouTube captions and local recognition. Absolute source seconds, origin, language and writing systems, confidence, coverage, dropped-cue counts. Word timings only when measured. Long files are recognised in chunks of at most 600 s with 15 s overlap, cut at quiet stretches, joined at sentence ends with duplicates removed. The subtitle parser, the caption provider and the speech-model loader are reused. The loader moved into one function shared with per-clip captions, with the same behaviour.
+- `engine/stages.py`: persistent stage records in their own SQLite file. Pending, running, completed, failed and cancelled. Input and output fingerprints, dependencies including ones found while running, atomic completion by the claiming process, cascading invalidation, lease and dead-process recovery, a budget schedule over stored state, run status with unread intervals.
+- `engine/workspace.py`: temporary folders with an owner marker, removed on every exit path and swept after a kill. Configurable limits for local processing. The shot index uses it. The Studio worker sweeps at start and after stopping a job. This takes effect at the next approved restart. The running Studio was not touched.
+- `python -m engine transcript` is the opt-in entry point. Analysis, Studio, export, quota reservation and the 60-minute limits are unchanged.
+- The folder left by the earlier cancellation test was removed after confirming its name, contents, age and that no process used it. 54 other unmarked `clipr-*` folders in the system temporary directory were left alone.
+- Measured on a synthetic four-hour sound file with a stand-in recogniser (mechanics only): transcript 12.6 s, 25 chunks, peak memory 69 MiB, peak temporary storage 18.3 MiB, 1,973 of 1,973 tones found once with 0.000 s start error at 5 ms resolution, reuse 0.10 s, cancellation 0.47 s, killed-run recovery 0.009 s and resume 6.2 s with 9 chunks reused, imported 4,800-cue subtitles 0.26 s. A real four-hour shot index stopped part-way left 524 KB, removed by the sweep.
+- **Blocker found:** `faster-whisper` is not installed in the environment and the only speech model on disk is English-only. No speech was recognised. Nothing was downloaded. Recorded as LFA-010, blocked on approval.
+- A test was flaky under load: a killed process could still be reported present for a moment on Windows. Stopping a process tree now waits for exit and the liveness check asks three ways. Three full runs then passed.
+- Status: LFA-001 and LFA-003 in progress, LFA-008 completed. New: LFA-009 (stages in the Studio worker), LFA-010 (speech library and model), LFA-011 (store retention), LFA-012 (render-path temporary folders). CAP-004, LFA-004 and LFA-005 unchanged. The held-out vlog stays untouched under EVL-006.
+- 127 tasks, 91 open. M0 28, M1 15, M2 31, M3 17.
+- Tests: 179 of 179 backend (35 new). No frontend change: browser suite, TypeScript and build not rerun. Provider ledger before and after: 79 calls, 377,062 input and 23,148 output tokens, 37 YouTube reservations totalling 24,652.981 s. No request was made. Studio API answered 200 throughout.
+- EVD-009, EVD-024 and BUG-002 stay open.
+- Next: EDT-006 with EVL-011, then EDT-007 and LFA-002.
 
 ### December 5, 2026 · Vlog preflight stop and long-form audit
 

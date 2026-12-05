@@ -1,5 +1,23 @@
 # Benchmark record
 
+## Long-form transcript foundation · local
+
+December 5, 2026. Development laptop, CPU only, no provider request. A synthetic four-hour sound file (a 0.4 s tone every 7.3 s, 7.2 MB) and a stand-in recogniser that finds tones by loudness. These are measurements of the pipeline around a recogniser. **No speech model ran, so they say nothing about recognition time or accuracy.** [Design and contract](LONG_FORM_ANALYSIS.md#foundation-built)
+
+| Measure | Result |
+| --- | --- |
+| Whole-source transcript, four hours | 12.6 s wall, 5.3 CPU seconds, 25 chunks of at most 600 s |
+| Peak memory, process and children | 69 MiB |
+| Peak temporary storage | 18.3 MiB. 0 left |
+| Timestamp mapping | 1,973 of 1,973 tones, each once. Start error 0.000 s at a 5 ms resolution, including the last third |
+| Cache reuse | 0.10 s |
+| Stage recovery after a killed process | 0.009 s to release two interrupted stages. Resume 6.2 s, 9 of 25 chunks reused, none repeated |
+| Cancellation | 0.47 s. Resume 8.8 s, identical transcript |
+| Imported subtitles, 4,800 cues | 0.26 s. Reuse 0.013 s |
+| Stopped shot index, four-hour file | 524 KB temporary folder, removed by the sweep. No process left |
+
+Not measured: real speech recognition on any file (the library is not installed), and a real recording over an hour.
+
 ## Automatic caption placement · local
 
 December 5, 2026. Development laptop, CPU only, no provider request. Exports at 720 × 1280 were decoded and compared with the same export without captions. Cells give cues with burned pixels on a hand-labelled region: template position → automatic placement. Labels are evaluation data only. [Method and limits](INTELLIGENT_CAPTION_PLACEMENT.md)

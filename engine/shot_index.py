@@ -9,7 +9,6 @@ import json
 import os
 import sqlite3
 import subprocess
-import tempfile
 import time
 from bisect import bisect_left, bisect_right
 from contextlib import closing
@@ -18,6 +17,7 @@ from pathlib import Path
 from statistics import median
 
 from .routing import digest, state_dir
+from .workspace import workspace
 
 VERSION = "shot-index-v1"
 SETTINGS = dict(
@@ -100,7 +100,7 @@ def measure(source, settings, threads=2, timeout=None):
         "select='gte(scene,0)',metadata=print:key=lavfi.scene_score:file=lag.txt[y]"
     )
     timeout = timeout or int(os.getenv("CLIPR_SHOT_TIMEOUT_SECONDS", "3600"))
-    with tempfile.TemporaryDirectory(prefix="clipr-shots-") as work:
+    with workspace("shots") as work:
         result = subprocess.run(
             ["ffmpeg", "-v", "error", "-nostdin", "-threads", str(threads), "-i", str(Path(source).resolve()),
              "-an", "-sn", "-dn", "-filter_complex_threads", "1", "-filter_complex", graph,

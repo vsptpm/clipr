@@ -5,11 +5,12 @@ Updated December 5, 2026. This file is the single list of Clipr's work: what is 
 ## Current development checkpoint
 
 - **Committed baseline:** `f7fbbfe` on `main`, plus the evidence coverage map. It holds observation contract v2 with field-level diagnostics and offline replay, the request-fingerprint cache, the editorial baseline and the browser regression suite.
-- **Tests:** 130 of 130 backend tests pass. The browser suite passed 130 of 130 on the isolated sandbox on December 5 with the caption placement changes.
+- **Tests:** 179 of 179 backend tests pass (December 5, long-form foundation). The browser suite passed 130 of 130 on the isolated sandbox on December 5 with the caption placement changes.
 - **Latest live result:** EVD-017 ran on December 5 with two requests. Travel: the reveal row carried 143.6 as its number and 1:43 as its clock time, and the clock reading of 103–115 s lies on the rock arch (102.5–115.8 s). The provider copies clock digits into the numeric field. Food: every number agrees with its clock string, yet the last two rows run to 4:05 on a 2:58 source, so food has a different fault. Disputed rows were rejected, nothing was repaired and no cut reached a late event. [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md#second-attempt--result)
 - **Local shot index:** built and measured offline (EVD-018). It found 67 of 72 known boundaries on four fixtures and places a cut at the start of all three reference events. Only the coverage map reads it. [SHOT_INDEX.md](SHOT_INDEX.md)
 - **Evidence coverage map:** built and measured offline (EVD-022). It joins the shot index with a saved analysis and ranks uncovered intervals as verification targets. In nine saved reports no shot is covered by credible timed evidence, and the candidates never overlap a reference event. At the default budget of six windows every reference event start is inside a target. Analysis, planning and rendering do not use it. [EVIDENCE_COVERAGE.md](EVIDENCE_COVERAGE.md)
 - **Caption placement:** captions can choose their position from local picture measurements, opt-in per clip (CAP-002, in progress). On the education fixture no cue is on the diagram in full frame or blurred fit for any template. In a centre crop every cue still is. [INTELLIGENT_CAPTION_PLACEMENT.md](INTELLIGENT_CAPTION_PLACEMENT.md)
+- **Long-form foundation:** a whole-source transcript stage, a persistent stage store and owned temporary folders are built and verified offline (LFA-001 and LFA-003 in progress, LFA-008 completed). On a synthetic four-hour source the transcript is built in 25 chunks in 12.6 s, resumes after a killed process with no finished chunk repeated, and reuses in 0.1 s. Real speech recognition has not run: the library is not installed (LFA-010). Opt-in: analysis, Studio and the duration limits are unchanged. [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md#foundation-built)
 - **Provider usage:** 79 recorded calls, 377,062 input and 23,148 output tokens, with 1,676.290 of 23,040 YouTube seconds reserved for the quota day. EVD-017 made three requests in all: one failed on December 4 and two succeeded on December 5.
 - **Live Studio:** restarted on December 5 with a fresh build that includes the six fixes of `9cec6d0` (UIX-001). Projects, clips and jobs were intact.
 - **Main blocker:** Clipr cannot yet find a late payoff unaided. Across five live requests in two experiments no cut reached the finished dish or the rock arch, and the provider placed the travel reveal beyond the end of the source in three responses. The provider reports the late events, but writes the travel time as clock digits and places the food events on a timeline longer than the source. Planner, scoring and story work wait on reliable timed evidence.
@@ -23,24 +24,27 @@ Updated December 5, 2026. This file is the single list of Clipr's work: what is 
 Decisions that need the owner:
 
 0. The podcast validation sources and their rights (EVL-011), an independent reviewer for the human gates, and whether the proposed gate targets stand.
+0a. Whether to install `faster-whisper` and which multilingual speech model to approve (LFA-010). Without it no third-party podcast can get a transcript. The only model on disk is English-only.
 1. Whether clock strings should replace numeric timestamps in the observation contract (EVD-019). EVD-017 supports it for the travel fault. It is a production contract change and is not approved.
 2. Whether to investigate the food timeline overrun offline (EVD-024) before more live work on EVD-009.
 
 **Long sources are now a release requirement.** A preflight on the held-out vlog found it is 3 h 10 min, three times the limit, and stopped before any request ([MALAYALAM_VLOG_BASELINE.md](MALAYALAM_VLOG_BASELINE.md)). The audit, design and offline feasibility are in [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md), and the work is LFA-001 to LFA-008. The limits are unchanged.
 
-**Next actionable task:** LFA-001, a whole-source transcript, and LFA-003, the stage store. Neither needs a provider. EDT-006 and the podcast validation set (EVL-011) proceed alongside. Then CAP-006 and EDT-007. UIX-002 and CAP-009 are now M2. The live Studio shows the new Position choice after its next approved restart. EVD-024 needs no provider request. EVD-020 and EVD-021 can be prepared offline, and their live comparisons need approval.
+**The long-form foundation was built on December 5.** LFA-001 (whole-source transcript) and LFA-003 (stage store) are in progress and verified offline, and LFA-008 (temporary-folder leak) is completed. What remains is recorded as LFA-009 to LFA-012. LFA-004 and LFA-005 are pending and the limits are unchanged. CAP-004 stays open: no Malayalam recognition accuracy has been measured.
+
+**Next actionable task:** EDT-006, recommendation diversity, with the podcast validation set (EVL-011). Both are M0 and have no dependency. Then EDT-007, which with EDT-006 unblocks LFA-002, chunked discovery over the new transcript and stage store. LFA-010 waits for the owner's decision on the speech library and model. The LFA-004 measurement and any other provider request need approval. Earlier notes: CAP-006 follows. UIX-002 and CAP-009 are M2. The live Studio shows the new Position choice after its next approved restart. EVD-024 needs no provider request. EVD-020 and EVD-021 can be prepared offline, and their live comparisons need approval.
 
 ## Task counts
 
-123 tasks. 88 are open: 2 at P0, 31 at P1, 32 at P2 and 23 at P3. By MVP milestone: 26 in M0, 15 in M1, 30 in M2 and 17 in M3.
+127 tasks. 91 are open: 2 at P0, 33 at P1, 32 at P2 and 24 at P3. By MVP milestone: 28 in M0, 15 in M1, 31 in M2 and 17 in M3.
 
 | Priority | Completed | In progress | Pending | Blocked | Deferred | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | P0 | 17 | 0 | 1 | 0 | 1 | 19 |
-| P1 | 9 | 1 | 29 | 1 | 0 | 40 |
+| P1 | 9 | 3 | 28 | 2 | 0 | 42 |
 | P2 | 9 | 0 | 27 | 4 | 1 | 41 |
-| P3 | 0 | 0 | 11 | 0 | 12 | 23 |
-| Total | 35 | 1 | 68 | 5 | 14 | 123 |
+| P3 | 1 | 0 | 12 | 0 | 12 | 25 |
+| Total | 36 | 3 | 68 | 6 | 14 | 127 |
 
 ## Completion rules
 
@@ -110,13 +114,15 @@ The Verification column records how far the evidence goes. These states are not 
 | EVL-013 | Podcast MVP readiness review. | P1 | Pending | Not run | EVL-012 | A written decision from the measured gates: ready, or the list of gates not met. Readiness is not declared without the evidence. | Added by the MVP plan: [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md) |
 | EVL-014 | Lifestyle vlog validation set: rights-cleared family, moving-camera and long-form vlogs with annotated setup, progression and payoff. | P1 | Pending | Not chosen | — | Sources V1 to V3 of the release plan are named with their rights and annotated events. The held-out source of EVL-006 is not part of this set. | Added by the MVP plan: [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md) |
 | EVL-015 | End-to-end lifestyle vlog validation against the release gates. | P1 | Pending | Not run | EVL-014, EDT-002, EVD-009, RFM-002, EVL-012 | Every gate has a measured or independently rated result on V1 to V3. The held-out run (EVL-006) follows only after this passes and is approved. | Added by the MVP plan: [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md) |
-| LFA-001 | Whole-source timed transcript for long sources: a supplied file, owner-authorised captions, or resumable local speech recognition over an authorised local file. | P1 | Pending | Not implemented. Recognition runs per exported clip only | CAP-004 | A source of two hours or more yields one timed transcript, built in pieces that survive an interruption, with its origin and coverage recorded. Accuracy is reported against the CAP-004 references. | Third-party videos have no authorised caption route: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md) |
+| LFA-001 | Whole-source timed transcript for long sources: a supplied file, owner-authorised captions, or resumable local speech recognition over an authorised local file. | P1 | In progress | Offline verified for imported subtitles and for the chunked route with a stand-in recogniser. Real speech recognition not run: the library is not installed (LFA-010) | CAP-004, LFA-010 | A source of two hours or more yields one timed transcript, built in pieces that survive an interruption, with its origin and coverage recorded. Accuracy is reported against the CAP-004 references. | Built: `engine/transcript.py`, `tests/test_transcript.py`. A synthetic four-hour source gives one transcript in 25 resumable chunks with origin and coverage recorded. Not met: no real recording has been recognised and no accuracy is reported. [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md#foundation-built) |
 | LFA-002 | Chunked transcript discovery and global ranking for long sources. | P1 | Pending | Planning functions tested offline | LFA-001, LFA-003, EDT-007, EDT-006 | Every chunk nominates candidates with transcript-derived times, duplicates from overlaps are merged, and the final ranking draws on the whole source. On a long annotated podcast the recommendations are not concentrated in the first hour. | `engine/long_form.py`, `tests/test_long_form.py`, [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md) |
-| LFA-003 | Resumable analysis: a stage store, budget enforcement and continuation after deferral or partial failure. | P1 | Pending | Scheduling function tested offline | — | A job interrupted after some stages continues from the first unfinished one and repeats no provider request. Nothing over the run's token, request or YouTube-second budget is sent. A failed stage is reported with the interval it left unread. | No record of finished stages exists today: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md) |
+| LFA-003 | Resumable analysis: a stage store, budget enforcement and continuation after deferral or partial failure. | P1 | In progress | Offline verified with local stages. No provider stage exists yet and the Studio worker does not use the store (LFA-009) | — | A job interrupted after some stages continues from the first unfinished one and repeats no provider request. Nothing over the run's token, request or YouTube-second budget is sent. A failed stage is reported with the interval it left unread. | Built: `engine/stages.py`, `tests/test_stages.py`. A killed run resumed with 9 of 25 chunks reused and none repeated; a failed stage reports its unread interval; the budget schedule reads stored state. Not met: no provider request has gone through it. [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md#foundation-built) |
 | LFA-004 | Reservation accuracy for long sources: the transcript estimate uses bytes, and what the provider charges for a bounded window is unknown. | P1 | Pending | Measured offline for bytes. Provider accounting not measured | PRV-006 | The text estimate comes from a token count. One approved measurement records what a bounded window is charged in tokens and YouTube time, and the ledger reserves accordingly. | A Malayalam transcript stops fitting one request at about 59 minutes on bytes alone: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md) |
 | LFA-005 | Raise the 60-minute limits in Studio, the engine and the local-media probe for the progressive route, and export from a long local file. | P1 | Pending | Limits unchanged | LFA-002, LFA-003, PLT-003 | Sources up to four hours are accepted on the transcript route only after LFA-002 and LFA-003 pass. A clip from the last hour of a long local file exports with correct timing. Whole-video analysis stays limited to what one request can carry. | `studio/api.py`, `engine/youtube.py`, `engine/media.py`, `apps/web/app/studio.tsx`: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md) |
 | LFA-006 | Selective audiovisual verification on long sources within a fixed budget. | P1 | Pending | Not implemented beyond the hybrid checks | LFA-002, LFA-004 | Short windows around the top candidates are verified with times mapped locally from the window offset. The budget is enforced and the cost per source is recorded. | Six checks on a three-hour source reserve 64,800 YouTube seconds today: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md) |
 | LFA-007 | Long vlogs: per-shot local signals, a timestamp-labelled frame survey sampled by shot, and coverage-driven verification with a reserved share for uncovered and late intervals. | P1 | Pending | Not implemented. Shot index measured at four hours on synthetic footage | LFA-003, EVD-021, EVD-022, AUD-001 | On an annotated long vlog a silent visual event in the last third is surveyed and reaches verification. The share of shots with no evidence is reported. | Design only. EVD-009 has not yet found a late payoff: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md) |
+| LFA-009 | Wire the transcript stage and the stage store into the Studio worker and the analysis job, with stage progress in Studio. | P1 | Pending | Not started. Command line and internal interface only | LFA-002 | A Studio job on a long source runs through stored stages, survives a worker restart without repeating a finished stage or a provider request, and shows stage progress. Analysis and export of sources under the limit are unchanged. | `python -m engine transcript` and `engine.stages.Store` are the only entry points today. [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md#foundation-built) |
+| LFA-010 | Local speech recognition cannot run on this machine: `faster-whisper` is not installed and the only model on disk is English-only. Long-file recognition time, memory and word timings are unmeasured. | P1 | Blocked | Needs the owner's approval to install the library and choose a multilingual model | — | The library and an approved multilingual model are installed outside Git. A real authorised recording over an hour is transcribed through `engine transcript`, with wall time, peak memory and the presence of measured word timings recorded. Accuracy stays with CAP-004. | The adapter is tested against a stand-in module only: `tests/test_transcript.py`. [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md#foundation-built) |
 
 ### P2 · Broader capabilities and product maturity
 
@@ -160,11 +166,11 @@ The first release targets podcasts and conversational videos, then lifestyle and
 
 | Milestone | Meaning | Open tasks |
 | --- | --- | ---: |
-| M0 | Podcast MVP release blockers | 26 |
+| M0 | Podcast MVP release blockers | 28 |
 | M1 | Lifestyle vlog MVP release blockers | 15 |
-| M2 | Shared improvements after the MVP | 30 |
+| M2 | Shared improvements after the MVP | 31 |
 | M3 | Other genres and infrastructure | 17 |
-| Total | | 88 |
+| Total | | 91 |
 
 M1 also depends on the shared M0 work on framing, captions, dialogue boundaries, audio and quota. M2 and M3 tasks are deferred until the MVP ships. Their status column still says what state the work is in. Completed tasks are history and are not classified.
 
@@ -190,12 +196,14 @@ M1 also depends on the shared M0 work on framing, captions, dialogue boundaries,
 | EVL-011 | P1 | Pending | Podcast validation set: rights-cleared single-speaker, two-person, multi-person, Malayalam, English,… | Every gate needs reference data |
 | EVL-012 | P1 | Pending | End-to-end podcast validation against the release gates, with measured and human results kept apart. | Measures the gates |
 | EVL-013 | P1 | Pending | Podcast MVP readiness review. | The release decision |
-| LFA-001 | P1 | Pending | Whole-source timed transcript for long sources: a supplied file, owner-authorised captions, or resumable… | Transcript-first analysis has nothing to read without it |
+| LFA-001 | P1 | In progress | Whole-source timed transcript for long sources: a supplied file, owner-authorised captions, or resumable… | Transcript-first analysis has nothing to read without it |
 | LFA-002 | P1 | Pending | Chunked transcript discovery and global ranking for long sources. | Podcasts are long |
-| LFA-003 | P1 | Pending | Resumable analysis: a stage store, budget enforcement and continuation after deferral or partial failure. | A long analysis spans several requests and possibly days |
+| LFA-003 | P1 | In progress | Resumable analysis: a stage store, budget enforcement and continuation after deferral or partial failure. | A long analysis spans several requests and possibly days |
 | LFA-004 | P1 | Pending | Reservation accuracy for long sources: the transcript estimate uses bytes, and what the provider charges… | Without it long Malayalam sources split needlessly and checks are unaffordable |
 | LFA-005 | P1 | Pending | Raise the 60-minute limits in Studio, the engine and the local-media probe for the progressive route, and… | The source that prompted this is 3 h 10 min |
 | LFA-006 | P1 | Pending | Selective audiovisual verification on long sources within a fixed budget. | Confirms who is on screen for podcast clips |
+| LFA-009 | P1 | Pending | Wire the transcript stage and the stage store into the Studio worker and the analysis job, with… | Long sources must run from Studio, not a command line |
+| LFA-010 | P1 | Blocked | Local speech recognition cannot run on this machine: `faster-whisper` is not installed and the only… | Third-party podcasts have no other transcript route |
 | PRV-002 | P2 | Pending | Live provider cache verification through Studio under request fingerprints. | Repeat analyses must cost nothing |
 | PRV-006 | P3 | Pending | The quota ledger reserves the whole source duration for every native request, including failed ones. | A long source exhausts the daily allowance quickly |
 
@@ -254,7 +262,8 @@ Order of work: LFA-001 and LFA-003 first, since long sources block everything me
 | DOC-002 | P3 | Pending | Stale descriptions in AI_PIPELINE.md, VIDEO_PROCESSING.md, PROJECT_STRUCTURE_AND_SCOPE.md,… | Useful to both targets, not needed to release |
 | EVD-010 | P0 | Deferred | Sampling coverage experiment: change one sampling setting with the contract held fixed. | Useful to both targets, not needed to release |
 | EVD-023 | P2 | Pending | Shot index accuracy on overlays and weak changes: animated titles read as gradual changes, a periodic… | Useful to both targets, not needed to release |
-| LFA-008 | P3 | Pending | A cancelled shot index leaves its temporary folder behind. | Housekeeping |
+| LFA-011 | P3 | Pending | The stage store keeps every result. Results for replaced sources, changed settings and abandoned… | Housekeeping |
+| LFA-012 | P3 | Pending | Temporary folders outside the owned workspace: the render path and caption measurement still make… | Housekeeping |
 
 ### M3 · Other genres and infrastructure
 
@@ -294,7 +303,8 @@ Order of work: LFA-001 and LFA-003 first, since long sources block everything me
 | TST-003 | An endpoint-security script injected into Chrome stalls hydration. Only the test runner filters it. | P3 | Pending | Worked around | — | A documented workaround for normal use, or the page tolerates the injected script. | [BENCHMARKS.md](BENCHMARKS.md), `CLIPR_TEST_BLOCK_URLS`. |
 | RFM-005 | Tracking sampled at 4 fps and at 2 fps has no crop-quality comparison. | P3 | Pending | Timing measured only | — | Crop stability is compared on one fixture at both rates. | [BENCHMARKS.md](BENCHMARKS.md). |
 | DOC-002 | Stale descriptions in AI_PIPELINE.md, VIDEO_PROCESSING.md, PROJECT_STRUCTURE_AND_SCOPE.md, STUDIO_UI_SPRINT.md and STORY_TIMELINE.md, which predate the Director, the four caption templates and drag editing. | P3 | Pending | — | — | Each file either describes the current behaviour or carries a dated note pointing to the current document. | Listed under "Documentation responsibilities" below. |
-| LFA-008 | A cancelled shot index leaves its temporary folder behind. | P3 | Pending | Measured: 2.9 MB after one cancellation | — | Cancelling a running index leaves no temporary files. A test stops one and checks. | `storage/validation/long-form/feasibility.json`, [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md) |
+| LFA-011 | The stage store keeps every result. Results for replaced sources, changed settings and abandoned runs are never pruned. | P3 | Pending | Known limitation | — | Old stage results and run records are removed by age or count without touching a live run, and the store's size is bounded. | 655 KB after one four-hour transcript: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md#foundation-built) |
+| LFA-012 | Temporary folders outside the owned workspace: the render path and caption measurement still make unmarked folders, so a stopped export can leave one in its job folder. 54 unmarked `clipr-*` folders from earlier test sessions remain in the system temporary directory. | P3 | Pending | Not changed, to keep export behaviour as it is | — | Render and caption measurement use owned folders, a stopped export leaves nothing after the next sweep, and the old folders are removed once their origin is confirmed. | `engine/project.py`, `engine/__main__.py`, `engine/caption_placement.py`. [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md#foundation-built) |
 | EVL-009 | Five earlier review packs have blank sheets and overlap the current pack. | P3 | Pending | — | EVL-001 | Each pack is either rated or marked superseded in BENCHMARKS.md. | `storage/validation/review-*.zip`, `storage/stabilisation/review`. |
 
 Limits that are facts about the provider, not tasks: Gemini does not expose which frames it sampled, a request already sent can count against quota after a cancel, and other traffic on the same account shares the limits.
@@ -363,6 +373,7 @@ Completed means the stated criteria were met at the stated level of verification
 
 | ID | Task | Priority | Status | Verification | Depends on | Acceptance criteria | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| LFA-008 | A cancelled shot index leaves its temporary folder behind. | P3 | Completed | Offline verified | — | Cancelling a running index leaves no temporary files. A test stops one and checks. | `engine/workspace.py`, `tests/test_workspace.py`. A real four-hour index stopped part-way left 524 KB, removed by the sweep the worker now runs after stopping a job. The folder from the earlier test was confirmed and removed. [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md#foundation-built) |
 | FND-001 | Offline renderer and CLI: probe, validated timelines, vertical H.264/AAC export, caption reuse. | P0 | Completed | Offline verified | — | Repeatable encode and decode test. | `b2a1b33`, `tests/test_engine.py`. |
 | FND-002 | Gemini router, quota ledger, deferred queue and selection cache. | P0 | Completed | Live verified | — | Probes, reservations and cache hits recorded. | `b2a1b33`, [COST_ANALYSIS.md](COST_ANALYSIS.md). |
 | FND-003 | Studio: projects, candidate review, editor, render queue and four caption templates. | P1 | Completed | Offline verified | — | Export through the API and worker, played in Chrome. | `b2a1b33`, [BENCHMARKS.md](BENCHMARKS.md) Phase 3. |

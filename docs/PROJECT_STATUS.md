@@ -4,14 +4,26 @@ Updated December 5, 2026.
 
 ## Current checkpoint
 
-- **Product focus:** the first release targets podcasts and conversational videos, then lifestyle and family vlogs. 26 open tasks block the podcast MVP (M0) and 15 more block the vlog MVP (M1). 47 are deferred until after it. Sources over 60 minutes are refused today and are now a release requirement ([long-form design](LONG_FORM_ANALYSIS.md)). No release gate has been measured. [Release plan](MVP_RELEASE_PLAN.md) · [Classification](ROADMAP.md#mvp-classification)
-- **Latest change:** intelligent caption placement (CAP-002), December 5. 130 backend tests and 130 browser checks pass.
+- **Product focus:** the first release targets podcasts and conversational videos, then lifestyle and family vlogs. 28 open tasks block the podcast MVP (M0) and 15 more block the vlog MVP (M1). 48 are deferred until after it. Sources over 60 minutes are refused today and are now a release requirement ([long-form design](LONG_FORM_ANALYSIS.md)). No release gate has been measured. [Release plan](MVP_RELEASE_PLAN.md) · [Classification](ROADMAP.md#mvp-classification)
+- **Latest change:** the long-form podcast foundation, December 5: a whole-source transcript stage, a persistent stage store and owned temporary folders, all opt-in and verified offline. 179 backend tests pass. No frontend change, so the browser suite was not rerun (130 of 130 at CAP-002). No provider request.
 - **Baseline:** `f7fbbfe` on `main` plus the evidence coverage map. 114 backend tests pass. The browser suite last passed 129 checks at `6821bcc`.
 - **Active sprint:** CAP-002 is built, measured and still in progress: its criterion holds in full frame and blurred fit and fails in a centre crop. EDT-006 is next, with the podcast validation set (EVL-011). The timestamp-format experiment (EVD-017) and the Studio restart (UIX-001) were completed on December 5. [Roadmap](ROADMAP.md#active-sprint)
 - **Major blockers:** Clipr has not yet located a late payoff unaided (EVD-009). Human editorial ratings are blank (EVL-001). Further live Gemini experiments need explicit approval.
-- **Open work:** 88 tasks, 2 of them P0. Seven were added by the MVP plan and eight by the long-form audit. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
+- **Open work:** 91 tasks, 2 of them P0. Seven were added by the MVP plan, eight by the long-form audit and four by the long-form foundation. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
 
 The sections below summarise each area as it stood at its own checkpoint, newest first. Older sections are kept as history and can name work as pending that later sections report as done.
+
+## Long-form foundation
+
+Built on December 5 and verified offline. Nothing in Studio, analysis or export uses it yet, and the 60-minute limits and quota rules are unchanged.
+
+- **Whole-source transcript (LFA-001, in progress).** One contract for three routes: a supplied subtitle file, the owner's YouTube captions, and local recognition over an authorised file in overlapping chunks. Times are absolute source seconds. Word timings appear only when a recogniser measured them. Origin, language, writing systems, confidence and coverage are recorded. The existing parser, caption provider and speech-model loader are reused.
+- **Stage store (LFA-003, in progress).** Each stage has an input fingerprint and a separate output fingerprint, five states, dependencies, atomic completion, explicit invalidation that cascades, and recovery of stages whose process died. A resumed run repeats no completed stage.
+- **Cleanup (LFA-008, completed).** Temporary folders carry an owner marker. They are removed on success, failure and cancellation, and a sweep removes the folder of a killed process. Only folders that are provably Clipr's and whose owner is gone are removed. Local processing has configurable limits for source length, step time, temporary space, free disk and memory.
+- **Measured on a synthetic four-hour source with a stand-in recogniser:** 12.6 s, 69 MiB peak memory, 18.3 MiB peak temporary storage, every tone found once with no timing error at 5 ms resolution, reuse in 0.10 s, cancellation in 0.47 s, and a killed run resumed in 6.2 s with 9 of 25 chunks reused.
+- **Not verified:** real speech recognition. `faster-whisper` is not installed and the only model on disk is English-only, so no recording has been transcribed and Malayalam accuracy is unmeasured (LFA-010, CAP-004). The Studio worker does not run stages (LFA-009). The stage store is never pruned (LFA-011) and the render path still uses unmarked temporary folders (LFA-012).
+
+[Contract, lifecycle and measurements](LONG_FORM_ANALYSIS.md#foundation-built)
 
 ## Long-form sources
 

@@ -92,6 +92,18 @@ class YouTubeCaptionProvider:
                 self.warnings.append("YouTube caption download unavailable or invalid")
 
 
+def load_whisper(model):
+    """The local faster-whisper model. Nothing is downloaded: the directory must already exist."""
+    try:
+        from faster_whisper import WhisperModel
+    except ImportError as exc:
+        raise ValueError("Local ASR requires faster-whisper and a local CTranslate2 model directory") from exc
+    if not Path(model).is_dir():
+        raise ValueError("Whisper needs a local model directory")
+    return WhisperModel(str(Path(model).resolve()), device="cpu", compute_type="int8",
+                        local_files_only=True, cpu_threads=int(os.getenv("CLIPR_THREADS","2")))
+
+
 def extract_audio(source, start, end, path):
     run(["ffmpeg","-v","error","-nostdin","-y","-ss",str(start),*INPUT,"-i",str(source),
          "-t",str(end-start),"-vn","-ac","1","-ar","16000",str(path)])
@@ -105,14 +117,9 @@ class WhisperCaptionProvider:
 
     def tracks(self, start, end):
         def transcribe():
-            try:
-                from faster_whisper import WhisperModel
-            except ImportError as exc:
-                raise ValueError("Local ASR requires faster-whisper and a local CTranslate2 model directory") from exc
             clock = time.monotonic()
             if self.loaded is None:
-                self.loaded = WhisperModel(str(self.model.resolve()), device="cpu", compute_type="int8",
-                                           local_files_only=True, cpu_threads=int(os.getenv("CLIPR_THREADS","2")))
+                self.loaded = load_whisper(self.model)
             audio = self.work / "selected.wav"
             extract_audio(self.source, start, end, audio)
             segments, info = self.loaded.transcribe(str(audio))

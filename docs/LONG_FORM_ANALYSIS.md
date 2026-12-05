@@ -1,6 +1,6 @@
 # Long-form analysis
 
-December 5, 2026. Audit, design and offline feasibility for sources longer than 60 minutes. **Nothing here is in production.** The duration limits are unchanged, no provider request was made, and the held-out vlog was not downloaded or analysed. [Why this matters](MALAYALAM_VLOG_BASELINE.md)
+December 5, 2026. Audit, design and offline feasibility for sources longer than 60 minutes. **Nothing here is in production.** The duration limits are unchanged, no provider request was made, and the held-out vlog was not downloaded or analysed. The first two steps of the sequence, and the cleanup defect, are built behind an opt-in interface: [Foundation built](#foundation-built). [Why this matters](MALAYALAM_VLOG_BASELINE.md)
 
 ## Audit: what limits a long source today
 
@@ -131,16 +131,140 @@ Run with `storage/validation/long-form/feasibility.py` on a generated four-hour 
 
 Not tested, because it needs a provider or real long media: any provider request, real token counts for transcripts and frames, local speech recognition over a long file, and export from a long local file.
 
+## Foundation built
+
+December 5, 2026. LFA-001, LFA-003 and LFA-008. Built and verified offline. **Opt-in only:** Studio, analysis, export, the quota rules and the 60-minute limits are unchanged, and nothing in the pipeline reads a transcript from here yet. No provider request was made.
+
+### Whole-source transcript
+
+`engine/transcript.py`. Run with `python -m engine transcript --confirm-rights`, or call `transcript.build`.
+
+Routes, tried in this order. The first that yields timed text wins, and the error names every route that was unavailable.
+
+| Route | Reuses | Needs |
+| --- | --- | --- |
+| Subtitle file (SRT or WebVTT) | The existing subtitle parser | A file with source times. Works without local media if the duration is given |
+| Owner's YouTube captions | The existing official-API provider | `CLIPR_YOUTUBE_TOKEN`. Not available for third-party videos. Still unverified live (CAP-006) |
+| Local recognition | The existing faster-whisper loader, now shared with per-clip captions | An authorised local file with sound and a local model directory. Nothing is downloaded |
+
+The contract, `transcript-v1`:
+
+| Field | Content |
+| --- | --- |
+| `source` | SHA-256 and size of the local file, video ID, duration |
+| `origin` | Route, whether the text is machine generated, and the file hash, track language or model |
+| `language` | Requested language, detected language and who detected it (the recogniser, or declared by the file), share of letters per writing system, and whether the text is mixed. A language is never guessed from the script |
+| `timing` | Always absolute source seconds. `words` is `recognised` or `none` |
+| `segments` | `start`, `end`, `text`, dominant `script`, and `confidence` and `words` only where the recogniser measured them |
+| `confidence` | Duration-weighted mean and seconds below 0.5, from the recogniser. `null` for imported text |
+| `coverage` | Seconds of speech, share of the source, first and last time, longest gap, and `unread` intervals |
+| `dropped` | Counts of cues removed: invalid time, outside the source, empty, duplicate, trimmed overlap |
+| `chunks`, `stitching` | For local recognition: each chunk's interval and language, where chunks were joined and how many duplicates were removed |
+| `complete` | False when a chunk failed and partial output was allowed |
+
+Word timings are never created. A subtitle file carries none, so `words` is `none`. A recogniser that returns only segments gives segments only.
+
+Local recognition on a long file:
+
+1. One audio-only pass finds quiet stretches.
+2. The source is cut into chunks of at most 600 s that overlap by 15 s, with edges moved to a quiet stretch within reach so a sentence is not cut where that can be avoided.
+3. Each chunk is extracted alone as 16 kHz mono (19 MB for 600 s), recognised, deleted, and its times mapped to source time from the chunk's known offset.
+4. Chunks are joined. Inside each overlap the join sits at the end of a sentence the earlier chunk heard whole. A segment touching a chunk edge is not trusted on that side. Text heard twice is kept once.
+
+### Stage store
+
+`engine/stages.py`, in its own SQLite file (`stages.sqlite3` in the state folder, WAL mode), separate from the analysis cache and from Studio's database.
+
+| State | Meaning | Leaves it by |
+| --- | --- | --- |
+| pending | Declared, not started, or reset | A claim, once its dependencies are completed |
+| running | Claimed by one process, which reports progress | Completion, failure, cancellation, or recovery |
+| completed | Result stored | Invalidation only |
+| failed | Raised an error. Attempts counted, message kept | A retry, until the attempt limit, then it is given up |
+| cancelled | Its run was asked to stop | A later run that declares it again |
+
+- **Identity.** A stage's key is a fingerprint of the source revision, its kind, its settings, its interval and the keys it depends on. The output has a separate SHA-256 fingerprint. Two runs that declare the same inputs share one stage.
+- **Source revision.** A local file is identified by its content hash. A replaced file gives new keys and reuses nothing.
+- **Atomic completion.** The result, its fingerprint, the fingerprints of everything it read and the state change are one statement, accepted only from the process that holds the claim.
+- **Invalidation.** Explicit, with a reason, and it cascades to every stage that read the result. A completed stage is also reset when something it read has since produced a different output. Dependencies found while running (a transcript learns its chunk keys late) are recorded and invalidate it the same way.
+- **Recovery.** A running stage whose process is gone, or whose lease of 120 s ran out, returns to pending when any run next declares work. The next run claims it. Completed stages are returned, not run.
+- **Concurrency.** A claim is one transaction. A second job on the same source waits for the first and takes its result.
+- **Budget.** `Store.schedule` reads stored states and costs and returns what fits a token, request and YouTube-second budget. Local stages cost nothing. No provider stage exists yet.
+- **Diagnostics.** `Store.status(run)` gives each stage's state, progress, attempts, message, seconds and interval, the counts, and the intervals failed stages left unread.
+
+Cache identities:
+
+| Stage | Key depends on |
+| --- | --- |
+| `silence` | Source hash, detection settings |
+| `transcript-chunk` | Source hash, model, language, interval, the silence stage |
+| `transcript` | Source hash (or video ID for imports), route, language, and the subtitle file hash, video ID, or model with chunk size and overlap |
+
+Prepared for and not built: transcript discovery, chunk analysis, global ranking, selective verification and rendering as stages.
+
+### Temporary files and limits
+
+`engine/workspace.py`. A terminated process cannot delete its own folder, and on Windows the worker's stop is a hard kill. So every folder made here holds a marker naming its owner (process number and start time), and a sweep removes folders whose owner has gone. The sweep runs when a folder is created, when the Studio worker starts, and after the worker stops a job. A folder is removed only if it sits directly in the temporary root, is named `clipr-…`, is not a link, and holds a valid marker for a process that no longer runs. Unmarked folders and folders of live processes are never touched.
+
+| Case | Result |
+| --- | --- |
+| Success, decode failure, recogniser failure, cancellation | Folder removed before the call returns |
+| Process killed (worker stop or interruption) | Folder removed by the next sweep |
+
+The folder left by the earlier test (`clipr-shots-j7o2gnb8`, 2.9 MB) was removed after checking its name, its three expected files, its age and that no process was using it. 54 other unmarked `clipr-*` folders from earlier test sessions were left alone (LFA-012). The render path is unchanged and still uses its own folders (LFA-012).
+
+| Limit | Variable | Default |
+| --- | --- | --- |
+| Longest local source | `CLIPR_LOCAL_MAX_SECONDS` | 14,400 s |
+| Chunk length and overlap | `CLIPR_TRANSCRIPT_CHUNK_SECONDS`, `CLIPR_TRANSCRIPT_OVERLAP_SECONDS` | 600 s, 15 s |
+| One media step | `CLIPR_LOCAL_STEP_TIMEOUT_SECONDS` | 1,800 s |
+| Temporary space for one step | `CLIPR_LOCAL_MAX_TEMP_BYTES` | 1 GiB |
+| Free disk kept | `CLIPR_LOCAL_MIN_FREE_BYTES` | 512 MiB |
+| Memory of the process and its children | `CLIPR_LOCAL_MAX_MEMORY_BYTES` | 4 GiB, checked between chunks |
+| Temporary root | `CLIPR_TEMP_DIR` | System temporary directory |
+
+These apply to the transcript stage. The local-source limit is separate from the production analysis limit, which is unchanged.
+
+### Measured
+
+Development laptop, CPU only. The four-hour source is synthetic sound, a 0.4 s tone every 7.3 s, and the recogniser is a stand-in that finds tones by loudness. **This measures timing, chunking, recovery and cleanup. It says nothing about speech recognition.** Script: `storage/validation/long-form/transcript_feasibility.py`.
+
+| Measure | Result |
+| --- | --- |
+| Transcript of four hours | 12.6 s wall, 5.3 CPU seconds, 25 chunks, longest 599.5 s. Silence pass 2.5 s |
+| Peak memory | 69 MiB, process and children |
+| Peak temporary storage | 18.3 MiB, one chunk of sound. Nothing left afterwards |
+| Stage store size | 655 KB. Transcript 341 KB |
+| Timestamp mapping | 1,973 of 1,973 tones found once, including a partial one at the end. Start error 0.000 s on all 1,972 whole tones, also in the last third. The detector resolves 5 ms |
+| Duplicates at chunk edges | 48 removed, none left |
+| Reuse | 0.10 s for the whole call. Reading the stored transcript 0.005 s |
+| Cancellation | 0.47 s from request to stop. Finished chunks kept, no file left. Resumed in 8.8 s with 2 chunks reused and 23 recognised, identical transcript |
+| Killed process | 10 stages complete when killed, 19 MB folder left. Recovery of the two interrupted stages 0.009 s. Resumed in 6.2 s with 9 chunks reused and 16 recognised, identical transcript, folder swept |
+| Imported subtitles, four hours, 4,800 mixed Malayalam cues | 0.26 s. Reuse 0.013 s. Reported as mixed, 55% Malayalam and 45% Latin letters |
+| Stopped shot index (real, four-hour file) | 524 KB folder when stopped, removed by the sweep in 0.007 s. No process left |
+
+Tests: 35 new (`tests/test_transcript.py` 18, `tests/test_stages.py` 10, `tests/test_workspace.py` 7). 179 of 179 backend.
+
+### Not verified
+
+- **Real speech recognition.** `faster-whisper` is not installed in this environment and the only model on disk is English-only. The recogniser adapter is tested against a stand-in module. No recording has been transcribed, so recognition time, memory, word timings and accuracy on a long file are all unmeasured (LFA-010, CAP-004).
+- **Owner captions through the API.** Tested with a stand-in response. The live route is CAP-006.
+- **Provider stages.** None exists. "Repeats no provider request" is shown for local stages only.
+- **Studio.** The worker does not run stages and Studio shows no stage progress (LFA-009).
+- **Real long media.** No rights-cleared recording over an hour is in the fixtures. Hashing a multi-gigabyte file on every call was not timed.
+
 ## Blockers
 
-1. **No whole-source transcript route for most sources.** Third-party videos have no authorised captions, and local recognition runs only per exported clip. Transcript-first analysis has nothing to read until this exists.
+Updated December 5 after the foundation.
+
+1. **Local recognition cannot run here.** The whole-source route exists (LFA-001), but the speech library is not installed and no multilingual model is on disk (LFA-010). Third-party videos have no other route.
 2. **Malayalam recognition is unmeasured** (CAP-004). The podcast and vlog targets both need it.
 3. **Reservation rules.** The whole-source reservation per window (PRV-006) makes verification on long sources unaffordable, and the byte-based transcript estimate turns one Malayalam request into several.
 4. **Unknown provider accounting** for bounded windows. One approved measurement would settle it.
-5. **No stage store.** Recovery after a partial failure does not exist.
+5. **The stage store is not wired in.** It exists and recovers local stages (LFA-003). The Studio worker and analysis do not use it yet (LFA-009).
 6. **Timestamp faults stay open** (EVD-009, EVD-024, BUG-002). The design avoids provider absolute times where it can. It does not fix them.
 7. **Authorised long media.** No rights-cleared source over an hour is in the fixtures.
-8. **Worker ceilings** (PLT-003) are absent, and a cancelled shot index leaves its temporary folder.
+8. **Worker ceilings** (PLT-003) are absent for analysis and rendering. The transcript stage has its own limits, and the shot index no longer leaves its folder (LFA-008, completed).
 
 ## Smallest implementation sequence
 
@@ -148,9 +272,9 @@ Podcasts first:
 
 | Step | Task | Work | Provider |
 | --- | --- | --- | --- |
-| 1 | LFA-001 | Whole-source transcript: supplied file, authorised captions, or resumable local recognition on an authorised file | None |
+| 1 | LFA-001 | Whole-source transcript: supplied file, authorised captions, or resumable local recognition on an authorised file. **Built, in progress:** real recognition waits on LFA-010 | None |
 | 2 | LFA-004 | Token estimate from a token count instead of bytes, and one measurement of what a bounded window is charged | One approved measurement |
-| 3 | LFA-003 | Stage store, budget enforcement and continuation in the worker | None |
+| 3 | LFA-003 | Stage store, budget enforcement and continuation in the worker. **Built, in progress:** the worker integration is LFA-009 | None |
 | 4 | LFA-002 | Chunked transcript discovery and global ranking on top of EDT-007 and EDT-006 | Text requests |
 | 5 | LFA-005 | Raise the duration limits for the transcript route, with export from a long local file checked | None |
 | 6 | LFA-006 | Selective audiovisual verification within a fixed budget | Short windows |
