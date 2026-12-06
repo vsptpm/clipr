@@ -191,6 +191,88 @@ class ResolveTests(unittest.TestCase):
         self.assertEqual([item["reason"] for item in refused], ["over the requested number"]*2)
 
 
+class CandidateTests(unittest.TestCase):
+    """Constrained selection (EDT-010): the model picks among candidates made here. Answers are mocked: this shows the
+    machinery, not what a model would choose."""
+    def setUp(self):
+        self.source = talk(40)
+        self.rows = highlights.rows(self.source)
+        self.window = (0, len(self.rows)-1)
+
+    def test_every_candidate_is_inside_the_limits_and_every_row_is_in_reach(self):
+        found = highlights.candidates(self.rows, self.window, 15, 60)
+        self.assertTrue(found)
+        covered = set()
+        for start, ends in found.items():
+            for end in ends:
+                begin, finish = highlights.edges(self.rows, start, end)
+                self.assertTrue(15 <= finish-begin <= 60, (start, end))
+            covered.update(range(start, max(ends)+1))
+        self.assertEqual(covered, set(range(len(self.rows))))
+
+    def test_a_candidate_resolves_by_its_id_and_anything_else_is_refused(self):
+        found = highlights.candidates(self.rows, self.window, 15, 60)
+        start = sorted(found)[3]
+        end = found[start][-1]
+        clip, reason = highlights.resolve(self.rows, self.window, dict(candidate=f"{self.rows[start]['id']}+{end-start}", title="t", score=70), 15, 60)
+        self.assertIsNone(reason)
+        self.assertEqual((clip["startRow"], clip["endRow"]), (self.rows[start]["id"], self.rows[end]["id"]))
+        begin, finish = highlights.edges(self.rows, start, end)
+        self.assertEqual((clip["startSeconds"], clip["endSeconds"]), (round(begin, 3), round(finish, 3)))
+        refuse = lambda value: highlights.resolve(self.rows, self.window, dict(candidate=value, title="t", score=70), 15, 60)[1]
+        self.assertEqual(refuse(f"{self.rows[start]['id']}+{len(self.rows)}"), "candidate is not one of those offered")
+        self.assertEqual(refuse(f"{self.rows[start]['id']}+0"), "candidate is not one of those offered")
+        self.assertEqual(refuse("12.5-40.0"), "candidate is not a candidate id")
+        self.assertEqual(refuse(None), "candidate is not a candidate id")
+        self.assertEqual(highlights.resolve(self.rows, (0, 5), dict(candidate=f"{self.rows[9]['id']}+3", title="t", score=70), 15, 60)[1],
+                         "candidate is outside the part that was read")
+
+    def test_an_ending_on_a_question_that_is_answered_at_once_is_not_offered_and_an_unpunctuated_stretch_stays_in_reach(self):
+        sentences = [("Why does bread rise in the oven?", 8.0), ("Because the yeast makes gas that the dough traps.", 8.0),
+                     ("That gas grows when it is heated.", 8.0), ("So the loaf swells until the crust sets.", 8.0)]*3
+        rows = highlights.rows(transcript(sentences))
+        found = highlights.candidates(rows, (0, len(rows)-1), 15, 60)
+        asked = {row["index"] for row in rows if row["text"].endswith("?")}
+        self.assertTrue(asked)
+        self.assertFalse(asked & {end for ends in found.values() for end in ends})
+        self.assertTrue(asked & {end for ends in highlights.candidates(rows, (0, len(rows)-1), 15, 60, open_question=0).values() for end in ends})
+        bare = highlights.rows(transcript([(" ".join(["word"]*30), 19.0)]*6, gap=0.1))
+        self.assertFalse(any(highlights.ends_sentence(row["text"].split()[-1]) for row in bare))
+        reach = highlights.candidates(bare, (0, len(bare)-1), 15, 60)
+        self.assertEqual({index for start, ends in reach.items() for index in range(start, max(ends)+1)}, set(range(len(bare))))
+
+    def test_the_candidate_wording_shows_each_row_once_and_only_offered_endings(self):
+        with patch.dict("os.environ", {"CLIPR_HIGHLIGHT_PROMPT": "v3"}):
+            request = highlights.prompt(self.rows, self.window, 15, 60, 4)
+        self.assertEqual(request["version"], highlights.PROMPT_VERSION_3)
+        self.assertEqual(request["schema"]["properties"]["highlights"]["items"]["required"][0], "candidate")
+        lines = request["text"].splitlines()
+        self.assertEqual([line.split("|")[0] for line in lines], [row["id"] for row in self.rows])
+        found = highlights.candidates(self.rows, self.window, 15, 60)
+        for index, line in enumerate(lines):
+            endings = line.split("|", 3)[2]
+            self.assertEqual([index+int(part) for part in endings.split()] if endings != "-" else [], found.get(index, []))
+        self.assertEqual(highlights.prompt(self.rows, self.window, 15, 60, 4)["version"], highlights.PROMPT_VERSION)
+
+    def test_a_run_with_candidate_answers_recommends_only_offered_moments_and_reports_the_rest(self):
+        found = highlights.candidates(self.rows, self.window, 15, 60)
+        picks = [sorted(found)[2], sorted(found)[20], sorted(found)[35]]
+        answer = dict(highlights=[dict(candidate=f"{self.rows[start]['id']}+{found[start][0]-start}", title=TOPICS[i]+" story", reason="r", topic=TOPICS[i], score=90-i)
+                                  for i, start in enumerate(picks)]+[dict(candidate=f"{self.rows[5]['id']}+99", title="made up", reason="r", score=99)])
+        with tempfile.TemporaryDirectory() as folder, patch.dict("os.environ", {"CLIPR_HIGHLIGHT_PROMPT": "v3"}), Store(Path(folder)/"s.sqlite3") as store:
+            seen = []
+            def call(request):
+                seen.append(request["version"])
+                return json.loads(json.dumps(answer)) if request["window"] == 0 else dict(highlights=[])
+            result = highlights.build(self.source, call, count=3, store=store)
+        self.assertEqual(set(seen), {highlights.PROMPT_VERSION_3})
+        self.assertEqual(result["origin"]["prompt"], highlights.PROMPT_VERSION_3)
+        self.assertEqual(sorted(item["startRow"] for item in result["recommendations"]), sorted(self.rows[start]["id"] for start in picks))
+        self.assertEqual([(item["reason"], item["candidate"]) for item in result["windows"][0]["refused"]],
+                         [("candidate is not one of those offered", f"{self.rows[5]['id']}+99")])
+        validate(dict(highlights.to_plan(result), youtubeId="OHOpb2fS-cM"), result["source"]["durationSeconds"], 1, 180)
+
+
 class RankTests(unittest.TestCase):
     def setUp(self):
         self.source = talk(40)
