@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next task:** EDT-006 with EVL-011, then EDT-007, which together unblock LFA-002 (chunked discovery over the transcript and stage store). English long-form transcripts are real now. Malayalam recognition fails with the stock model. CAP-012 step 1 found a fine-tune that is accurate enough with short windows and too slow: continue with speed, an unseen check and timings, as set out in [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)#proposed-comparative-benchmark. The long-form foundation is opt-in: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md#foundation-built).
+- **Next task:** the first live highlight experiment (EDT-007, LFA-002): five text requests on the two-hour English transcript. It needs the owner's approval: [TRANSCRIPT_HIGHLIGHTS.md](TRANSCRIPT_HIGHLIGHTS.md)#proposed-first-live-experiment. Without approval, the CAP-012 optimisation sprint (no download, not started) and EVL-011. The highlight stage and the long-form foundation are opt-in: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md#foundation-built).
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,6 +12,21 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 6, 2026 · Transcript-grounded highlights
+
+- Tasks: EDT-006, EDT-007, LFA-002. Baseline `188328d`. The owner accepted selective reuse of AutoClip ideas.
+- Studio: its process had exited on its own. Restarted with `start.cmd --no-open`, which rebuilt the web interface. Verified: API 200 on `/api/projects` and `/api/usage`, web interface 200, API and worker processes running, SQLite integrity check ok, 6 projects, 7 clips, 22 jobs, 70 events, 12 analysis runs.
+- CAP-012 optimisation sprint: confirmed not started. Only step 1 ran, on December 5. The owner called the follow-up approved on December 6. It needs no download and is queued.
+- `engine/highlights.py`: sentence rows with stable identifiers from measured word times, overlapping windows, a request of `id|time|text` lines, answers as row identifiers, times resolved from rows, refusal of missing, malformed, unknown, out-of-window and reversed references and of lengths outside the limits, global ranking with overlap merging and topic distinctness, shortfall causes, windows as stages with a request budget, deferral handling and reuse. `python -m engine highlights` with `--plan-only`, `--answers` and a guarded `--live`.
+- A provider caller exists and goes through the quota ledger. It is tested with a stand-in client. It has not been used.
+- No AutoClip code was copied. Three ideas are credited in the module header and in the document.
+- Offline check on the two-hour English recording with a rule in place of the model (`tests/highlights_offline_check.py`): 1,139 rows, 5 windows overlapping by about 175 s, 30 of 30 bad references refused, one overlap duplicate merged, 5 of 5 recommendations on measured sentence boundaries and within 15 to 60 s, nominations by third 7, 6, 7, a run stopped after 2 requests resumed with windows 2 to 4 and repeated none, reuse with 0 requests, 0.22 s, 42 MiB. This is not editorial evidence.
+- Found while building: the first likeness weights let common words make unrelated passages look alike, and a count limit applied before validation hid bad answers. Both fixed before commit.
+- Status: EDT-006, EDT-007 and LFA-002 in progress. New: EDT-009 (ranking limits). 130 tasks, 92 open. M0 29, M1 15, M2 31, M3 17.
+- Tests: 213 of 213 backend (22 new). No frontend change: browser suite, TypeScript and build not rerun. Provider ledger before and after: 79 calls, 377,062 input and 23,148 output tokens. No request was made.
+- EVD-009, EVD-024 and BUG-002 stay open. The held-out vlog stays untouched.
+- Next: approval for the live experiment of five text requests. [TRANSCRIPT_HIGHLIGHTS.md](TRANSCRIPT_HIGHLIGHTS.md)#proposed-first-live-experiment
 
 ### December 6, 2026 · AutoClip evaluation
 

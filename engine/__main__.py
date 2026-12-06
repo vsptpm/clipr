@@ -31,7 +31,11 @@ def main():
             cmd.add_argument("--max-duration", type=float, default=60)
     from . import transcript
     transcript.arguments(commands.add_parser("transcript", help="Build or resume a whole-source timed transcript (opt-in)"))
+    from . import highlights
+    highlights.arguments(commands.add_parser("highlights", help="Recommend highlights from a whole-source transcript (opt-in)"))
     args = parser.parse_args()
+    if args.command=="highlights":
+        raise SystemExit(highlights.execute(args))
     if args.command=="transcript":
         raise SystemExit(transcript.execute(args))
     if args.command=="youtube":

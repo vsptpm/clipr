@@ -265,6 +265,10 @@ Two defects were found and fixed: stopping a process tree did not wait for it to
 
 **Malayalam fails with this model**: 99% word and character error on read sentences, with output that is not Malayalam script. The pipeline was ruled out. Long-form Malayalam therefore has no local route until CAP-012 chooses a recogniser.
 
+### Discovery over the transcript
+
+December 6, 2026. `engine/highlights.py` reads the transcript in overlapping 30-minute windows, takes nominations as row identifiers, and ranks them for the whole source (LFA-002, EDT-007 and EDT-006, in progress). Each window is a stage, so a stopped run resumes without repeating a request. Verified offline on the two-hour recording with a rule in place of the model. No live request has been made. [TRANSCRIPT_HIGHLIGHTS.md](TRANSCRIPT_HIGHLIGHTS.md)
+
 ### Not verified
 
 - **Malayalam, mixed speech and podcasts.** Real recognition is verified on English only. Malayalam fails with the installed model (CAP-012). No mixed-language or podcast recording with a reference exists (EVL-011). [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)

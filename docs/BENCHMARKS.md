@@ -1,5 +1,20 @@
 # Benchmark record
 
+## Transcript-grounded highlights · offline
+
+December 6, 2026. Development laptop, no provider request. The 2 h 9 min English recording, Whisper Small transcript. **A rule stood in for the model, so this measures the machinery and says nothing about which moments are good.** [TRANSCRIPT_HIGHLIGHTS.md](TRANSCRIPT_HIGHLIGHTS.md)
+
+| Measure | Result |
+| --- | --- |
+| Sentence rows | 1,139 from 2,474 segments in 0.04 s. 94.1% end on sentence punctuation |
+| Windows | 5 of at most 30 minutes, overlapping by 171 to 180 s. Every row covered |
+| Request size | 24,549 to 34,746 bytes of rows per window |
+| Bad row references | 30 of 30 refused |
+| Recommendations | 5 of 5 within 15 to 60 s, all starting and ending on a measured sentence boundary |
+| Interrupted and resumed | Stopped after 2 requests. Resumed with the other 3. 0 repeated. Reuse 0.04 s |
+| Likeness of different passages | 1,747 pairs: highest 0.32 against a threshold of 0.45 |
+| Time and memory | 0.22 s, 42 MiB |
+
 ## Malayalam model comparison, step 1 · local
 
 December 5, 2026. Same laptop and settings as the section below. `smcproject/vegam-whisper-medium-ml-int8` at revision `9f9d8e6b`, a Malayalam fine-tune of Whisper Medium, on the same 60 FLEURS Malayalam clips (898 s), each recognised alone, language forced, no word timings. [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)#comparative-benchmark-step-1-result

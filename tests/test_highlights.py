@@ -1,0 +1,364 @@
+"""Transcript-grounded highlights: rows, windows, validation, ranking and resumable stages.
+
+The model is replaced by saved answers throughout. These tests show that the machinery is sound. They say
+nothing about how good a real model's choices are.
+"""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+from engine import highlights
+from engine.routing import Deferred, Router
+from engine.stages import Store
+from engine.timeline import validate
+
+TOPICS = ["volcano eruption lava crater magma", "sourdough bread flour starter oven", "glacier ice melting arctic sea",
+          "violin strings orchestra concert bow", "marathon runner training shoes race", "telescope galaxy stars orbit lens",
+          "honey bees hive pollen queen", "chess opening gambit knight bishop", "coffee beans roast espresso grinder",
+          "bridge steel cable engineer span", "coral reef fish ocean diver", "desert camel dune oasis sand"]
+
+
+def transcript(sentences, gap=0.4, words=True, duration=None):
+    """A transcript-v1 with one segment per two sentences. Each sentence is (text, seconds)."""
+    segments, at, pending = [], 1.0, []
+    for number, (text, seconds) in enumerate(sentences):
+        tokens = text.split()
+        step = seconds/len(tokens)
+        timed = [dict(start=round(at+i*step, 3), end=round(at+(i+1)*step-0.02, 3), text=token, probability=0.9) for i, token in enumerate(tokens)]
+        pending.append((text, timed))
+        at += seconds+gap
+        if len(pending) == 2 or number == len(sentences)-1:
+            every = [word for _, group in pending for word in group]
+            segment = dict(start=every[0]["start"], end=every[-1]["end"], text=" ".join(part for part, _ in pending))
+            if words:
+                segment["words"] = every
+            segments.append(segment)
+            pending = []
+    return dict(version="transcript-v1", source=dict(durationSeconds=duration or round(at+1, 3)), origin=dict(kind="test"), segments=segments)
+
+
+def talk(minutes=40):
+    """A long conversation: a new topic every five sentences, each sentence eight seconds."""
+    sentences = []
+    for block in range(int(minutes*60/42)):
+        subject = TOPICS[block % len(TOPICS)].split()
+        for line in range(5):
+            sentences.append((f"Part {block} line {line} covers {subject[line % 5]} and {subject[(line+1) % 5]} with {subject[(line+2) % 5]} today.", 8.0))
+    return transcript(sentences)
+
+
+def nominate(rows, first, count=3, score=80, title="Moment", topic=None):
+    return dict(startRow=rows[first]["id"], endRow=rows[first+count-1]["id"], title=title, reason="It works.", score=score,
+                **({"topic": topic} if topic else {}))
+
+
+class Counting:
+    """A caller that answers from a dict by window number and counts what it is asked."""
+    def __init__(self, answers):
+        self.answers, self.asked = answers, []
+
+    def __call__(self, request):
+        self.asked.append(request["window"])
+        value = self.answers[request["window"]]
+        if isinstance(value, Exception):
+            raise value
+        return json.loads(json.dumps(value))
+
+
+class RowTests(unittest.TestCase):
+    def test_rows_are_sentences_with_measured_edges_and_stable_ids(self):
+        source = transcript([("We spoke to Dr. Rao about it.", 3.0), ("What did she say?", 2.0), ("She said the U.S. team agreed.", 3.0)])
+        rows = highlights.rows(source)
+        self.assertEqual([row["text"] for row in rows], ["We spoke to Dr. Rao about it.", "What did she say?", "She said the U.S. team agreed."])
+        self.assertEqual([row["id"] for row in rows], ["r00000", "r00001", "r00002"])
+        words = [word for segment in source["segments"] for word in segment["words"]]
+        self.assertEqual(rows[0]["start"], words[0]["start"])
+        self.assertEqual(rows[0]["end"], words[6]["end"])
+        self.assertEqual(rows[1]["start"], words[7]["start"])
+        self.assertTrue(all(row["measured"] for row in rows))
+        self.assertEqual(highlights.rows(source), rows)
+        self.assertEqual(highlights.fingerprint(highlights.rows(source)), highlights.fingerprint(rows))
+
+    def test_a_sentence_that_crosses_segments_is_one_row(self):
+        source = transcript([("This thought starts here and", 3.0), ("ends in the next segment.", 3.0)])
+        source["segments"] = [dict(start=item["start"], end=item["end"], text=" ".join(word["text"] for word in item["words"][:n] if n) or item["text"],
+                                   words=item["words"]) for item, n in [(source["segments"][0], 0)]]
+        self.assertEqual(len(highlights.rows(source)), 1)
+
+    def test_text_without_punctuation_is_cut_at_pauses_and_long_runs_are_capped(self):
+        source = transcript([("first run of words without a stop", 3.0), ("second run after a pause", 3.0)], gap=1.2)
+        self.assertEqual([row["text"] for row in highlights.rows(source)], ["first run of words without a stop", "second run after a pause"])
+        endless = transcript([(" ".join(["word"]*120), 60.0)])
+        rows = highlights.rows(endless, max_seconds=20)
+        self.assertGreater(len(rows), 2)
+        self.assertTrue(all(row["end"]-row["start"] <= 20 for row in rows))
+
+    def test_a_transcript_without_word_times_uses_its_segments_and_says_so(self):
+        rows = highlights.rows(transcript([("One sentence here.", 3.0), ("Another one.", 2.0), ("A third.", 2.0)], words=False))
+        self.assertEqual(len(rows), 2)
+        self.assertFalse(any(row["measured"] for row in rows))
+
+
+class WindowTests(unittest.TestCase):
+    def test_windows_cover_every_row_overlap_and_respect_both_limits(self):
+        rows = highlights.rows(talk(40))
+        spans = highlights.windows(rows, seconds=600, overlap=60, characters=10**6)
+        self.assertGreater(len(spans), 3)
+        self.assertEqual(spans[0][0], 0)
+        self.assertEqual(spans[-1][1], len(rows)-1)
+        for first, last in spans:
+            self.assertLessEqual(rows[last]["end"]-rows[first]["start"], 600)
+        for (_, last), (first, _) in zip(spans, spans[1:]):
+            self.assertLessEqual(first, last)                                    # no gap
+            self.assertGreater(rows[last]["end"]-rows[first]["start"], 30)       # a real overlap
+            self.assertLessEqual(rows[last]["end"]-rows[first]["start"], 60)
+        small = highlights.windows(rows, seconds=10**6, overlap=0, characters=2000)
+        self.assertTrue(all(sum(len(row["text"]) for row in rows[a:b+1]) <= 2000 for a, b in small))
+        self.assertEqual(sorted({i for a, b in small for i in range(a, b+1)}), list(range(len(rows))))
+
+    def test_the_request_shows_only_the_rows_of_its_window(self):
+        rows = highlights.rows(talk(10))
+        request = highlights.prompt(rows, (5, 9), 15, 60, 4)
+        self.assertEqual([line.split("|")[0] for line in request["text"].splitlines()], [row["id"] for row in rows[5:10]])
+        self.assertIn("15 to 60 seconds", request["system"])
+
+
+class ResolveTests(unittest.TestCase):
+    def setUp(self):
+        self.rows = highlights.rows(talk(10))
+
+    def refuse(self, item, window=(10, 40), minimum=15, maximum=60):
+        clip, reason = highlights.resolve(self.rows, window, item, minimum, maximum)
+        self.assertIsNone(clip)
+        return reason
+
+    def test_times_come_from_the_rows_and_never_reach_a_neighbour(self):
+        clip, reason = highlights.resolve(self.rows, (10, 40), nominate(self.rows, 12, 4), 15, 60)
+        self.assertIsNone(reason)
+        self.assertLessEqual(clip["startSeconds"], self.rows[12]["start"])
+        self.assertGreaterEqual(clip["startSeconds"], self.rows[11]["end"])
+        self.assertGreaterEqual(clip["endSeconds"], self.rows[15]["end"])
+        self.assertLessEqual(clip["endSeconds"], self.rows[16]["start"])
+        self.assertLess(self.rows[12]["start"]-clip["startSeconds"], 0.2)
+        self.assertEqual(clip["text"], " ".join(row["text"] for row in self.rows[12:16]))
+        self.assertTrue(clip["measuredEdges"])
+
+    def test_bad_row_references_are_refused_with_a_reason(self):
+        good = nominate(self.rows, 12, 4)
+        self.assertEqual(self.refuse(dict(good, startRow=None)), "startRow missing")
+        self.assertEqual(self.refuse({key: value for key, value in good.items() if key != "endRow"}), "endRow missing")
+        self.assertEqual(self.refuse(dict(good, startRow="12")), "startRow is not a row id")
+        self.assertEqual(self.refuse(dict(good, startRow=12)), "startRow is not a row id")
+        self.assertEqual(self.refuse(dict(good, endRow="r99999")), "endRow does not exist")
+        self.assertEqual(self.refuse(dict(good, startRow=self.rows[2]["id"])), "startRow is outside the part that was read")
+        self.assertEqual(self.refuse(dict(good, endRow=self.rows[45]["id"])), "endRow is outside the part that was read")
+        self.assertEqual(self.refuse(dict(good, startRow=good["endRow"], endRow=good["startRow"])), "endRow is before startRow")
+        self.assertEqual(self.refuse("r00012"), "not an object")
+
+    def test_other_bad_fields_and_lengths_are_refused(self):
+        good = nominate(self.rows, 12, 4)
+        self.assertEqual(self.refuse(dict(good, title=" ")), "title missing")
+        self.assertEqual(self.refuse(dict(good, score="high")), "score is not a number from 0 to 100")
+        self.assertEqual(self.refuse(dict(good, score=float("nan"))), "score is not a number from 0 to 100")
+        self.assertEqual(self.refuse(nominate(self.rows, 12, 1)), "shorter than 15 s")
+        self.assertEqual(self.refuse(nominate(self.rows, 12, 9)), "longer than 60 s")
+
+    def test_a_malformed_answer_is_an_error_and_extra_items_are_refused(self):
+        with self.assertRaises(ValueError):
+            highlights.read_answer(self.rows, (10, 40), "not json", 15, 60, 4)
+        with self.assertRaises(ValueError):
+            highlights.read_answer(self.rows, (10, 40), {"clips": []}, 15, 60, 4)
+        answer = dict(highlights=[nominate(self.rows, 10+4*i, 3) for i in range(6)])
+        accepted, refused = highlights.read_answer(self.rows, (10, 40), json.dumps(answer), 15, 60, 4)
+        self.assertEqual(len(accepted), 4)
+        self.assertEqual([item["reason"] for item in refused], ["over the requested number"]*2)
+
+
+class RankTests(unittest.TestCase):
+    def setUp(self):
+        self.source = talk(40)
+        self.rows = highlights.rows(self.source)
+        self.duration = self.source["source"]["durationSeconds"]
+
+    def clip(self, first, score, window=0, **extra):
+        clip, reason = highlights.resolve(self.rows, (0, len(self.rows)-1), nominate(self.rows, first, 3, score, **extra), 15, 60)
+        self.assertIsNone(reason)
+        return dict(clip, window=window)
+
+    def test_the_same_moment_from_two_windows_is_one_recommendation(self):
+        chosen, duplicates = highlights.rank(self.rows, [self.clip(20, 70, 0), self.clip(21, 90, 1), self.clip(100, 60, 2)], 5, self.duration)
+        self.assertEqual(len(chosen), 2)
+        self.assertEqual(chosen[0]["score"], 90)
+        self.assertEqual(chosen[0]["reportedBy"], [0, 1])
+        self.assertEqual([item["reason"] for item in duplicates], ["overlaps a better nomination"])
+
+    def test_the_same_topic_in_two_places_is_kept_once_and_the_better_one_stays(self):
+        # Blocks 0 and 12 use the same subject words: the same topic an hour apart.
+        early, late, other = self.clip(0, 60), self.clip(60, 85), self.clip(25, 70)
+        chosen, duplicates = highlights.rank(self.rows, [early, late, other], 5, self.duration)
+        self.assertEqual(sorted(item["startRow"] for item in chosen), sorted([late["startRow"], other["startRow"]]))
+        self.assertTrue(duplicates[0]["reason"].startswith("same topic as"))
+        labelled = highlights.rank(self.rows, [self.clip(5, 80, topic="Rate cuts"), self.clip(30, 70, topic="rate cuts")], 5, self.duration)
+        self.assertEqual(len(labelled[0]), 1)
+
+    def test_the_requested_number_is_respected_and_ranks_are_global(self):
+        pool = [self.clip(5*i, 50+i, i // 4) for i in range(1, 12)]
+        chosen, _ = highlights.rank(self.rows, pool, 4, self.duration)
+        self.assertEqual([item["rank"] for item in chosen], [1, 2, 3, 4])
+        self.assertEqual(chosen[0]["score"], 61)
+        self.assertEqual(len({item["startRow"] for item in chosen}), 4)
+
+
+class BuildTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.source = talk(40)
+        self.rows = highlights.rows(self.source)
+        env = patch.dict("os.environ", {"CLIPR_HIGHLIGHT_WINDOW_SECONDS": "600", "CLIPR_HIGHLIGHT_OVERLAP_SECONDS": "60",
+                                        "CLIPR_STATE_DIR": str(self.root)})
+        env.start()
+        self.addCleanup(env.stop)
+        self.spans = highlights.windows(self.rows)
+        self.store = Store(self.root/"stages.sqlite3")
+        self.addCleanup(self.store.close)
+
+    def answers(self):
+        """Two valid nominations in every window, 12 rows apart so their topics differ."""
+        name = lambda at: self.rows[at]["text"].split()[5].title()+" explained"
+        return {index: dict(highlights=[nominate(self.rows, first+2, 3, 60+index, name(first+2)),
+                                        nominate(self.rows, first+14, 3, 50+index, name(first+14))])
+                for index, (first, last) in enumerate(self.spans)}
+
+    def run_once(self, caller, **options):
+        return highlights.build(self.source, caller, store=self.store, model_id="saved-answers", **options)
+
+    def test_recommendations_draw_on_the_whole_source_and_fit_the_limits(self):
+        caller = Counting(self.answers())
+        result = self.run_once(caller, count=5)
+        self.assertTrue(result["complete"])
+        self.assertEqual(caller.asked, list(range(len(self.spans))))
+        self.assertEqual(result["coverage"]["unread"], [])
+        self.assertEqual(len(result["recommendations"]), 5)
+        self.assertGreater(result["coverage"]["nominatedByThird"][2], 0)
+        self.assertGreater(result["coverage"]["recommendedByThird"][2], 0)
+        starts = {row["start"] for row in self.rows}
+        for item in result["recommendations"]:
+            self.assertTrue(15 <= item["durationSeconds"] <= 60)
+            first = next(row for row in self.rows if row["id"] == item["startRow"])
+            last = next(row for row in self.rows if row["id"] == item["endRow"])
+            self.assertTrue(first["start"]-0.151 <= item["startSeconds"] <= first["start"])
+            self.assertTrue(last["end"] <= item["endSeconds"] <= last["end"]+0.251)
+            self.assertIn(first["start"], starts)
+        self.assertIsNone(result["shortfall"])
+        plan = highlights.to_plan(result)
+        self.assertEqual(len(validate(plan, self.source["source"]["durationSeconds"], 15, 60)), 5)
+
+    def test_a_finished_run_is_reused_and_a_changed_limit_is_a_new_question(self):
+        self.run_once(Counting(self.answers()))
+        again = Counting(self.answers())
+        result = self.run_once(again)
+        self.assertEqual(again.asked, [])
+        self.assertEqual(result["requests"], dict(made=0, reused=len(self.spans), waiting=0))
+        changed = Counting(self.answers())
+        self.run_once(changed, maximum=45)
+        self.assertEqual(len(changed.asked), len(self.spans))
+
+    def test_a_failed_window_is_reported_and_only_it_is_asked_again(self):
+        answers = self.answers()
+        broken = dict(answers)
+        broken[2] = ValueError("provider unavailable")
+        first = Counting(broken)
+        result = self.run_once(first)
+        self.assertFalse(result["complete"])
+        window = result["windows"][2]
+        self.assertEqual(window["state"], "failed")
+        self.assertIn("provider unavailable", window["detail"])
+        self.assertEqual(len(result["coverage"]["unread"]), 1)
+        a, b = self.spans[2]
+        self.assertGreaterEqual(result["coverage"]["unread"][0][0], self.rows[a]["start"])
+        self.assertLessEqual(result["coverage"]["unread"][0][1], self.rows[b]["end"])
+        second = Counting(answers)
+        result = self.run_once(second)
+        self.assertEqual(second.asked, [2])
+        self.assertTrue(result["complete"])
+
+    def test_a_malformed_answer_fails_its_window_without_stopping_the_others(self):
+        answers = self.answers()
+        answers[1] = dict(clips=[])
+        result = self.run_once(Counting(answers))
+        self.assertEqual([entry["state"] for entry in result["windows"]].count("failed"), 1)
+        self.assertGreater(len(result["recommendations"]), 0)
+
+    def test_a_request_budget_leaves_the_rest_for_a_later_run(self):
+        first = Counting(self.answers())
+        result = self.run_once(first, max_requests=2)
+        self.assertEqual(first.asked, [0, 1])
+        self.assertEqual(result["requests"]["waiting"], len(self.spans)-2)
+        self.assertFalse(result["complete"])
+        second = Counting(self.answers())
+        result = self.run_once(second)
+        self.assertEqual(second.asked, list(range(2, len(self.spans))))
+        self.assertTrue(result["complete"])
+
+    def test_a_deferral_stops_the_run_keeps_what_is_done_and_counts_no_failure(self):
+        answers = self.answers()
+        answers[1] = Deferred("Minute request or token budget reached", 123.0)
+        first = Counting(answers)
+        result = self.run_once(first)
+        self.assertEqual(first.asked, [0, 1])
+        self.assertEqual([entry["state"] for entry in result["windows"]][:3], ["read", "waiting", "waiting"])
+        self.assertEqual(result["deferredUntil"], 123.0)
+        self.assertEqual(result["requests"]["made"], 1)
+        self.assertEqual(self.store.get(result["windows"][1]["key"])["attempts"], 0)
+        second = Counting(self.answers())
+        self.assertTrue(self.run_once(second)["complete"])
+        self.assertEqual(second.asked, list(range(1, len(self.spans))))
+
+    def test_a_shortfall_names_its_causes(self):
+        answers = {index: dict(highlights=[]) for index in range(len(self.spans))}
+        first = self.spans[0][0]
+        answers[0] = dict(highlights=[nominate(self.rows, first+2, 3), nominate(self.rows, first+10, 9), dict(startRow="x", endRow="y", title="Bad", score=1)])
+        result = self.run_once(Counting(answers), count=5)
+        self.assertEqual(result["shortfall"]["returned"], 1)
+        causes = " ".join(result["shortfall"]["causes"])
+        self.assertIn("longer than 60 s", causes)
+        self.assertIn("not a row id", causes)
+
+    def test_bad_arguments_and_an_empty_transcript(self):
+        with self.assertRaises(ValueError):
+            self.run_once(Counting({}), count=0)
+        with self.assertRaises(ValueError):
+            highlights.build(dict(version="other"), Counting({}), store=self.store)
+        empty = dict(version="transcript-v1", source=dict(durationSeconds=60.0), segments=[])
+        result = highlights.build(empty, Counting({}), store=self.store)
+        self.assertEqual(result["recommendations"], [])
+
+    def test_the_provider_caller_reserves_and_records_every_request(self):
+        router = Router()
+        self.addCleanup(router.db.close)
+        router.db.execute("INSERT INTO models VALUES('models/primary','Gemini 3.1 Flash Lite',1,'[]')")
+        router.record("models/primary", "json", True, {})
+        answer = self.answers()[0]
+        reply = Mock(text=json.dumps(answer), usage_metadata=Mock(prompt_token_count=900, candidates_token_count=80, total_token_count=980))
+        with patch("engine.routing.client") as client:
+            api = client.return_value.__enter__.return_value
+            api.models.generate_content.return_value = reply
+            caller = highlights.provider()
+            self.assertEqual(router.db.execute("SELECT COUNT(*) FROM calls").fetchone()[0], 0)      # making the caller sends nothing
+            result = self.run_once(caller, max_requests=1)
+        self.assertEqual(api.models.generate_content.call_count, 1)
+        sent = api.models.generate_content.call_args.kwargs
+        self.assertTrue(sent["contents"].startswith(self.rows[0]["id"]+"|"))
+        self.assertEqual(sent["config"]["response_json_schema"], highlights.SCHEMA)
+        row = router.db.execute("SELECT status,input,output FROM calls").fetchall()
+        self.assertEqual([tuple(item) for item in row], [("response", 900, 80)])
+        self.assertEqual(result["windows"][0]["usage"]["input"], 900)
+        self.assertEqual(result["requests"]["made"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

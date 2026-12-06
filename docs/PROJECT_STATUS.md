@@ -5,13 +5,29 @@ Updated December 5, 2026.
 ## Current checkpoint
 
 - **Product focus:** the first release targets podcasts and conversational videos, then lifestyle and family vlogs. 28 open tasks block the podcast MVP (M0) and 15 more block the vlog MVP (M1). 48 are deferred until after it. Sources over 60 minutes are refused today and are now a release requirement ([long-form design](LONG_FORM_ANALYSIS.md)). No release gate has been measured. [Release plan](MVP_RELEASE_PLAN.md) · [Classification](ROADMAP.md#mvp-classification)
-- **Latest change:** real multilingual transcription, December 5. Whisper Small multilingual is installed and measured on real recordings. English works, including a recording of 2 h 9 min at 6.5% word error. Malayalam fails at 99% error because of the model. 191 backend tests pass. No frontend change, so the browser suite was not rerun (130 of 130 at CAP-002). No provider request. [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)
+- **Latest change:** transcript-grounded highlights, December 6. A new opt-in stage recommends highlights from a whole-source transcript with every time taken from sentence rows. Verified offline on the two-hour English recording with a rule in place of the model. No model has chosen a highlight yet. 213 backend tests pass. No frontend change, so the browser suite was not rerun (130 of 130 at CAP-002). No provider request. Studio was restarted and verified. [TRANSCRIPT_HIGHLIGHTS.md](TRANSCRIPT_HIGHLIGHTS.md)
 - **Baseline:** `f7fbbfe` on `main` plus the evidence coverage map. 114 backend tests pass. The browser suite last passed 129 checks at `6821bcc`.
-- **Active sprint:** CAP-002 is built, measured and still in progress: its criterion holds in full frame and blurred fit and fails in a centre crop. EDT-006 is next, with the podcast validation set (EVL-011). The timestamp-format experiment (EVD-017) and the Studio restart (UIX-001) were completed on December 5. [Roadmap](ROADMAP.md#active-sprint)
+- **Active sprint:** CAP-002 is built, measured and still in progress: its criterion holds in full frame and blurred fit and fails in a centre crop. The transcript highlight stage is built and waits for approval of its first live experiment. The CAP-012 optimisation sprint has not started. The timestamp-format experiment (EVD-017) and the Studio restart (UIX-001) were completed on December 5. [Roadmap](ROADMAP.md#active-sprint)
 - **Major blockers:** No usable Malayalam speech recognition yet: a candidate is accurate enough and too slow (CAP-012). Clipr has not yet located a late payoff unaided (EVD-009). Human editorial ratings are blank (EVL-001). Further live Gemini experiments need explicit approval.
-- **Open work:** 91 tasks of 129, 2 of them P0. The speech benchmark closed LFA-001 and LFA-010 and added CAP-012 and CAP-013. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
+- **Open work:** 92 tasks of 130, 2 of them P0. EDT-006, EDT-007 and LFA-002 moved to in progress and EDT-009 was added. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
 
 The sections below summarise each area as it stood at its own checkpoint, newest first. Older sections are kept as history and can name work as pending that later sections report as done.
+
+## Transcript-grounded highlights
+
+Built on December 6 and verified offline. Opt-in and command line only. Analysis, Studio, export and the 60-minute limits are unchanged.
+
+- **Grounding.** The transcript becomes sentence rows with stable identifiers, cut at measured word times. The model answers with row identifiers only, and every time in the result comes from the rows.
+- **Validation.** Missing, malformed, unknown, out-of-window and reversed row references are refused with a reason, as are nominations outside the clip length limits.
+- **Long sources.** Overlapping windows of 30 minutes cover the whole recording. Each window is a stage in the persistent store, so a stopped run resumes without repeating a request.
+- **Ranking.** Nominations from all windows are merged, made distinct by topic and ranked for the whole source. A shortfall is reported with its causes.
+- **Measured on the 2 h 9 min English recording, with a rule in place of the model:** 1,139 rows, 5 windows, 30 of 30 bad references refused, 5 of 5 recommendations on measured sentence boundaries and within 15 to 60 s, a run stopped after 2 windows resumed with 0 repeats, 0.22 s and 42 MiB.
+- **Not verified.** Editorial quality: no model has chosen a highlight. Podcasts, reviewer labels, other languages and Studio use.
+- **Ideas from AutoClip** (MIT): row-number answers, overlapping windows, sentence-safe edges. No code was copied. [Evaluation](AUTOCLIP_EVALUATION.md)
+- **Studio** was restarted on December 6 with the existing launcher. API, web interface and worker answer, the database passes its integrity check, and 6 projects, 7 clips and 22 jobs are present.
+- **CAP-012 optimisation sprint:** not started.
+
+[TRANSCRIPT_HIGHLIGHTS.md](TRANSCRIPT_HIGHLIGHTS.md)
 
 ## Multilingual transcription
 
