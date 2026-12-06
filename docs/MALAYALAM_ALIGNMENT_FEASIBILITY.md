@@ -2,6 +2,8 @@
 
 December 6, 2026 · CAP-012, CAP-005 and CAP-003 · Public metadata and offline preparation only
 
+The owner approved and ran only the Sherpa recognition path. The isolated runtime and verified dependency size are recorded in the [pilot report](SHERPA_MALAYALAM_PILOT.md). The WhisperX and stable-ts downloads remain pending separate approval.
+
 Use the existing Vegam result as the recognition baseline. Compare a lightweight recogniser separately from the choice of word aligner. The current evidence establishes artifact sizes, vocabulary coverage and a reproducible scoring format. It does not establish runtime or word-timing accuracy for either new path.
 
 ## Exact artifacts for approval

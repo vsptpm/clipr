@@ -1,5 +1,11 @@
 # Benchmark record
 
+## Sherpa Malayalam and frozen visual holdback · local
+
+On 12 matched FLEURS Malayalam clips, Sherpa INT8 measured 5.68% CER, 22.09% WER, 0.102× real time and 513 MiB peak, against 7.88%, 32.56%, 1.671× and 1,932 MiB for Vegam. Both recognised 0/69 Latin-script reference words in three constructed mixed-language sequences. No forced alignment was run. [Sherpa pilot](SHERPA_MALAYALAM_PILOT.md)
+
+On three new synthetic videos, the frozen visual enhancement fully covered 0/6, 4/6 and 5/6 events at budgets of two, four and six windows. The baseline covered 3/6, 3/6 and 5/6. The two-window failure shows that reserving the last eligible interval can miss all three earlier late quiet events. [Frozen visual holdback](VISUAL_PRIORITY_HOLDBACK.md)
+
 ## Opt-in framing and visual evidence priority · local
 
 The speaker negative control rejected 478 invalid-region injections over 122 windows with zero accepted votes and zero false switches. Baseline and opt-in emitted identical crop paths, with 4.20 s and 5.60 s median wall time. The visual priority arm fully covered ten of ten annotated report-event pairs at four windows, up from three of ten in the frozen baseline. The two-window arm lost Food plating coverage in exchange for the finished dish. These are two distinct videos and seven saved reports. [Full comparisons, timings and Malayalam readiness](OPEN_SOURCE_PROTOTYPES.md)
