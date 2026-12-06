@@ -1,8 +1,8 @@
 # Transcript-grounded highlights
 
-December 6, 2026. Tasks EDT-006, EDT-007 and LFA-002. Baseline `188328d`.
+December 6, 2026. Tasks EDT-006, EDT-007 and LFA-002. Baseline `188328d`, live run on `624534d`.
 
-`engine/highlights.py` recommends highlights for a long source from its whole-source transcript. **It is opt-in and verified offline only.** No model has been asked anything through it: every answer in the checks below came from saved or rule-made answers, which test the machinery and are not evidence of editorial quality. Analysis, Studio, export and the 60-minute limits are unchanged.
+`engine/highlights.py` recommends highlights for a long source from its whole-source transcript. **It is opt-in.** It was verified offline first, and then one approved live run of five text requests was made on a court recording ([result](#first-live-run)). That run shows the machinery works with a real model and that the model does not keep the length limit. It is not an editorial validation and says nothing about podcasts. Analysis, Studio, export and the 60-minute limits are unchanged.
 
 ## How it works
 
@@ -18,7 +18,7 @@ python -m engine highlights --transcript talk.transcript.json --plan-only
 python -m engine highlights --transcript talk.transcript.json --answers saved.json --output talk.highlights.json
 ```
 
-`--plan-only` prints the windows and request sizes and contacts nobody. `--answers` replays saved answers. `--live` sends windows to the configured provider and refuses to run without `--confirm-provider-requests N`, the number of requests approved for that run. It has not been used.
+`--plan-only` prints the windows and request sizes and contacts nobody. `--answers` replays saved answers. `--live` sends windows to the configured provider and refuses to run without `--confirm-provider-requests N`, the number of requests approved for that run. It was used once, for the approved run below.
 
 ## Rules for a model answer
 
@@ -93,8 +93,8 @@ The spread row shows only that the pipeline does not favour the start. With a ru
 
 ## What is not verified
 
-- **Editorial quality.** No model has chosen a highlight. Relevance, standalone sense and completeness are unmeasured.
-- **Live provider behaviour.** Whether the model keeps to row identifiers, the limits and the requested number.
+- **Editorial quality.** One model has chosen highlights once, on a court argument. No independent reviewer has judged them. Relevance, standalone sense and completeness are unmeasured.
+- **Live provider behaviour beyond one run.** Five requests on one source. Row identifiers were kept in all of them and the length limit was not.
 - **Distinctness against reviewer labels.** EDT-006 asks for that. No labels exist.
 - **Podcasts.** The recording is a court argument. No podcast fixture exists (EVL-011).
 - **Other languages.** Malayalam has no usable transcript yet (CAP-012). Text without punctuation falls back to pauses, tested on synthetic text only.
@@ -106,26 +106,75 @@ Three ideas follow AutoClip at commit `be2b1bc` (MIT licence, [evaluation](AUTOC
 
 AutoClip's speaker framing and two-line captions were not taken in this sprint. They belong to RFM-002 and CAP-003.
 
-## Proposed first live experiment
+## First live run
 
-**Not run. Needs approval.**
+December 6, 2026. Approved by the owner: at most five requests, one per window, text only, no retry.
 
-| Item | Proposal |
+**What this is.** A check of the machinery with a real model on a real long transcript. **What it is not.** The scores are the model's own and the notes on the clips are the developer's reading. Neither is an independent editorial review. The source is a court argument, so nothing here shows podcast readiness.
+
+| Item | Measured |
 | --- | --- |
-| Source | The 2 h 9 min court argument, public domain, already transcribed. No media is sent: text only |
-| Requests | 5, one per window, on the `transcript` route (Gemini 3.1 Flash Lite passed the JSON probe) |
-| Estimated input | About 170,000 bytes reserved, roughly 40,000 to 45,000 tokens (an estimate: bytes over four) |
-| Estimated output | Under 3,000 tokens |
-| YouTube seconds | 0 |
-| Time | About two minutes: the project allowance admits four requests a minute |
-| Stop rule | `--confirm-provider-requests 5`. No retry. A failed window is reported, not repeated |
+| Source | US Supreme Court oral argument, 2 h 9 min, public domain. Whisper Small transcript, 1,139 rows, no speaker labels |
+| Model | Gemini 3.1 Flash Lite on the `transcript` route |
+| Requests | 5 sent, 5 answered, 0 retried, 0 failed. 0 YouTube seconds. No audio or video sent |
+| Ledger | 79 calls, 377,062 input and 23,148 output tokens before. 84 calls, 427,500 and 25,113 after |
+| Tokens | 50,438 input and 1,965 output in all. Per window 7,982 to 11,662 input and 376 to 401 output |
+| Reservation | 167,060 bytes reserved against 50,438 tokens charged: 3.3 bytes per token, so the byte estimate reserves 3.3 times too much for English (LFA-004) |
+| Latency | 2.4 to 5.0 s per request, 17.4 s in all |
+| Pacing | The ledger's four requests a minute deferred the fifth window twice before it was sent. The deferred runs sent nothing and kept the four finished windows |
+| Reuse | A second run made 0 requests, took 0.03 s and returned the same list |
 
-What it would measure:
+### Row identifiers and refusals
 
-1. Whether every answer keeps to row identifiers, and how many nominations are refused by reason.
-2. Whether recommendations come from the whole recording or cluster early.
-3. Length compliance, and any shortfall with its causes.
-4. Tokens charged against the byte reservation, which also informs LFA-004.
-5. A first look at relevance, by the owner reading five titles and transcripts. That is one person's reading, not a release gate.
+| Check | Result |
+| --- | --- |
+| Nominations returned | 20, four per window as asked |
+| Row references | 40 of 40 are existing rows inside the window shown, in order. No time, number or free text in place of an identifier |
+| Refused | 13 of 20, every one for `longer than 60 s`: 64.7 to 185.6 s, median of all nominations 77.3 s |
+| Accepted | 7 of 20, 34.6 to 59.2 s |
+| Removed as a repeat | 1 of the 7, on an identical topic label |
+| Recommended | 5 of 5 asked for, 35.0 to 57.8 s, none overlapping |
 
-It is a weak editorial test: a court argument is not a podcast and has no reviewer labels. Its value is in the mechanics. A real podcast source from the owner would make the fifth point meaningful.
+**The model does not keep the length limit.** The prompt states the limit and gives each row's start time, and 65% of nominations were still too long. In four of five windows the model's highest score went to a nomination that was refused, and one whole window (minutes 81 to 111) had nothing accepted. The refusal rule worked as designed: nothing was stretched or cut. The cost is that the recommended list is drawn from the model's shorter picks, not its best ones.
+
+### Coverage and scores
+
+- **Coverage.** All 7,744 s read, nothing unread. Nominations by third of the recording: accepted 3, 2, 2. Recommendations 2, 1, 2. The last recommended clip ends 6 s before the end of the recording.
+- **Scores across windows.** Every score is between 75 and 95, and each window used nearly the same range, so the scores separate little. Refused nominations averaged 87.8 and accepted ones 85.4.
+- **The one passage two windows both saw** (rows `r00716` to `r00731`, in the overlap) was scored 95 by one window and 90 by the other, with different titles and different topic labels. That is one pair, too few to call the scores consistent or not.
+
+### Distinctness
+
+- The one removal was a **false repeat in the developer's reading**. Two passages 30 minutes apart, one on which offices Section 3 covers and one on the balance of state and federal power, both got the label "Constitutional Law". An identical label counts as the same topic, so the lower-scored one was dropped. Their word likeness is low. Topic labels this broad should not decide alone. Recorded in EDT-009.
+- Word likeness between the five recommended clips is 0.01 to 0.12, far below the 0.45 threshold. Clips 3 and 5 both concern whether the presidency falls under Section 3, argued by different speakers at different points. Whether that is a repeat is a reviewer's call.
+
+### Boundaries
+
+- All five recommended clips start at a measured sentence start and end at a measured sentence end.
+- 66 of the 1,139 rows were cut by the 20 s limit. Two of the 20 nominations had an edge next to such a cut, and both were refused for length. No recommended clip starts or ends on a cut row. Two recommended clips contain a cut row in the middle, which changes nothing in the clip.
+- Sentence edges are not turn edges. The transcript has no speaker labels, and the developer's reading found one clip that starts on a fragment of crosstalk and one that ends before the answer to its questions. See the notes below.
+
+### The five clips
+
+Exported as audio (the source has no picture) to `storage/validation/highlights/review-pack/`, which is outside Git, with `review-pack.html` and `review-pack.md`: transcripts with a sentence of context either side, source times, durations, titles, the model's reasons and all 20 nominations with their outcomes.
+
+| # | Source time | Length | Model score | Title | Developer's reading, not a review |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2:08:07 to 2:08:58 | 51.8 s | 90 | The chaos of retroactive disqualification | Strong ending. Opens in the middle of an argument and names cases and a counsel the listener has not met |
+| 2 | 1:03:11 to 1:04:01 | 50.0 s | 88 | Defining Insurrection and Enforcement | A run of questions with a clear theme. Stops before the answer: the next sentence is "Your response to that?" |
+| 3 | 29:44 to 30:36 | 52.0 s | 85 | Textualist Arguments for Presidential Disqualification | Opens on a crosstalk fragment. A long question and a one-line answer. The challenge that follows is left out |
+| 4 | 1:51:55 to 1:52:52 | 57.8 s | 85 | What happens if the Supreme Court rules for Trump? | Question, answer and consequence. The most complete of the five |
+| 5 | 0:28 to 1:03 | 35.0 s | 85 | Is the President an officer of the United States? | Self-contained statement of one argument. Opens with "The first reason is" |
+
+Titles match their passages. Hook, context and payoff have not been rated by anyone independent.
+
+### What the run changes
+
+1. **Length compliance is the first problem to solve** (new task EDT-010). Candidate fixes, none tried: show each row's duration and a running total, ask for a row count limit, or spend one more request asking the model to tighten an over-long pick. Each needs live requests to test, and those need approval.
+2. **Topic labels are too coarse to remove a nomination alone** (EDT-009).
+3. **Speaker turns matter for edges** (CAP-005). A sentence boundary inside a turn change still makes a ragged start.
+4. **The byte reservation is 3.3 times the tokens charged** for English text (LFA-004).
+
+### Still open
+
+A podcast source with reviewer labels (EVL-011). Independent ratings of these five clips. Any second run. Malayalam.
