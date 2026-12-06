@@ -27,7 +27,7 @@ Session closed after the final regression. Nothing is running except the live St
 | EDT-010 · length limit (new) | Opt-in request wording that gives row lengths, `CLIPR_HIGHLIGHT_PROMPT=v2` | Not tried with a model: needs approval |
 | EVL-011 · validation framework | `engine/podcast_gates.py`: measured gates from a result and transcript, a blank reviewer sheet without model scores, and (later, `abe6dca`) the human gates reported from a sheet a named reviewer filled in | Sources P1 to P6 not chosen |
 | LFA-004 · reservation | The highlight request reserves tokens from the measured 3.3 bytes per token, with margin | Not a token count. Malayalam and video windows unmeasured |
-| AUD-002 · cuts between words | Measured on the five live clips against the sound: no cut inside a recognised word, all 5 ends and 3 of 5 starts in quiet | Two starts are not in quiet. Then on all 1,138 sentence starts: a clip now never starts before the middle of the gap to the sentence before, 625 starts in quiet against 585 (COMMIT6). One recording, recogniser word times, no hand-aligned transcript |
+| AUD-002 · cuts between words | Measured on the five live clips against the sound: no cut inside a recognised word, all 5 ends and 3 of 5 starts in quiet | Two starts are not in quiet. Then on all 1,138 sentence starts: a clip now never starts before the middle of the gap to the sentence before, 625 starts in quiet against 585 (`e0b654f`). One recording, recogniser word times, no hand-aligned transcript |
 
 Commits: `9a4de47` for the first five rows, `b00b544` for LFA-004 and the later caption work.
 
@@ -45,6 +45,7 @@ Commits: `9a4de47` for the first five rows, `b00b544` for LFA-004 and the later 
 | 14:03 | Real export of one 38 s English clip with locally recognised captions, fresh cache | 11 screens of at most two lines, 66 words with measured times. The first attempt failed on NumPy times from the voice filter; fixed |
 | 14:45 | Regression on the committed code: backend, TypeScript, browser suite, and the same real export on a fresh cache | 241 of 241. No errors. 137 of 137, sandbox provider usage none. 11 screens of at most two lines, no overlap, every word timed |
 | 14:48 | Backend, after the reviewer-sheet scoring (no engine, Studio or web code touched) | 242 of 242 |
+| 14:58 | Backend and browser regression after the start rule | 243 of 243. 137 of 137, sandbox provider usage none |
 
 ## Provider usage
 
