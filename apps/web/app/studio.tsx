@@ -255,6 +255,16 @@ export default function Studio() {
       }});
   }
 
+  function askTranscriptHighlights(project: Project) {
+    setConfirmation({title:"Find highlights from the transcript?",
+      description:"Clipr builds a timed transcript of the whole source on this computer, or reads the attached subtitles, and sends the transcript text to the configured Gemini project. No video or audio is sent.",
+      action:"Find highlights",run:() => {
+        void act(() => request("projects/"+project.id+"/transcript-highlights","POST",{consent:true}),"Transcript highlights queued");
+        setProjectTab("activity");
+      }});
+  }
+
+  const transcriptPending = detail?.jobs.some(job => job.kind==="transcript-highlights" && isActive(job));
   const renderPending = detail?.jobs.some(job => job.kind==="render" && isActive(job));
   const analysisPending = detail?.jobs.find(job => job.kind==="analysis" && isActive(job));
   const analysisLabel = analysisPending?.stage==="waiting-for-quota" ? "Waiting for quota" :
@@ -367,7 +377,11 @@ export default function Studio() {
               <button className="primary" disabled={working || !!analysisPending || status?.gemini.ready===false}
                 onClick={() => askAnalysis(detail)}><CirclePlay size={17}/>{analysisLabel}</button>
               <details className="menu"><summary className="iconButton" aria-label="Project actions" title="Project actions">···</summary>
-                <div><button className="button danger" disabled={working} onClick={() => setConfirmation({
+                <div><button className="button" disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles)}
+                  title={detail.hasSource || detail.hasSubtitles ? "Opt-in: whole-source transcript, then highlights chosen from it" :
+                    "Attach the local video or a subtitle file first"}
+                  onClick={() => askTranscriptHighlights(detail)}><Scissors size={15}/> {transcriptPending ? "Transcript highlights in progress" : "Highlights from transcript"}</button>
+                  <button className="button danger" disabled={working} onClick={() => setConfirmation({
                   title:"Delete project?",description:"This permanently deletes the project and its local uploads and exports.",
                   action:"Delete project",danger:true,run:() => void act(async () => {
                     await request("projects/"+detail.id,"DELETE"); navigate(null);
@@ -398,7 +412,7 @@ export default function Studio() {
               </form></details>
           </section> : projectTab==="activity" ? <section className="panel jobs"><h2>Processing</h2>
             {detail.jobs.length ? detail.jobs.map(job => <div className="job" key={job.id}>
-              <strong>{job.kind==="render" ? "Export MP4" : "Analyse source"}</strong>
+              <strong>{job.kind==="render" ? "Export MP4" : job.kind==="transcript-highlights" ? "Highlights from transcript" : "Analyse source"}</strong>
               <StatusPill state={job.state} stage={job.stage}/>
               {isActive(job) && job.state!=="cancelling" ? <button className="button" disabled={working}
                 onClick={() => void act(() => request("jobs/"+job.id+"/cancel","POST"),"Cancellation requested")}>Cancel</button> : null}

@@ -398,6 +398,89 @@ Next steps, none needing a download:
 
 Steps 2 to 4 of the original plan (Large V3 Turbo, IndicConformer, Gemini) stay unapproved. They are worth running only if step 1 above cannot reach the speed limit.
 
+## Optimisation sprint result
+
+December 6, 2026. The follow-up to step 1, in a 90-minute box of which 60 were used. Existing models only: no download and no provider request. Script: `tests/malayalam_speed_study.py`. Results: `storage/validation/transcription/results/vegam-speed-study.json`, outside Git.
+
+Every setting reads a clip in windows of at most 9 s cut at quiet points, as in step 1, on the same FLEURS Malayalam clips.
+
+**Processor.** Two threads are fastest on this laptop, which has two fast cores and eight slow ones. One 30 s encoder pass costs about 5 s whatever the thread count, and every 5 to 9 s window pays for one, because Whisper pads each window to 30 s.
+
+| Threads | Encoder pass for one window | Greedy, 3 clips, times real time |
+| ---: | ---: | ---: |
+| 2 | 4.78 s | 1.50 |
+| 4 | 6.26 s | 1.76 |
+| 6 | 6.17 s | 1.71 |
+| 8 | 5.56 s | 1.66 |
+| 12 | 5.52 s | 1.72 |
+
+**Decoding, 8 clips, 125 s, two threads.** Step 1's setting (beam of five, retries at higher temperatures) ran at 3.96 on all 60 clips.
+
+| Setting | Times real time | Slowest clip | Word error | Character error | Words lost | Retries | Peak memory |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Greedy, one pass | 1.60 | 1.85 | 36.2% | 12.4% | 1 | 0 | 916 MiB |
+| Greedy, one retry allowed | 1.77 | 2.70 | 36.2% | 12.4% | 1 | 1 | 917 MiB |
+| Greedy, no timestamp tokens | 1.78 | 2.64 | 30.7% | 5.3% | 2 | 0 | 916 MiB |
+| Batches of 4, greedy, no timestamp tokens | 1.80 | 2.95 | 29.1% | 5.0% | 1 | 0 | 943 MiB |
+| **Batches of 8, greedy, no timestamp tokens** | **1.49** | 1.84 | 29.1% | 5.0% | 1 | 0 | 945 MiB |
+| Greedy with word times | 2.49 | 3.28 | 36.2% | 12.4% | 1 | 0 | 940 MiB |
+| Batches of 8 with word times | 1.67 | 2.02 | 29.1% | 5.0% | 1 | 0 | 942 MiB |
+
+- **Greedy decoding** more than halves the time and costs no accuracy on these clips.
+- **A bounded retry** was used once in 8 clips, changed no word and cost time. It is not worth having.
+- **Telling the model not to write timestamp tokens** is the accuracy gain: character error falls from 12.4% to 5.3%. This fine-tune was not trained to write them.
+- **Batching** helps only at 8. The timings of the unbatched rows vary by clip with the processor's temperature, so differences under about 0.2 are not reliable.
+
+**The best setting on all 60 clips** (898 s): batches of 8, greedy, no timestamp tokens, two threads.
+
+| Measure | Step 1, short windows | Best setting |
+| --- | ---: | ---: |
+| Times real time, overall | 3.96 | **1.39** |
+| Times real time, median clip | 3.01 | 1.38. 23 of 60 clips are over 1.5, the slowest 2.07 |
+| Word error | 38.1% | 31.8% |
+| Character error | 13.6% | 8.4% |
+| Character error, median clip | 6.6% | 6.3% |
+| Output in Malayalam script | 100% | 100% |
+| Words lost of 903 | 28 | 27 |
+| Words added | 100 | 48 |
+| Retries | — | 0 |
+| Peak memory | 914 MiB | 975 MiB |
+
+English control, the same 10 FLEURS clips as step 1, same setting: 8.5% word error and 4.0% character error at 1.07 times real time, against 9.1% for Whisper Small.
+
+**Word times.** The model's own alignment was tried on the 8 clips.
+
+| Setting | Words timed | In order | Inside the clip | Zero length | Longer than 2 s | In silence | Times real time |
+| --- | ---: | --- | --- | ---: | ---: | ---: | ---: |
+| Greedy with word times | 143 of 142 words | yes | yes | 9 | 4 | 10 | 2.49 |
+| Batches of 8 with word times | 133 of 133 | yes | **no** | 0 | 5 | 0 | 1.67 |
+
+Word times are feasible and not good enough. The batched setting, the only one near the speed limit, puts some words outside the clip and still runs at 1.67. The unbatched one puts 10 of 143 words in silence and gives 9 no length. There is no Malayalam reference with word times, so their accuracy cannot be measured at all (EVL-011). What the best setting does give is a measured start and end for every window of 5 to 9 s, cut at a quiet point.
+
+Against the rule:
+
+| Rule | Best setting | Met |
+| --- | --- | --- |
+| Character error at most 15%, at least 95% Malayalam script | 8.4%, 100% | Yes, on data the model may have seen |
+| English control no more than 5 points worse | 0.6 points better on 10 clips | Yes |
+| Real-time factor at most 1.5 | 1.39 overall | Yes, with 23 of 60 clips above it |
+| Peak memory at most 3 GB | 0.98 GB | Yes |
+| Word timings, or an alignment plan | Window edges only. Word times cost 1.67 and are faulty | **No** |
+| English kept in Latin script in mixed speech | No fixture | Not measured |
+
+**Verdict: not adopted.** One setting now meets the accuracy, script, speed, memory and English rules together, which step 1 did not. It does not give usable word times, mixed speech is unmeasured, and no backend is registered. The model stays an opt-in experiment through `--whisper-model`.
+
+**Limits of this evidence, stated plainly.**
+
+- **The data is not independent.** The model card lists FLEURS among the training data, so every Malayalam figure here may be on speech the model has seen. No unseen Malayalam recording with a reference exists in the project. The 8.4% is an upper bound on how good the model can look, not an estimate for a podcast.
+- **Read speech only.** One speaker per clip, reading a sentence. No conversation, no overlap, no code switching, no background music.
+- **Short clips.** 6 to 48 s each. A long recording adds the chunk joins of `engine/transcript.py`, which were not exercised with this model.
+- **Speed is close to the limit** and depends on the machine staying cool: the same setting measured 1.49 on 8 clips and 1.39 on 60. Short unit-test runs shared the processor during the 60-clip run, so 1.39 is not flattered.
+- **31.8% word error is still high for captions.** A wrong letter costs a whole long Malayalam word.
+- A two-hour podcast would take about 2 h 47 min at 1.39.
+
+What would settle it, in order: an unseen Malayalam recording with a reference from the owner (conversation, with English mixed in); word times checked against a small hand-timed sample; then registration as a named backend that reads short windows in batches. Large V3 Turbo, IndicConformer and a provider route stay unapproved.
+
 ## Keeping the backend interchangeable
 
 `engine/transcript.py` holds a registry, `BACKENDS`, of named recognisers. A recogniser is a function from an audio chunk, a language and a cancellation check to segments with times relative to the chunk, optionally with words. A second function names the model for cache keys and the transcript's origin. Chunking, absolute time mapping, joining, duplicate removal, caching, cancellation and recovery sit outside the recogniser and are the same for all of them.
@@ -409,7 +492,7 @@ Steps 2 to 4 of the original plan (Large V3 Turbo, IndicConformer, Gemini) stay 
 
 ## Limitations
 
-- Malayalam is unusable and Hindi is poor with the installed model.
+- Malayalam is unusable and Hindi is poor with the installed model. A Malayalam fine-tune reaches 8.4% character error at 1.39 times real time on read speech it may have seen, without usable word times, and is not adopted (CAP-012).
 - Code-switching, two-person podcasts and conversational Malayalam are unmeasured.
 - Word timings are verified on one English meeting only.
 - Short invented words appear over music and, once, over digital silence.

@@ -60,7 +60,7 @@ def claim():
                             WHERE state='queued' AND (due IS NULL OR due<=?) ORDER BY created LIMIT 1""",
                          (time.time(),)).fetchone()
         if job:
-            stage = "selecting-clips" if job["kind"]=="analysis" else "rendering-media"
+            stage = {"analysis":"selecting-clips","transcript-highlights":"building-transcript"}.get(job["kind"],"rendering-media")
             db.execute("DELETE FROM job_schedule WHERE job=?",(job["id"],))
             transition(db,job["id"],"running",stage)
         return job
@@ -91,6 +91,8 @@ def stop(process):
 
 
 def execute(job):
+    if job["kind"]=="transcript-highlights":
+        return run_transcript_highlights(job)
     if job["kind"]!="analysis":
         return run_job(job)
     pending = root()/"jobs"/job["id"]/f"cache-{uuid4().hex}.pending"
@@ -232,12 +234,144 @@ def run_job(job, pending=None):
     return True
 
 
+def stage_progress(run, noun):
+    """How far a run in the persistent stage store has come, as a sentence for the Processing list."""
+    from engine.stages import Store
+    try:
+        with Store() as store:
+            counts = store.status(run)["counts"]
+    except sqlite3.Error:
+        return ""
+    total = sum(counts.values())
+    return f"{noun}: {counts['completed']} of {total} parts done" if total else ""
+
+
+def supervise(key, command, log_path, stage, progress):
+    """Run one stage command. Reports progress, and stops it when the job is being cancelled. Returns the exit code, or None when cancelled."""
+    shown, detail, tick = None, "", 0
+    with log_path.open("xb") as log:
+        process = subprocess.Popen(command,stdout=log,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL)
+        try:
+            while process.poll() is None:
+                if tick%5==0:   # the stage store is read every two seconds, the cancel flag every 0.4 s
+                    detail = progress()
+                tick += 1
+                with database() as db:
+                    state = db.execute("SELECT state FROM jobs WHERE id=?",(key,)).fetchone()[0]
+                    if state=="running" and detail and detail!=shown:
+                        transition(db,key,"running",stage,detail)
+                        shown = detail
+                if state=="cancelling":
+                    stop(process)
+                    sweep()
+                    return None
+                heartbeat()
+                time.sleep(0.4)
+        finally:
+            if process.poll() is None:
+                stop(process)
+    return process.returncode
+
+
+def run_transcript_highlights(job):
+    """Opt-in route: a whole-source transcript, then highlights grounded in its rows. Both run as stored stages,
+    so a retried or resumed job repeats no finished transcript part and no answered provider request."""
+    key,project = job["id"],job["project"]
+    payload = json.loads(job["payload"])
+    config = payload["config"]
+    folder = root()/"jobs"/key
+    folder.mkdir(parents=True,exist_ok=True)
+    execution = uuid4().hex
+    assets = root()/"assets"/project
+    transcript, result = folder/"transcript.json", folder/"highlights.json"
+
+    def finish(state, detail=""):
+        with database() as db:
+            current = db.execute("SELECT state FROM jobs WHERE id=?",(key,)).fetchone()[0]
+            if current=="cancelling" or state=="cancelled":
+                transition(db,key,"cancelled","cancelled","Stopped. Finished parts are kept and a retry continues from them.")
+            else:
+                transition(db,key,state,state,detail)
+
+    command = [sys.executable,"-m","engine","transcript","--confirm-rights","--language",config["language"],
+               "--youtube-id",payload["video"],"--run",f"studio-{key}-transcript","--output",str(transcript)]
+    if payload.get("source"):
+        command.extend(["--input",str(assets/payload["source"])])
+        model = os.getenv("CLIPR_STUDIO_WHISPER_MODEL") or str(root().parent/"models"/"faster-whisper-small")
+        if os.path.isdir(model):
+            command.extend(["--whisper-model",model])
+    else:
+        command.extend(["--duration",str(payload["duration"])])
+    if payload.get("subtitles"):
+        command.extend(["--subtitles",str(assets/payload["subtitles"])])
+    code = supervise(key,command,folder/f"transcript-{execution}.log","building-transcript",
+                     lambda: stage_progress(f"studio-{key}-transcript","Transcript"))
+    if code is None or code==4:
+        return finish("cancelled")
+    if code or not transcript.is_file():
+        return finish("failed",log_reason(folder/f"transcript-{execution}.log") or "The transcript could not be built. See the job log.")
+
+    with database() as db:
+        if db.execute("SELECT state FROM jobs WHERE id=?",(key,)).fetchone()[0]=="cancelling":
+            return finish("cancelled")
+        transition(db,key,"running","finding-highlights","Reading the transcript in parts")
+    command = [sys.executable,"-m","engine","highlights","--transcript",str(transcript),"--clips",str(config["count"]),
+               "--min-duration",str(config["minimum"]),"--max-duration",str(config["maximum"]),
+               "--preferences",config["instructions"],"--run",f"studio-{key}-highlights","--output",str(result)]
+    if answers := os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS"):   # saved answers for sandbox tests. Not a model
+        command.extend(["--answers",answers])
+    else:
+        command.extend(["--live","--confirm-provider-requests",os.getenv("CLIPR_STUDIO_HIGHLIGHT_REQUESTS","8")])
+    code = supervise(key,command,folder/f"highlights-{execution}.log","finding-highlights",
+                     lambda: stage_progress(f"studio-{key}-highlights","Highlights"))
+    if code is None:
+        return finish("cancelled")
+    found = json.loads(result.read_text(encoding="utf-8")) if result.is_file() else None
+    if found is None:
+        return finish("failed",log_reason(folder/f"highlights-{execution}.log") or "Highlights could not be chosen. See the job log.")
+    requests = found["requests"]
+    if not found["complete"] and requests["waiting"]:
+        with database() as db:
+            if db.execute("SELECT state FROM jobs WHERE id=?",(key,)).fetchone()[0]=="cancelling":
+                return finish("cancelled")
+            defer(db,key,max(time.time()+1,float(found.get("deferredUntil") or time.time()+60)),
+                  f"{requests['waiting']} of {len(found['windows'])} parts wait for the request allowance. Finished parts are kept.")
+        return
+    recommendations = found["recommendations"]
+    causes = "; ".join((found.get("shortfall") or {}).get("causes",[]))
+    if not recommendations:
+        return finish("failed","No highlight passed the checks"+(f": {causes}" if causes else ""))
+    clips = [dict(title=item["title"],startSeconds=item["startSeconds"],endSeconds=item["endSeconds"],
+                  editorialScore=item["score"],rationale=item["reason"],
+                  transcriptGrounding=dict(startRow=item["startRow"],endRow=item["endRow"],measuredEdges=item["measuredEdges"],
+                                           topic=item["topic"],rank=item["rank"],text=item["text"]))
+             for item in sorted(recommendations,key=lambda item: item["rank"])]
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT state FROM jobs WHERE id=?",(key,)).fetchone()[0]=="cancelling":
+            transition(db,key,"cancelled","cancelled")
+            return
+        record_candidates(db,project,dict(videoId=payload["video"],clips=clips))
+        detail = (f"Transcript highlights · {len(clips)} of {found['limits']['count']} recommended · "
+                  f"{len(found['windows'])} parts read, {requests['reused']} reused")
+        if not found["complete"]:
+            detail += " · some parts could not be read"
+        if causes:
+            detail += f" · {causes}"
+        transition(db,key,"completed","completed",detail[:600])
+    return True
+
+
 def work(once=False):
     load_settings()
     with slot("studio-worker"):
         sweep()   # folders left by a worker that was interrupted
         with database() as db:
-            for row in db.execute("SELECT id,state FROM jobs WHERE state IN ('running','cancelling')"):
+            for row in db.execute("SELECT id,state,kind FROM jobs WHERE state IN ('running','cancelling')").fetchall():
+                if row["state"]=="running" and row["kind"]=="transcript-highlights":
+                    # Its finished parts are in the stage store, so it continues instead of failing.
+                    transition(db,row["id"],"queued","queued","Continuing after a worker restart. Finished parts are kept.")
+                    continue
                 state = "cancelled" if row["state"]=="cancelling" else "failed"
                 transition(db,row["id"],state,state,"Previous worker exited before completing the job")
         while True:

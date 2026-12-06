@@ -1,5 +1,35 @@
 # Benchmark record
 
+## Transcript-grounded highlights · first live run
+
+December 6, 2026. Five approved text requests to Gemini 3.1 Flash Lite on the 2 h 9 min court transcript, one per window, no retry, no media sent. **The scores are the model's and no reviewer has judged the clips. A court argument is not a podcast.** [TRANSCRIPT_HIGHLIGHTS.md](TRANSCRIPT_HIGHLIGHTS.md#first-live-run)
+
+| Measure | Result |
+| --- | --- |
+| Requests | 5 sent, 5 answered, 0 retried. 0 YouTube seconds |
+| Tokens | 50,438 input, 1,965 output. Ledger 79 calls, 377,062 and 23,148 before; 84 calls, 427,500 and 25,113 after |
+| Reservation | 167,060 bytes for 50,438 tokens: 3.3 bytes per token |
+| Latency | 2.4 to 5.0 s per request |
+| Row references | 40 of 40 valid |
+| Length rule | 13 of 20 nominations refused as longer than 60 s (64.7 to 185.6 s) |
+| Recommendations | 5 of 5, 35.0 to 57.8 s, by third 2, 1, 2. All on measured sentence edges |
+| Repeats | 1 removed on a topic label alone, judged false by the developer. Fixed in the ranking afterwards and replayed with no request |
+| Reuse | Second run: 0 requests, 0.03 s, same list |
+
+## Malayalam optimisation sprint · local
+
+December 6, 2026. `smcproject/vegam-whisper-medium-ml-int8`, the same 60 FLEURS Malayalam clips (898 s), windows of at most 9 s, CPU INT8. **The model card lists FLEURS as training data, so the clips may not be unseen.** [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md#optimisation-sprint-result)
+
+| Measure | Step 1 (beam 5, retries, 4 threads) | Batches of 8, greedy, no timestamp tokens, 2 threads |
+| --- | ---: | ---: |
+| Real-time factor | 3.96 | 1.39 |
+| WER | 38.1% | 31.8% |
+| CER | 13.6% | 8.4% |
+| Deleted words of 903 | 28 | 27 |
+| Peak memory | 914 MiB | 975 MiB |
+
+English control, 10 clips: 8.5% WER at 1.07. Word times: 1.67 with batching and some words outside the clip; 2.49 without, with 10 of 143 words in silence. Not adopted: no usable word times, no unseen or mixed speech measured.
+
 ## Transcript-grounded highlights · offline
 
 December 6, 2026. Development laptop, no provider request. The 2 h 9 min English recording, Whisper Small transcript. **A rule stood in for the model, so this measures the machinery and says nothing about which moments are good.** [TRANSCRIPT_HIGHLIGHTS.md](TRANSCRIPT_HIGHLIGHTS.md)

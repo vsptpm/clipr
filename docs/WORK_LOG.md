@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next task:** the first live highlight experiment (EDT-007, LFA-002): five text requests on the two-hour English transcript. It needs the owner's approval: [TRANSCRIPT_HIGHLIGHTS.md](TRANSCRIPT_HIGHLIGHTS.md)#proposed-first-live-experiment. Without approval, the CAP-012 optimisation sprint (no download, not started) and EVL-011. The highlight stage and the long-form foundation are opt-in: [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md#foundation-built).
+- **Next task:** EDT-010, a live test of the length-aware highlight wording: five text requests, needs the owner's approval. Without approval: an approved restart of the live Studio for LFA-009, and an owner-supplied podcast with reviewer labels (EVL-011). The record of the unattended session is [AUTONOMOUS_SESSION.md](AUTONOMOUS_SESSION.md).
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,6 +12,23 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 6, 2026 · Autonomous session
+
+- Approved by the owner: the first live highlight run (at most five text requests), the CAP-012 optimisation sprint, and an unattended session until 16:00 covering LFA-009, CAP-003, EDT-009 and further M0 work, with no further provider request, download or limit change.
+- Live run (EDT-007, LFA-002): five requests to Gemini 3.1 Flash Lite, one per window, no retry. Ledger 79 calls, 377,062 input and 23,148 output tokens before; 84 calls, 427,500 and 25,113 after. The minute allowance deferred the fifth window three times before it was sent; nothing was sent twice. 40 of 40 row references valid. 13 of 20 nominations refused as longer than 60 s. 5 recommendations, exported as audio with a review pack under `storage/validation/highlights/review-pack/`.
+- EDT-009: one accepted nomination had been removed on the label "constitutional law" alone. A label now needs shared wording, inflected words count as one, equal scores are ordered by window standing, and windows report their score range. Replayed on the saved answers: no false repeat, one clip of the five changes.
+- EDT-010 (new): the model ignores the length limit. `CLIPR_HIGHLIGHT_PROMPT=v2` is written and untried.
+- CAP-012: `tests/malayalam_speed_study.py`. Two threads are fastest. Greedy decoding, no timestamp tokens and batches of 8 give 1.39 times real time and 8.4% character error on the 60 clips, English control 8.5% word error. Word times are faulty or too slow. Not adopted. 60 of the 90 minutes were used.
+- LFA-009: job kind `transcript-highlights` in the Studio worker, an API route, the project menu action, stage progress, cancel, resume after a worker restart, deferral and reuse. Sandbox only, with saved answers.
+- CAP-003: `engine/caption_screens.py`, used at export for generated cues. 1,439 of 2,474 cues on the two-hour transcript were over two lines; none of 4,219 screens is. One Malayalam sentence rendered and checked by eye.
+- EVL-011: `engine/podcast_gates.py`, measured gates and a blank reviewer sheet.
+- Found while building: the first screen splitter left 50 cues uncut where the recogniser wrote one word in two pieces, and let a sentence end in the middle of a screen. Both fixed before commit.
+- Status: LFA-009, CAP-003 and EDT-009 in progress. New: EDT-010. 131 tasks, 93 open. M0 30, M1 15, M2 31, M3 17.
+- Tests: 233 of 233 backend. Browser suite 136 of 136. TypeScript clean.
+- Studio: running throughout and not restarted, so the live Studio does not have the new route or the caption screens yet.
+- EVD-009, EVD-024 and BUG-002 stay open. The held-out vlog stays untouched. No download, no paid service, no limit change.
+- Next: approval for the EDT-010 live test, an approved Studio restart, and a podcast with reviewer labels.
 
 ### December 6, 2026 · Transcript-grounded highlights
 

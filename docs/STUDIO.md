@@ -32,6 +32,29 @@ Use `GET /api/usage` to see grouped provider outcomes, cache hits, provider retr
 
 Studio uses a stable YouTube title for analysis and keeps the editable project title separate. Cache status includes evidence, planning and legacy entry counts. Analysis reports explain compatibility and any settings that changed. [Analysis routing and cache compatibility](ANALYSIS_CACHE.md)
 
+## Highlights from the transcript
+
+An opt-in route beside **Analyse** (LFA-009). It builds a timed transcript of the whole source and recommends highlights from it, with every clip time taken from a transcript sentence. The usual analysis is unchanged and stays the default.
+
+1. Attach the matching local video, a subtitle file, or both under **Source assets**.
+2. Open the project menu (···) and choose **Highlights from transcript**. Studio says what will be sent and asks first: the transcript text goes to the configured Gemini project, and no video or audio is sent.
+3. **Processing** shows the job with its stage: *Building transcript*, then *Finding highlights*, each with the number of parts done.
+4. The recommendations arrive as ordinary clips under **Clips**. Review, edit, approve and export them like any other. Each keeps the transcript rows it came from.
+
+How it runs:
+
+- The worker runs `engine transcript` and then `engine highlights` as two commands in the job's folder. Both record their parts in the persistent stage store.
+- With a subtitle file the transcript comes from it. Without one, the local video is recognised with the Whisper model in `storage/models/faster-whisper-small` or `CLIPR_STUDIO_WHISPER_MODEL`. A two-hour English source takes about 43 minutes on the development laptop.
+- **Cancel** stops the running command. Finished parts are kept, and **Retry** continues from them.
+- If the worker is restarted mid-job, the job goes back to the queue and continues from its finished parts. No finished transcript part is recognised again and no answered request is sent again.
+- When the request allowance for the minute is used up, the job waits and resumes by itself, like a quota-deferred analysis.
+- One request is sent per 30-minute part of the transcript, at most `CLIPR_STUDIO_HIGHLIGHT_REQUESTS` per run (default 8).
+- A second run on the same source and settings reuses the stored transcript and answers and adds no duplicate clip.
+
+Limits that have not changed: a project source is at most 60 minutes, and an exported clip at most 180 s. The transcript and highlight stages themselves handle a two-hour source from the command line ([TRANSCRIPT_HIGHLIGHTS.md](TRANSCRIPT_HIGHLIGHTS.md)), so the limit is Studio's safeguard and not the pipeline's.
+
+Verified in the sandbox with saved answers in place of the model (`CLIPR_STUDIO_HIGHLIGHT_ANSWERS`, used only by tests). No live request has been made from Studio through this route.
+
 ## Editing on the timeline
 
 Block widths on the timeline are output durations. The label on each block, the trim handles and the inspector's **Source start** and **Source end** fields are source times. The readout beside the heading shows both for the playhead.
@@ -98,6 +121,7 @@ Projects are seeded through `POST /api/projects/{id}/candidates`, so there is no
 | `captions` | 10 | Cue shift with the cut start, cues outside the cut, preview against track against saved timeline, cue navigation, re-export, appearance during playback |
 | `workspace` | 26 | Panel preferences across reload, dialog focus, Tab order, axe in both editors and both appearances, overflow at 1280×720, 1366×768 and 1920×1080 |
 | `export` | 11 | Decoded duration, size, frames and tone against the mapping for a highlight and a three-speed story, cut boundaries, burned-in caption timing, identical Light and Dark output |
+| `transcript` | 6 | The transcript highlight route: confirmation, stages in Processing, grounded candidates, edit and export, reuse on a second run, the usual analysis still offered |
 
 Suites live in `tests/browser/` and share `driver.mjs`, which starts a headless Chrome per suite and drives it over the DevTools protocol. There is no test framework. `axe-core` is the one added development dependency. `CLIPR_TEST_CHROME` selects a Chrome executable, `CLIPR_TEST_BLOCK_URLS` blocks extra URL patterns and `CLIPR_TEST_BROWSER_NO_SANDBOX=1` passes `--no-sandbox`. `CLIPR_TEST_API_PORT`, `CLIPR_TEST_WEB_PORT` and `CLIPR_TEST_BROWSER_PORT` move the sandbox ports. `python tests/run_browser_story_smoke.py` still runs the smoke suite alone.
 

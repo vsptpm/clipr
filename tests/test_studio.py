@@ -132,3 +132,86 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(exported["clips"][0]["timeline"]["segments"][1]["captions"],first["captions"])
             self.assertEqual(client.get(clip_route+"/media",headers={"Range":"bytes=0-31"}).status_code,206)
             self.assertEqual(client.get(route+"/cache").json()["entries"],0)
+
+
+@unittest.skipUnless(TestClient,"Install requirements-app.txt for Studio tests")
+class TranscriptHighlightJobTests(unittest.TestCase):
+    """The opt-in transcript route in the Studio worker. Saved answers stand in for the model."""
+
+    def test_job_builds_transcript_recommends_and_resumes(self):
+        import json
+        stamp = lambda t: f"00:{int(t)//60:02d}:{int(t)%60:02d},{int(t*1000)%1000:03d}"
+        cues = "".join(f"{n+1}\n{stamp(n*5)} --> {stamp(n*5+4.5)}\nSentence number {n} ends here.\n\n" for n in range(40))
+        answers = {"0":{"highlights":[
+            dict(startRow="r00002",endRow="r00006",title="First moment",reason="Saved answer",topic="one",score=80),
+            dict(startRow="r00020",endRow="r00025",title="Second moment",reason="Saved answer",topic="two",score=70),
+            dict(startRow="r00030",endRow="r99999",title="No such row",reason="Saved answer",topic="three",score=99)]}}
+        with tempfile.TemporaryDirectory() as tmp:
+            saved = Path(tmp)/"answers.json"
+            saved.write_text(json.dumps(answers),encoding="utf-8")
+            with patch.dict(os.environ,{"CLIPR_STUDIO_DIR":str(Path(tmp)/"studio"),"CLIPR_STATE_DIR":str(Path(tmp)/"ai"),
+                                        "CLIPR_STUDIO_HIGHLIGHT_ANSWERS":str(saved)}), TestClient(app) as client:
+                project = client.post("/api/projects",json=dict(url="https://youtu.be/OHOpb2fS-cM",duration=200,config={"count":2})).json()
+                route = "/api/projects/"+project["id"]
+                self.assertEqual(client.post(route+"/transcript-highlights",json={"consent":True}).status_code,409)
+                self.assertEqual(client.post(route+"/assets",data={"kind":"subtitles","rights":"true"},
+                                             files={"file":("talk.srt",cues)}).status_code,200)
+                first = client.post(route+"/transcript-highlights",json={"consent":True})
+                self.assertEqual(first.status_code,202,first.text)
+                self.assertEqual(client.post(route+"/transcript-highlights",json={"consent":True}).status_code,409)
+                # A worker that died mid-job: the job continues instead of failing.
+                with database() as db:
+                    db.execute("UPDATE jobs SET state='running',stage='building-transcript' WHERE id=?",(first.json()["job"],))
+                work(once=True)
+                summary = client.get(route).json()
+                job = summary["jobs"][0]
+                self.assertEqual(job["state"],"completed",job)
+                self.assertIn("2 of 2 recommended",job["detail"])
+                stages = client.get("/api/jobs/"+job["id"]+"/events").text
+                for stage in ("queued","building-transcript","finding-highlights","completed"):
+                    self.assertIn(stage,stages)
+                self.assertIn("Continuing after a worker restart",stages)
+                clips = summary["clips"]
+                self.assertEqual([clip["candidate"]["title"] for clip in clips],["First moment","Second moment"])
+                self.assertEqual(clips[0]["candidate"]["transcriptGrounding"]["startRow"],"r00002")
+                self.assertEqual(clips[0]["decision"],"pending")
+                self.assertTrue(15<=clips[0]["timeline"]["endSeconds"]-clips[0]["timeline"]["startSeconds"]<=60)
+                # The recommendation is an ordinary candidate: it can be edited and approved.
+                edit = dict(clips[0]["timeline"],endSeconds=clips[0]["timeline"]["endSeconds"]-1)
+                self.assertEqual(client.patch("/api/clips/"+clips[0]["id"],json=dict(decision="approved",revision=clips[0]["revision"],
+                                                                                    timeline=edit)).status_code,200)
+                # A second job reuses the stored transcript and answers and adds no duplicate candidate.
+                again = client.post(route+"/transcript-highlights",json={"consent":True}).json()["job"]
+                work(once=True)
+                summary = client.get(route).json()
+                self.assertEqual(summary["jobs"][0]["state"],"completed",summary["jobs"][0])
+                self.assertIn("1 reused",summary["jobs"][0]["detail"])
+                self.assertEqual(len(summary["clips"]),2)
+                # A queued job can be cancelled, and the usual analysis route is still there.
+                third = client.post(route+"/transcript-highlights",json={"consent":True}).json()["job"]
+                self.assertEqual(client.post("/api/jobs/"+third+"/cancel").status_code,200)
+                self.assertEqual(client.get(route).json()["jobs"][0]["state"],"cancelled")
+                self.assertEqual(client.post(route+"/analysis",json={"consent":True}).status_code,202)
+
+    def test_a_running_stage_is_stopped_on_cancel_and_reports_progress(self):
+        import sys
+        import threading
+        from studio.worker import supervise
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"CLIPR_STUDIO_DIR":str(Path(tmp)/"studio"),
+                                                                             "CLIPR_STATE_DIR":str(Path(tmp)/"ai")}), TestClient(app) as client:
+            project = client.post("/api/projects",json=dict(url="https://youtu.be/OHOpb2fS-cM",duration=200)).json()
+            with database() as db:
+                job = enqueue(db,project["id"],"transcript-highlights",{})
+            self.assertEqual(claim()["id"],job)
+            threading.Timer(1.5,lambda: client.post("/api/jobs/"+job+"/cancel")).start()
+            started = time.monotonic()
+            code = supervise(job,[sys.executable,"-c","import time; time.sleep(60)"],Path(tmp)/"stage.log","building-transcript",
+                             lambda: "Transcript: 1 of 3 parts done")
+            self.assertIsNone(code)
+            self.assertLess(time.monotonic()-started,20)
+            events = client.get("/api/projects/"+project["id"]).json()["jobs"][0]
+            self.assertEqual(events["state"],"cancelling")
+            with database() as db:
+                details = [row["detail"] for row in db.execute("SELECT detail FROM events WHERE job=?",(job,))]
+            self.assertIn("Transcript: 1 of 3 parts done",details)
+

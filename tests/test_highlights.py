@@ -200,8 +200,43 @@ class RankTests(unittest.TestCase):
         chosen, duplicates = highlights.rank(self.rows, [early, late, other], 5, self.duration)
         self.assertEqual(sorted(item["startRow"] for item in chosen), sorted([late["startRow"], other["startRow"]]))
         self.assertTrue(duplicates[0]["reason"].startswith("same topic as"))
+
+    def test_a_shared_topic_label_needs_shared_wording_to_count_as_a_repeat(self):
+        # The first live run gave two different passages the label "constitutional law". A label alone decides nothing.
         labelled = highlights.rank(self.rows, [self.clip(5, 80, topic="Rate cuts"), self.clip(30, 70, topic="rate cuts")], 5, self.duration)
-        self.assertEqual(len(labelled[0]), 1)
+        self.assertEqual(len(labelled[0]), 2)
+        one = dict(topic="rates", title="First", vector={"rate": 0.6, "bank": 0.8})
+        some = dict(topic="rates", title="Second", vector={"rate": 0.3, "garden": 0.954})
+        none = dict(topic="rates", title="Third", vector={"garden": 1.0})
+        self.assertGreaterEqual(highlights.likeness(one, some), 0.45)
+        self.assertLess(highlights.likeness(dict(one, topic="other"), some), 0.45)
+        self.assertEqual(highlights.likeness(one, none), 0.0)
+
+    def test_inflected_words_count_as_the_same_word(self):
+        self.assertEqual(len({highlights.stem(word) for word in ("disqualified", "disqualifies", "disqualification", "disqualify")}), 1)
+        self.assertEqual(highlights.stem("നദിയായ"), "നദിയായ")
+        self.assertNotEqual(highlights.stem("states"), highlights.stem("statutes"))
+
+    def test_the_length_aware_prompt_is_opt_in_and_changes_the_stage_key(self):
+        import os
+        from unittest.mock import patch
+        window = (0, 30)
+        usual = highlights.prompt(self.rows, window, 15, 60, 4)
+        self.assertEqual(usual["version"], highlights.PROMPT_VERSION)
+        with patch.dict(os.environ, {"CLIPR_HIGHLIGHT_PROMPT": "v2"}):
+            aware = highlights.prompt(self.rows, window, 15, 60, 4)
+        self.assertEqual(aware["version"], highlights.PROMPT_VERSION_2)
+        first = aware["text"].splitlines()[0].split("|")
+        self.assertEqual(first[0], self.rows[0]["id"])
+        self.assertEqual(float(first[2]), round(self.rows[0]["end"]-self.rows[0]["start"]))
+        self.assertIn("thrown away", aware["system"])
+        self.assertNotIn("thrown away", usual["system"])
+        self.assertEqual(len(aware["text"].splitlines()), len(usual["text"].splitlines()))
+
+    def test_equal_scores_are_ordered_by_standing_in_their_own_window(self):
+        first, second = dict(self.clip(5, 80, 0), windowRank=3), dict(self.clip(60, 80, 1), windowRank=1)
+        chosen, _ = highlights.rank(self.rows, [first, second, self.clip(25, 70, 2)], 1, self.duration)
+        self.assertEqual(chosen[0]["startRow"], second["startRow"])
 
     def test_the_requested_number_is_respected_and_ranks_are_global(self):
         pool = [self.clip(5*i, 50+i, i // 4) for i in range(1, 12)]

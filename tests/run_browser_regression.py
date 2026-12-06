@@ -35,6 +35,7 @@ SUITES = {
     "captions":"browser/captions.mjs",
     "workspace":"browser/workspace.mjs",
     "export":"browser/export.mjs",
+    "transcript":"browser/transcript.mjs",
 }
 
 
@@ -128,7 +129,12 @@ def main():
         CLIPR_TEST_API=f"http://127.0.0.1:{API_PORT}",CLIPR_TEST_WEB=f"http://127.0.0.1:{WEB_PORT}",
         CLIPR_TEST_BROWSER_PORT=str(CHROME_PORT),CLIPR_TEST_FIXTURE=str(out/"fixture.mp4"),
         CLIPR_TEST_FIXTURE_SECONDS=str(FIXTURE_SECONDS),CLIPR_TEST_ARTIFACTS=str(out/"artifacts"),
-        CLIPR_TEST_SANDBOX=str(out))
+        CLIPR_TEST_SANDBOX=str(out),
+        # Saved answers stand in for the model on the transcript highlight route. Rows r00000 to r00011 of the suite's subtitles.
+        CLIPR_STUDIO_HIGHLIGHT_ANSWERS=str(out/"highlight-answers.json"))
+    (out/"highlight-answers.json").write_text(json.dumps({"0":{"highlights":[
+        dict(startRow="r00001",endRow="r00004",title="Rows one to four",reason="Saved answer",topic="first",score=80),
+        dict(startRow="r00007",endRow="r00010",title="Rows seven to ten",reason="Saved answer",topic="second",score=70)]}}),encoding="utf-8")
     build(environment,out/"build.log")
     fixture(out/"fixture.mp4")
     print(f"Sandbox: {out}",flush=True)

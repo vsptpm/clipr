@@ -419,6 +419,20 @@ def analysis(key: str, body: Consent):
             raise HTTPException(409,"Analysis is already active") from exc
 
 
+@app.post("/api/projects/{key}/transcript-highlights",status_code=202)
+def transcript_highlights(key: str, body: Consent):
+    """Opt-in: build a whole-source transcript and recommend highlights from it. The usual analysis is unchanged."""
+    with database() as db:
+        row = required(db,"projects",key)
+        if not row["source"] and not row["subtitles"]:
+            raise HTTPException(409,"Attach the matching local video or a subtitle file first")
+        try:
+            return {"job":enqueue(db,key,"transcript-highlights",dict(video=row["video"],duration=row["duration"],
+                                      source=row["source"],subtitles=row["subtitles"],config=json.loads(row["config"])))}
+        except sqlite3.IntegrityError as exc:
+            raise HTTPException(409,"Transcript highlights are already being prepared") from exc
+
+
 @app.post("/api/clips/{key}/render",status_code=202)
 def render(key: str, body: Consent):
     with database() as db:

@@ -1,17 +1,30 @@
 ﻿# Clipr project status
 
-Updated December 5, 2026.
+Updated December 6, 2026.
 
 ## Current checkpoint
 
 - **Product focus:** the first release targets podcasts and conversational videos, then lifestyle and family vlogs. 28 open tasks block the podcast MVP (M0) and 15 more block the vlog MVP (M1). 48 are deferred until after it. Sources over 60 minutes are refused today and are now a release requirement ([long-form design](LONG_FORM_ANALYSIS.md)). No release gate has been measured. [Release plan](MVP_RELEASE_PLAN.md) · [Classification](ROADMAP.md#mvp-classification)
-- **Latest change:** transcript-grounded highlights, December 6. A new opt-in stage recommends highlights from a whole-source transcript with every time taken from sentence rows. Verified offline on the two-hour English recording with a rule in place of the model. No model has chosen a highlight yet. 213 backend tests pass. No frontend change, so the browser suite was not rerun (130 of 130 at CAP-002). No provider request. Studio was restarted and verified. [TRANSCRIPT_HIGHLIGHTS.md](TRANSCRIPT_HIGHLIGHTS.md)
+- **Latest change:** autonomous session, December 6. The first live highlight run (five approved text requests) worked mechanically and showed that the model ignores the clip length limit. The transcript highlight route is in Studio as an opt-in job. Generated captions are cut to two-line screens. The Malayalam speed sprint met the speed rule and not the word-time rule, so the model is not adopted. 233 backend tests pass and the browser suite passed 136 of 136. [AUTONOMOUS_SESSION.md](AUTONOMOUS_SESSION.md)
 - **Baseline:** `f7fbbfe` on `main` plus the evidence coverage map. 114 backend tests pass. The browser suite last passed 129 checks at `6821bcc`.
-- **Active sprint:** CAP-002 is built, measured and still in progress: its criterion holds in full frame and blurred fit and fails in a centre crop. The transcript highlight stage is built and waits for approval of its first live experiment. The CAP-012 optimisation sprint has not started. The timestamp-format experiment (EVD-017) and the Studio restart (UIX-001) were completed on December 5. [Roadmap](ROADMAP.md#active-sprint)
-- **Major blockers:** No usable Malayalam speech recognition yet: a candidate is accurate enough and too slow (CAP-012). Clipr has not yet located a late payoff unaided (EVD-009). Human editorial ratings are blank (EVL-001). Further live Gemini experiments need explicit approval.
-- **Open work:** 92 tasks of 130, 2 of them P0. EDT-006, EDT-007 and LFA-002 moved to in progress and EDT-009 was added. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
+- **Active sprint:** CAP-002 is built, measured and still in progress: its criterion holds in full frame and blurred fit and fails in a centre crop. The transcript highlight stage has had its first live run and is reachable from Studio in the sandbox. The CAP-012 optimisation sprint is finished. Next is a live test of the length-aware wording (EDT-010), which needs approval. The timestamp-format experiment (EVD-017) and the Studio restart (UIX-001) were completed on December 5. [Roadmap](ROADMAP.md#active-sprint)
+- **Major blockers:** No independent editorial evidence: no podcast set with reviewer labels (EVL-011) and blank human ratings (EVL-001). The model ignores the clip length limit on the transcript route (EDT-010). No adopted Malayalam recogniser: the candidate lacks usable word times and unseen-speech evidence (CAP-012). Clipr has not yet located a late payoff unaided (EVD-009). Further live Gemini experiments need explicit approval.
+- **Open work:** 93 tasks of 131, 2 of them P0. LFA-009, CAP-003 and EDT-009 moved to in progress and EDT-010 was added. The roadmap is the only backlog. [Tasks, priorities and acceptance criteria](ROADMAP.md)
 
 The sections below summarise each area as it stood at its own checkpoint, newest first. Older sections are kept as history and can name work as pending that later sections report as done.
+
+## Autonomous session, December 6
+
+- **Live highlight run.** Five approved text requests on the two-hour court transcript: 50,438 input and 1,965 output tokens, no retry, no media sent. Row identifiers were kept in 40 of 40 references. 13 of 20 nominations were longer than 60 s and were refused. 5 of 5 recommendations, from all thirds of the recording, exported as audio with a review pack outside Git. No reviewer has judged them.
+- **Studio (LFA-009, in progress).** *Highlights from transcript* in the project menu queues a job that builds the transcript and recommends highlights through stored stages, with stage progress, cancel, resume after a worker restart and reuse. Verified in the sandbox with saved answers. The live Studio needs an approved restart to carry it.
+- **Captions (CAP-003, in progress).** Generated cues are cut into screens of at most two lines at clause boundaries with every word kept. User-edited captions are untouched.
+- **Ranking (EDT-009, in progress).** A topic label alone no longer removes a nomination. Replayed on the saved answers with no request.
+- **Length limit (EDT-010, new).** A length-aware request wording exists as an opt-in and has not been tried with a model.
+- **Validation (EVL-011).** Measured release gates and a blank reviewer sheet can be produced from any highlight result.
+- **Malayalam (CAP-012).** 1.39 times real time and 8.4% character error with batches of 8, greedy decoding and no timestamp tokens. Not adopted: no usable word times, and the test clips may be training data.
+- **Not done.** RFM-002 has no two-speaker video fixture. EVD-024 was not needed.
+
+[AUTONOMOUS_SESSION.md](AUTONOMOUS_SESSION.md)
 
 ## Transcript-grounded highlights
 

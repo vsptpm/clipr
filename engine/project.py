@@ -1,11 +1,14 @@
 """Caption-first project processing, from source transcripts to editable exports."""
 import json
+import os
 import tempfile
 import time
 from contextlib import closing
 from pathlib import Path
 from uuid import uuid4
 
+from . import caption_screens
+from .caption_styles import settings as caption_settings
 from .captions import CaptionProvider, choose, language_tag, project
 from .media import probe, render, rendered_streams
 from .reframe import track_faces
@@ -123,7 +126,8 @@ def _process(args,resources):
         def caption_clip(c, label):
             nonlocal reused, eligible
             a,b = c["startSeconds"],c["endSeconds"]
-            if "captions" not in c:
+            generated = "captions" not in c
+            if generated:
                 eligible += 1
                 track = choose(tracks,args.language,a,b,args.min_coverage)
                 if track:
@@ -142,6 +146,9 @@ def _process(args,resources):
                     cap["words"] = aligner.align(cap,a,args.language)
                     if not cap["words"]:
                         stats["warnings"].append(f"{label} has an unaligned cue")
+            if generated and os.getenv("CLIPR_CAPTION_SCREENS","1")!="0":
+                # Captions the user wrote or corrected are left exactly as saved. Generated cues are cut to two-line screens.
+                c["captions"] = caption_screens.shape(c["captions"],caption_settings(c.get("captionAppearance"))["size"])
 
         def frame_clip(c, label):
             if getattr(args,"normalise_audio",False):

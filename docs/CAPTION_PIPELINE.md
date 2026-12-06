@@ -21,6 +21,37 @@ The private SQLite cache defaults to storage/transcripts/cache.sqlite3. File tra
 - For highlighted captions, install stable-ts and supply `--align-model PATH` pointing to an existing multilingual Whisper .pt checkpoint. The aligner matches known cue text to the cue audio. Complete ordered matches produce audio-aligned word intervals. A failed match keeps sentence-level display. Alignment output is a model measurement with unverified accuracy. [Local forced alignment](https://github.com/jianfch/stable-ts#alignment)
 - Edit captions in the generated timeline.json. Cue start/end are clip-relative seconds. SourceStart and sourceEnd (stored as `sourceStart` and `sourceEnd`) record the original track interval, including any parts cut by a trim. An explicit caption list, including an empty one, takes precedence when reprocessing. Remove a clip's captions field to repopulate it. After a timing or text edit remove stale words, or run alignment again. The render command also accepts the edited timeline directly.
 
+## Caption screens
+
+Added December 6, 2026 (CAP-003). `engine/caption_screens.py` cuts a generated cue that would not fit two lines into screens that do. It runs at export, after word alignment, on cues Clipr generated. **Captions a user wrote or corrected are left exactly as saved**, and so are overlay and condensed cues. `CLIPR_CAPTION_SCREENS=0` turns it off.
+
+- **Two lines.** The width of a line is estimated from the template's font size and the 795 px between the caption margins: about 23 characters at 66 px and 19 at 80 px. Combining marks take no room and Indic letters count wider.
+- **Where it cuts**, best first: after a sentence end, after a comma or other clause mark, at a pause of 0.3 s or more, before a conjunction such as *because* or *which*, and last in the middle of a phrase. It avoids ending a screen on a word like *the*, *of* or *to*, a sentence ending in the middle of a screen, and a lone word.
+- **Every word is kept**, in order. Nothing is rewritten.
+- **Times.** With aligned word times a screen starts at its first word and ends when the next begins, held no more than 0.6 s into a pause. Without them the cue's time is shared out by length. Word pieces such as `237` and `19,` are grouped back into the written word, and each screen keeps its own word times, so word highlighting still works.
+- **Preview and export agree.** The screens are written into the rendered timeline, which is what Studio shows and edits after an export.
+
+Measured on existing recogniser output at the 66 px template size, with no model run (`storage/validation/transcription/results/caption-screens.json`, outside Git):
+
+| Transcript | Cues before | Over two lines before | Screens after | Over two lines after | Words kept | New cuts | After a sentence end or clause mark | After a dangling word |
+| --- | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: |
+| Court argument, English, 2 h 9 min | 2,474 | 1,439 | 4,219 | 0 | all 22,024 | 1,745 | 373 | 21 |
+| Meeting, English, four people | 288 | 113 | 430 | 0 | all | 142 | 35 | 1 |
+| Narration, English | 10 | 9 | 25 | 0 | all | 15 | 6 | 0 |
+| Read Malayalam (stock model output, mostly not Malayalam) | 236 | 39 | 291 | 0 | all | 55 | 13 | 0 |
+| Read Hindi | 82 | 70 | 191 | 0 | all | 109 | 17 | 0 |
+
+What this shows and does not:
+
+- No screen is over two lines by the width estimate, and no word is lost.
+- Most new cuts are not at punctuation: unscripted speech has long stretches without any, so the cut falls at a pause, before a conjunction or, failing those, mid-phrase. Only 21 of 1,745 cuts on the court recording follow a dangling word.
+- **Reading speed is unchanged, because it is the speaker's.** 42% of screens on the court recording are faster than 20 characters per second, as 43% of cues were before.
+- The width is an estimate. Proportional fonts and Malayalam conjuncts vary, so the renderer can still wrap a line the estimate thought would fit. One Malayalam sentence was rendered through the real renderer and checked by eye: conjuncts are shaped correctly and each screen is two lines, where the uncut cue was seven (`storage/validation/captions/`). That is one sentence in one font.
+- A cue is cut on its own. A sentence that the recogniser split across two cues is not rejoined, so a screen can still end mid-sentence at a cue edge.
+- Cue offset and word error against annotated references are the other half of CAP-003 and are not addressed here.
+
+The two-line screen and clause-first cutting follow AutoClip's subtitle layout (MIT, [evaluation](AUTOCLIP_EVALUATION.md)). No AutoClip code is used.
+
 ## Benchmarking
 
 Each process run writes report.json. Caption reuse rate counts fully qualifying reused tracks over clips needing caption discovery. Explicit manual caption lists are excluded. Local transcription reports both audio seconds processed and elapsed inference-path time. Gemini counts come from SDK response metadata, with zero usage for local selection or cache hits. Missing provider usage fields are null.

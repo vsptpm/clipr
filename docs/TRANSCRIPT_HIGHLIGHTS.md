@@ -46,12 +46,13 @@ Its edges get a little air: up to 0.15 s before the first word and 0.25 s after 
 ## Ranking and distinctness
 
 1. Nominations that overlap in source time by more than half the shorter one are merged. The better score stays, and it records every window that reported it.
-2. Two nominations in different places that say the same thing are kept once. Likeness is the largest of: the cosine of their word weights (words that occur in most sentences of this transcript weigh almost nothing), an identical topic label from the model, and shared title words. At 0.45 or more they are the same topic.
-3. The list is filled best first, with a penalty for likeness to what is already chosen.
+2. Two nominations in different places that say the same thing are kept once. Likeness is the largest of: the cosine of their word weights (words that occur in most sentences of this transcript weigh almost nothing, and inflected forms such as *disqualified* and *disqualification* count as one word), shared title words, and an identical topic label **when the wording also overlaps a little** (0.15 or more). At 0.45 or more they are the same topic. A label alone decides nothing since the first live run.
+3. The list is filled best first, with a penalty for likeness to what is already chosen. Equal scores from different windows are ordered by each nomination's standing in its own window.
+4. Each window reports the lowest, highest and mean score it gave, refused nominations included, so a window that scores everything high is visible.
 
 When fewer highlights are returned than asked for, the result says why: parts not read, nominations refused by reason, and repeats removed.
 
-**Limits of this ranking.** Likeness is measured from words, so a paraphrase with different vocabulary is not caught. The model's topic label helps when it is consistent. Scores are the model's own and are compared across windows as given. A better measure needs an embedding model or one more model request, and neither is approved. This is EDT-009.
+**Limits of this ranking.** Likeness is measured from words, so a paraphrase with different vocabulary is not caught. The stemming is crude and English only. Scores are the model's own and are compared across windows as given: the one live run gave every window nearly the same range (lowest 75 to 85, highest 90 to 95), which is no reason yet to rescale them. A better measure needs an embedding model or one more model request, and neither is approved. This is EDT-009.
 
 ## Coverage
 
@@ -174,6 +175,21 @@ Titles match their passages. Hook, context and payoff have not been rated by any
 2. **Topic labels are too coarse to remove a nomination alone** (EDT-009).
 3. **Speaker turns matter for edges** (CAP-005). A sentence boundary inside a turn change still makes a ragged start.
 4. **The byte reservation is 3.3 times the tokens charged** for English text (LFA-004).
+
+### Replayed after the ranking changes
+
+December 6, later the same day. The five saved answers were replayed through the changed ranking (EDT-009). **No request was made.**
+
+| Check | First ranking | Changed ranking |
+| --- | --- | --- |
+| Removed as a repeat | 1, on the label "constitutional law" alone | 0 |
+| Recommended | 5 | 5 |
+| Change in the list | — | *The Purpose of the 14th Amendment* (59:54) is in. *Is the President an officer of the United States?* (0:28) is out: it shares the most wording with the other four, and the list prefers clips that differ |
+| Word likeness between recommended clips | 0.01 to 0.12 | 0.01 to 0.11 |
+| Different passages wrongly alike (1,747 pairs) | highest 0.32 | highest 0.36, none at the 0.45 threshold |
+| Recommendations by third | 2, 1, 2 | 1, 2, 2 |
+
+The review pack holds the first list. Both lists come from the same seven accepted nominations. Which is better is a reviewer's call and has not been judged.
 
 ### Still open
 
