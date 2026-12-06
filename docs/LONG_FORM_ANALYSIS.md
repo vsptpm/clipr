@@ -311,3 +311,77 @@ Then lifestyle vlogs:
 | 8 | EDT-001, EDT-002 | Story assembly from verified evidence, then the vlog validation |
 
 Steps 1 and 3 need no provider and no approval. The limits are raised only at step 5, after the stages beneath them are measured.
+
+## Studio readiness for sources over 60 minutes
+
+December 6, 2026, late. An audit of the code as it stands, and a proposal. **No limit was changed.** Task LFA-005.
+
+### What stops a long source today
+
+The 60-minute limit is four separate literals, not one setting, and no test pins any of them.
+
+| Where | Condition | Guards | When exceeded |
+| --- | --- | --- | --- |
+| `apps/web/app/studio.tsx:631` | `seconds<=3600` | The new-project form | A message in the form; nothing is sent |
+| `studio/api.py:81` | `duration: float = Field(gt=0,le=3600)` | **Every project, whatever route it will use** | HTTP 422 |
+| `engine/media.py:92` | `CLIPR_MAX_SECONDS`, default 3600 | Any local file: upload check, caption placement, **and every export** | "Unsupported video duration" |
+| `engine/youtube.py:587` | `args.duration<=3600` | `engine youtube`: native video, and its transcript and hybrid modes | Refused before any request |
+| `studio/api.py:314`, `engine/media.py:84` | `CLIPR_MAX_BYTES`, default 2 GiB | An uploaded source | HTTP 422. A long 1080p file can exceed it before it exceeds any duration |
+
+The transcript route itself is ready for more: `engine transcript` allows `CLIPR_LOCAL_MAX_SECONDS`, default four hours (`engine/workspace.py:38`), and `engine/highlights.py` has no duration check. Studio's transcript job never looks at duration again after project creation. So for that route the only blockers are the first three rows above.
+
+### The limits, by kind
+
+**Provider input.**
+
+- One request may reserve at most 200,000 tokens (250,000 a minute at a 0.8 margin, `engine/router.json`). Above that the request fails outright; it is not deferred (`engine/routing.py:128`).
+- Native video reserves 53 tokens a source second at low resolution, so one whole-video request stops fitting at about 62 minutes. That is where the 60-minute figure comes from, and it applies to native video only.
+- YouTube time: 23,040 s a day after the margin, and each native request reserves the whole source (PRV-006).
+- The transcript route sends text windows of at most 30 minutes of speech or 60,000 characters. The largest measured was 15,798 input tokens. The 60,000 is counted in characters: for Malayalam, at three bytes a character and a token reserved per byte, a full window would reserve about 180,000 tokens, close to the ceiling. Unmeasured.
+
+**Local transcription.**
+
+- 600 s chunks with 15 s overlap, each a stored stage tried up to three times, two threads, CPU.
+- Measured: 0.34 times real time on the 66-minute podcast and 1.02 GB peak memory; 2 h 9 min in 14 chunks earlier.
+- Studio has a local English model only. Malayalam has no adopted model (CAP-012).
+- **A YouTube project has no audio.** Clipr does not download from YouTube. The transcript route needs a matching local file uploaded with the rights box ticked, a subtitle file, or the owner's own captions.
+
+**Resource safeguards.**
+
+- In the transcript stage: free disk (512 MiB and the chunk's size), memory (4 GiB), temporary space (1 GiB), a 30-minute step timeout, checked before each chunk.
+- Elsewhere: each FFmpeg step times out after 900 s. There is no overall job time limit and no disk or memory check outside the transcript stage (PLT-003).
+- One worker, one job of a kind per project.
+
+**Recovery and cancellation.**
+
+- The transcript job is two commands with their own run ids. Finished chunks and windows are kept in the stage store. After a worker restart the job goes back to the queue and resumes; analysis and render jobs are marked failed instead.
+- Cancel kills the process tree and sweeps temporary files. A quota deferral reschedules the job. A run sends at most `CLIPR_STUDIO_HIGHLIGHT_REQUESTS` requests, default 8, then continues a minute later: a cap per run, not per job.
+- **Gap, new (LFA-013):** a stage that has failed its allowed attempts is abandoned for good (`engine/stages.py:226`), and nothing in Studio resets it. A chunk that keeps failing makes every retry of the job fail, and Studio never passes `--allow-partial`. Seen on the command line in the podcast experiment: the window that got a 503 with one attempt allowed will not be tried again until its stage is invalidated.
+- Sandbox verified with saved answers. A live resume in Studio has not been run (LFA-009).
+
+**Export.** Every export probes the source, so a file over 60 minutes cannot be exported at all today, whatever route found the clip. Clips themselves are capped at 180 s in Studio. A clip from the last hour of a long file has never been exported (LFA-005's own criterion).
+
+### Proposal: one limit per route
+
+Replace the four literals with one table that each layer reads, so a project is checked against the route it will actually use.
+
+| Route | Proposed limit | Why | Enforced |
+| --- | --- | --- | --- |
+| Native whole-video analysis | 60 minutes, unchanged | 53 tokens a second against 200,000 a request. A 59-minute request has never succeeded | Before any request, as now |
+| Transcript highlights, English | 4 hours, the engine's existing local limit | Measured to 2 h 9 min. About 82 minutes of recognition for four hours at the measured speed | At job start: duration, free disk for the audio, and a time estimate shown before the owner confirms |
+| Transcript highlights, other languages | 60 minutes, unchanged | No adopted recogniser, reservation unmeasured for non-Latin scripts (CAP-012, LFA-004) | Raised per language only after it is measured |
+| Local file probe and export | 4 hours | Export must follow whatever the analysis route accepts. Seeking near the end of a long file is untested | After the export test below |
+| Upload size | Unchanged at 2 GiB for now | Changing it is a disk-space decision. A long source can be supplied at 720p or lower | Message says size, not duration, is the cause |
+| Clip length | Unchanged | A separate question, raised by the podcast experiment | — |
+
+Project creation would accept up to the largest limit, and offering native analysis on a project over 60 minutes would be refused with the reason, where the route is chosen.
+
+### Before any limit is raised
+
+1. Export a clip from the last hour of a local file of two hours or more and check its timing against the source (LFA-005).
+2. Reset abandoned stages from Studio's retry, and decide whether a partial transcript may go on (LFA-013).
+3. A live resume of the transcript job in Studio across a worker restart (LFA-009). It sends requests, so it needs approval.
+4. Tests that pin each limit, since none exists.
+5. A stated time estimate before a long transcription starts, and a job ceiling (PLT-003).
+
+None of this needs a provider request except step 3.

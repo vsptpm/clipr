@@ -4,6 +4,23 @@
 
 On a 60 s single-speaker sample with an intentionally invalid second region, OpenShorts reported 58 background votes and classified the pair as a conversation. Motion and audio windows differed in count (144 and 150). Chopify's 2 fps whole-range motion peaks missed both the Travel arch and the Food plating review windows. WhisperX's Malayalam alignment was audited in source, with no compatible installed runtime for measurement. These results were obtained without new provider calls. [Pinned sources, fixtures, settings and limitations](OPEN_SOURCE_RESEARCH.md)
 
+## Transcript highlights · first podcast experiment · live
+
+December 6, 2026, late. Six approved text requests on the NASA episode 418 transcript (499 rows, three windows), `gemini-3.1-flash-lite`, no retry, no YouTube time. Full account: [TRANSCRIPT_HIGHLIGHTS.md](TRANSCRIPT_HIGHLIGHTS.md#first-live-podcast-experiment).
+
+| | Candidates (v3) | Row range (v2) |
+| --- | ---: | ---: |
+| Sent, answered | 3, 2 (one provider 503) | 3, 3 |
+| Nominations inside 15 to 60 s | 8 of 8 | 0 of 9 |
+| Nominated lengths | 31 to 55 s | 80 to 150 s |
+| Recommendations | 5 | 0 |
+| Input, output tokens | 22,513, 666 | 27,811, 884 |
+| Reserved, answered requests | 34,688 | 33,978 |
+| Bytes per input token | 2.69 to 2.70 | 2.53 to 2.72 |
+| Seconds per request | 6.7 to 12.3 | 1.8 to 27.0 |
+
+Ledger 89 calls, 495,198 and 26,624 before; 95 calls, 545,522 and 28,174 after. Editorial quality is not measured: no independent rating exists.
+
 ## Two-pass loudness normalisation · local
 
 December 6, 2026, night. AUD-004. `python tests/loudness_study.py`, FFmpeg 8.1.2, every figure measured on the exported file with `ebur128=peak=true`. 20 s clips cut from two authorised fixtures and levelled by hand to make the cases. Gate: -16 LUFS within 1 LU, true peak at most -1.5 dBTP, audio and video starting within 45 ms.

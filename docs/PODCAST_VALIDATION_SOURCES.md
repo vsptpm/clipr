@@ -58,6 +58,22 @@ Searched on December 6 by a web-only agent. **Nothing was downloaded and no fram
 | 7 | Joshua Rifkin interviewed by Denise Gallo, Library of Congress, 2006. [Commons](https://commons.wikimedia.org/wiki/File:Joshua_Rifkin_in_an_interview_with_Denise_Gallo_(Library_of_Congress,_2006).webm) | 55 min, 480p | 2 | Public domain claimed as a federal work, not reviewed | None | The guest is not a federal employee, so the claim is weaker. Low resolution. The interviewer may be off camera |
 | 8 | Reza Aslan, Conversations with Tyler, October 12, 2022. [Commons](https://commons.wikimedia.org/wiki/File:Reza_Aslan_on_Martyrdom,_Islam,_and_Revolution_-_Conversations_with_Tyler.webm) | 60 min, 720p | 2, captioned left and right | CC BY 3.0 claimed, **not reviewed** | None | Licence unconfirmed |
 
+### Preflight of candidate 1, December 6
+
+Checked directly, without downloading the video. The Commons file page and its API record, the YouTube watch page as served that day, and 25 still thumbnails from the Commons thumbnail service, one every 200 s, were read. The stills were looked at and not kept in the project.
+
+| Question | Finding |
+| --- | --- |
+| Original and exact video | YouTube `lIRr6C62Hzk`, channel Mercatus Center, published February 2, 2016, 4,897 s. Now titled "Kareem Abdul-Jabbar on Fighting Bruce Lee, Growing Up in Harlem, and Basketball". The Commons file is a copy of it made with video2commons: 1,406,466,954 bytes, WebM (VP8, Vorbis), 1920x1080, 4,897.0 s, SHA-1 `a81ce33724d7374344d7af50b80330746b1df275` |
+| Licence on the recording | The YouTube page itself shows "Creative Commons Attribution license (reuse allowed)" on December 6, 2026. Commons records CC BY 3.0, confirmed by a reviewer on March 22, 2016. Attribution to Mercatus Center is required |
+| Third-party content | A stage event with an audience: heads in the wide shot, and the last ten minutes look like audience questions, so other people's voices. A book with its cover on the table. Mercatus Center branding on the set. The licence covers Mercatus's recording, not the guest's publicity rights. Audio was not heard, so music at the start or end is unknown |
+| Both speakers on screen | Only in the wide stage shot: 7 of 25 stills, and there each person is about a twelfth of the frame width. 18 of 25 stills are a close shot of one person (9 each) |
+| Cuts and framing | Three cameras with live cuts: a wide shot and one close shot per speaker. Not a static two-shot and not a split screen |
+| Authorised way to get it | The Commons file, by direct download from upload.wikimedia.org under its licence. Commons also serves 480p and 240p versions. It is 82 minutes, over Studio's 60-minute limit, so today it would go through the command line or as an excerpt |
+| Transcript | Mercatus publishes one, linked from the page. Not opened |
+
+**Suitability for RFM-002: partial.** It tests camera cuts, a face that disappears when the director cuts away, and choosing between two small faces in the wide shot. It does not test the common podcast picture, two people side by side in one static shot, where choosing the speaker is the whole problem: here the director has already chosen. **Not downloaded.** A download needs the owner's approval, and a static two-shot source is still wanted. The proposed evaluation is in [SPEAKER_FRAMING_EVALUATION.md](SPEAKER_FRAMING_EVALUATION.md).
+
 Candidate 1 is the strongest on paper: a reviewed licence, 1080p, 82 minutes, two named speakers. Only candidates 1 and 6 are over 60 minutes with a reviewed licence. Set aside: other Conversations with Tyler files (licence review pending), event recordings with an audience, panels of three or more, and anything under 30 minutes. Not searched: the Internet Archive, NIH VideoCast, conference archives.
 
 ## Looked at and set aside

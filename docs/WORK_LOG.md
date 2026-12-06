@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next task:** the owner's review of the night sprint of December 6 and a decision on the [proposed first live podcast experiment](TRANSCRIPT_HIGHLIGHTS.md#proposed-first-live-podcast-experiment) (six text requests). Also for the owner: a reviewer for `storage/validation/highlights/review-v2/review.html`, a check of the spot-check sheet in the NASA annotations, and a look at a frame of the two-speaker video candidates. Before that: the owner's review of the evening sprint of December 6. Then, each needing a decision: a further EDT-010 variant live; a reviewer for `storage/validation/highlights/review-v2/review.html`; the podcast sources to download (EVL-011). Without approval: AUD-004, a measured second pass for loudness normalisation.
+- **Next task:** the owner's review of the late sprint of December 6: a reviewer for `storage/validation/highlights/review-nasa/review.html`, then the clip length question, one request for the unread window, the Commons download for RFM-002 and the route-specific limits. Without approval: LFA-013. Before that: the night sprint and a decision on the [proposed first live podcast experiment](TRANSCRIPT_HIGHLIGHTS.md#proposed-first-live-podcast-experiment) (six text requests). Also for the owner: a reviewer for `storage/validation/highlights/review-v2/review.html`, a check of the spot-check sheet in the NASA annotations, and a look at a frame of the two-speaker video candidates. Before that: the owner's review of the evening sprint of December 6. Then, each needing a decision: a further EDT-010 variant live; a reviewer for `storage/validation/highlights/review-v2/review.html`; the podcast sources to download (EVL-011). Without approval: AUD-004, a measured second pass for loudness normalisation.
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,6 +12,17 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 6, 2026 · Late sprint
+
+- Approved by the owner: six text requests on the NASA transcript in two arms, a blind page of both, a preflight of one two-speaker video without downloading it, and an audit of the 60-minute limit without changing it.
+- Before sending: `excluded` intervals through `end_range`, `candidates`, `resolve`, `prompt` and `build`, and `--exclude` on the command line; `reserve_estimate` by wording. Two tests. Quota read from the ledger: 5 of 400 requests that day, no cooldown, 75,336 tokens to reserve.
+- Sent: arm A (v3) windows 0, 1, 2, then 65 s later arm B (v2) windows 0, 1, 2. Arm A window 2 failed with a provider 503 after 4.5 s and was not sent again. Raw answers in `storage/validation/highlights/nasa-arm-A-raw.json` and `-B-raw.json`, results in `nasa-arm-A.json` and `-B.json`, measures in `nasa-comparison.json`. Ledger 89 calls, 495,198, 26,624 before; 95 calls, 545,522, 28,174 after.
+- The failed window's stage is abandoned in `live-stages.sqlite3` (one attempt allowed). To read it later, invalidate that stage first. Recorded as LFA-013.
+- Review pack: `engine.review_page` gained `--shuffle` and writes `arm-key.json`. Built offline from the saved answers; arm B's picks are cut with the limit lifted to 180 s for the review only (`nasa-arm-B-for-review.json`). `tests/review_page_check.mjs` now also fails if the page source names a run or a wording: three checks passed on the new page and on the earlier one. A test sheet was scored per arm to prove the path and is not a rating.
+- Video preflight: Commons API record, the YouTube watch page and 25 thumbnails from the Commons thumbnail service were read. The stills were viewed in a scratch folder and not kept.
+- Long-form audit: by a read-only agent, with the main claims checked against the code.
+- Tests: 255 of 255 backend. Browser suite: first run 137 of 138, one check of the captions suite failed with "fetch failed" during a re-export; second run on the same code 138 of 138. Recorded under TST-002. Sandbox provider usage none. TypeScript clean.
 
 ### December 6, 2026 · Open-source research
 

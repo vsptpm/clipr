@@ -297,7 +297,7 @@ Whether a model picks good moments from a list. Whether it favours the first or 
 
 ## Proposed first live podcast experiment
 
-For the owner's approval. **Nothing has been sent.**
+Approved by the owner and run on December 6: [result](#first-live-podcast-experiment). The proposal as it stood:
 
 | | |
 | --- | --- |
@@ -311,3 +311,63 @@ For the owner's approval. **Nothing has been sent.**
 | Not answered by it | Speaker framing: this is audio. Editorial quality, until someone independent rates the clips. Malayalam |
 
 A cheaper form is Arm A alone: three requests and about 27,000 to 31,000 input tokens, at the price of no same-source control.
+
+## First live podcast experiment
+
+December 6, 2026, late. Approved by the owner: six text requests on the NASA episode 418 transcript, three per arm, no retry, no YouTube time. **Six were sent. Five were answered and one failed at the provider (503) and was not sent again.** Same model (`gemini-3.1-flash-lite`), transcript, three windows, instruction on what makes a moment, four nominations a window, and no output cap in either arm. The two music intervals were excluded in both arms (`--exclude`, or `excluded=` in `build`): no wording offers a moment that would run into one, and a nomination that does is refused.
+
+Before sending: 5 of the day's 400 requests used, no cooldown, nothing in the last minute, and 75,336 tokens reserved against a minute budget of 200,000. Reservations are now set per wording: a token per 2.5 bytes for plain rows, 2.2 for the range wording and 1.8 for candidates.
+
+### Technical compliance
+
+| | Arm A · candidates (v3) | Arm B · row range (v2) |
+| --- | ---: | ---: |
+| Requests sent, answered | 3, 2 | 3, 3 |
+| Nominations | 8 | 9 |
+| Valid identifiers | 8 of 8, each one a candidate that was offered | 18 of 18 row ids |
+| **Inside 15 to 60 s** | **8 of 8** | **0 of 9** |
+| Nominated lengths | 31 to 55 s | 80 to 150 s |
+| Usable recommendations | 5, with 3 more accepted | 0 |
+| Start within 0.5 s of a sentence end of the official transcript | 7 of 8 | 7 of 9 |
+| End within 0.5 s of one | 6 of 8 | 7 of 9 |
+| Nominations by third of the recording | 3, 3, 2 | 2, 4, 3 |
+| Unread | 3,415 to 3,923 s, the failed request | none |
+| Word likeness between any two nominations, highest | 0.20 | 0.91: one passage nominated in both overlapping windows, merged by the ranking |
+| Input and output tokens charged | 22,513 and 666 | 27,811 and 884 |
+| Tokens reserved for the answered requests | 34,688 | 33,978 |
+| Bytes per input token | 2.69 and 2.70 | 2.55, 2.53 and 2.72 |
+| Seconds per request | 12.3, 6.7 (4.5 for the failed one) | 27.0, 2.2, 1.8 |
+
+Ledger: 89 calls, 495,198 input and 26,624 output tokens before; 95 calls, 545,522 and 28,174 after. A second run of each arm from the store sent nothing.
+
+- **Arm A meets the length criterion of EDT-010 on this source (100% against 80%), on two of three windows.** The third window is unread, so the arm is incomplete.
+- **Arm B fails it completely.** With the allowed range printed on every row, the model still chose 8 to 17 rows where 4 to 7 fit.
+- The candidate wording is not denser in tokens than the range wording, so its reservation of a token per 1.8 bytes held back half as much again as was charged. It is left as it is until more than two windows are measured.
+- Every arm A ending was "+3" to "+6" and six of eight were "+4". The model did not pick the first or the shortest ending on offer (positions 2 of 5, 4 of 8, 4 of 5, 4 of 5, 3 of 3, 5 of 7, 6 of 7 and 5 of 5). Whether "+4" is a habit or a judgement cannot be told from eight picks.
+- The sentence-end checks use the draft annotations, whose times are the recogniser's. The two arm A endings that miss are 7 and 11 s from a reference sentence end: the rows end on punctuation the recogniser wrote and the official transcript does not have.
+
+### Editorial quality: not measured
+
+**Nobody independent has heard these clips.** What follows is the developer's reading of the transcripts, kept apart from the measured table above, and it is not a rating.
+
+- **The model's own unit of a complete thought on this recording is 80 to 150 s.** That is what arm B nominated nine times, each from the start of an answer to its conclusion. The guest speaks in long answers: 32 turns in 66 minutes.
+- **Three arm A clips are the first 48 to 55 s of an arm B pick** (the purpose of the shuttle, the Challenger memory, the notes after Columbia). Arm A chose the same moments and had to stop early.
+- **By the developer's reading five of the eight arm A clips stop before the payoff.** One ends on "And she told us what just happened", before the speaker says what had happened. One ends as a mechanism fails, before the three-person spacewalk that fixed it. One sets out three phases and ends inside the first. One is the host's scripted introduction. Three read as complete.
+- So the candidate wording fixed compliance and may have moved the failure from "too long" to "cut short". Standalone comprehensibility, hook and payoff need the blind review below.
+- Topics: the five arm A recommendations are on five different subjects by wording (likeness 0.02 to 0.10) and come from all three thirds.
+
+Arm B's nominations replayed offline under other limits, with no request: 2 of 9 fit 90 s, 5 fit 120 s, 8 fit 150 s and 9 fit 180 s. **The limit was not changed.**
+
+### Blind comparison pack
+
+`storage/validation/highlights/review-nasa/review.html`, built by `python -m engine.review_page --shuffle 418` from the saved answers. 16 audio clips in a fixed random order: arm A's eight accepted nominations, and eight of arm B's nine with the limit lifted to 180 s **for this review only** (the ninth overlaps another). The page shows no run, wording, title, reason, rank or score. `arm-key.json` in the same folder says which arm chose each clip and is for the analysis afterwards. Click-tested: 16 players load and play, answers survive a reload, and the downloaded sheet is scored per arm by `engine.podcast_gates`. **No rating exists.**
+
+The reviewer hears the lengths, so the comparison is not blind to length. It answers one question: whether listeners prefer the 31 to 55 s clips or the 80 to 150 s ones.
+
+This is an audio benchmark. It says nothing about portrait framing or readiness for video podcasts.
+
+### What this changes
+
+1. Constrained candidates are the first wording to meet the length criterion. Keep it as the candidate for the default on the transcript route, after a complete run.
+2. The open question has moved from compliance to **whether a 60 s limit suits long-answer podcasts**. That is for the reviewer and the owner, not for another wording.
+3. Arm A's unread third needs one request to finish (11,084 bytes, about 4,100 input tokens). Not sent: it would have been a seventh request.
