@@ -5,6 +5,10 @@
    compared with the level of speech in that clip (the 90th percentile of its 20 ms frames).
 
     python tests/cut_boundary_study.py RESULT.json TRANSCRIPT.json AUDIO [more RESULT.json ...]
+    python tests/cut_boundary_study.py --starts TRANSCRIPT.json AUDIO
+
+The second form measures where a clip would start for every sentence row of the transcript, under the old rule
+(never before the end of the sentence before) and the present one (never before the middle of that gap).
 
 Writes storage/validation/highlights/cut-boundaries.json, outside Git.
 """
@@ -39,7 +43,32 @@ def inside_word(words, at, margin=0.02):
     return next((word for word in words if word["start"]+margin < at < word["end"]-margin), None)
 
 
+def starts(transcript, audio_path, lead=0.15):
+    """Sound level at the start cut of every sentence row, under two rules for a gap too small for the lead."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from engine import highlights
+    rows = highlights.rows(json.loads(Path(transcript).read_text(encoding="utf-8")))
+    audio = decode_audio(audio_path, sampling_rate=RATE)
+    under = dict(previousEnd=[], middleOfGap=[])
+    for before, row in zip(rows, rows[1:]):
+        if row["start"] < before["end"]:
+            continue
+        speech = speech_level(audio, row["start"], min(row["end"], row["start"]+10))
+        under["previousEnd"].append(speech-around(audio, max(row["start"]-lead, before["end"])))
+        under["middleOfGap"].append(speech-around(audio, max(row["start"]-lead, (before["end"]+row["start"])/2)))
+    out = {name: dict(starts=len(values), inQuiet=sum(value >= QUIET_DB for value in values), within10DbOfSpeech=sum(value < 10 for value in values),
+                      medianDbUnderSpeech=round(float(numpy.median(values)), 1)) for name, values in under.items()}
+    print(out)
+    return out
+
+
 def main():
+    if sys.argv[1] == "--starts":
+        home = Path("storage/validation/highlights")
+        saved = json.loads((home/"cut-boundaries.json").read_text(encoding="utf-8")) if (home/"cut-boundaries.json").is_file() else {}
+        saved["startRule"] = starts(sys.argv[2], sys.argv[3])
+        (home/"cut-boundaries.json").write_text(json.dumps(saved, ensure_ascii=False, indent=1), encoding="utf-8")
+        return
     result_paths, transcript, audio_path = [Path(sys.argv[1])]+[Path(p) for p in sys.argv[4:]], Path(sys.argv[2]), sys.argv[3]
     words = [word for row in json.loads(transcript.read_text(encoding="utf-8"))["segments"] for word in row.get("words") or []]
     audio = decode_audio(audio_path, sampling_rate=RATE)
@@ -62,7 +91,8 @@ def main():
         for row in rows:
             print("  ", row["startSeconds"], row["endSeconds"], row["start"], row["end"])
     home = Path("storage/validation/highlights")
-    (home/"cut-boundaries.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    saved = json.loads((home/"cut-boundaries.json").read_text(encoding="utf-8")) if (home/"cut-boundaries.json").is_file() else {}
+    (home/"cut-boundaries.json").write_text(json.dumps(dict(saved, **out), ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":

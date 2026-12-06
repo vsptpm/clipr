@@ -27,7 +27,7 @@ Session closed after the final regression. Nothing is running except the live St
 | EDT-010 · length limit (new) | Opt-in request wording that gives row lengths, `CLIPR_HIGHLIGHT_PROMPT=v2` | Not tried with a model: needs approval |
 | EVL-011 · validation framework | `engine/podcast_gates.py`: measured gates from a result and transcript, a blank reviewer sheet without model scores, and (later, `abe6dca`) the human gates reported from a sheet a named reviewer filled in | Sources P1 to P6 not chosen |
 | LFA-004 · reservation | The highlight request reserves tokens from the measured 3.3 bytes per token, with margin | Not a token count. Malayalam and video windows unmeasured |
-| AUD-002 · cuts between words | Measured on the five live clips against the sound: no cut inside a recognised word, all 5 ends and 3 of 5 starts in quiet | Two starts are not in quiet. Five clips of one recording, recogniser word times, no hand-aligned transcript. The cut rule is unchanged |
+| AUD-002 · cuts between words | Measured on the five live clips against the sound: no cut inside a recognised word, all 5 ends and 3 of 5 starts in quiet | Two starts are not in quiet. Then on all 1,138 sentence starts: a clip now never starts before the middle of the gap to the sentence before, 625 starts in quiet against 585 (COMMIT6). One recording, recogniser word times, no hand-aligned transcript |
 
 Commits: `9a4de47` for the first five rows, `b00b544` for LFA-004 and the later caption work.
 

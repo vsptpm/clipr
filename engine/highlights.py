@@ -196,7 +196,8 @@ def resolve(row_list, window, item, minimum, maximum, lead=0.15, tail=0.25):
 
     Returns (clip, None) or (None, reason). The clip is exactly the nominated sentences: nothing is added to
     reach a length, so a clip never holds content the model did not choose. Its edges get a little air, up to
-    `lead` before the first word and `tail` after the last, and never reach into a neighbouring sentence.
+    `lead` before the first word and `tail` after the last, never reach into a neighbouring sentence, and
+    never start before the middle of the gap to the sentence before.
     """
     first, last = window
     if not isinstance(item, dict):
@@ -224,7 +225,11 @@ def resolve(row_list, window, item, minimum, maximum, lead=0.15, tail=0.25):
     score = item.get("score")
     if type(score) not in (int, float) or not math.isfinite(score) or not 0 <= score <= 100:
         return None, "score is not a number from 0 to 100"
-    begin = max(row_list[start]["start"]-lead, row_list[start-1]["end"] if start else 0.0, 0.0)
+    # Never before the middle of the gap to the sentence before: the recogniser often ends that sentence's last word
+    # early, and a cut on that end starts the clip on the word's tail. Measured on 1,138 sentence starts of a
+    # two-hour recording: 625 starts in quiet against 585, and 268 loud starts against 302 (AUD-002).
+    before = (row_list[start-1]["end"]+row_list[start]["start"])/2 if start else 0.0
+    begin = max(row_list[start]["start"]-lead, before, 0.0)
     finish = row_list[end]["end"]+tail
     if end+1 < len(row_list):
         finish = min(finish, row_list[end+1]["start"])

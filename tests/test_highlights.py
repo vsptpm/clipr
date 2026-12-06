@@ -145,6 +145,21 @@ class ResolveTests(unittest.TestCase):
         self.assertEqual(clip["text"], " ".join(row["text"] for row in self.rows[12:16]))
         self.assertTrue(clip["measuredEdges"])
 
+    def test_a_clip_never_starts_before_the_middle_of_the_gap_to_the_sentence_before(self):
+        """The recogniser often ends a word early, so a cut on the previous sentence's end lands on that word's tail."""
+        rows = [dict(row) for row in self.rows]
+        gap = rows[12]["start"]-rows[11]["end"]
+        self.assertGreater(gap, 0.3)                                   # room for the whole lead
+        roomy, _ = highlights.resolve(rows, (10, 40), nominate(rows, 12, 4), 15, 60)
+        self.assertAlmostEqual(roomy["startSeconds"], rows[12]["start"]-0.15, places=3)
+        rows[11]["end"] = rows[12]["start"]-0.10                      # the speakers are 0.10 s apart
+        tight, _ = highlights.resolve(rows, (10, 40), nominate(rows, 12, 4), 15, 60)
+        self.assertAlmostEqual(tight["startSeconds"], rows[12]["start"]-0.05, places=3)
+        rows[11]["end"] = rows[12]["start"]                           # no gap: the cut is the shared edge
+        none, _ = highlights.resolve(rows, (10, 40), nominate(rows, 12, 4), 15, 60)
+        self.assertAlmostEqual(none["startSeconds"], rows[12]["start"], places=3)
+        self.assertEqual(tight["endSeconds"], roomy["endSeconds"])
+
     def test_bad_row_references_are_refused_with_a_reason(self):
         good = nominate(self.rows, 12, 4)
         self.assertEqual(self.refuse(dict(good, startRow=None)), "startRow missing")
