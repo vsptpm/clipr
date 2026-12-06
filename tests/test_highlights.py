@@ -227,6 +227,35 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(highlights.resolve(self.rows, (0, 5), dict(candidate=f"{self.rows[9]['id']}+3", title="t", score=70), 15, 60)[1],
                          "candidate is outside the part that was read")
 
+    def test_no_wording_offers_a_moment_that_runs_into_an_excluded_interval_and_a_nomination_that_does_is_refused(self):
+        gap = (self.rows[20]["start"]+1.0, self.rows[20]["end"]-1.0)                    # third-party music inside row 20
+        hit = lambda start, end: highlights.crosses(*highlights.edges(self.rows, start, end), [gap])
+        free = highlights.candidates(self.rows, self.window, 15, 60)
+        kept = highlights.candidates(self.rows, self.window, 15, 60, excluded=[gap])
+        self.assertTrue(any(hit(start, end) for start, ends in free.items() for end in ends))
+        self.assertFalse(any(hit(start, end) for start, ends in kept.items() for end in ends))
+        self.assertNotIn(20, kept)
+        for start in range(len(self.rows)):
+            allowed = highlights.end_range(self.rows, self.window, start, 15, 60, [gap])
+            self.assertFalse(allowed and hit(start, allowed[1]), start)
+        nomination = dict(startRow=self.rows[18]["id"], endRow=self.rows[22]["id"], title="t", score=70)
+        self.assertIsNone(highlights.resolve(self.rows, self.window, nomination, 15, 60)[1])
+        self.assertEqual(highlights.resolve(self.rows, self.window, nomination, 15, 60, excluded=[gap])[1], "runs into an excluded interval")
+        with tempfile.TemporaryDirectory() as folder, Store(Path(folder)/"s.sqlite3") as store:
+            answer = {"0": dict(highlights=[dict(nomination, reason="r", topic="music"), dict(startRow=self.rows[2]["id"], endRow=self.rows[5]["id"], title="u", reason="r", topic="talk", score=60)])}
+            spans = highlights.windows(self.rows)
+            saved = {str(i): answer["0"] if i == 0 else dict(highlights=[]) for i in range(len(spans))}
+            result = highlights.build(self.source, highlights.replay(saved), store=store, excluded=[gap])
+        self.assertEqual(result["limits"]["excluded"], [[round(gap[0], 3), round(gap[1], 3)]])
+        self.assertEqual([item["reason"] for item in result["windows"][0]["refused"]], ["runs into an excluded interval"])
+        self.assertTrue(all(not highlights.crosses(item["startSeconds"], item["endSeconds"], [gap]) for item in result["recommendations"]))
+        for name in ("v2", "v3"):
+            with patch.dict("os.environ", {"CLIPR_HIGHLIGHT_PROMPT": name}):
+                with_gap = highlights.prompt(self.rows, self.window, 15, 60, 5, excluded=[gap])["text"]
+                without = highlights.prompt(self.rows, self.window, 15, 60, 5)["text"]
+            self.assertNotEqual(with_gap, without)
+            self.assertTrue(with_gap.splitlines()[20].split("|")[-2] in ("-", "none"), with_gap.splitlines()[20])
+
     def test_an_ending_on_a_question_that_is_answered_at_once_is_not_offered_and_an_unpunctuated_stretch_stays_in_reach(self):
         sentences = [("Why does bread rise in the oven?", 8.0), ("Because the yeast makes gas that the dough traps.", 8.0),
                      ("That gas grows when it is heated.", 8.0), ("So the loaf swells until the crust sets.", 8.0)]*3
@@ -349,6 +378,15 @@ class RankTests(unittest.TestCase):
             self.assertLess(estimate, size*0.45)
         malayalam = "നദി"*1000
         self.assertGreaterEqual(highlights.reserve_estimate(malayalam), len(malayalam.encode()))
+
+    def test_identifier_heavy_wordings_reserve_more_and_stay_above_what_the_range_wording_was_charged(self):
+        # Measured on the second live run, range wording: (bytes of the request, input tokens charged).
+        for size, charged in ((40329, 15798), (39346, 13733), (37387, 13114), (38361, 14129), (28941, 10924)):
+            plain, ranged, listed = (highlights.reserve_estimate("a"*size, version) for version in
+                                     (highlights.PROMPT_VERSION, highlights.PROMPT_VERSION_2, highlights.PROMPT_VERSION_3))
+            self.assertGreater(ranged, charged*1.1)
+            self.assertTrue(plain < ranged < listed)
+        self.assertEqual(highlights.reserve_estimate("a"*1000, "a wording nobody measured"), highlights.reserve_estimate("a"*1000, highlights.PROMPT_VERSION_3))
 
     def test_equal_scores_are_ordered_by_standing_in_their_own_window(self):
         first, second = dict(self.clip(5, 80, 0), windowRank=3), dict(self.clip(60, 80, 1), windowRank=1)

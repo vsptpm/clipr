@@ -5,10 +5,11 @@
 Writes into DIR, which should be outside Git:
 
 - `clip-N.m4a` or `clip-N.mp4`: every recommended clip of every result, once, cut from the source.
-- `review.html`: the clips in source order with a player, source times, the transcript with a sentence of context
+- `review.html`: the clips in source order, or in a fixed random order with `--shuffle SEED`, with a player, source times, the transcript with a sentence of context
   either side, and rating controls. It shows no model score, title, reason or rank, and does not say which run chose
   a clip. Answers are kept in the browser and saved with "Download ratings" as a rating sheet.
 - `rating-sheet.json`: the same sheet, blank.
+- `arm-key.json`: for the developer, which run chose each clip.
 - `comparison.html` and `comparison.json`: for the developer, not the reviewer. Every nomination of every run with its
   outcome, and measured facts side by side.
 
@@ -17,6 +18,7 @@ Nothing here rates a clip. `python -m engine.podcast_gates --ratings` reports th
 import argparse
 import html
 import json
+import random
 import subprocess
 from pathlib import Path
 
@@ -28,8 +30,11 @@ def clock(seconds):
     return f"{int(seconds//3600)}:{int(seconds % 3600//60):02d}:{seconds % 60:04.1f}"
 
 
-def gather(results, row_list):
-    """Recommended clips of all results, once each, in source order: [{number, startRow, endRow, ..., runs}]."""
+def gather(results, row_list, shuffle=None):
+    """Recommended clips of all results, once each: [{number, startRow, endRow, ..., runs}].
+
+    In source order, or with `shuffle` (a seed) in a fixed random order, so neither a clip's number nor its place on
+    the page says which run chose it or how it ranked."""
     at = {row["id"]: row["index"] for row in row_list}
     found = {}
     for name, result in results:
@@ -41,6 +46,8 @@ def gather(results, row_list):
                         before=row_list[first-1]["text"] if first else "", after=row_list[last+1]["text"] if last+1 < len(row_list) else "")
             item["runs"].append(dict(run=name, rank=clip["rank"], score=clip["score"], title=clip["title"], reason=clip["reason"], topic=clip["topic"]))
     clips = sorted(found.values(), key=lambda item: (item["startSeconds"], item["endSeconds"]))
+    if shuffle is not None:
+        random.Random(shuffle).shuffle(clips)
     for number, item in enumerate(clips, 1):
         item["number"] = number
     return clips
@@ -256,7 +263,7 @@ def comparison_page(runs, clips, title):
     return "\n".join(out)+"</html>"
 
 
-def build(results, transcript, media, output, title="Clip review", source_note=""):
+def build(results, transcript, media, output, title="Clip review", source_note="", shuffle=None):
     """Write the review page, the blank sheet, the comparison and the clips. `results` is [(name, highlight result)]."""
     output.mkdir(parents=True, exist_ok=True)
     row_list = highlights.rows(transcript)
@@ -265,7 +272,7 @@ def build(results, transcript, media, output, title="Clip review", source_note="
             raise ValueError(f"{name} was not made from this transcript")
         if any("accepted" not in window for window in result["windows"] if window["state"] in ("read", "reused")):
             raise ValueError(f"{name} does not list its accepted nominations: build it again from its stored answers, which sends nothing")
-    clips = gather(results, row_list)
+    clips = gather(results, row_list, shuffle)
     for clip in clips:
         clip["file"] = ""
     picture = cut(media, clips, output) if media else False
@@ -275,6 +282,11 @@ def build(results, transcript, media, output, title="Clip review", source_note="
     (output/"rating-sheet.json").write_text(json.dumps(sheet(clips), ensure_ascii=False, indent=1), encoding="utf-8")
     (output/"comparison.html").write_text(comparison_page(runs, clips, title+": comparison of runs"), encoding="utf-8")
     (output/"comparison.json").write_text(json.dumps(dict(runs=runs, clips=clips), ensure_ascii=False, indent=1), encoding="utf-8")
+    # Which run chose which clip, apart from everything the reviewer opens. For the analysis after the ratings are in.
+    (output/"arm-key.json").write_text(json.dumps(dict(
+        note="For the developer. Not for the reviewer: it says which run chose each clip.", order="shuffled" if shuffle is not None else "source", seed=shuffle,
+        clips=[dict(number=clip["number"], startRow=clip["startRow"], endRow=clip["endRow"], runs=[dict(run=item["run"], rank=item["rank"]) for item in clip["runs"]])
+               for clip in clips]), ensure_ascii=False, indent=1), encoding="utf-8")
     return dict(clips=len(clips), runs=[{key: value for key, value in run.items() if key != "everyNomination"} for run in runs])
 
 
@@ -286,10 +298,11 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--title", default="Clip review")
     parser.add_argument("--source-note", default="")
+    parser.add_argument("--shuffle", type=int, help="A seed: put the clips in a fixed random order instead of source order")
     args = parser.parse_args()
     load = lambda path: json.loads(Path(path).read_text(encoding="utf-8"))
     named = [str(item).split("=", 1) if "=" in str(item) else [Path(item).stem, str(item)] for item in args.result]
-    print(json.dumps(build([(name, load(path)) for name, path in named], load(args.transcript), args.media, args.output, args.title, args.source_note),
+    print(json.dumps(build([(name, load(path)) for name, path in named], load(args.transcript), args.media, args.output, args.title, args.source_note, args.shuffle),
                      ensure_ascii=False, indent=1))
 
 

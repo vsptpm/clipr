@@ -116,6 +116,20 @@ class PodcastGateTests(unittest.TestCase):
             self.assertNotIn("Secret", page)
             self.assertIn("Secret alpha", (Path(folder)/"comparison.html").read_text(encoding="utf-8"))
             sheet = json.loads((Path(folder)/"rating-sheet.json").read_text(encoding="utf-8"))
+            # Shuffled: a fixed random order, the same clips, and the run of each clip kept apart from what the reviewer opens.
+            mixed = Path(folder)/"mixed"
+            review_page.build([("one", one), ("two", two)], transcript, None, mixed, "Review", shuffle=4)
+            again = Path(folder)/"again"
+            review_page.build([("one", one), ("two", two)], transcript, None, again, "Review", shuffle=4)
+            shuffled = json.loads((mixed/"rating-sheet.json").read_text(encoding="utf-8"))
+            self.assertEqual(shuffled, json.loads((again/"rating-sheet.json").read_text(encoding="utf-8")))
+            self.assertEqual(sorted(clip["startRow"] for clip in shuffled["clips"]), sorted(clip["startRow"] for clip in sheet["clips"]))
+            self.assertNotEqual([clip["startRow"] for clip in shuffled["clips"]], [clip["startRow"] for clip in sheet["clips"]])
+            key = json.loads((mixed/"arm-key.json").read_text(encoding="utf-8"))
+            self.assertEqual({tuple(item["run"] for item in clip["runs"]) for clip in key["clips"]}, {("one",), ("two",), ("one", "two")})
+            blind = (mixed/"review.html").read_text(encoding="utf-8")
+            for hidden in ("Secret", '"run"', '"rank"', '"score"', "why"):
+                self.assertNotIn(hidden, blind)
         self.assertEqual([clip["number"] for clip in sheet["clips"]], [1, 2, 3])
         self.assertTrue(all(value is None for clip in sheet["clips"] for value in clip["ratings"].values()))
         sheet["reviewer"] = "A. Reviewer"

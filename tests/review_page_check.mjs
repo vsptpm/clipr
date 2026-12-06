@@ -30,6 +30,12 @@ await suite("review-page", async t => {
       t.assert(!shown.includes(run.title),"A model title is shown: "+run.title);
       t.assert(!shown.includes(run.reason),"A model reason is shown");
     }
+    // Nothing in the page, shown or not, says which run chose a clip or what wording that run used.
+    const source = await t.evaluate(`document.documentElement.outerHTML`);
+    for (const run of comparison.runs) {
+      t.assert(!source.includes(run.run),"The page names a run: "+run.run);
+      t.assert(!source.includes(run.prompt),"The page names a request wording: "+run.prompt);
+    }
     t.assert(!/\brank\b|model score/i.test(shown),"The page mentions a rank or a model score");
   });
 

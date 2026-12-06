@@ -166,7 +166,7 @@ def clock(value):
     return f"{value//3600}:{value % 3600//60:02d}:{value % 60:02d}"
 
 
-def prompt(row_list, window, minimum, maximum, count, guidance=""):
+def prompt(row_list, window, minimum, maximum, count, guidance="", excluded=()):
     """The request for one window: instructions and the rows as `id|time|text` lines."""
     first, last = window
     instruction = (
@@ -186,7 +186,7 @@ def prompt(row_list, window, minimum, maximum, count, guidance=""):
         # Opt-in variant, not yet tried with a model (EDT-010). The model no longer builds a range. Every moment it may
         # choose is made here, inside the limits, and it answers with a candidate id: a start row and how many rows follow.
         # The transcript text is shown once; a candidate is a few characters on its start row.
-        found = candidates(row_list, window, minimum, maximum)
+        found = candidates(row_list, window, minimum, maximum, excluded=excluded)
         instruction = (
             f"You are selecting highlights from part of a long conversation for short vertical videos. Each line is one "
             f"sentence: row id, time, the endings allowed for a moment that starts on this row, and text. An ending `+3` means "
@@ -222,7 +222,7 @@ def prompt(row_list, window, minimum, maximum, count, guidance=""):
         "is `none` cannot start a moment.")
     lines = []
     for index in range(first, last+1):
-        row, ends = row_list[index], end_range(row_list, window, index, minimum, maximum)
+        row, ends = row_list[index], end_range(row_list, window, index, minimum, maximum, excluded)
         allowed = f"{row_list[ends[0]]['id']}-{row_list[ends[1]]['id']}" if ends else "none"
         lines.append(f"{row['id']}|{row['start']:.0f}|{row['end']-row['start']:.0f}|{allowed}|{row['text']}")
     return dict(system=instruction, text="\n".join(lines), schema=SCHEMA, version=PROMPT_VERSION_2)
@@ -243,19 +243,27 @@ def edges(row_list, start, end, lead=0.15, tail=0.25):
     return begin, max(finish, row_list[end]["end"])
 
 
-def end_range(row_list, window, start, minimum, maximum):
-    """(first, last) row indexes a moment starting on row `start` may end on inside the window, or None when there is none."""
+def crosses(begin, finish, excluded):
+    """Whether a clip from `begin` to `finish` would hold any of an excluded interval, such as third-party music."""
+    return any(begin < float(end) and finish > float(start) for start, end in excluded or ())
+
+
+def end_range(row_list, window, start, minimum, maximum, excluded=()):
+    """(first, last) row indexes a moment starting on row `start` may end on inside the window, or None when there is none.
+
+    A moment that would run into an excluded interval is not allowed, and neither is any longer one from the same start.
+    """
     allowed = []
     for end in range(start, window[1]+1):
         begin, finish = edges(row_list, start, end)
-        if finish-begin > maximum:
+        if finish-begin > maximum or crosses(begin, finish, excluded):
             break
         if finish-begin >= minimum:
             allowed.append(end)
     return (allowed[0], allowed[-1]) if allowed else None
 
 
-def candidates(row_list, window, minimum, maximum, pause=None, open_question=1.0):
+def candidates(row_list, window, minimum, maximum, pause=None, open_question=1.0, excluded=()):
     """Every moment the model may choose in a window: {start index: [end indexes]}. All are inside the length limits.
 
     A candidate starts after a row that closes (sentence punctuation, or a pause where the text has none) and ends on a
@@ -273,7 +281,7 @@ def candidates(row_list, window, minimum, maximum, pause=None, open_question=1.0
     open_end = lambda index: row_list[index]["text"].rstrip("\"'”’)]").endswith("?") and gap(index) < open_question
     found, covered = {}, set()
     for start in range(first, last+1):
-        allowed = end_range(row_list, window, start, minimum, maximum)
+        allowed = end_range(row_list, window, start, minimum, maximum, excluded)
         if not allowed or not (start == 0 or closes(start-1)):
             continue
         ends = [end for end in range(allowed[0], allowed[1]+1) if closes(end) and not open_end(end)]
@@ -283,7 +291,7 @@ def candidates(row_list, window, minimum, maximum, pause=None, open_question=1.0
     for start in range(first, last+1):
         if start in covered:
             continue
-        allowed = end_range(row_list, window, start, minimum, maximum)
+        allowed = end_range(row_list, window, start, minimum, maximum, excluded)
         if allowed:
             ends = [end for end in range(allowed[0], allowed[1]+1) if closes(end)] or list(range(allowed[0], allowed[1]+1))
             found[start] = ends
@@ -291,7 +299,7 @@ def candidates(row_list, window, minimum, maximum, pause=None, open_question=1.0
     return found
 
 
-def resolve(row_list, window, item, minimum, maximum, lead=0.15, tail=0.25):
+def resolve(row_list, window, item, minimum, maximum, lead=0.15, tail=0.25, excluded=()):
     """A nomination with source times taken from the rows, or a reason for refusing it.
 
     Returns (clip, None) or (None, reason). The clip is exactly the nominated sentences: nothing is added to
@@ -311,7 +319,7 @@ def resolve(row_list, window, item, minimum, maximum, lead=0.15, tail=0.25):
         start, end = int(match.group(1)), int(match.group(1))+int(match.group(2))
         if not first <= start <= last:
             return None, "candidate is outside the part that was read"
-        if end not in candidates(row_list, window, minimum, maximum).get(start, ()):
+        if end not in candidates(row_list, window, minimum, maximum, excluded=excluded).get(start, ()):
             return None, "candidate is not one of those offered"
         item = dict(item, startRow=row_list[start]["id"], endRow=row_list[end]["id"])
     ids = []
@@ -343,6 +351,8 @@ def resolve(row_list, window, item, minimum, maximum, lead=0.15, tail=0.25):
         return None, f"shorter than {minimum:g} s"
     if length > maximum:
         return None, f"longer than {maximum:g} s"
+    if crosses(begin, finish, excluded):
+        return None, "runs into an excluded interval"
     text = " ".join(row["text"] for row in row_list[start:end+1])
     clean = lambda value, limit: " ".join(str(value or "").split())[:limit]
     return dict(startRow=row_list[start]["id"], endRow=row_list[end]["id"], startSeconds=round(begin, 3), endSeconds=round(finish, 3),
@@ -351,7 +361,7 @@ def resolve(row_list, window, item, minimum, maximum, lead=0.15, tail=0.25):
                 measuredEdges=bool(row_list[start]["measured"] and row_list[end]["measured"])), None
 
 
-def read_answer(row_list, window, answer, minimum, maximum, count):
+def read_answer(row_list, window, answer, minimum, maximum, count, excluded=()):
     """Nominations and refusals from one window's answer. A malformed answer raises ValueError."""
     if isinstance(answer, str):
         try:
@@ -363,7 +373,7 @@ def read_answer(row_list, window, answer, minimum, maximum, count):
         raise ValueError("The answer has no highlights list")
     accepted, refused = [], []
     for item in items:
-        clip, reason = resolve(row_list, window, item, minimum, maximum)
+        clip, reason = resolve(row_list, window, item, minimum, maximum, excluded=excluded)
         if clip is not None and len(accepted) >= count:
             clip, reason = None, "over the requested number"
         if clip is None:
@@ -476,12 +486,14 @@ def thirds(items, duration):
 # ---- the stage ----------------------------------------------------------------------------------------
 
 def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unnamed", guidance="", store=None, run_id=None,
-          max_requests=None, attempts=2, refresh=False):
+          max_requests=None, attempts=2, refresh=False, excluded=()):
     """Recommend highlights for a whole transcript. `call(request)` returns the model's answer for one window.
 
     `request` is {system, text, schema, version, window}. The answer is JSON text or a dict. A window whose
     call fails, or whose answer is malformed, is reported with the interval it left unread and tried again on
     the next run. `max_requests` caps the calls made in this run; windows beyond it are left for a later run.
+    `excluded` is [(start, end)] in source seconds that no clip may hold, such as third-party music: no wording
+    offers a moment that runs into one, and a nomination that does is refused.
     A call may raise engine.routing.Deferred, which stops the run with the finished windows kept.
     """
     if not 1 <= count <= 10 or not 0 < minimum <= maximum:
@@ -494,13 +506,14 @@ def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unname
         return dict(version=VERSION, complete=True, recommendations=[], windows=[], rows=0,
                     shortfall=dict(requested=count, returned=0, causes=["The transcript has no speech"]))
     rules, revision = settings(), fingerprint(row_list)
+    excluded = sorted([round(float(start), 3), round(float(end), 3)] for start, end in excluded or ())
     spans = windows(row_list)
     own = store is None
     store = store or Store()
     run_id = run_id or uuid4().hex
     started, made, deferred = time.monotonic(), 0, None
     common = dict(version=VERSION, prompt=prompt_version(), model=model_id, minimum=minimum, maximum=maximum, perWindow=rules["perWindow"],
-                  guidance=guidance)
+                  guidance=guidance, **(dict(excluded=excluded) if excluded else {}))
     try:
         keys = store.declare(run_id, [dict(source=revision, kind="highlight-window", settings=common,
                                            span=[row_list[first]["id"], row_list[last]["id"]]) for first, last in spans])
@@ -518,7 +531,7 @@ def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unname
             def work(progress, first=first, last=last, index=index, key=key):
                 nonlocal made, deferred
                 made += 1
-                request = dict(prompt(row_list, (first, last), minimum, maximum, rules["perWindow"], guidance), window=index)
+                request = dict(prompt(row_list, (first, last), minimum, maximum, rules["perWindow"], guidance, excluded), window=index)
                 clock_started = time.monotonic()
                 try:
                     answer = call(request)
@@ -530,7 +543,7 @@ def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unname
                     store.release(key, "pending", f"deferred: {exc}")
                     raise
                 usage = answer.pop("usage", None) if isinstance(answer, dict) else None
-                accepted, refused = read_answer(row_list, (first, last), answer, minimum, maximum, rules["perWindow"])
+                accepted, refused = read_answer(row_list, (first, last), answer, minimum, maximum, rules["perWindow"], excluded)
                 return dict(nominations=accepted, refused=refused, usage=usage, seconds=round(time.monotonic()-clock_started, 3))
 
             try:
@@ -574,7 +587,7 @@ def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unname
         return dict(
             version=VERSION, complete=complete, origin=dict(model=model_id, prompt=prompt_version(), rows=revision),
             source=dict(transcript.get("source", {}), transcriptOrigin=(transcript.get("origin") or {}).get("kind")),
-            limits=dict(count=count, minimumSeconds=minimum, maximumSeconds=maximum, **rules),
+            limits=dict(count=count, minimumSeconds=minimum, maximumSeconds=maximum, excluded=excluded, **rules),
             rows=len(row_list), measuredRows=sum(row["measured"] for row in row_list), windows=report,
             coverage=dict(readSeconds=round(sum(b-a for a, b in merge_spans([(e["startSeconds"], e["endSeconds"]) for e in report
                                                                              if e["state"] in ("read", "reused")])), 3),
@@ -635,16 +648,23 @@ def replay(answers):
     return call
 
 
-def reserve_estimate(text):
+# ASCII bytes reserved per token, by request wording. Lines dense with identifiers cost more tokens per byte than prose:
+# plain rows were charged a token per 3.1 to 3.5 bytes, the range wording one per 2.55 to 2.87. The candidate wording is
+# denser still and unmeasured, so it reserves most.
+RESERVE_BYTES = {PROMPT_VERSION: 2.5, PROMPT_VERSION_2: 2.2, PROMPT_VERSION_3: 1.8}
+
+
+def reserve_estimate(text, version=PROMPT_VERSION):
     """Tokens to reserve in the quota ledger for one text request.
 
     The first live run was charged one token per 3.1 to 3.5 bytes of English rows, so reserving a token per byte held
-    back 3.3 times too much. This reserves a token per 2.5 bytes of ASCII, which is above every measured window, and
-    still a token per byte for any other script, which is unmeasured (LFA-004).
+    back 3.3 times too much. This reserves a token per 2.5 bytes of ASCII for plain rows, fewer bytes per token for the
+    wordings that print identifiers on every line, and still a token per byte for any other script, which is unmeasured
+    (LFA-004).
     """
     data = text.encode()
     plain = sum(byte < 128 for byte in data)
-    return math.ceil(plain/2.5)+(len(data)-plain)+512
+    return math.ceil(plain/RESERVE_BYTES.get(version, min(RESERVE_BYTES.values())))+(len(data)-plain)+512
 
 
 def provider(models=None):
@@ -664,7 +684,7 @@ def provider(models=None):
             if not candidates:
                 raise ValueError("No available model has passed the transcript probe. Run engine.discovery.")
             model = state.setdefault("model", candidates[0])
-            estimate = reserve_estimate(request["system"]+request["text"])
+            estimate = reserve_estimate(request["system"]+request["text"], request.get("version", PROMPT_VERSION))
             receipt = router.reserve(model, estimate)
             try:
                 with client() as api:
@@ -695,6 +715,7 @@ def arguments(cmd):
     cmd.add_argument("--min-duration", type=float, default=15)
     cmd.add_argument("--max-duration", type=float, default=60)
     cmd.add_argument("--preferences", default="")
+    cmd.add_argument("--exclude", action="append", default=[], metavar="START-END", help="Source seconds no clip may hold, such as third-party music. Repeat for more")
     cmd.add_argument("--plan-only", action="store_true", help="Print the windows and the estimated requests, and stop")
     cmd.add_argument("--run")
     cmd.add_argument("--store", type=Path)
@@ -703,10 +724,11 @@ def arguments(cmd):
 
 def execute(args):
     transcript = json.loads(args.transcript.read_text(encoding="utf-8"))
+    excluded = [tuple(float(part) for part in span.split("-", 1)) for span in args.exclude]
     if args.plan_only:
         row_list = rows(transcript)
         spans = windows(row_list)
-        sizes = [len(prompt(row_list, span, args.min_duration, args.max_duration, settings()["perWindow"])["text"].encode()) for span in spans]
+        sizes = [len(prompt(row_list, span, args.min_duration, args.max_duration, settings()["perWindow"], excluded=excluded)["text"].encode()) for span in spans]
         print(json.dumps(dict(rows=len(row_list), windows=len(spans), requests=len(spans), bytesPerRequest=sizes, bytesTotal=sum(sizes),
                               spans=[[row_list[a]["start"], row_list[b]["end"]] for a, b in spans])))
         return 0
@@ -720,7 +742,7 @@ def execute(args):
         raise ValueError("Give --answers for an offline check, or --live with --confirm-provider-requests")
     with Store(args.store) as store:
         result = build(transcript, call, count=args.clips, minimum=args.min_duration, maximum=args.max_duration, model_id=model_id,
-                       guidance=args.preferences, store=store, run_id=args.run, max_requests=budget)
+                       guidance=args.preferences, store=store, run_id=args.run, max_requests=budget, excluded=excluded)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")

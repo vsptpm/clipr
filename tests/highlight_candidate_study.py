@@ -28,7 +28,7 @@ def wording(row_list, spans, name):
     sizes = [len((request["system"]+request["text"]).encode()) for request in requests]
     version = requests[0]["version"]
     out = dict(version=version, bytesPerRequest=sizes, bytes=sum(sizes),
-               reservedTokens=sum(highlights.reserve_estimate(request["system"]+request["text"]) for request in requests))
+               reservedTokens=sum(highlights.reserve_estimate(request["system"]+request["text"], request["version"]) for request in requests))
     if version in MEASURED:
         out["estimatedInputTokens"] = round(sum(sizes)/MEASURED[version])
         out["basis"] = f"{MEASURED[version]} bytes per token, measured on a live run of this wording"
