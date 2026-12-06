@@ -153,6 +153,7 @@ December 6, 2026. Approved by the owner: at most five requests, one per window, 
 
 - All five recommended clips start at a measured sentence start and end at a measured sentence end.
 - 66 of the 1,139 rows were cut by the 20 s limit. Two of the 20 nominations had an edge next to such a cut, and both were refused for length. No recommended clip starts or ends on a cut row. Two recommended clips contain a cut row in the middle, which changes nothing in the clip.
+- **Measured against the sound** (`tests/cut_boundary_study.py`, no model run): none of the 10 cuts is inside a recognised word. Comparing the level in the 60 ms around each cut with the level of speech in the clip, all 5 ends and 3 of 5 starts are in quiet, at least 20 dB under the speech. Two starts are only 7 and 9 dB under it. One of them (clip 3) starts 0.10 s before its first word, on the tail of the previous speaker's last word: the lead of 0.15 s did not fit, the cut was put on the recogniser's end of that word, and the word in fact lasts about 80 ms longer. The other (clip 2) follows the previous speaker with no gap at all, so no quiet point exists. A possible rule, not adopted on one case: when the lead does not fit, cut in the middle of the gap instead of at its start. Five clips of one recording (AUD-002).
 - Sentence edges are not turn edges. The transcript has no speaker labels, and the developer's reading found one clip that starts on a fragment of crosstalk and one that ends before the answer to its questions. See the notes below.
 
 ### The five clips
