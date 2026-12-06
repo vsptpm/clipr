@@ -28,7 +28,7 @@ Session closed after the final regression. Nothing is running except the live St
 | EVL-011 · validation framework | `engine/podcast_gates.py`: measured gates from a result and transcript, a blank reviewer sheet without model scores, and (later, `abe6dca`) the human gates reported from a sheet a named reviewer filled in | Sources P1 to P6 not chosen |
 | LFA-004 · reservation | The highlight request reserves tokens from the measured 3.3 bytes per token, with margin | Not a token count. Malayalam and video windows unmeasured |
 | AUD-002 · cuts between words | Measured on the five live clips against the sound: no cut inside a recognised word, all 5 ends and 3 of 5 starts in quiet | Two starts are not in quiet. Then on all 1,138 sentence starts: a clip now never starts before the middle of the gap to the sentence before, 625 starts in quiet against 585 (`e0b654f`). One recording, recogniser word times, no hand-aligned transcript |
-| AUD-003 · loudness and peaks | Measured: an engine export is -13.6 LUFS and -0.3 dBFS true peak without normalising, and -16.7 LUFS and -2.1 dBFS with the engine's existing option, inside the release gate | Studio does not normalise, and turning it on changes every export: left for the owner. Joins and clicks not measured |
+| AUD-003 · loudness and peaks | Measured: an engine export is -13.6 LUFS and -0.3 dBFS true peak without normalising, and -16.7 LUFS and -2.1 dBFS with the engine's existing option, inside the release gate | Studio does not normalise, and turning it on changes every export: left for the owner. Two joins of one story measured with no click-sized step; no listening review |
 
 Commits: `9a4de47` for the first five rows, `b00b544` for LFA-004 and the later caption work.
 

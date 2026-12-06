@@ -10,6 +10,8 @@ December 6, 2026. FFmpeg 8.1.2, `ebur128=peak=true`. One 38 s clip of the educat
 | Engine export, as Studio does it | -13.6 LUFS | -0.3 dBFS |
 | Engine export with `--normalise-audio` | -16.7 LUFS | -2.1 dBFS |
 
+Joins, a three-cut story cut mid-speech on purpose, two joins: the largest step between neighbouring samples at a hard join is 0.36 and 0.14 times the clip's 99.9th-percentile step; with the 12 ms soften option 0.02 and 0.03 times. No listening review.
+
 The five audio review clips of the live highlight run, cut without the engine: -16.7 to -18.8 LUFS, true peak +0.1 to +0.8 dBFS; their source peaks at +0.9 dBFS.
 
 ## Invented words where nobody speaks · local
