@@ -28,6 +28,7 @@ Session closed after the final regression. Nothing is running except the live St
 | EVL-011 · validation framework | `engine/podcast_gates.py`: measured gates from a result and transcript, a blank reviewer sheet without model scores, and (later, `abe6dca`) the human gates reported from a sheet a named reviewer filled in | Sources P1 to P6 not chosen |
 | LFA-004 · reservation | The highlight request reserves tokens from the measured 3.3 bytes per token, with margin | Not a token count. Malayalam and video windows unmeasured |
 | AUD-002 · cuts between words | Measured on the five live clips against the sound: no cut inside a recognised word, all 5 ends and 3 of 5 starts in quiet | Two starts are not in quiet. Then on all 1,138 sentence starts: a clip now never starts before the middle of the gap to the sentence before, 625 starts in quiet against 585 (`e0b654f`). One recording, recogniser word times, no hand-aligned transcript |
+| AUD-003 · loudness and peaks | Measured: an engine export is -13.6 LUFS and -0.3 dBFS true peak without normalising, and -16.7 LUFS and -2.1 dBFS with the engine's existing option, inside the release gate | Studio does not normalise, and turning it on changes every export: left for the owner. Joins and clicks not measured |
 
 Commits: `9a4de47` for the first five rows, `b00b544` for LFA-004 and the later caption work.
 
@@ -62,6 +63,7 @@ Read again at 14:44: 84 calls, 427,500 input and 25,113 output tokens. No reques
 | --- | --- |
 | No podcast source with reviewer labels or independent ratings | Every editorial criterion of EDT-006, EDT-007, EDT-009, LFA-002 |
 | A live test of the length-aware wording needs approval | EDT-010 |
+| Whether Studio should normalise loudness on every export is the owner's decision | AUD-003 |
 | The live Studio must be restarted to carry the transcript route, the no-caption notice and the default English speech model (API, worker and web changes), and a restart needs approval. Engine changes (caption screens, voice filter, recognised word times) are on disk and each job starts a fresh engine process, so they should apply to the next live export; this follows from the design and was not tried on the live Studio | LFA-009, CAP-008 in daily use |
 | The Malayalam fine-tune was not measured with the voice filter: a check on six clips was stopped after 19 minutes without a result | CAP-012, CAP-013 limits |
 | No unseen Malayalam recording with a reference, and no hand-timed Malayalam words | CAP-012 |

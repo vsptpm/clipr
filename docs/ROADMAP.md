@@ -55,9 +55,9 @@ Decisions that need the owner:
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | P0 | 17 | 0 | 1 | 0 | 1 | 19 |
 | P1 | 11 | 10 | 22 | 1 | 0 | 44 |
-| P2 | 11 | 3 | 24 | 4 | 1 | 43 |
+| P2 | 11 | 4 | 23 | 4 | 1 | 43 |
 | P3 | 1 | 0 | 12 | 0 | 12 | 25 |
-| Total | 40 | 13 | 59 | 5 | 14 | 131 |
+| Total | 40 | 14 | 58 | 5 | 14 | 131 |
 
 ## Completion rules
 
@@ -151,7 +151,7 @@ The Verification column records how far the evidence goes. These states are not 
 | CAP-011 | Face-aware caption placement without manual setup, and in split layouts. | P2 | Pending | One fixture, model optional | CAP-002, INF-009 | A face detector is available by default after its licence check. Captions avoid both faces of a split on an annotated fixture, and several talking-head sources are measured. | No detector is installed by default, so upper and middle positions are withheld on canvas-filling pictures. Split with two close faces has no clear position. [INTELLIGENT_CAPTION_PLACEMENT.md](INTELLIGENT_CAPTION_PLACEMENT.md) |
 | AUD-001 | Audio intelligence: laughter, applause, music changes and other sound events as validated evidence. | P2 | Pending | Probe only | EVD-008 | Sound observations pass the contract and are compared with reviewer marks. Loudness alone never selects a highlight. | The inline audio probe passed with no timing reference: [PROJECT_STATUS.md](PROJECT_STATUS.md). |
 | AUD-002 | Dialogue preservation: cut boundaries on sentence or silence boundaries. | P2 | In progress | Measured on five clips of one recording against recogniser word times and the sound. No hand-aligned transcript | — | On speech fixtures no cut starts or ends inside a word, measured against aligned transcripts. | Planned in the project brief. The engine has no voice-activity step. December 6: the transcript route takes every cut from a sentence row. `tests/cut_boundary_study.py` on the five clips of the first live run: 0 of 10 cuts inside a recognised word; by sound level all 5 ends and 3 of 5 starts are at least 20 dB under the clip's speech. One start sits on the tail of the previous speaker's last word (the recogniser ended it about 80 ms early), one has no gap between speakers. Measured on all 1,138 sentence starts and adopted: a clip never starts before the middle of the gap to the sentence before, 625 starts in quiet against 585. Not met: the criterion asks for aligned transcripts on speech fixtures, and the hand-timed meeting has no highlight result. [TRANSCRIPT_HIGHLIGHTS.md](TRANSCRIPT_HIGHLIGHTS.md)#boundaries |
-| AUD-003 | Audio join quality and clipping at cuts. | P2 | Pending | Not measured | — | Joins in multi-cut exports are free of clicks by measurement and by listening review. True peak stays below 0 dBFS. | Travel peak 0.0 dBFS: [BENCHMARKS.md](BENCHMARKS.md). |
+| AUD-003 | Audio join quality and clipping at cuts. | P2 | In progress | Loudness and true peak measured on single-cut exports. Joins and clicks not measured | — | Joins in multi-cut exports are free of clicks by measurement and by listening review. True peak stays below 0 dBFS. | Travel peak 0.0 dBFS: [BENCHMARKS.md](BENCHMARKS.md). December 6, measured with FFmpeg's EBU R128 meter: an engine export of a 38 s education clip is -13.6 LUFS with a true peak of -0.3 dBFS, as loud as its source; the same export with the engine's existing `--normalise-audio` is -16.7 LUFS and -2.1 dBFS, inside the release gate of -16 LUFS within 1 LU and -1.5 dBTP. Studio never asks for normalising, so Studio exports keep the source level. The five audio review clips of the live highlight run peak at +0.1 to +0.8 dBFS because their source does (+0.9). Not met: no multi-cut join was measured or listened to, and whether Studio should normalise by default is an open question. |
 | EVL-002 | Blind preference between the two saved food cuts (full against compact planner). | P2 | Blocked | Sheet blank | — | At least two reviewers record a preference or none. | Blocked on reviewers. Same pack as EVL-001. |
 | EVL-004 | Broader genre and source validation. Four of the fourteen Phase 4 categories have been run. | P2 | Pending | Not run | EVD-009 | Independently reviewed exports for tech review, daily or lifestyle vlog, podcast or interview, and beauty, each rights-cleared, plus one multi-segment story. Live requests need approval. | Acceptance list in [PHASE_4_PLAN.md](PHASE_4_PLAN.md). |
 | EVL-005 | A rights-cleared gaming fixture with a HUD and a known game action. | P2 | Pending | Not sourced | — | Source, licence, annotated HUD regions and the action time are in `examples/`. | The 0 A.D. trailer has no HUD: [EDITORIAL_EVALUATION.md](EDITORIAL_EVALUATION.md). |
@@ -206,7 +206,7 @@ M1 also depends on the shared M0 work on framing, captions, dialogue boundaries,
 | CAP-011 | P2 | Pending | Face-aware caption placement without manual setup, and in split layouts. | Faces and split layouts are the podcast picture |
 | INF-009 | P3 | Deferred | Licence checks before bundling: YuNet weights and the FFmpeg build. | Needed before a face model is on by default (CAP-011) |
 | AUD-002 | P2 | In progress | Dialogue preservation: cut boundaries on sentence or silence boundaries. | Dialogue boundary gate |
-| AUD-003 | P2 | Pending | Audio join quality and clipping at cuts. | Audio gate at joins |
+| AUD-003 | P2 | In progress | Audio join quality and clipping at cuts. | Audio gate at joins |
 | EVL-007 | P2 | Pending | Long-form sources of 30 to 60 minutes. | Podcasts are long |
 | EVL-011 | P1 | In progress | Podcast validation set: rights-cleared single-speaker, two-person, multi-person, Malayalam, English,… | Every gate needs reference data |
 | EVL-012 | P1 | Pending | End-to-end podcast validation against the release gates, with measured and human results kept apart. | Measures the gates |
@@ -460,3 +460,4 @@ Older sections of BENCHMARKS.md and WORK_LOG.md describe gaming and food as pend
 - Which contents the earlier blank review packs still need (EVL-009).
 - Whether the provider quota gate of at most two requests per source should count transcript windows. The transcript route sends one text request per 30 minutes, so a 60-minute podcast needs three. The gate was written for the video route.
 - Whether RFM-002 can start: no authorised video with two speakers on screen exists in the project, so mouth-motion speaker choice cannot be measured.
+- Whether Studio should normalise loudness on every export. The engine can (`--normalise-audio`, -16 LUFS and -1.5 dBTP) and Studio does not ask for it. Measured on one clip: -13.6 LUFS and -0.3 dBFS without, -16.7 LUFS and -2.1 dBFS with. It changes the sound of every export, so it is the owner's decision (AUD-003).

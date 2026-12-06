@@ -1,5 +1,17 @@
 # Benchmark record
 
+## Export loudness · local
+
+December 6, 2026. FFmpeg 8.1.2, `ebur128=peak=true`. One 38 s clip of the education fixture exported by the engine. Release gate: -16 LUFS within 1 LU, true peak at most -1.5 dBTP.
+
+| Export | Integrated loudness | True peak |
+| --- | ---: | ---: |
+| Source range | -13.6 LUFS | 0.0 dBFS |
+| Engine export, as Studio does it | -13.6 LUFS | -0.3 dBFS |
+| Engine export with `--normalise-audio` | -16.7 LUFS | -2.1 dBFS |
+
+The five audio review clips of the live highlight run, cut without the engine: -16.7 to -18.8 LUFS, true peak +0.1 to +0.8 dBFS; their source peaks at +0.9 dBFS.
+
 ## Invented words where nobody speaks · local
 
 December 6, 2026. Whisper Small, CPU INT8. 120 s each of music, digital silence and pink noise, in English and automatic language. [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)#no-speech
