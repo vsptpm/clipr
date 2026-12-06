@@ -61,7 +61,9 @@ A new project has an **Export audio** setting: normalised loudness, the default,
 
 Projects made before this setting have no value and keep the source level, and so do their new clips. Nothing about an existing clip changes.
 
-Normalisation is the engine's existing filter, aimed at -16 LUFS and -1.5 dBTP. It runs in one pass and can miss by more than 1 LU on a short quiet clip (AUD-004).
+Normalisation runs in two passes (AUD-004). The engine measures the clip, applies the gain that brings it to -16 LUFS, holds the peak with a limiter, and then **measures the exported file**. A file outside -16 LUFS within 1 LU or above -1.5 dBTP gets a warning on the clip. In a story each normalised segment is measured and levelled on its own and the whole export is measured. A silent clip is left alone and the clip says so. It adds about a second to an export, two for a story.
+
+**The preview is not normalised.** The player in Studio plays the source at its own level, before and after export. To hear the exported level, play or download the exported file. Original mode changes nothing about the sound.
 
 ## Restart check, December 6
 

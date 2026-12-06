@@ -98,7 +98,7 @@ No third-party standard-licence YouTube video was downloaded. The held-out Malay
 | Conversational or noisy Malayalam | The only Malayalam reference is read speech, one sentence at a time |
 | Malayalam word-timing reference | FLEURS gives sentence text only |
 | Long-form Malayalam | The held-out vlog must not be used. No other authorised source over an hour exists |
-| Podcasts as such | The meeting and the court argument are conversations, not podcasts. Sources P1 to P6 of the release plan are still to be chosen by the owner |
+| Podcasts as such | One English two-person podcast was added on December 6: NASA's Houston We Have a Podcast 418, 5.7% word error ([result](BENCHMARKS.md#podcast-transcription--nasa-episode-418--local)). It is audio only and the guest speaks 88% of the time. The other sources of P1 to P6 are still to be chosen by the owner |
 
 The owner can close most of these by supplying or recording a few minutes of mixed speech and writing down what was said.
 

@@ -262,3 +262,52 @@ The five clips exported after the first run are among the nine. The page was loa
 ### Still open
 
 A podcast source with reviewer labels (EVL-011). Independent ratings of the nine clips in the review pack. Length compliance of 80% (EDT-010). Malayalam.
+
+## Constrained candidates
+
+December 6, night. Built and measured offline. **No request was sent**, so nothing here says whether a model chooses well this way.
+
+Both live runs asked the model to construct a range of rows, and it kept constructing ranges that were too long. With `CLIPR_HIGHLIGHT_PROMPT=v3` the model no longer constructs anything. Clipr builds the valid excerpts and the model picks one by name.
+
+- **A candidate** is a run of whole rows lasting 15 to 60 s. It starts on a row that follows a sentence end (or opens the window) and ends on a row that ends a sentence. An ending on a question that is answered within one second is left out, so a clip does not stop on an unanswered question. A row that no such candidate would reach gets a fallback candidate, so every row stays in reach.
+- **An identifier** is the start row and a count of following rows: `r00042+3` is rows 42 to 45. It is stable for a transcript, and the model can read its length off the line.
+- **The request** prints each row once, `id|clock|+2 +4 +5|text`: the numbers are the endings on offer from that row, and `-` means no candidate starts there. The transcript text is not repeated per candidate.
+- **The answer** names one `candidate` per nomination. Clipr checks the form, the window and that the candidate was offered, and takes the times from the rows. A candidate that was not offered is refused, never repaired.
+- The v1 and v2 wordings and their answers are unchanged, and v1 stays the default.
+
+### Measured on the court transcript
+
+`python tests/highlight_candidate_study.py TRANSCRIPT.json [SAVED-ANSWERS.json ...]`. 1,139 rows, five windows.
+
+| | Row range, v1 | Range printed, v2 | Candidates, v3 |
+| --- | ---: | ---: | ---: |
+| Choices open to the model | 9,213 valid ranges, unmarked | 9,213, as a first and last end row | 6,636 candidates from 1,080 start rows |
+| Request size, five windows | 164,500 bytes | 184,364 bytes | 189,953 bytes |
+| Input tokens | 50,438 charged | 67,698 charged | 70,400 to 82,600 estimated, not measured |
+| Nominations inside the limits, live | 7 of 20 | 9 of 16 | not run |
+
+- **Coverage:** no row and no second of speech is out of reach of a candidate.
+- **Recall against what a model has already chosen:** all 16 valid nominations of the two live runs are offered exactly. Of the 20 refused ones, all 20 start on a row that has candidates and 19 contain a whole candidate.
+- **Pruning was measured and rejected.** Keeping the three endings with the longest pause after them loses 6 of the 16 valid nominations. Keeping one ending loses 12 and leaves 356 s out of reach. So the only pruning is the sentence-end rules above. Without the open-question rule there would be 7,837 candidates with the same recall.
+- **Cost:** 3% more bytes than the range wording. The token figure is a range because lines dense with numbers cost more tokens per byte: 2.7 bytes per token was charged for v2 and v3 may be nearer 2.3. At 2.3 the reservation of a token per 2.5 bytes would fall short, so a first live run should be watched for it (LFA-004).
+
+### What is not known
+
+Whether a model picks good moments from a list. Whether it favours the first or the longest ending. Whether rows that do not end in punctuation leave it too few endings on a transcript without punctuation. Each needs a live run.
+
+## Proposed first live podcast experiment
+
+For the owner's approval. **Nothing has been sent.**
+
+| | |
+| --- | --- |
+| Source | NASA, Houston We Have a Podcast 418, the local transcript made on December 6 (`nasa-hwhap-418`), 65.6 min, 499 rows, three windows |
+| Arm A | Constrained candidates (`v3`): three text requests. 72,023 bytes, 2,650 candidates from 478 start rows, every row in reach. Estimated 26,700 to 31,300 input tokens |
+| Arm B, control | Range wording (`v2`) on the same windows: three text requests. 71,452 bytes. Estimated 26,500 input tokens |
+| Total | Six text requests, no retry, no video, no audio and no YouTube time. Estimated 53,000 to 58,000 input tokens and under 4,000 output tokens (the earlier runs answered in about 300 tokens a request). Reservation in the ledger: 60,465 tokens |
+| Provider cost | The free allowance of the configured Gemini text route. No paid service. Ledger before: 89 calls, 495,198 input and 26,624 output tokens |
+| Measured afterwards | Share of nominations inside the limits (criterion 80%), valid identifiers, coverage of the three windows, clips ending mid-sentence against the draft sentence annotations, speaker-turn handling, and a blind review page of both arms for an independent reviewer |
+| Excluded | The intro and outro music (89.7 to 112.6 s and 3,831.6 to 3,851.7 s). No recognised row overlaps either span |
+| Not answered by it | Speaker framing: this is audio. Editorial quality, until someone independent rates the clips. Malayalam |
+
+A cheaper form is Arm A alone: three requests and about 27,000 to 31,000 input tokens, at the price of no same-source control.

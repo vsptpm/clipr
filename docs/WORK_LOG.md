@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next task:** the owner's review of the evening sprint of December 6. Then, each needing a decision: a further EDT-010 variant live; a reviewer for `storage/validation/highlights/review-v2/review.html`; the podcast sources to download (EVL-011). Without approval: AUD-004, a measured second pass for loudness normalisation.
+- **Next task:** the owner's review of the night sprint of December 6 and a decision on the [proposed first live podcast experiment](TRANSCRIPT_HIGHLIGHTS.md#proposed-first-live-podcast-experiment) (six text requests). Also for the owner: a reviewer for `storage/validation/highlights/review-v2/review.html`, a check of the spot-check sheet in the NASA annotations, and a look at a frame of the two-speaker video candidates. Before that: the owner's review of the evening sprint of December 6. Then, each needing a decision: a further EDT-010 variant live; a reviewer for `storage/validation/highlights/review-v2/review.html`; the podcast sources to download (EVL-011). Without approval: AUD-004, a measured second pass for loudness normalisation.
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,6 +12,17 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 6, 2026 · Night sprint
+
+- Approved by the owner: an offline prototype of constrained candidate selection, two-pass loudness normalisation, NASA episode 418 as the first podcast benchmark if its rights allow, and a click-test of the review page. Not approved and not done: any provider request, any model download, any change to duration limits, any restart.
+- EDT-010, `efdaaa1`: `candidates`, the `v3` wording and `candidate` answers in `engine/highlights.py`. Five tests. `tests/highlight_candidate_study.py` writes `storage/validation/highlights/candidate-study.json`. Court transcript: 6,636 candidates from 1,080 starts, no row out of reach, 16 of 16 valid saved nominations on offer; three endings per start would keep 10 of 16. NASA transcript: 2,650 candidates from 478 starts in three windows.
+- AUD-004, `6d74857`: `loudness_pass`, `loudness_filter` and `rendered_loudness` in `engine/media.py`; `engine/project.py` warns when the measured file is outside the gate. Four tests that measure exported files. The first full test run failed: a 3 s story segment of noise came out at -0.1 dBFS true peak. A limiter after the loudness filter fixed it; at the peak aim itself a noise clip still measured -1.2 dBFS after AAC coding, so the limiter sits 1 dB lower. `tests/loudness_study.py` writes `storage/validation/audio/loudness-study.json`. One live Studio export of the smoke project's clip, no restart: -16.0 LUFS, -3.0 dBFS (`storage/validation/smoke-restart/two-pass.json`).
+- EVL-011, `38d575a`: rights read on the episode page before the download. Fixture `nasa-hwhap-418`; media, transcript and annotations outside Git. Recognition took 1,352 s for 3,936 s. 510 word errors of 8,885. `tests/podcast_annotations.py` writes draft annotations and a spot-check sheet.
+- Review page: `tests/review_page_check.mjs`, three checks passed. The page now keeps answers on `change` as well as `input`. A test sheet was scored for both runs to prove the path and is not a rating.
+- Two-speaker video: a web-only agent listed eight candidates from Wikimedia Commons and DVIDS. No frame was seen.
+- Status: AUD-004 completed. EDT-010 and EVL-011 stay in progress. CAP-012, BUG-002, EVD-009 and EVD-024 unchanged.
+- Tests: 253 of 253 backend. Browser suite 138 of 138, sandbox provider usage none. TypeScript clean. Provider ledger 89 calls, 495,198 input and 26,624 output tokens before and after.
 
 ### December 6, 2026 · Evening sprint
 

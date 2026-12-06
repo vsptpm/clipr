@@ -1,6 +1,6 @@
 # Podcast validation sources: candidates
 
-December 6, 2026. Task EVL-011. **Nothing on this page has been downloaded or processed.** It is a shortlist for the owner to choose from before any download.
+December 6, 2026. Task EVL-011. **One source has been downloaded and processed: candidate 2, NASA episode 418, chosen by the owner.** Nothing else on this page has been downloaded. The rest is a shortlist for the owner to choose from before any download.
 
 ## How this list was made, and its limits
 
@@ -27,6 +27,39 @@ English conversation, preferably two speakers, 60 to 120 minutes, a licence that
 | 8 | FOSS and Crafts 61, "A Textile Historian's Survival Guide", December 10, 2023. [Page](https://fossandcrafts.org/episodes/061-textile-historians-survival-guide.html) | 74 min | 2 or 3, unverified | "Licensed under CC BY-SA 4.0 International", feed and site | Yes | None | A non-technical topic for variety |
 | 9 | This Week in Virology 1375, "One Virus is Not Enough", November 15, 2026. [Page](https://www.microbe.tv/twiv/twiv-1375/) | 109 min | 3 | As 1 | As 1 | None | Fills the upper end of the length range. A panel, not two speakers |
 
+## Selected: NASA, Houston We Have a Podcast 418
+
+Chosen by the owner on December 6 as the first conversational audio benchmark, for local internal evaluation. Fixture `nasa-hwhap-418` in `examples/transcription-fixtures.json`.
+
+| | |
+| --- | --- |
+| Episode | "Ascension: Looking Back at the Space Shuttle", published April 17, 2026, recorded March 13, 2026. Host Leah Cheshier, guest Steven Hirshorn |
+| Media file | The MP3 linked from the episode page, served by nasa.gov. 47,235,340 bytes, 3,935.9 s. SHA-256 `ba5c3f64c63f46e83ca00bfa27413a16a06ee72ff54cfe01fbb39c39ead58e27` |
+| Rights as read | NASA media guidelines: NASA content is generally not subject to copyright in the United States. No licence is stated on the episode page itself. The guest is a NASA employee speaking in that role |
+| Third-party material | Intro and outro music, with no credit on the page. **Excluded:** 89.7 to 112.6 s and 3,831.6 to 3,851.7 s. No other third-party material is named on the page |
+| Conditions kept | Internal evaluation only. No NASA insignia, no implied endorsement, clips not published. Media and transcripts stay outside Git |
+| Reference | The official transcript on the episode page: 32 turns, two speakers, 8,859 words, music cues marked |
+| What it cannot show | Speaker framing (audio only). Fast turn-taking: 32 turns in 66 minutes, the guest speaking 88% of the time |
+
+Result: [BENCHMARKS.md](BENCHMARKS.md#podcast-transcription--nasa-episode-418--local). Draft sentence and turn annotations: `storage/validation/transcription/annotations/nasa-hwhap-418.annotations.json`, made by `python tests/podcast_annotations.py nasa-hwhap-418`.
+
+## Two-speaker video, for speaker framing
+
+Searched on December 6 by a web-only agent. **Nothing was downloaded and no frame was seen.** Licences are as stated on the Wikimedia Commons file page or the DVIDS page; YouTube pages were not read. "Reviewed" means the Commons page records that a reviewer confirmed the licence on YouTube on that date. **The picture layout is unverified for every one**: someone must look at a frame before any is used, since a single wide shot, a cut between cameras and a split screen test different things.
+
+| # | Video | Length | Speakers | Licence as stated | Transcript | Risks |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Kareem Abdul-Jabbar with Tyler Cowen, Mercatus Center, February 2, 2016. [Commons](https://commons.wikimedia.org/wiki/File:Kareem_Abdul-Jabbar_with_Tyler_Cowen_at_the_Mercatus_Center,_February_2016.webm) | 82 min, 1080p | 2 | CC BY 3.0, reviewed March 22, 2016. Credit Mercatus Center | External, not opened | May be a live event with audience shots. Guest publicity rights |
+| 2 | Pretty Big Deal with Ashley Graham: Whitney Cummings, November 26, 2019. [Commons](https://commons.wikimedia.org/wiki/File:Pretty_Big_Deal_with_Ashley_Graham_-_Whitney_Cummings_Breaks_Down_Codependency.webm) | 48 min, 720p | 2 | CC BY 3.0, reviewed March 27, 2020 | None | Celebrity publicity rights, branded intro, possible cutaways. Under 60 minutes |
+| 3 | The LOGSTAT Video Podcast 64, August 6, 2026. [DVIDS](https://www.dvidshub.net/video/1017775/sustainment-transformation-with-amc) | 38 min | 2 | Marked public domain, subject to the DVIDS copyright page | Captions and transcript offered | Download needs a DVIDS account. Publicity rights not waived, a non-endorsement notice for commercial use. Short |
+| 4 | The LOGSTAT Video Podcast 69, September 10, 2026. [DVIDS](https://www.dvidshub.net/video/1022396/strong-sergeants-strong-soldiers-strong-squads) | 35 min | 2 | As 3 | Captions and transcript offered | As 3 |
+| 5 | Conversations in Science: Dan Rather and Jennifer Doudna, February 8, 2017. [Commons](https://commons.wikimedia.org/wiki/File:Conversations_in_Science_with_Dan_Rather_%26_Jennifer_Doudna_-_CRISPR.webm) | 38 min, 1080p | 2 | CC BY 3.0, reviewed October 14, 2021 | None | A produced programme: graphics, music and cutaways likely |
+| 6 | Richard Stallman on Free Software, Singularity Weblog, April 1, 2016. [Commons](https://commons.wikimedia.org/wiki/File:Richard_Stallman_on_Free_Software-_Freedom_is_Worth_the_Inconvenience.webm) | 65 min, 1080p | 2 | CC BY 3.0, reviewed February 7, 2017 | None | In person or a video call is not stated |
+| 7 | Joshua Rifkin interviewed by Denise Gallo, Library of Congress, 2006. [Commons](https://commons.wikimedia.org/wiki/File:Joshua_Rifkin_in_an_interview_with_Denise_Gallo_(Library_of_Congress,_2006).webm) | 55 min, 480p | 2 | Public domain claimed as a federal work, not reviewed | None | The guest is not a federal employee, so the claim is weaker. Low resolution. The interviewer may be off camera |
+| 8 | Reza Aslan, Conversations with Tyler, October 12, 2022. [Commons](https://commons.wikimedia.org/wiki/File:Reza_Aslan_on_Martyrdom,_Islam,_and_Revolution_-_Conversations_with_Tyler.webm) | 60 min, 720p | 2, captioned left and right | CC BY 3.0 claimed, **not reviewed** | None | Licence unconfirmed |
+
+Candidate 1 is the strongest on paper: a reviewed licence, 1080p, 82 minutes, two named speakers. Only candidates 1 and 6 are over 60 minutes with a reviewed licence. Set aside: other Conversations with Tyler files (licence review pending), event recordings with an audience, panels of three or more, and anything under 30 minutes. Not searched: the Internet Archive, NIH VideoCast, conference archives.
+
 ## Looked at and set aside
 
 | Source | Why |
@@ -44,7 +77,7 @@ Not reached or not checked: Open Source Security Podcast, Destination Linux, Ubu
 
 - **Two speakers, 60 to 120 minutes, clear licence, official transcript:** only the two NASA episodes meet all four, and they are at the short end.
 - **Speaker turns and sentence boundaries:** no candidate has annotated boundaries. A reviewer would have to mark them (EVL-011's acceptance criterion).
-- **Video:** none of the two-speaker candidates has verified video, so speaker framing (RFM-002) stays untested.
+- **Video:** eight two-speaker videos with a stated licence are listed above, none with a verified layout and none downloaded, so speaker framing (RFM-002) stays untested.
 - **Malayalam and mixed-language sources (P4, P5):** not searched in this pass.
 
 ## Suggested shortlist, for the owner to confirm

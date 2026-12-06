@@ -1,5 +1,47 @@
 # Benchmark record
 
+## Two-pass loudness normalisation · local
+
+December 6, 2026, night. AUD-004. `python tests/loudness_study.py`, FFmpeg 8.1.2, every figure measured on the exported file with `ebur128=peak=true`. 20 s clips cut from two authorised fixtures and levelled by hand to make the cases. Gate: -16 LUFS within 1 LU, true peak at most -1.5 dBTP, audio and video starting within 45 ms.
+
+| Case | Original export | Normalised export | In gate | Extra time |
+| --- | ---: | ---: | --- | ---: |
+| Quiet speech | -30.6 LUFS, -14.7 dBFS | -16.0 LUFS, -2.9 dBFS | yes | 0.9 s |
+| Loud speech | -10.0, -0.1 | -16.1, -5.8 | yes | 1.1 s |
+| Speech as recorded | -22.1, -5.5 | -16.0, -2.9 | yes | 1.2 s |
+| Music | -10.0, -0.4 | -16.3, -6.6 | yes | 1.2 s |
+| Level raised twelvefold mid-clip | -12.4, -0.2 | -16.1, -4.1 | yes | 0.9 s |
+| Silence | -70.0 | left alone, reported as silent | not applicable | 0.9 s |
+| Story of three cuts | -21.6, -7.3 | -16.0, -2.9 | yes | 2.3 s |
+| Story of three cuts across the level jump | -12.2, -0.2 | -16.0, -3.6 | yes | 1.6 s |
+| Quiet speech with the earlier one-pass filter | | -14.8, -1.4 | **no** | |
+
+- Renders took 5.6 to 7.4 s without normalising, so the extra is 12% to 34%. Timed while a transcription job used the same processor.
+- Audio and video streams start together and are equally long in every export (0.0 ms). The normalised sound is not shifted against the original: 0 ms lag at 1 ms resolution, envelope correlation 0.98 to 1.0, and 0.75 for the story across the jump, where each segment is rightly given a different gain.
+- A limiter follows the loudness filter, 1 dB under the peak aim of -2 dBFS. Without it a 3 s story segment of pink noise came out at -0.1 dBFS, and with the limiter at the aim itself a quiet noise clip measured -1.2 dBFS after AAC coding.
+- **Live Studio**, the 20 s clip that measured -14.8 LUFS and -1.4 dBFS in the evening: -16.0 LUFS and -3.0 dBFS, streams 20.0 s and aligned. No restart was needed: each job starts a fresh engine.
+- Not done: a listening review. Music and noise cases are short and from two sources.
+
+## Podcast transcription · NASA episode 418 · local
+
+December 6, 2026, night. EVL-011. `python tests/transcription_benchmark.py run nasa-hwhap-418 --language en`. 65.6 min, host and one guest, scored against the official transcript on the episode page (8,885 words, 32 turns). The installed English model, CPU, two threads, voice filter on. The reference is NASA's edited transcript, so some differences are editing and not recognition errors.
+
+| Measure | Result |
+| --- | --- |
+| Word error | 5.7%: 133 substituted, 260 missed, 117 added, of 8,885 |
+| Character error | 3.3% |
+| Runs of missed words | 3, 21 words in all |
+| Runs of invented words | 1, 6 words |
+| Speech found | 3,633 s of 3,936 s (92%). Longest gap 22.9 s, the intro music. Nothing unread |
+| Time | 1,352 s, 0.34 times real time. Processor time 2,758 s. Peak memory 1.02 GB |
+| Parts | 7, with 6 joins: 17 duplicated words removed, none repeated, nothing out of order |
+| Reuse | 0.25 s for the finished transcript |
+| Recogniser segments against reference sentence ends | 592 segments for 438 sentences. Precision 0.30, recall 0.40: the recogniser's segments are not sentences, which is why the highlight stage makes its own rows |
+| Speaker changes on a segment boundary | 21 of 31 |
+| Draft annotations | 421 of 438 sentence ends timed through word alignment. 32 of 32 turns have both edges, 28 with the first and last word matched exactly |
+
+Timed while loudness renders and the test suite used the same processor at times. The annotation times are the recogniser's word times and are a draft until a person checks the 20-boundary spot-check sheet.
+
 ## Export loudness · local
 
 December 6, 2026. FFmpeg 8.1.2, `ebur128=peak=true`. One 38 s clip of the education fixture exported by the engine. Release gate: -16 LUFS within 1 LU, true peak at most -1.5 dBTP.
@@ -12,7 +54,7 @@ December 6, 2026. FFmpeg 8.1.2, `ebur128=peak=true`. One 38 s clip of the educat
 | Live Studio export, 20 s of the MRI fixture, project set to normalised (December 6, evening) | -14.8 LUFS | -1.4 dBFS |
 | The same clip with the editor's Audio control off | -22.6 LUFS | -6.8 dBFS |
 
-The live normalised export is 0.2 LU and 0.1 dB outside the gate (AUD-004): the filter runs in one pass and reports its own miss. In both live exports the audio and video streams start at 0 and last 20.0 s, and the normalised sound lags the original by 0 ms at 1 ms resolution (envelope correlation 0.98).
+The live normalised export is 0.2 LU and 0.1 dB outside the gate (AUD-004): the filter ran in one pass and reported its own miss. Fixed the same night: [two-pass result](#two-pass-loudness-normalisation--local). In both live exports the audio and video streams start at 0 and last 20.0 s, and the normalised sound lags the original by 0 ms at 1 ms resolution (envelope correlation 0.98).
 
 Joins, a three-cut story cut mid-speech on purpose, two joins: the largest step between neighbouring samples at a hard join is 0.36 and 0.14 times the clip's 99.9th-percentile step; with the 12 ms soften option 0.02 and 0.03 times. No listening review.
 
