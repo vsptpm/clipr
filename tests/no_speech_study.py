@@ -37,6 +37,9 @@ SETTINGS = {
     "silence-threshold": (dict(hallucination_silence_threshold=2.0), None),
     "doubtful-short-segments-dropped": (dict(), doubtful),
     "voice-filter+doubtful-dropped": (dict(vad_filter=True), doubtful),
+    "voice-filter+silence-threshold": (dict(vad_filter=True, hallucination_silence_threshold=2.0), None),
+    # Only gaps of five seconds or more are skipped, and a second is kept on each side of speech.
+    "voice-filter-long-gaps": (dict(vad_filter=True, vad_parameters=dict(min_silence_duration_ms=5000, speech_pad_ms=1000)), None),
 }
 
 
@@ -50,8 +53,9 @@ def main():
         "narration": (load("narration", 81), " ".join(cue["text"] for cue in reference("narration")["cues"])),
         "fleurs-en": (load("fleurs-en", read[-1]["end"]), " ".join(unit["text"] for unit in read)),
     }
-    out = {}
-    for name, (options, drop) in SETTINGS.items():
+    chosen = sys.argv[1:] or list(SETTINGS)    # name settings to run only those; earlier results are kept
+    out = json.loads(OUT.read_text(encoding="utf-8")) if sys.argv[1:] and OUT.is_file() else {}
+    for name, (options, drop) in ((name, SETTINGS[name]) for name in chosen):
         row = dict(noSpeech={}, speech={})
         for key, audio in quiet.items():
             for language in ("en", None):

@@ -164,6 +164,29 @@ def token_times(cue, tokens):
     return out, False, None
 
 
+def join(cues, gap=0.5):
+    """Rejoin a sentence the recogniser split across cues, so it can be cut again at better places.
+
+    Two neighbouring cues are joined when the first does not end a sentence, the second starts within `gap`
+    seconds, and both carry word times that spell their text. Nothing is joined without word times: the cut
+    points inside the joined cue could not be timed.
+    """
+    out = []
+    for cue in cues:
+        tokens = cue.get("text", "").split()
+        timed = cue.get("textMode", "verbatim") == "verbatim" and bool(tokens) and token_times(cue, tokens)[1]
+        before = out[-1] if out else None
+        if (timed and before is not None and before.get("joinable") and not SENTENCE_END.search(before["text"].split()[-1])
+                and 0 <= cue["start"]-before["end"] <= gap and len(before["text"].split())+len(tokens) <= 60):
+            merged = dict(before, end=cue["end"], text=before["text"]+" "+cue["text"], words=before["words"]+cue["words"])
+            if "sourceEnd" in cue:
+                merged["sourceEnd"] = cue["sourceEnd"]
+            out[-1] = merged
+        else:
+            out.append(dict(cue, joinable=bool(timed)))
+    return [{key: value for key, value in cue.items() if key != "joinable"} for cue in out]
+
+
 def shape(cues, size=66, limit=None):
     """Cues cut into screens of at most two lines. Overlay and condensed cues, and cues that already fit, are returned as they are.
 

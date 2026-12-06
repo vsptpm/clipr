@@ -99,6 +99,25 @@ class CaptionTests(unittest.TestCase):
         self.assertEqual(first[0].cues[0].start,130.1)
         self.assertEqual(stats["localTranscribedSeconds"],5)
 
+    def test_recognised_times_are_plain_numbers_on_the_first_uncached_run(self):
+        """With the voice filter the recogniser returns NumPy numbers, which the timeline check refuses."""
+        import numpy
+        model = self.path / "local-model"
+        model.mkdir()
+        source = self.path / "source.mp4"
+        source.touch()
+        stats = dict(localTranscribedSeconds=0,transcriptionWallSeconds=0)
+        whisper = WhisperCaptionProvider(source,model,"en",self.path,self.cache,stats)
+        word = Mock(start=numpy.float64(0.1),end=numpy.float64(0.6),word=" Hello")
+        package = Mock()
+        package.WhisperModel.return_value.transcribe.return_value = (
+            [Mock(start=numpy.float64(0.1),end=numpy.float64(1.0),text="Hello",words=[word])],Mock(language="en"))
+        with patch.dict("sys.modules",{"faster_whisper":package}), patch("engine.providers.extract_audio"):
+            cue = list(whisper.tracks(130,135))[0].cues[0]
+        self.assertEqual([type(cue.start),type(cue.end),type(cue.words[0][0])],[float,float,float])
+        options = package.WhisperModel.return_value.transcribe.call_args.kwargs
+        self.assertTrue(options["vad_filter"] and options["word_timestamps"])
+
     @patch.dict("os.environ",{"CLIPR_GEMINI_FREE_PROJECT":"1","CLIPR_GEMINI_MODEL":"test",
                               "GEMINI_API_KEY":"test","CLIPR_GEMINI_DAILY_REQUESTS":"2"})
     def test_gemini_input_cache_and_usage(self):

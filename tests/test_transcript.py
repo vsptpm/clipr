@@ -178,7 +178,11 @@ class StitchTests(unittest.TestCase):
             result = transcript.whisper_recogniser(folder)("audio.wav", "auto", (0, 30), lambda: False)
             with self.assertRaises(Cancelled):
                 transcript.whisper_recogniser(folder)("audio.wav", "ml-IN", (0, 30), lambda: True)
-        self.assertEqual(asked["transcribe"], dict(language="ml", word_timestamps=True))
+        self.assertEqual(asked["transcribe"], dict(language="ml", word_timestamps=True, vad_filter=True,
+                                                   vad_parameters=dict(min_silence_duration_ms=5000, speech_pad_ms=1000)))
+        with patch.dict(os.environ, {"CLIPR_SPEECH_FILTER": "0"}):
+            from engine.providers import speech_options
+            self.assertEqual(speech_options(), dict(word_timestamps=True))        # the filter can be turned off
         self.assertTrue(asked["options"]["local_files_only"])                       # nothing is downloaded
         self.assertEqual((result["language"], result["probability"]), ("ml", 0.91))
         self.assertEqual(result["segments"][0]["words"], [dict(start=0.5, end=0.9, text="hello", probability=0.8)])

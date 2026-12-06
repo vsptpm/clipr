@@ -218,26 +218,28 @@ def model_identity(model):
     if not weights.is_file():
         raise ValueError("Whisper needs a local model directory")
     digest = hashlib.sha256(config.read_bytes()).hexdigest()[:12] if config.is_file() else "none"
-    return f"faster-whisper:{model.name}:{weights.stat().st_size}:{digest}:cpu-int8"
+    from .providers import speech_options
+    listening = ":voice-filter" if speech_options().get("vad_filter") else ""    # stored chunks heard another way are not reused
+    return f"faster-whisper:{model.name}:{weights.stat().st_size}:{digest}:cpu-int8{listening}"
 
 
 def whisper_recogniser(model):
     """The existing local recogniser (faster-whisper with a local model directory), asked for measured word times."""
-    from .providers import load_whisper
+    from .providers import load_whisper, speech_options
     loaded = []
 
     def recognise(audio, language, span, cancelled):
         if not loaded:
             loaded.append(load_whisper(model))
         segments, info = loaded[0].transcribe(str(audio), language=None if language == "auto" else language.split("-")[0],
-                                              word_timestamps=True)
+                                              **speech_options())
         rows = []
         for item in segments:    # recognition happens as this is read, so cancellation is noticed between segments
             if cancelled():
                 raise Cancelled()
-            words = [dict(start=round(word.start, 3), end=round(word.end, 3), text=word.word.strip(),
-                          probability=round(word.probability, 3)) for word in item.words or []]
-            row = dict(start=item.start, end=item.end, text=item.text.strip(), confidence=round(math.exp(item.avg_logprob), 3))
+            words = [dict(start=round(float(word.start), 3), end=round(float(word.end), 3), text=word.word.strip(),
+                          probability=round(float(word.probability), 3)) for word in item.words or []]
+            row = dict(start=float(item.start), end=float(item.end), text=item.text.strip(), confidence=round(math.exp(item.avg_logprob), 3))
             rows.append(dict(row, words=words) if words else row)
         return dict(language=info.language, probability=round(info.language_probability, 3), segments=rows)
     return recognise

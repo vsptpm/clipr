@@ -148,7 +148,7 @@ def _process(args,resources):
                         stats["warnings"].append(f"{label} has an unaligned cue")
             if generated and os.getenv("CLIPR_CAPTION_SCREENS","1")!="0":
                 # Captions the user wrote or corrected are left exactly as saved. Generated cues are cut to two-line screens.
-                c["captions"] = caption_screens.shape(c["captions"],caption_settings(c.get("captionAppearance"))["size"])
+                c["captions"] = caption_screens.shape(caption_screens.join(c["captions"]),caption_settings(c.get("captionAppearance"))["size"])
 
         def frame_clip(c, label):
             if getattr(args,"normalise_audio",False):

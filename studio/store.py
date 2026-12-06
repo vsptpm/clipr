@@ -61,6 +61,30 @@ def database():
         conn.close()
 
 
+def speech_model(language):
+    """The local speech model Studio may use for this language, or None.
+
+    CLIPR_STUDIO_WHISPER_MODEL names one for every language. Without it, the installed Whisper Small is used for
+    English only: it was measured at 6.5% word error on English and writes no usable Malayalam (CAP-012).
+    """
+    configured = os.getenv("CLIPR_STUDIO_WHISPER_MODEL")
+    if configured:
+        return configured if Path(configured).is_dir() else None
+    default = root().parent/"models"/"faster-whisper-small"
+    return str(default) if language.split("-")[0].lower()=="en" and (default/"model.bin").is_file() else None
+
+
+def caption_source(row):
+    """Where an export of this project gets its captions when the clip has none of its own, in words a user can act on."""
+    language = json.loads(row["config"])["language"]
+    if row["subtitles"]:
+        return dict(source="subtitle-file",note="")
+    if speech_model(language):
+        return dict(source="local-speech",note="Captions will be recognised from the clip's sound on this computer.")
+    return dict(source="none",note="No subtitle file is attached and no local speech model is available for this language, "
+                                   "so the export will have no captions unless you add them in the editor. Attach subtitles under Source assets.")
+
+
 def event(db, job, stage, detail=""):
     db.execute("INSERT INTO events(job,stage,at,detail) VALUES(?,?,?,?)",(job,stage,time.time(),detail))
 

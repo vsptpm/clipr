@@ -92,6 +92,16 @@ class YouTubeCaptionProvider:
                 self.warnings.append("YouTube caption download unavailable or invalid")
 
 
+def speech_options():
+    """How the local recogniser is asked to listen. Words come with measured times. A voice filter skips stretches
+    of five seconds or more with no voice, where the model invents words, and keeps a second on each side of speech
+    (CAP-013). A stricter filter lost real words in a meeting. CLIPR_SPEECH_FILTER=0 turns the filter off."""
+    options = dict(word_timestamps=True)
+    if os.environ.get("CLIPR_SPEECH_FILTER", "1") != "0":
+        options.update(vad_filter=True, vad_parameters=dict(min_silence_duration_ms=5000, speech_pad_ms=1000))
+    return options
+
+
 def load_whisper(model):
     """The local faster-whisper model. Nothing is downloaded: the directory must already exist."""
     try:
@@ -122,15 +132,20 @@ class WhisperCaptionProvider:
                 self.loaded = load_whisper(self.model)
             audio = self.work / "selected.wav"
             extract_audio(self.source, start, end, audio)
-            segments, info = self.loaded.transcribe(str(audio))
-            rows = [[start+s.start, min(end,start+s.end), s.text] for s in segments]
+            segments, info = self.loaded.transcribe(str(audio), **speech_options())
+            rows = []
+            for s in segments:
+                measured = s.words if isinstance(getattr(s, "words", None), list) else []
+                # float(): with the voice filter the recogniser returns NumPy numbers, which are not plain seconds
+                rows.append([float(start+s.start), float(min(end,start+s.end)), s.text,
+                             [[float(start+w.start), float(min(end,start+w.end)), w.word.strip()] for w in measured if w.word.strip()]])
             self.stats["localTranscribedSeconds"] += end-start
             self.stats["transcriptionWallSeconds"] += time.monotonic()-clock
             return [info.language, rows]
 
         if not self.model.is_dir():
             raise ValueError("Whisper needs a local model directory")
-        key = ["asr-v1", file_id(self.source), file_id(self.model), start, end]
+        key = ["asr-v4", json.dumps(speech_options(), sort_keys=True), file_id(self.source), file_id(self.model), start, end]
         lang, rows = self.cache.get(key, transcribe)
         if rows and lang == self.language.split("-")[0]:
             yield Track("whisper", lang, True, [cue(*row) for row in rows])

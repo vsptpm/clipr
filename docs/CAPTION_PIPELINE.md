@@ -30,6 +30,8 @@ Added December 6, 2026 (CAP-003). `engine/caption_screens.py` cuts a generated c
 - **Every word is kept**, in order. Nothing is rewritten.
 - **Times.** With aligned word times a screen starts at its first word and ends when the next begins, held no more than 0.6 s into a pause. Without them the cue's time is shared out by length. Word pieces such as `237` and `19,` are grouped back into the written word, and each screen keeps its own word times, so word highlighting still works.
 - **Preview and export agree.** The screens are written into the rendered timeline, which is what Studio shows and edits after an export.
+- **Recognised word times.** Captions recognised locally keep the recogniser's own word times, marked `recognised`. They are used when no aligner is configured; aligned times, marked `audio-aligned`, replace them when one is. A real 38 s English clip exported this way gave 11 screens of at most two lines with a measured time on each of 66 words.
+- **No invented captions over music.** The recogniser skips gaps of five seconds or more with no voice (CAP-013, [measured](MULTILINGUAL_TRANSCRIPTION.md#no-speech)).
 
 Measured on existing recogniser output at the 66 px template size, with no model run (`storage/validation/transcription/results/caption-screens.json`, outside Git):
 
@@ -47,7 +49,7 @@ What this shows and does not:
 - Most new cuts are not at punctuation: unscripted speech has long stretches without any, so the cut falls at a pause, before a conjunction or, failing those, mid-phrase. Only 21 of 1,745 cuts on the court recording follow a dangling word.
 - **Reading speed is unchanged, because it is the speaker's.** 42% of screens on the court recording are faster than 20 characters per second, as 43% of cues were before.
 - The width is an estimate. Proportional fonts and Malayalam conjuncts vary, so the renderer can still wrap a line the estimate thought would fit. One Malayalam sentence was rendered through the real renderer and checked by eye: conjuncts are shaped correctly and each screen is two lines, where the uncut cue was seven (`storage/validation/captions/`). That is one sentence in one font.
-- A cue is cut on its own. A sentence that the recogniser split across two cues is not rejoined, so a screen can still end mid-sentence at a cue edge.
+- A sentence that the recogniser split across two cues is rejoined before cutting when both cues have word times and less than 0.5 s lies between them. Cues from a subtitle file have no word times and are still cut one by one, so a screen can end mid-sentence at a cue edge there.
 - Cue offset and word error against annotated references are the other half of CAP-003 and are not addressed here.
 
 The two-line screen and clause-first cutting follow AutoClip's subtitle layout (MIT, [evaluation](AUTOCLIP_EVALUATION.md)). No AutoClip code is used.

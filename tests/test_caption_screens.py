@@ -108,6 +108,41 @@ class CaptionScreenTests(unittest.TestCase):
                     self.assertTrue(any(token in event for event in events))
                 self.assertEqual(any(r"\1c" in event for event in events), name in ("karaoke", "dynamic"))
 
+    def test_a_sentence_split_across_cues_is_rejoined_and_cut_at_its_clause(self):
+        first = cue("The Colorado Supreme Court held that President", start=0.0, end=3.0)
+        second = cue("Donald Trump is disqualified, and we disagree.", start=3.1, end=7.0)
+        later = cue("A new sentence starts much later.", start=20.0, end=23.0)
+        joined = cs.join([first, second, later])
+        self.assertEqual([item["text"] for item in joined], [first["text"]+" "+second["text"], later["text"]])
+        self.assertEqual((joined[0]["start"], joined[0]["end"], joined[0]["sourceEnd"]), (0.0, 7.0, 107.0))
+        self.assertEqual(len(joined[0]["words"]), len(first["words"])+len(second["words"]))
+        shaped = cs.shape(joined, 66)
+        self.assertNotIn("that President", [piece["text"] for piece in shaped])
+        self.assertEqual(" ".join(piece["text"] for piece in shaped), " ".join(item["text"] for item in (first, second, later)))
+
+    def test_cues_are_not_joined_after_a_sentence_end_a_pause_or_without_word_times(self):
+        done = cue("This one is finished.", start=0.0, end=2.0)
+        after = cue("so this stays apart", start=2.1, end=4.0)
+        self.assertEqual(cs.join([done, after]), [done, after])
+        open_cue, far = cue("this one trails off", start=0.0, end=2.0), cue("and resumes late", start=4.0, end=6.0)
+        self.assertEqual(cs.join([open_cue, far]), [open_cue, far])
+        bare = cue("no word times here", start=2.1, end=4.0, words=False)
+        self.assertEqual(cs.join([open_cue, bare]), [open_cue, bare])
+        self.assertEqual(cs.join([dict(open_cue, textMode="overlay"), cue("next part", start=2.1, end=3.0)])[0]["textMode"], "overlay")
+        self.assertEqual(len(cs.join([dict(open_cue, textMode="overlay"), cue("next part", start=2.1, end=3.0)])), 2)
+
+    def test_recognised_word_times_survive_projection_and_drive_highlighting(self):
+        from engine.captions import Track, cue as make, project
+        words = [(10.0, 10.4, "Hello"), (10.5, 11.0, "there,"), (11.1, 11.6, "friend.")]
+        track = Track("whisper", "en", True, [make(10.0, 12.0, "Hello there, friend.", words)])
+        shown = project(track, 9.0, 15.0)[0]
+        self.assertEqual([(w["text"], w["start"], w["end"], w["timing"]) for w in shown["words"]],
+                         [("Hello", 1.0, 1.4, "recognised"), ("there,", 1.5, 2.0, "recognised"), ("friend.", 2.1, 2.6, "recognised")])
+        self.assertTrue(any(r"\1c" in event for event in caption_lines(shown, settings({"template": "karaoke"}))))
+        # A cut through the cue leaves words outside it: the cue is shown without word times instead of wrong ones.
+        self.assertNotIn("words", project(track, 10.8, 15.0)[0])
+        self.assertNotIn("words", project(Track("whisper", "en", True, [make(10.0, 12.0, "Different text.", words)]), 9.0, 15.0)[0])
+
     def test_report_counts_layout_faults(self):
         before, after = cs.report([cue(LONG)], 66), cs.report(cs.shape([cue(LONG)], 66), 66)
         self.assertEqual((before["overTwoLines"], after["overTwoLines"]), (1, 0))

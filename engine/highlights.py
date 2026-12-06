@@ -525,6 +525,18 @@ def replay(answers):
     return call
 
 
+def reserve_estimate(text):
+    """Tokens to reserve in the quota ledger for one text request.
+
+    The first live run was charged one token per 3.1 to 3.5 bytes of English rows, so reserving a token per byte held
+    back 3.3 times too much. This reserves a token per 2.5 bytes of ASCII, which is above every measured window, and
+    still a token per byte for any other script, which is unmeasured (LFA-004).
+    """
+    data = text.encode()
+    plain = sum(byte < 128 for byte in data)
+    return math.ceil(plain/2.5)+(len(data)-plain)+512
+
+
 def provider(models=None):
     """A caller that sends one window to the configured text route through the quota ledger.
 
@@ -542,7 +554,7 @@ def provider(models=None):
             if not candidates:
                 raise ValueError("No available model has passed the transcript probe. Run engine.discovery.")
             model = state.setdefault("model", candidates[0])
-            estimate = len((request["system"]+request["text"]).encode())+512     # bytes, as the engine reserves elsewhere
+            estimate = reserve_estimate(request["system"]+request["text"])
             receipt = router.reserve(model, estimate)
             try:
                 with client() as api:

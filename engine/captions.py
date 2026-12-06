@@ -13,6 +13,7 @@ class Cue:
     text: str
     original_start: float
     original_end: float
+    words: tuple = ()      # (start, end, text) in source time, when the recogniser measured them
 
 
 @dataclass
@@ -38,8 +39,13 @@ def plain(text):
     return " ".join(text.translate(str.maketrans({"{": "｛", "}": "｝", "\\": "＼", "\0": ""})).split())
 
 
-def cue(start, end, text):
-    return Cue(start, end, plain(text), start, end)
+# How a caption word got its time. Both may drive word highlighting. `audio-aligned` is forced alignment of known
+# text; `recognised` is the recogniser's own word time, measured within 250 ms for 83% of English words (CAP-004).
+WORD_TIMINGS = ("audio-aligned", "recognised")
+
+
+def cue(start, end, text, words=()):
+    return Cue(start, end, plain(text), start, end, tuple((float(a), float(b), plain(str(t))) for a, b, t in words or ()))
 
 
 def timestamp(value):
@@ -91,9 +97,17 @@ def normalize(cues, start, end):
 
 
 def project(track, start, end):
-    return [dict(start=c.start-start, end=c.end-start, text=c.text, sourceStart=c.original_start,
-                 sourceEnd=c.original_end, provider=track.provider, language=track.language)
-            for c in normalize(track.cues, start, end)]
+    out = []
+    for c in normalize(track.cues, start, end):
+        item = dict(start=c.start-start, end=c.end-start, text=c.text, sourceStart=c.original_start,
+                    sourceEnd=c.original_end, provider=track.provider, language=track.language)
+        # Word times are kept only when they spell the cue and lie inside what is left of it after trimming.
+        if (c.words and "".join(text for _, _, text in c.words) == "".join(c.text.split())
+                and c.start-1e-6 <= c.words[0][0] and c.words[-1][1] <= c.end+1e-6
+                and all(a < b for a, b, _ in c.words) and all(x[1] <= y[0]+1e-6 for x, y in zip(c.words, c.words[1:]))):
+            item["words"] = [dict(text=text, start=round(a-start, 3), end=round(b-start, 3), timing="recognised") for a, b, text in c.words]
+        out.append(item)
+    return out
 
 
 def choose(tracks, language, start, end, minimum):

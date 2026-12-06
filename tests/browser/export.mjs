@@ -372,4 +372,16 @@ await suite("export", async t => {
     t.equal(renderedPlan(again.version).captions.map(cue => [cue.start,cue.end]),[[0,2]],"Cue follows the new start in the render plan");
     await t.waitFor(`${card(names.highlight)}?.querySelector('video')?.src.endsWith(${q("v="+again.version)})`,20,"card plays the new media version");
   });
+
+  // CAP-008. The sandbox has no subtitle file and no speech model, so an export of a clip without cues has no captions.
+  await t.test("no captions: the preview says a clip will export without captions, and not for a clip with its own cues", async () => {
+    t.equal((await api.get("projects/"+project)).captions.source,"none","Caption source of the sandbox project");
+    const notice = `document.querySelector('.preview [data-caption-notice]')?.textContent ?? ""`;
+    await cardClick(names.theme,"Preview");
+    await t.waitFor(`document.querySelector('.preview .sectionHead .hint')?.textContent===${q(names.theme)}`,15,"preview of the clip without cues");
+    t.assert((await t.evaluate(notice)).includes("no captions"),"The preview does not say the export will have no captions");
+    await cardClick(names.highlight,"Preview");
+    await t.waitFor(`document.querySelector('.preview .sectionHead .hint')?.textContent===${q(names.highlight)}`,15,"preview of the clip with a cue");
+    t.equal(await t.evaluate(notice),"","Notice on a clip that has its own cue");
+  });
 });

@@ -23,7 +23,7 @@ from engine.media import INPUT, probe, run
 from engine.routing import Router, load_settings
 from engine.timeline import migrate_highlight, story_mapping, validate
 from engine.youtube import video_id
-from .store import database, root, enqueue, transition, record_candidates, source_title
+from .store import caption_source, database, root, enqueue, transition, record_candidates, source_title
 
 load_settings()
 app = FastAPI(title="Clipr Studio")
@@ -203,6 +203,7 @@ def project(key: str):
         source_metadata = db.execute("SELECT metadata FROM asset_metadata WHERE project=? AND name=?",
                                      (key,row["source"])).fetchone()
         info["sourceMetadata"] = json.loads(source_metadata["metadata"]) if source_metadata else None
+        info["captions"] = caption_source(row)
         info["clips"] = []
         reference = reference_for(row)
         for clip in db.execute("SELECT * FROM clips WHERE project=? ORDER BY rowid",(key,)):

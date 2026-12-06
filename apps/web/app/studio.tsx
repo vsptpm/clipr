@@ -23,6 +23,7 @@ type Job = { id: string; kind: string; state: string; stage: string; detail: str
 type Project = {
   id: string; title: string; video: string; duration: number; clipCount: number; created: number;
   hasSource: boolean; hasSubtitles: boolean; clips: Clip[]; jobs: Job[];
+  captions?: { source: string; note: string };
   status: { state: string; stage: string } | null;
 };
 type Status = {
@@ -72,6 +73,9 @@ const projectDate = new Intl.DateTimeFormat(undefined,{month:"short",day:"numeri
 const clipDuration = (timeline: Clip["timeline"]) => "segments" in timeline ?
   timeline.mapping?.durationSeconds : timeline.endSeconds-timeline.startSeconds;
 const mediaUrl = (clip: Clip) => `/api/clips/${clip.id}/media?v=${clip.mediaVersion}`;
+/** Whether the edit carries captions of its own, which an export uses as written. */
+const hasOwnCaptions = (timeline: Clip["timeline"]) => "segments" in timeline ?
+  timeline.segments.some(segment => (segment.captions?.length ?? 0)>0) : ((timeline as {captions?: unknown[]}).captions?.length ?? 0)>0;
 const isActive = (job: Job) => ["queued","running","cancelling"].includes(job.state);
 
 function ProjectPoster({project}: {project: Project}) {
@@ -470,7 +474,8 @@ export default function Studio() {
             {preview ? <ExportPreview clip={preview} project={detail} source={source} rendering={!!renderPending} wasExported={exportedIds.has(preview.id)}
               busy={working} close={() => setPreview(null)} onExport={() => {
                 setConfirmation({title:exportedIds.has(preview.id) ? "Re-export this clip?" : "Export this clip?",
-                  description:"Render the approved edit using the attached local video. Confirm that you have permission to export it.",
+                  description:"Render the approved edit using the attached local video. Confirm that you have permission to export it."+
+                    (detail.captions?.source==="none" && !hasOwnCaptions(preview.timeline) ? " "+detail.captions.note : ""),
                   action:"Render MP4",run:() => void act(() => request("clips/"+preview.id+"/render","POST",{consent:true}),"Export queued")});
               }}/> : null}
           </div>}
@@ -521,6 +526,7 @@ function ExportPreview({clip,project,source,rendering,wasExported,busy,close,onE
       {clip.hasMedia ? <a className="button" href={mediaUrl(clip)} download>Download MP4</a> : null}</div>
     {blocker || (wasExported && !clip.hasMedia) ?
       <p className="hint">{blocker || "Render a new MP4 to include the saved changes."}</p> : null}
+    {project.captions?.source==="none" && !hasOwnCaptions(timeline) ? <p className="hint" data-caption-notice>{project.captions.note}</p> : null}
   </aside>;
 }
 

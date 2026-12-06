@@ -2,6 +2,8 @@
 from dataclasses import dataclass
 from fractions import Fraction
 
+from .captions import WORD_TIMINGS
+
 
 def timecode(value):
     if type(value) not in (int, float):
@@ -136,7 +138,7 @@ def source_annotations(cues, offset):
 
 
 def word_times(word):
-    if isinstance(word,dict) and word.get("timing")=="audio-aligned":
+    if isinstance(word,dict) and word.get("timing") in WORD_TIMINGS:
         try:
             return timecode(word.get("start")), timecode(word.get("end"))
         except ValueError:

@@ -215,3 +215,28 @@ class TranscriptHighlightJobTests(unittest.TestCase):
                 details = [row["detail"] for row in db.execute("SELECT detail FROM events WHERE job=?",(job,))]
             self.assertIn("Transcript: 1 of 3 parts done",details)
 
+    def test_a_project_says_where_export_captions_will_come_from(self):
+        from studio.store import speech_model
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"CLIPR_STUDIO_DIR":str(Path(tmp)/"studio"),
+                                                                             "CLIPR_STATE_DIR":str(Path(tmp)/"ai")}), TestClient(app) as client:
+            os.environ.pop("CLIPR_STUDIO_WHISPER_MODEL",None)
+            english = client.post("/api/projects",json=dict(url="https://youtu.be/OHOpb2fS-cM",duration=200)).json()
+            route = "/api/projects/"+english["id"]
+            found = client.get(route).json()["captions"]
+            self.assertEqual(found["source"],"none")
+            self.assertIn("no captions",found["note"])
+            # The installed model is the default for English only: it writes no usable Malayalam.
+            model = Path(tmp)/"models"/"faster-whisper-small"
+            model.mkdir(parents=True)
+            (model/"model.bin").write_bytes(b"0")
+            self.assertEqual(client.get(route).json()["captions"]["source"],"local-speech")
+            self.assertEqual(speech_model("en-US"),str(model))
+            self.assertIsNone(speech_model("ml"))
+            malayalam = client.post("/api/projects",json=dict(url="https://youtu.be/OHOpb2fS-cM",duration=200,config={"language":"ml"})).json()
+            self.assertEqual(client.get("/api/projects/"+malayalam["id"]).json()["captions"]["source"],"none")
+            with patch.dict(os.environ,{"CLIPR_STUDIO_WHISPER_MODEL":str(model)}):
+                self.assertEqual(speech_model("ml"),str(model))
+            self.assertEqual(client.post(route+"/assets",data={"kind":"subtitles","rights":"true"},
+                                         files={"file":("talk.srt","1\n00:00:00,500 --> 00:00:02,000\nA line.\n")}).status_code,200)
+            self.assertEqual(client.get(route).json()["captions"]["source"],"subtitle-file")
+

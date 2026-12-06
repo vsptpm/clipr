@@ -147,6 +147,24 @@ Notes:
 
 The model invents short words over music. A podcast intro with music would get them as captions. This is CAP-013.
 
+**Fixed on December 6 (CAP-013).** `tests/no_speech_study.py` compared settings of the same model, Whisper Small, on 120 s each of the music, silence and noise fixtures, asked for English and for automatic language, and on three English fixtures. Results: `storage/validation/transcription/results/no-speech-study.json`, outside Git.
+
+| Setting | Invented words, six runs | Narration, word error | Read English, 120 s | Meeting, 300 s |
+| --- | ---: | ---: | ---: | ---: |
+| As before | 38 | 7.2% | 19.1% | 34.1%, 80 words lost |
+| Library voice filter, default | 2 | 5.6% | 8.5% | 39.3%, 138 lost |
+| Drop words beside two seconds of silence | 2 | 7.2% | 19.1% | not run |
+| Drop short segments the model is unsure of | 14 | 7.2% | 19.1% | not run |
+| Default voice filter and drop short unsure segments | 0 | 5.6% | 8.5% | 41.1%, 150 lost |
+| Voice filter, lower threshold and three-second gaps | 3 on music | not run | not run | 38.2%, 98 lost |
+| **Voice filter that skips only gaps of five seconds or more, one second kept each side** | **0** | 5.6% | 18.6% | 34.5%, 90 lost |
+
+- The default filter looked best until the meeting was run: it cuts quiet and distant speakers, and the short-segment rule deleted real words such as "Okay" and "Very good".
+- The adopted setting leaves no invented word and moves English word error by -1.6, -0.5 and +0.4 points, inside the one-point rule. It is `speech_options()` in `engine/providers.py`, used by caption recognition at export and by `engine transcript`. `CLIPR_SPEECH_FILTER=0` turns it off.
+- The read-English figure of 19.1% is mostly 34 words the model skips at clip joins. The default filter recovers them and the adopted one does not.
+- Transcript parts stored before the change are not reused, because the model identity now records the filter.
+- **Limits.** One music track, one model, English and automatic language only. The Malayalam fine-tune was not run with the filter. Speech over music was not tested: no fixture.
+
 ### Code-switching
 
 Not measured: there is no fixture. One thing is visible without one. With automatic detection on the unscripted Malayalam recording, the model heard Malayalam and wrote English sentences. It translates or invents instead of transcribing, which is the opposite of what mixed speech needs.
@@ -495,7 +513,7 @@ What would settle it, in order: an unseen Malayalam recording with a reference f
 - Malayalam is unusable and Hindi is poor with the installed model. A Malayalam fine-tune reaches 8.4% character error at 1.39 times real time on read speech it may have seen, without usable word times, and is not adopted (CAP-012).
 - Code-switching, two-person podcasts and conversational Malayalam are unmeasured.
 - Word timings are verified on one English meeting only.
-- Short invented words appear over music and, once, over digital silence.
+- Short invented words appeared over music and, once, over digital silence. A voice filter for long gaps removes them on the fixtures (CAP-013).
 - Recogniser segments cut sentences mid-way on continuous speech and carry no speaker.
 - A two-hour source takes about 43 minutes at four threads and holds about 0.9 GB. The project default of two threads is slower.
 - The transcript stage is reachable from the command line only. Studio and analysis do not use it (LFA-009), and the 60-minute limits are unchanged.
@@ -510,5 +528,5 @@ What would settle it, in order: an unseen Malayalam recording with a reference f
 | CAP-004 | In progress | English has a word list with timings and measured results. Malayalam and Hindi have sentence text only. Mixed speech has nothing |
 | EVL-011 | In progress | Fixtures with rights and references exist for some classes. Sources P1 to P6 are not named, and six classes are missing |
 | CAP-012 | In progress, new | Step 1 run: a Malayalam fine-tune reaches 13.6% character error with short windows and fails the speed and timing rules |
-| CAP-013 | Pending, new | Invented words over music and silence |
+| CAP-013 | Completed December 6 | No words on the music, silence and noise fixtures. English word error within one point on three fixtures |
 | CAP-005 | Pending | Unchanged. It now has a measured reason: Malayalam recognition fails |

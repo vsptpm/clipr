@@ -233,6 +233,15 @@ class RankTests(unittest.TestCase):
         self.assertNotIn("thrown away", usual["system"])
         self.assertEqual(len(aware["text"].splitlines()), len(usual["text"].splitlines()))
 
+    def test_the_reservation_stays_above_what_english_was_charged_and_is_cautious_elsewhere(self):
+        # Measured on the first live run: (bytes of rows reserved before, input tokens charged).
+        for size, charged in ((36183, 11662), (36023, 10411), (34141, 9872), (34727, 10511), (25986, 7982)):
+            estimate = highlights.reserve_estimate("a"*size)
+            self.assertGreater(estimate, charged)
+            self.assertLess(estimate, size*0.45)
+        malayalam = "നദി"*1000
+        self.assertGreaterEqual(highlights.reserve_estimate(malayalam), len(malayalam.encode()))
+
     def test_equal_scores_are_ordered_by_standing_in_their_own_window(self):
         first, second = dict(self.clip(5, 80, 0), windowRank=3), dict(self.clip(60, 80, 1), windowRank=1)
         chosen, _ = highlights.rank(self.rows, [first, second, self.clip(25, 70, 2)], 1, self.duration)

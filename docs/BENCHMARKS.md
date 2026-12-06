@@ -1,5 +1,18 @@
 # Benchmark record
 
+## Invented words where nobody speaks · local
+
+December 6, 2026. Whisper Small, CPU INT8. 120 s each of music, digital silence and pink noise, in English and automatic language. [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md)#no-speech
+
+| Measure | Before | Voice filter for gaps of 5 s or more |
+| --- | ---: | ---: |
+| Invented words, six runs | 38 | 0 |
+| WER, narration, 81 s | 7.2% | 5.6% |
+| WER, read English, 120 s | 19.1% | 18.6% |
+| WER, four-person meeting, 300 s | 34.1% | 34.5% |
+
+The library's default voice filter gave 39.3% on the meeting and was rejected.
+
 ## Transcript-grounded highlights · first live run
 
 December 6, 2026. Five approved text requests to Gemini 3.1 Flash Lite on the 2 h 9 min court transcript, one per window, no retry, no media sent. **The scores are the model's and no reviewer has judged the clips. A court argument is not a podcast.** [TRANSCRIPT_HIGHLIGHTS.md](TRANSCRIPT_HIGHLIGHTS.md#first-live-run)

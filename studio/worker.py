@@ -15,7 +15,7 @@ import psutil
 from engine import analysis_cache
 from engine.routing import Router, load_settings, slot
 from engine.workspace import sweep
-from .store import database, defer, root, record_candidates, source_title, transition
+from .store import database, defer, root, record_candidates, source_title, speech_model, transition
 
 
 def heartbeat():
@@ -166,9 +166,10 @@ def run_job(job, pending=None):
             command.extend(["--subtitles",config["language"],str(source_caption)])
         else:
             command.extend(["--youtube-id",payload["video"]])
-        for option,variable in (("--whisper-model","CLIPR_STUDIO_WHISPER_MODEL"),("--align-model","CLIPR_STUDIO_ALIGN_MODEL")):
-            if model := os.getenv(variable):
-                command.extend([option,model])
+        if model := speech_model(config["language"]):
+            command.extend(["--whisper-model",model])
+        if model := os.getenv("CLIPR_STUDIO_ALIGN_MODEL"):
+            command.extend(["--align-model",model])
     job_log = folder/f"worker-{execution}.log"
     with job_log.open("xb") as log:
         process = subprocess.Popen(command,stdout=log,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL)
@@ -297,8 +298,7 @@ def run_transcript_highlights(job):
                "--youtube-id",payload["video"],"--run",f"studio-{key}-transcript","--output",str(transcript)]
     if payload.get("source"):
         command.extend(["--input",str(assets/payload["source"])])
-        model = os.getenv("CLIPR_STUDIO_WHISPER_MODEL") or str(root().parent/"models"/"faster-whisper-small")
-        if os.path.isdir(model):
+        if model := speech_model(config["language"]):
             command.extend(["--whisper-model",model])
     else:
         command.extend(["--duration",str(payload["duration"])])

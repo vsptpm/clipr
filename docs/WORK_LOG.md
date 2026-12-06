@@ -24,9 +24,14 @@
 - CAP-003: `engine/caption_screens.py`, used at export for generated cues. 1,439 of 2,474 cues on the two-hour transcript were over two lines; none of 4,219 screens is. One Malayalam sentence rendered and checked by eye.
 - EVL-011: `engine/podcast_gates.py`, measured gates and a blank reviewer sheet.
 - Found while building: the first screen splitter left 50 cues uncut where the recogniser wrote one word in two pieces, and let a sentence end in the middle of a screen. Both fixed before commit.
-- Status: LFA-009, CAP-003 and EDT-009 in progress. New: EDT-010. 131 tasks, 93 open. M0 30, M1 15, M2 31, M3 17.
-- Tests: 233 of 233 backend. Browser suite 136 of 136. TypeScript clean.
-- Studio: running throughout and not restarted, so the live Studio does not have the new route or the caption screens yet.
+- CAP-013, complete: `tests/no_speech_study.py` compared seven recogniser settings. The library's voice filter removed 36 of 38 invented words and looked better on read English, then lost 58 more words than the baseline on five minutes of a meeting (39.3% word error against 34.1%). Dropping short unsure segments reached zero and deleted "Okay" and "Very good". A filter that skips only gaps of five seconds or more, with a second kept each side of speech, gives zero invented words and 34.5% on the meeting. Adopted in `speech_options()` for both local recognition paths.
+- Found by exporting a real clip: with the voice filter the recogniser returns NumPy numbers, which the timeline check refused on the first, uncached run. Times are now plain numbers. The unit tests had not caught it because the second run reads the cache.
+- CAP-003: locally recognised captions carry word times marked `recognised`. A sentence split across two cues is rejoined before screens are cut.
+- CAP-008, complete: `caption_source` tells Studio whether an export will have captions, and the preview and the export confirmation say so. English uses the installed Whisper Small by default. A browser check was added to the `export` suite.
+- LFA-004, in progress: `reserve_estimate` from the measured 3.3 bytes per token.
+- Status: CAP-013 and CAP-008 completed. LFA-009, CAP-003, EDT-009 and LFA-004 in progress. New: EDT-010. 131 tasks, 91 open. M0 28, M1 15, M2 31, M3 17.
+- Tests: 239 of 239 backend. Browser suite 137 of 137. TypeScript clean.
+- Studio: running throughout and not restarted, so the live Studio does not have the new route, the caption screens, the voice filter or the no-caption notice yet.
 - EVD-009, EVD-024 and BUG-002 stay open. The held-out vlog stays untouched. No download, no paid service, no limit change.
 - Next: approval for the EDT-010 live test, an approved Studio restart, and a podcast with reviewer labels.
 

@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from .routing import slot
 from .caption_styles import PLACEMENTS, settings, header, bgr
+from .captions import WORD_TIMINGS
 from .timeline import story_mapping
 
 INPUT = ["-protocol_whitelist", "file", "-f", "mov"]
@@ -245,7 +246,7 @@ def caption_lines(caption, style=None, position=None):
             break
         token = word.get("text", "")
         index = text.find(token, cursor)
-        if (not token or index < 0 or text[cursor:index].strip() or word.get("timing") != "audio-aligned"
+        if (not token or index < 0 or text[cursor:index].strip() or word.get("timing") not in WORD_TIMINGS
                 or type(word.get("start")) not in (int,float) or type(word.get("end")) not in (int,float)
                 or not previous <= word["start"] < word["end"] <= caption["end"]):
             break

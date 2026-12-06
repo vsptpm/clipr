@@ -98,6 +98,8 @@ Full frame preserves the whole source picture inside the vertical canvas, adding
 
 For optional local inference configure `CLIPR_FACE_MODEL`, `CLIPR_STUDIO_WHISPER_MODEL` and `CLIPR_STUDIO_ALIGN_MODEL` with their local model paths. Keep the existing inference dependencies for the providers you use. Face analysis uses 320 × 320 frames and an adaptive 240-frame cap. `CLIPR_TRACK_FPS` can lower the sampling rate. Automatic layout selects a split only when two separated faces remain stable throughout a shot. It follows a single face with smoothing and resets across detected shot cuts. Uncertain layouts use the deterministic fallback. Split can also be positioned manually.
 
+Where export captions come from (CAP-008): a subtitle file attached to the project, otherwise local recognition. English sources use `storage/models/faster-whisper-small` when it is installed; `CLIPR_STUDIO_WHISPER_MODEL` overrides it and is required for other languages. When neither exists, Studio says in the export confirmation and the export preview that the clip will have no captions, and why. Captions typed in the editor are always kept.
+
 TalkNet is a candidate for a separate active-speaker evaluation because it combines face clips and audio, with published pretrained models. The upstream CPU instructions require adapting the demo, and no Clipr runtime or accuracy measurement exists for it. A useful comparison would score speaking identity on independently annotated handoffs and compare CPU/RAM with mouth-motion and audio-envelope correlation. Current YuNet layout selection uses visual detections only. [TalkNet research implementation](https://github.com/TaoRuijie/TalkNet-ASD)
 
 ## Browser regression suite
@@ -120,7 +122,7 @@ Projects are seeded through `POST /api/projects/{id}/candidates`, so there is no
 | `shortcuts` | 29 | Every shortcut, inactivity while typing, Save from a field, Delete and Space with other controls focused, open dialog |
 | `captions` | 10 | Cue shift with the cut start, cues outside the cut, preview against track against saved timeline, cue navigation, re-export, appearance during playback |
 | `workspace` | 26 | Panel preferences across reload, dialog focus, Tab order, axe in both editors and both appearances, overflow at 1280×720, 1366×768 and 1920×1080 |
-| `export` | 11 | Decoded duration, size, frames and tone against the mapping for a highlight and a three-speed story, cut boundaries, burned-in caption timing, identical Light and Dark output |
+| `export` | 12 | Decoded duration, size, frames and tone against the mapping for a highlight and a three-speed story, cut boundaries, burned-in caption timing, identical Light and Dark output, the no-caption notice |
 | `transcript` | 6 | The transcript highlight route: confirmation, stages in Processing, grounded candidates, edit and export, reuse on a second run, the usual analysis still offered |
 
 Suites live in `tests/browser/` and share `driver.mjs`, which starts a headless Chrome per suite and drives it over the DevTools protocol. There is no test framework. `axe-core` is the one added development dependency. `CLIPR_TEST_CHROME` selects a Chrome executable, `CLIPR_TEST_BLOCK_URLS` blocks extra URL patterns and `CLIPR_TEST_BROWSER_NO_SANDBOX=1` passes `--no-sandbox`. `CLIPR_TEST_API_PORT`, `CLIPR_TEST_WEB_PORT` and `CLIPR_TEST_BROWSER_PORT` move the sandbox ports. `python tests/run_browser_story_smoke.py` still runs the smoke suite alone.

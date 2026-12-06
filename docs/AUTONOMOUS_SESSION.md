@@ -6,26 +6,29 @@ Scope and limits for the session: no paid service, no new model download, no Gem
 
 ## Current task
 
-CAP-013: comparing recogniser settings on the music, silence and noise fixtures.
+Final regression and report. No new implementation task is started after 15:40.
 
 ## Completed in this session
 
 | Task | Result | Commit |
 | --- | --- | --- |
 | EDT-007, LFA-002 · first live highlight run | 5 of 5 approved requests sent and answered. Row identifiers kept in 40 of 40 references. 13 of 20 nominations refused for length. 5 clips exported with a review pack. [TRANSCRIPT_HIGHLIGHTS.md](TRANSCRIPT_HIGHLIGHTS.md#first-live-run) | `966190b` |
-| CAP-012 · optimisation sprint | Finished in 60 of 90 minutes. Batches of 8, greedy, no timestamp tokens, two threads: 1.39 times real time (was 3.96), 8.4% character error (was 13.6%), English control unharmed. Word times faulty or too slow. **Not adopted.** The clips may be training data. [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md#optimisation-sprint-result) | COMMIT2 |
+| CAP-012 · optimisation sprint | Finished in 60 of 90 minutes. Batches of 8, greedy, no timestamp tokens, two threads: 1.39 times real time (was 3.96), 8.4% character error (was 13.6%), English control unharmed. Word times faulty or too slow. **Not adopted.** The clips may be training data. [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md#optimisation-sprint-result) | `9a4de47` |
+| CAP-013 · invented words where nobody speaks | A voice filter that skips only gaps of five seconds or more: 38 invented words before on the music, silence and noise fixtures, 0 after. English word error 7.2% to 5.6% (narration), 19.1% to 18.6% (read), 34.1% to 34.5% (meeting). The library's default filter and a short-segment rule were measured and rejected: they lost real words in the meeting. [MULTILINGUAL_TRANSCRIPTION.md](MULTILINGUAL_TRANSCRIPTION.md#no-speech) | COMMIT3 |
+| CAP-008 · exports without captions | Studio is told where export captions will come from and says in the preview and the export confirmation when there will be none, and why. English uses the installed model by default. Checked in the browser suite | COMMIT3 |
 
 ## Partly completed: built and verified offline, acceptance criteria not fully met
 
 | Task | What is done | What is not |
 | --- | --- | --- |
 | LFA-009 · Studio integration | Opt-in job from the project menu. Transcript and highlight stages through the worker and the stage store, stage progress, cancel, resume after a worker restart, deferral, reuse. Recommendations become ordinary candidates and were edited and exported in the sandbox. [STUDIO.md](STUDIO.md#highlights-from-the-transcript) | No live request from Studio. The running Studio does not have it until an approved restart. Sources over 60 minutes cannot be created in Studio |
-| CAP-003 · caption screens | Generated cues cut into screens of at most two lines at clause boundaries, every word kept, user-edited captions untouched. 0 of 4,219 screens over two lines on the two-hour transcript, from 1,439 of 2,474 cues. [CAPTION_PIPELINE.md](CAPTION_PIPELINE.md#caption-screens) | Word error and cue offset against references. Width is an estimate. Malayalam checked by eye on one sentence |
+| CAP-003 · caption screens | Generated cues cut into screens of at most two lines at clause boundaries, every word kept, user-edited captions untouched. 0 of 4,219 screens over two lines on the two-hour transcript, from 1,439 of 2,474 cues. [CAPTION_PIPELINE.md](CAPTION_PIPELINE.md#caption-screens) | Word error and cue offset against references. Width is an estimate. Malayalam checked by eye on one sentence. Later: recognised word times kept and split sentences rejoined, checked on one real export (COMMIT3) |
 | EDT-009 · ranking | A topic label alone no longer removes a nomination. Inflected words count as one. Window score ranges reported. Saved live answers replayed with no request: no false repeat | No reviewer labels, so distinctness is unjudged |
 | EDT-010 · length limit (new) | Opt-in request wording that gives row lengths, `CLIPR_HIGHLIGHT_PROMPT=v2` | Not tried with a model: needs approval |
 | EVL-011 · validation framework | `engine/podcast_gates.py`: measured gates from a result and transcript, and a blank reviewer sheet without model scores | Sources P1 to P6 not chosen |
+| LFA-004 · reservation | The highlight request reserves tokens from the measured 3.3 bytes per token, with margin | Not a token count. Malayalam and video windows unmeasured |
 
-Commit for all of the above: COMMIT2.
+Commits: `9a4de47` for the first five rows, COMMIT3 for LFA-004 and the later caption work.
 
 ## Test results
 
@@ -34,6 +37,10 @@ Commit for all of the above: COMMIT2.
 | 13:28 | Backend, `python -m unittest discover -s tests` | 233 of 233 (213 before the session) |
 | 13:32 | Browser regression, isolated sandbox, 8 suites | 136 of 136, with the new `transcript` suite of 6. Sandbox provider usage: none |
 | 12:54 | TypeScript | no errors |
+| 14:14 | Backend, after CAP-013, CAP-008, LFA-004 and word times | 239 of 239 |
+| 14:12 | Browser regression, isolated sandbox, 8 suites, on the final code | 137 of 137, with a new check of the no-caption notice. Sandbox provider usage: none |
+| 13:43 | TypeScript | no errors |
+| 14:03 | Real export of one 38 s English clip with locally recognised captions, fresh cache | 11 screens of at most two lines, 66 words with measured times. The first attempt failed on NumPy times from the voice filter; fixed |
 
 ## Provider usage
 
@@ -56,4 +63,4 @@ No request is planned for the rest of the session.
 
 ## Next action
 
-Finish CAP-013, then final regression and report by 16:00.
+For the owner, in order: approve a live test of the length-aware wording (EDT-010, five text requests); approve a restart of the live Studio so it carries the transcript route, caption screens, voice filter and no-caption notice; supply a podcast with reviewer labels (EVL-011) and an unseen Malayalam recording with a reference (CAP-012).
