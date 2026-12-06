@@ -55,6 +55,9 @@ class Config(BaseModel):
     target_duration: float | None = Field(None,gt=0,le=180)
     language: str = Field("en",max_length=16)
     caption: Literal["minimal","karaoke","bold","dynamic"] = "karaoke"
+    # Export loudness for clips this project creates. Projects saved before this setting have no value and keep the
+    # source level, as they always did (AUD-003).
+    audio: Literal["normalised","original"] = "normalised"
     instructions: str = Field("",max_length=2000)
 
     @field_validator("content_category")

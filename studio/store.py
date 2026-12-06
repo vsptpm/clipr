@@ -139,6 +139,9 @@ def record_candidates(db, project, report):
         item = json.loads(entry["candidate"])
         old[signature(item)] = (entry["id"],item)
     template = json.loads(row["config"])["caption"]
+    # New clips of a project set to normalised audio start with the engine's loudness normalisation on. The editor's
+    # Audio control turns it off per clip. A project saved before the setting has no value: its clips keep the source level.
+    normalised = json.loads(row["config"]).get("audio")=="normalised"
     profile = report.get("contentIntelligence",{})
     category = profile.get("primaryCategory") if isinstance(profile,dict) else None
     records = report.get("editorialEvidence",[])
@@ -157,12 +160,15 @@ def record_candidates(db, project, report):
         old[key] = (identifier,candidate)
         if "segments" in candidate:
             edit = dict(title=candidate["title"],output=candidate.get("output",{}),segments=[
-                dict(segment,captionAppearance={"template":template,**segment.get("captionAppearance",{})})
+                dict(segment,captionAppearance={"template":template,**segment.get("captionAppearance",{})},
+                     **({"normaliseAudio":True} if normalised else {}))
                 for segment in candidate["segments"]])
             edit["mapping"] = story_mapping(edit,row["duration"],row["video"]).describe()
         else:
             edit = {field:candidate[field] for field in ("title","startSeconds","endSeconds")}
             edit["captionAppearance"] = {"template":template}
+            if normalised:
+                edit["normaliseAudio"] = True
             recommendation = candidate.get("editingRecommendation")
             if isinstance(recommendation,dict) and recommendation.get("layout") in ("full-frame","fit","center","track","split"):
                 # Saved analyses may still recommend padding. Automatic clips fill the surround instead.

@@ -384,4 +384,17 @@ await suite("export", async t => {
     await t.waitFor(`document.querySelector('.preview .sectionHead .hint')?.textContent===${q(names.highlight)}`,15,"preview of the clip with a cue");
     t.equal(await t.evaluate(notice),"","Notice on a clip that has its own cue");
   });
+
+  // AUD-003. A project made with the default settings normalises its clips. One made for the source level does not.
+  await t.test("audio: a default project starts its clips normalised, and the preview says which level an export will have", async () => {
+    const audio = `document.querySelector('.preview [data-audio-notice]')?.getAttribute('data-audio-notice') ?? ""`;
+    await cardClick(names.highlight,"Preview");
+    await t.waitFor(`document.querySelector('.preview .sectionHead .hint')?.textContent===${q(names.highlight)}`,15,"preview of a source-level clip");
+    t.equal(await t.evaluate(audio),"original","Notice on a clip of a project set to the source level");
+    const levelled = await seedProject("Audio default "+Date.now(),{clips:[{title:"Levelled clip",startSeconds:5,endSeconds:12}],
+      stories:[{title:"Levelled story",segments:[{startSeconds:2,endSeconds:5},{startSeconds:20,endSeconds:24}]}],config:{}});
+    t.equal(levelled.config.audio,"normalised","Audio setting of a project made with default settings");
+    t.equal(levelled.clips.map(clip => "segments" in clip.timeline ? clip.timeline.segments.map(s => s.normaliseAudio) : clip.timeline.normaliseAudio),
+      [true,[true,true]],"New clips of a default project");
+  });
 });

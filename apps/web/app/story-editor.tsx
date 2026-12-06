@@ -427,7 +427,7 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
             <p className="hint">Keep in frame · {segment.directorDecision.regionOfInterest}</p> : null}</>},
           {name:"Captions",content:captions},
           {name:"Audio",content:<><label className="check"><input type="checkbox" checked={!!segment.normaliseAudio}
-            onChange={event => edit({normaliseAudio:event.target.checked})}/> Normalise audio</label>
+            onChange={event => edit({normaliseAudio:event.target.checked})}/> Normalise audio on export (-16 LUFS). Off keeps the source level</label>
             <label className="check"><input type="checkbox" checked={!!segment.audioFadeMs}
               onChange={event => edit({audioFadeMs:event.target.checked ? 12 : 0})}/> Soften discontinuous audio cuts</label></>},
         ]}/>

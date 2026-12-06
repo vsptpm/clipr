@@ -197,7 +197,7 @@ export default function Studio() {
         url: form.get("url"), title: form.get("title"), duration,
         config: {
           count: Number(form.get("count")), minimum: Number(form.get("minimum")), maximum: Number(form.get("maximum")),
-          mode: form.get("mode"), language: form.get("language"), caption: form.get("caption"),
+          mode: form.get("mode"), language: form.get("language"), caption: form.get("caption"), audio: form.get("audio"),
           instructions: form.get("instructions"), content_category: form.get("content_category") || null,
           output_mode: form.get("output_mode"), pacing: form.get("pacing"),
           target_duration: form.get("target_duration") ? Number(form.get("target_duration")) : null,
@@ -497,6 +497,8 @@ function ExportPreview({clip,project,source,rendering,wasExported,busy,close,onE
   const timeline = clip.timeline;
   const metadata = loaded?.version===clip.mediaVersion ? loaded : undefined;
   const length = metadata?.seconds ?? clipDuration(timeline);
+  const levelled = "segments" in timeline ? timeline.segments.map(segment => !!segment.normaliseAudio) : [!!timeline.normaliseAudio];
+  const audioState = levelled.every(Boolean) ? "normalised" : levelled.some(Boolean) ? "mixed" : "original";
   const blocker = !source ? "Attach the matching local video under Source assets to export." :
     clip.decision!=="approved" ? "Approve the clip to enable export." :
     rendering ? "A video export is already in progress." : "";
@@ -527,6 +529,9 @@ function ExportPreview({clip,project,source,rendering,wasExported,busy,close,onE
     {blocker || (wasExported && !clip.hasMedia) ?
       <p className="hint">{blocker || "Render a new MP4 to include the saved changes."}</p> : null}
     {project.captions?.source==="none" && !hasOwnCaptions(timeline) ? <p className="hint" data-caption-notice>{project.captions.note}</p> : null}
+    <p className="hint" data-audio-notice={audioState}>{audioState==="normalised" ? "Export audio: normalised to -16 LUFS." :
+      audioState==="mixed" ? "Export audio: normalised on some segments, source level on others." : "Export audio: original source level."}
+      {clip.hasMedia ? "" : " The preview plays the source level."}</p>
   </aside>;
 }
 
@@ -652,6 +657,9 @@ function ProjectForm({ starterUrl, working, canAnalyse, onCreate, onCancel }: {
         <option value="cinematic">Cinematic</option><option value="fast-paced">Fast-paced</option>
         <option value="educational">Educational</option><option value="minimal">Minimal</option></select></label>
       <label>Caption template<select name="caption">{styles.map(([id,name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+      <label>Export audio<select name="audio" defaultValue="normalised"><option value="normalised">Normalised loudness (recommended)</option>
+        <option value="original">Original source level</option></select>
+        <small className="hint">Sets each new clip. Change it per clip under Audio in the editor.</small></label>
       <details className="wide formDisclosure"><summary>Local source video</summary>
       <label>Matching local video (optional, needed for export)
         <input type="file" accept=".mp4,.mov" onChange={(event) => measure(event.target.files?.[0] ?? null)}/>

@@ -269,7 +269,7 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
           {name:"Layout",content:layout},
           {name:"Captions",content:captions},
           {name:"Audio",content:<label className="check"><input type="checkbox" checked={!!draft.normaliseAudio}
-            onChange={event => change({normaliseAudio:event.target.checked})}/> Normalise audio</label>},
+            onChange={event => change({normaliseAudio:event.target.checked})}/> Normalise audio on export (-16 LUFS). Off keeps the source level</label>},
         ]}/>
       </aside>
     </div>

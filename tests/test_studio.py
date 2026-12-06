@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import tempfile
@@ -67,6 +68,22 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(client.post(route+"/candidates",json=dict(videoId=video_id,clips=[candidate])).status_code,200)
             clip = client.get(route).json()["clips"][0]
             self.assertEqual(clip["timeline"]["framing"],{"mode":"fit"})
+            # AUD-003: a new project normalises its clips. One saved before the setting, or set to original, does not.
+            self.assertEqual((project["config"]["audio"],clip["timeline"]["normaliseAudio"]),("normalised",True))
+            for config in ({"audio":"original"},None):
+                other = client.post("/api/projects",json=dict(payload,config=config or {})).json()
+                if config is None:
+                    with database() as db:
+                        saved = json.loads(db.execute("SELECT config FROM projects WHERE id=?",(other["id"],)).fetchone()[0])
+                        saved.pop("audio")
+                        db.execute("UPDATE projects SET config=? WHERE id=?",(json.dumps(saved),other["id"]))
+                client.post(f"/api/projects/{other['id']}/candidates",json=dict(videoId=video_id,clips=[candidate],stories=[dict(
+                    title="Two cuts",segments=[dict(id="a",sourceVideoId=video_id,startSeconds=0.2,endSeconds=1),
+                                               dict(id="b",sourceVideoId=video_id,startSeconds=1.5,endSeconds=2.5)])]))
+                made = client.get("/api/projects/"+other["id"]).json()["clips"]
+                self.assertEqual(len(made),2)
+                self.assertFalse(any("normaliseAudio" in part for item in made for part in [item["timeline"],*item["timeline"].get("segments",[])]))
+            self.assertEqual(client.post("/api/projects",json=dict(payload,config={"audio":"loud"})).status_code,422)
             clip_route = "/api/clips/"+clip["id"]
             self.assertEqual(client.post(clip_route+"/render",json={"consent":True}).status_code,409)
             source = Path(tmp)/"test.mp4"

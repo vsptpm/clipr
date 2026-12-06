@@ -26,9 +26,11 @@ export const api = {
 };
 
 /** Create a project on the generated footage with the given candidate highlights and stories. No analysis runs. */
-export async function seedProject(title, {clips = [], stories = []} = {}) {
+export async function seedProject(title, {clips = [], stories = [], config = {audio:"original"}} = {}) {
   const video = "iZtwPJCZzws";
-  const project = await api.post("projects",{url:"https://youtu.be/"+video,duration:FIXTURE_SECONDS,title});
+  // The suites were written for clips that start at the source level. A project made without `config` gets the
+  // default, normalised audio, which the export suite checks on its own project.
+  const project = await api.post("projects",{url:"https://youtu.be/"+video,duration:FIXTURE_SECONDS,title,config});
   const form = new FormData();
   form.set("kind","source"); form.set("rights","true");
   form.set("file",new Blob([readFileSync(FIXTURE)],{type:"video/mp4"}),"source.mp4");
