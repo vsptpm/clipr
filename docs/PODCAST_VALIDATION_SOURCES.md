@@ -72,7 +72,53 @@ Checked directly, without downloading the video. The Commons file page and its A
 | Authorised way to get it | The Commons file, by direct download from upload.wikimedia.org under its licence. Commons also serves 480p and 240p versions. It is 82 minutes, over Studio's 60-minute limit, so today it would go through the command line or as an excerpt |
 | Transcript | Mercatus publishes one, linked from the page. Not opened |
 
-**Suitability for RFM-002: partial.** It tests camera cuts, a face that disappears when the director cuts away, and choosing between two small faces in the wide shot. It does not test the common podcast picture, two people side by side in one static shot, where choosing the speaker is the whole problem: here the director has already chosen. **Not downloaded.** A download needs the owner's approval, and a static two-shot source is still wanted. The proposed evaluation is in [SPEAKER_FRAMING_EVALUATION.md](SPEAKER_FRAMING_EVALUATION.md).
+**Suitability for RFM-002: partial.** It tests camera cuts, a face that disappears when the director cuts away, and choosing between two small faces in the wide shot. It does not test the common podcast picture, two people side by side in one static shot, where choosing the speaker is the whole problem: here the director has already chosen. **Not downloaded at the time of this preflight.** The owner approved the download later the same day: [acquired](#acquired-candidate-1-december-6). A static two-shot source is still wanted. The proposed evaluation is in [SPEAKER_FRAMING_EVALUATION.md](SPEAKER_FRAMING_EVALUATION.md).
+
+### Acquired: candidate 1, December 6
+
+The owner approved acquisition for internal evaluation. Record: `examples/speaker-framing-fixtures.json`, key `cowen-abdul-jabbar-2016`.
+
+| | |
+| --- | --- |
+| Source | Wikimedia Commons, [file page](https://commons.wikimedia.org/wiki/File:Kareem_Abdul-Jabbar_with_Tyler_Cowen_at_the_Mercatus_Center,_February_2016.webm), fetched from upload.wikimedia.org. Original: YouTube `lIRr6C62Hzk`, Mercatus Center |
+| Attribution | Mercatus Center, "Kareem Abdul-Jabbar (full) \| Conversations with Tyler", CC BY 3.0, via Wikimedia Commons |
+| Licence | Creative Commons Attribution 3.0 Unported. Read again from the Commons API on the day of the download: CC BY 3.0, attribution required, artist Mercatus Center |
+| File | 1,406,466,954 bytes. WebM, VP8 1920×1080 at 29.97 frames a second, Vorbis stereo 44.1 kHz, 4,896.998 s, stream timebase 1/1000 |
+| Checksums | SHA-1 `a81ce33724d7374344d7af50b80330746b1df275`, equal to the Commons record. SHA-256 `9c31d8dd000aadc1844844c24b8a79299955eaf4465ef374c4fff35999056246` |
+| Where | `storage/validation/video/raw/cowen-abdul-jabbar-2016.webm`, outside Git, set read-only. Excerpts are cut to temporary files; the original is never edited and no proxy is kept, so every time below is an absolute source second |
+| Disk | 141 GB free before the download, 1.4 GB used |
+| Left out | The first 15 s (a location caption) and everything from 3,780 s, where audience questions begin and members of the audience are shown in close-up. Set branding and a book cover are in most shots and cannot be cut around |
+
+The first attempt stopped at 185 MB with a transfer error and a wrong checksum. It was resumed, not restarted, and the finished file matches.
+
+**What the recording holds, by detector.** `tests/speaker_excerpt_scout.py` decoded it once at one frame a second with the YuNet model already on disk (no new model) and FFmpeg's scene score. Between 15 s and 3,780 s: 263 camera cuts, 4.2 a minute. 196 close shots (3,001 s, median 10.8 s, 119 framed right of centre and 77 left), 63 wide shots (715 s, median 9.8 s), 3 shots with no face found (22 s). In the wide shot the tallest face is a median 5.8% of the frame height, against 28.5% in a close shot, so **"wide shot" and "small faces" are the same shots here**. The picture cannot say who is speaking: a cut from one close-up to the other is where a handoff is likely and nothing more.
+
+**Excerpts.** Ten of 60 s, chosen by rule from that pass and looked at on contact sheets: three with the most cuts, three around a cut from one close-up to the other, three around the longest wide shots, one around a shot with no face found. They are in `storage/validation/video/scout/manifest-unfilled.json`, in the shape `tests/speaker_framing_benchmark.py` reads, with empty turns, cuts and faces and no annotator. **They are not annotated.** The detector's boxes and cuts are kept apart in `scout.json` and must not be copied into the manifest: a detector cannot be scored against itself. Speaker `a` is on the left of the wide shot.
+
+**Dry run of both framing methods, no score.** `tests/speaker_framing_dry_run.py` framed each excerpt, and the three longest close shots and three longest wide shots on their own, with today's method and with the opt-in speaker prototype of the open-source research session (`CLIPR_ACTIVE_SPEAKER=1`) and compared the crop paths. It says what each did. It does not say which was right: that needs the annotations.
+
+| Excerpt | Source time | What it is | Detected cuts | Today's framing | Crop travel | Prototype: windows with a vote | Prototype changed the crop | Seconds: today, prototype |
+| --- | --- | --- | ---: | --- | ---: | --- | --- | --- |
+| e01 | 10:30 to 11:30 | close-up to other close-up | 4 | declined | 0.00 | 0 of 121 | no | 3.1, 11.2 |
+| e02 | 12:04 to 13:04 | face loss | 3 | declined | 0.00 | 0 of 122 | no | 3.3, 8.7 |
+| e03 | 21:33 to 22:33 | close-up to other close-up | 3 | declined | 0.00 | 0 of 120 | no | 3.2, 8.9 |
+| e04 | 26:48 to 27:48 | small faces | 5 | declined | 0.00 | 0 of 121 | no | 3.4, 8.5 |
+| e05 | 32:30 to 33:30 | camera cuts | 8 | declined | 0.00 | 0 of 123 | no | 3.5, 8.9 |
+| e06 | 36:10 to 37:10 | small faces | 3 | declined | 0.00 | 0 of 121 | no | 3.3, 8.2 |
+| e07 | 39:30 to 40:30 | camera cuts | 8 | declined | 0.00 | 0 of 123 | no | 3.3, 8.5 |
+| e08 | 45:08 to 46:08 | small faces | 3 | declined | 0.00 | 0 of 121 | no | 3.2, 8.1 |
+| e09 | 54:51 to 55:51 | close-up to other close-up | 3 | declined | 0.00 | 0 of 121 | no | 3.5, 9.2 |
+| e10 | 57:45 to 58:45 | camera cuts | 9 | declined | 0.00 | 0 of 121 | no | 3.6, 10.0 |
+| c1 | 42:23 to 43:23 | one close shot, no cut | 0 | 61 keyframes | 0.55 | 0 of 120 | no | 3.4, 9.6 |
+| c2 | 43:54 to 44:54 | one close shot, no cut | 0 | 61 keyframes | 0.88 | 0 of 120 | no | 3.5, 9.9 |
+| c3 | 46:47 to 47:47 | one close shot, no cut | 0 | 61 keyframes | 0.67 | 0 of 120 | no | 3.6, 9.5 |
+| s1 | 27:04 to 27:31 | one wide shot, no cut | 0 | declined | 0.00 | 0 of 54 | no | 1.6, 3.8 |
+| s2 | 36:22 to 36:58 | one wide shot, no cut | 0 | declined | 0.00 | 0 of 73 | no | 2.0, 4.7 |
+| s3 | 45:15 to 45:59 | one wide shot, no cut | 0 | declined | 0.00 | 0 of 90 | no | 2.4, 6.0 |
+
+Today's framing declined all 10 of ten 60 s excerpts that contain cuts ("Insufficient single-face coverage"), which leaves the export on its default framing; it tracked the face in 3 of three single close shots with no cut (crop travel 0.55 to 0.88 of the frame width) and declined 3 of three single wide shots. The speaker prototype cast 0 votes in 1,791 half-second windows and changed the crop on 0 of 16 runs. Framing a 60 s excerpt took 3.1 to 3.6 s today and 8.1 to 11.2 s with the prototype on. Crop travel is the summed sideways movement of the crop centre as a share of the frame width. A window is the prototype's unit of decision.
+
+What this does and does not show. Neither method frames this recording as it is cut. Reading the code for why, which was not tested separately: today's tracker wants exactly one face in at least 60% of its sampled frames with no gap over 1.5 s across the whole clip, and a clip that crosses into the wide shot breaks that; the prototype wants two faces of at least 24 pixels in an analysis frame 320 pixels wide, and in the wide shot a face is about 6% of the frame height, near 10 pixels, while a close shot has one face. So the prototype abstains everywhere, which is its safe behaviour and also means it adds nothing here. Tracking shot by shot, so that a wide shot does not cancel the close shots around it, is the gap this recording exposes in today's method. Whether a tracked close shot keeps the speaker fully in frame is unmeasured. The accuracy run belongs to `tests/speaker_framing_benchmark.py` and waits for a person's annotations. This remains a multi-camera stage recording: nothing here is evidence about a static two-shot.
 
 Candidate 1 is the strongest on paper: a reviewed licence, 1080p, 82 minutes, two named speakers. Only candidates 1 and 6 are over 60 minutes with a reviewed licence. Set aside: other Conversations with Tyler files (licence review pending), event recordings with an audience, panels of three or more, and anything under 30 minutes. Not searched: the Internet Archive, NIH VideoCast, conference archives.
 

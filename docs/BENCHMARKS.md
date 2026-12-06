@@ -1,5 +1,59 @@
 # Benchmark record
 
+## Speaker framing dry run · local
+
+December 6, 2026, sprint 5. RFM-002, EVL-011. `python tests/speaker_framing_dry_run.py`, ten unannotated 60 s excerpts of the acquired Mercatus recording and six single shots, YuNet on CPU. A description of behaviour. No accuracy is measured.
+
+| Excerpt | Source time | What it is | Detected cuts | Today's framing | Crop travel | Prototype: windows with a vote | Prototype changed the crop | Seconds: today, prototype |
+| --- | --- | --- | ---: | --- | ---: | --- | --- | --- |
+| e01 | 10:30 to 11:30 | close-up to other close-up | 4 | declined | 0.00 | 0 of 121 | no | 3.1, 11.2 |
+| e02 | 12:04 to 13:04 | face loss | 3 | declined | 0.00 | 0 of 122 | no | 3.3, 8.7 |
+| e03 | 21:33 to 22:33 | close-up to other close-up | 3 | declined | 0.00 | 0 of 120 | no | 3.2, 8.9 |
+| e04 | 26:48 to 27:48 | small faces | 5 | declined | 0.00 | 0 of 121 | no | 3.4, 8.5 |
+| e05 | 32:30 to 33:30 | camera cuts | 8 | declined | 0.00 | 0 of 123 | no | 3.5, 8.9 |
+| e06 | 36:10 to 37:10 | small faces | 3 | declined | 0.00 | 0 of 121 | no | 3.3, 8.2 |
+| e07 | 39:30 to 40:30 | camera cuts | 8 | declined | 0.00 | 0 of 123 | no | 3.3, 8.5 |
+| e08 | 45:08 to 46:08 | small faces | 3 | declined | 0.00 | 0 of 121 | no | 3.2, 8.1 |
+| e09 | 54:51 to 55:51 | close-up to other close-up | 3 | declined | 0.00 | 0 of 121 | no | 3.5, 9.2 |
+| e10 | 57:45 to 58:45 | camera cuts | 9 | declined | 0.00 | 0 of 121 | no | 3.6, 10.0 |
+| c1 | 42:23 to 43:23 | one close shot, no cut | 0 | 61 keyframes | 0.55 | 0 of 120 | no | 3.4, 9.6 |
+| c2 | 43:54 to 44:54 | one close shot, no cut | 0 | 61 keyframes | 0.88 | 0 of 120 | no | 3.5, 9.9 |
+| c3 | 46:47 to 47:47 | one close shot, no cut | 0 | 61 keyframes | 0.67 | 0 of 120 | no | 3.6, 9.5 |
+| s1 | 27:04 to 27:31 | one wide shot, no cut | 0 | declined | 0.00 | 0 of 54 | no | 1.6, 3.8 |
+| s2 | 36:22 to 36:58 | one wide shot, no cut | 0 | declined | 0.00 | 0 of 73 | no | 2.0, 4.7 |
+| s3 | 45:15 to 45:59 | one wide shot, no cut | 0 | declined | 0.00 | 0 of 90 | no | 2.4, 6.0 |
+
+Today's framing declined all 10 of ten 60 s excerpts that contain cuts ("Insufficient single-face coverage"), which leaves the export on its default framing; it tracked the face in 3 of three single close shots with no cut (crop travel 0.55 to 0.88 of the frame width) and declined 3 of three single wide shots. The speaker prototype cast 0 votes in 1,791 half-second windows and changed the crop on 0 of 16 runs. Framing a 60 s excerpt took 3.1 to 3.6 s today and 8.1 to 11.2 s with the prototype on. The scouting pass over all 4,897 s took 6 min 2 s. [PODCAST_VALIDATION_SOURCES.md](PODCAST_VALIDATION_SOURCES.md#acquired-candidate-1-december-6)
+
+## Long-source export · local
+
+December 6, 2026, sprint 5. LFA-005. `python tests/long_source_export_study.py`, FFmpeg 8.1.2, development laptop, CPU. Source: 7,745 s, 247 MB, the authorised court audio under a generated 640×360 picture with burned-in source time. Limits raised for the study's subprocess only.
+
+| Case | Clip | Wall | CPU | Peak memory | Peak temporary | Sound offset |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Highlight ending 2 min before the end, captions, normalised | 30 s | 9.7 s | 21.0 s | 243 MB | 0.9 MB | 0 ms |
+| Highlight at 80% of the source, source level | 20 s | 5.3 s | 12.8 s | 203 MB | 0.4 MB | 0 ms |
+| Story: 8 s at 300 s, 3,873 s and 7,505 s | 24 s | 10.8 s | 20.4 s | 449 MB | 0.8 MB | 0, 0, 0 ms |
+| Assembled podcast story, 3 cuts (NASA, 66 min) | 54 s | 9.8 s | 19.1 s | 290 MB | 1.4 MB | 0, 0, 2 ms |
+| Assembled podcast story, 3 cuts | 54 s | 10.8 s | 22.0 s | 292 MB | 1.4 MB | 3, -10, -20 ms |
+| Assembled podcast story, 5 cuts | 90 s | 19.5 s | 40.7 s | 393 MB | 2.3 MB | 11, 10, 2, 11, 4 ms |
+| Assembled podcast story, 3 cuts | 86 s | 17.9 s | 39.4 s | 295 MB | 2.2 MB | 1, -17, -17 ms |
+
+Memory is the peak resident set of the command and its children, sampled ten times a second, so short peaks can be missed. Headless Chrome seek on the same file: 437 ms to 300 s (first seek), 23 ms to 3,873 s, 20 ms to 7,505 s. Loudness outside the gate on two of the six normalised exports: -17.2 LUFS and -2.4 dBFS; -16.1 LUFS with -1.0 dBFS true peak (AUD-005). [LONG_FORM_ANALYSIS.md](LONG_FORM_ANALYSIS.md#export-from-a-source-over-an-hour-december-6)
+
+## Narrative assembly · offline
+
+December 6, 2026, sprint 5. EDT-012. No request. Nine saved range-wording nominations from the NASA episode, roles written by the developer. The roles check the mechanics and are not editorial evidence.
+
+| | Annotated roles | Mechanical guess |
+| --- | ---: | ---: |
+| Stories inside 60 s | 5 of 9 | 7 of 9 |
+| Stories inside 90 s | 9 of 9 | 8 of 9 |
+| Must-stay rows of the annotation found | — | 0.33 mean |
+| Constrained candidates holding every role of their moment | 0 of 3 | — |
+
+[NARRATIVE_ASSEMBLY.md](NARRATIVE_ASSEMBLY.md)
+
 ## Sherpa Malayalam and frozen visual holdback · local
 
 On 12 matched FLEURS Malayalam clips, Sherpa INT8 measured 5.68% CER, 22.09% WER, 0.102× real time and 513 MiB peak, against 7.88%, 32.56%, 1.671× and 1,932 MiB for Vegam. Both recognised 0/69 Latin-script reference words in three constructed mixed-language sequences. No forced alignment was run. [Sherpa pilot](SHERPA_MALAYALAM_PILOT.md)

@@ -378,10 +378,57 @@ Project creation would accept up to the largest limit, and offering native analy
 
 ### Before any limit is raised
 
-1. Export a clip from the last hour of a local file of two hours or more and check its timing against the source (LFA-005).
-2. Reset abandoned stages from Studio's retry, and decide whether a partial transcript may go on (LFA-013).
+1. ~~Export a clip from the last hour of a local file of two hours or more and check its timing against the source (LFA-005).~~ Done by engine command on December 6: [below](#export-from-a-source-over-an-hour-december-6). Not yet from Studio.
+2. ~~Reset abandoned stages from Studio's retry, and decide whether a partial transcript may go on (LFA-013).~~ Built and verified offline on December 6: [below](#recovering-a-failed-stage-december-6). The running Studio needs a restart to have it.
 3. A live resume of the transcript job in Studio across a worker restart (LFA-009). It sends requests, so it needs approval.
-4. Tests that pin each limit, since none exists.
+4. ~~Tests that pin each limit, since none exists.~~ `tests/test_duration_limits.py`, December 6.
 5. A stated time estimate before a long transcription starts, and a job ceiling (PLT-003).
 
 None of this needs a provider request except step 3.
+
+## Recovering a failed stage, December 6
+
+LFA-013. No provider request was made: every test uses saved answers or a stand-in that fails on purpose.
+
+A stage that has used its attempts is still left alone by default. What is new is one explicit way back.
+
+| Piece | What it does |
+| --- | --- |
+| `Store.reopen(keys)` | Puts a **failed** stage back to pending with its attempts cleared, and counts the retry in a new `retries` column. A finished, running or pending stage is not touched. An older store gains the column when opened. |
+| `engine highlights --retry-failed`, `engine transcript --retry-failed` | Reopen the failed windows, or the failed chunks and silence pass, of this run's own stage keys before the run starts. |
+| Studio **Retry** | On a transcript-highlights job, passes `--retry-failed` to each of the two commands once. The grant is a marker file in the job folder, so a worker restart, a cancel or a quota wait in the middle does not grant it a second time. Also offered on a completed job whose answer has unread parts. |
+| Studio **Continue without failed parts** | Passes `--allow-partial` to the transcript command, so highlights are found on what was recognised. Never chosen by default. |
+
+What the tests hold it to (`tests/test_stages.py`, `test_highlights.py`, `test_transcript.py`, `test_studio.py`):
+
+- **Completed windows are preserved.** A retry sends only the failed window; the answered ones come from the store and the request count shows it.
+- **Retry only when authorised.** Without the flag an abandoned window is reported as abandoned and nothing is sent.
+- **No duplicate request.** A window another worker is holding is not sent by a second one, with or without the flag, and a reopened window is claimed through the same lease as any other.
+- **Quota accounting holds.** A reopened window goes through the same reservation and the same per-run request cap; a quota refusal defers it instead of spending an attempt.
+- **Restart, cancellation, recovery.** The grant is spent once used: running the same job again, which is what a worker restart or a quota wait does, sends nothing more. Cancelling a job and continuing it after a worker restart were already covered by the Studio tests and still pass.
+- **The message names the part.** A failed transcript chunk gives its time range; a finished job gives the unread windows with theirs.
+
+Not verified: the two buttons in a browser (they are not in the regression suite), and anything against the live provider. The Studio that was running through this sprint was not restarted, so it has the old behaviour until the owner approves a restart.
+
+## Export from a source over an hour, December 6
+
+LFA-005. Production limits are unchanged. `tests/long_source_export_study.py` runs the ordinary `engine process` command with `CLIPR_MAX_SECONDS` raised for that one subprocess.
+
+**Source.** No authorised camera recording over an hour was on disk. The two authorised recordings over an hour are audio only (the court argument, 2 h 9 min, and the NASA episode, 66 min). The test source is the court audio under a generated picture, 640×360 at 15 frames a second, with the source time and frame number burned into every frame, so a frame of an export can be read for where it came from. It is a real long file with real speech. It is not a camera recording: nothing here tests framing, a variable frame rate, or a phone's container.
+
+| Case | Source interval, s | Exported | Sound against source | Wall, CPU | Peak memory | Temporary files |
+| --- | --- | --- | --- | --- | --- | --- |
+| Highlight in the last minutes, captions, normalised | 7,595 to 7,625 | 30.0 s video, 30.0 s audio | 0 ms | 9.7 s, 21 s | 243 MB | 0.9 MB |
+| Highlight at 80%, source level, no captions | 6,196 to 6,216 | 20.0 s, 20.0 s | 0 ms | 5.3 s, 13 s | 203 MB | 0.4 MB |
+| Story from the start, the middle and the end | 300 to 308, 3,873 to 3,881, 7,505 to 7,513 | 24.0 s, 24.0 s | 0, 0, 0 ms | 10.8 s, 20 s | 449 MB | 0.8 MB |
+
+- **Source-relative timestamps.** Sound offset is the lag of the export's loudness envelope against the source at the planned time, to the millisecond. Two frames were read by eye: 01:04:34.000 one second into the cut planned at 3,873 s, and 02:05:06.000 one second into the cut planned at 7,505 s. A story's caption cues are kept in source time and a single clip's in clip time; both carried the right source seconds.
+- **Audio.** Audio and video streams start together and are the same length in all three. The normalised highlight measured -17.2 LUFS and -2.4 dBFS, outside the gate. The exporter said so itself (AUD-005).
+- **Captions.** From a subtitle file written out of the transcript, one cue per transcript segment. 30 of 37 cues held only words the transcript has within a second of the cue's source time. The misses are at cut starts, where a cue that began before the cut is shown whole (CAP-014), and inside long cues, whose words are spread evenly because a subtitle file has no word times. This is a check of timing against the source, not a caption accuracy figure.
+- **Cost.** Time and memory do not grow with the distance into the file: the last-minutes case costs the same as a clip of that length anywhere. The job folder never held more than 1 MB besides the export.
+- **Preview and trimming.** Studio refuses the source, so its editors could not be opened on it. `tests/long_source_preview_check.py` checks what they rely on instead: headless Chrome, one `<video>` fed by the same kind of file response as Studio's source route, moved with `currentTime`. Length known without reading the file (7,745 s); seek to 300 s in 437 ms, to 3,873 s in 23 ms, to 7,505 s in 20 ms; play continued from each. The trim handles and the timeline were **not** tested on a long source. The regression suite tests them on a 60 s fixture, and their arithmetic has no term in the source length, which is an argument and not a measurement.
+- **Stories across distant intervals.** The three-cut story above, and four assembled podcast stories of three to five cuts ([NARRATIVE_ASSEMBLY.md](NARRATIVE_ASSEMBLY.md#export-check)).
+
+**Limits pinned.** `tests/test_duration_limits.py`: the local-media probe refuses over 3,600 s and obeys `CLIPR_MAX_SECONDS`; the YouTube route refuses before any request; the transcript route's own limit is four hours and the highlight stage has none; the Studio API answers 422 over 3,600 s and refuses a longer upload; the web form's literal is 3,600.
+
+Still open before a limit is raised: the same from Studio, on a camera recording; steps 3 and 5 above.
