@@ -288,7 +288,8 @@ def youtube_route(video, language, cache):
     return from_cues(track.cues), dict(kind="youtube-captions", automatic=track.automatic, video=video, trackLanguage=track.language)
 
 
-def recognise_route(source, sha, duration, language, model_id, recogniser, store, run_id, attempts, allow_partial, outer=None):
+def recognise_route(source, sha, duration, language, model_id, recogniser, store, run_id, attempts, allow_partial, outer=None,
+                    retry_failed=False):
     """Local recognition in overlapping chunks. Each chunk is a stage, so an interrupted transcript resumes at the first unfinished chunk."""
     rules = limits()
     def watch(key=None):
@@ -308,6 +309,8 @@ def recognise_route(source, sha, duration, language, model_id, recogniser, store
 
     cancelled = watch()
     [quiet] = store.declare(run_id, [dict(source=sha, kind="silence", settings=SILENCE)])
+    if retry_failed:
+        store.reopen([quiet], "retry authorised for run "+run_id)
     with workspace("transcript") as work:
         state, marks = store.execute(run_id, quiet, lambda report: silences(source, cancelled), attempts)
         while state == "busy":
@@ -320,6 +323,8 @@ def recognise_route(source, sha, duration, language, model_id, recogniser, store
         settings = dict(version=VERSION, model=model_id, language=language)
         keys = store.declare(run_id, [dict(source=sha, kind="transcript-chunk", settings=settings, span=span, needs=[quiet])
                                       for span in spans])
+        if retry_failed:       # an explicit decision of this run: chunks that used up their attempts are tried again
+            store.reopen(keys, "retry authorised for run "+run_id)
 
         key_of = {}
 
@@ -369,8 +374,10 @@ def recognise_route(source, sha, duration, language, model_id, recogniser, store
             time.sleep(0.2)    # another process holds a chunk; take its result when it finishes, or the chunk if it dies
     unread = [list(span) for key, span in zip(keys, spans) if key not in results]
     if unread and not allow_partial:
-        raise ValueError(f"Recognition failed on {len(unread)} of {len(spans)} chunks: "
-                         + "; ".join(store.get(key)["detail"] or "" for key in keys if key not in results)[:300])
+        where = ", ".join(f"{start:.0f} to {end:.0f} s" for start, end in unread[:6])+(" and more" if len(unread) > 6 else "")
+        raise ValueError(f"Recognition failed on {len(unread)} of {len(spans)} chunks ({where}): "
+                         + "; ".join(store.get(key)["detail"] or "" for key in keys if key not in results)[:300]
+                         + ". Finished chunks are kept. Retry tries the failed ones again; a partial transcript must be asked for")
     done = [results[key] for key in keys if key in results]
     rows, joins = stitch([(tuple(item["span"]), item["segments"]) for item in done])
     languages = [item["language"] for item in done if item.get("language")]
@@ -388,6 +395,7 @@ def recognise_route(source, sha, duration, language, model_id, recogniser, store
 
 def build(source=None, *, language="auto", subtitles=None, automatic=False, video=None, model=None, recogniser=None,
           backend="faster-whisper", model_id=None, duration=None, store=None, run_id=None, attempts=3, allow_partial=False, refresh=False,
+          retry_failed=False,
           caption_cache="storage/transcripts/cache.sqlite3"):
     """Return the whole-source transcript, reusing a compatible one. Raises ValueError naming every route that failed."""
     language = "auto" if language == "auto" else language_tag(language)
@@ -444,7 +452,7 @@ def build(source=None, *, language="auto", subtitles=None, automatic=False, vide
                     extra = dict(detected=origin["trackLanguage"], detectedBy="declared")
                 else:
                     rows, origin, extra = recognise_route(source, revision, duration, language, model_id, recogniser,
-                                                          store, run_id, attempts, allow_partial, key)
+                                                          store, run_id, attempts, allow_partial, key, retry_failed)
                 segments, dropped = clean(rows, duration)
                 # A recording with no speech is a valid result of listening to it. A caption file with no usable
                 # cue is not: it says nothing about the source, so the next route is tried.
@@ -487,6 +495,7 @@ def arguments(cmd):
     cmd.add_argument("--run", help="Name of the run, so a later call can resume or cancel it")
     cmd.add_argument("--cancel", action="store_true", help="Ask the named run to stop")
     cmd.add_argument("--allow-partial", action="store_true")
+    cmd.add_argument("--retry-failed", action="store_true", help="Try again the chunks that failed in earlier runs. Finished chunks are reused")
     cmd.add_argument("--refresh", action="store_true")
     cmd.add_argument("--store", type=Path)
     cmd.add_argument("--output", type=Path)
@@ -503,7 +512,7 @@ def execute(args):
         try:
             result = build(args.input, language=args.language, subtitles=args.subtitles, automatic=args.automatic,
                            video=args.youtube_id, model=args.whisper_model, backend=args.backend, duration=args.duration, store=store,
-                           run_id=args.run, allow_partial=args.allow_partial, refresh=args.refresh)
+                           run_id=args.run, allow_partial=args.allow_partial, refresh=args.refresh, retry_failed=args.retry_failed)
         except Cancelled:
             print("Transcript cancelled. Finished chunks are kept.")
             return 4

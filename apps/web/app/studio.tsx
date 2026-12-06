@@ -422,6 +422,10 @@ export default function Studio() {
                 onClick={() => void act(() => request("jobs/"+job.id+"/cancel","POST"),"Cancellation requested")}>Cancel</button> : null}
               {["cancelled","failed"].includes(job.state) ? <button className="button" disabled={working}
                 onClick={() => void act(() => request("jobs/"+job.id+"/retry","POST"),"Retry queued")}>Retry</button> : null}
+              {job.kind==="transcript-highlights" && job.state==="completed" && job.detail.includes("could not be read") ? <button className="button" disabled={working}
+                onClick={() => void act(() => request("jobs/"+job.id+"/retry","POST",{failedParts:"retry"}),"Unread parts queued")}>Retry unread parts</button> : null}
+              {job.kind==="transcript-highlights" && job.state==="failed" && job.detail.includes("Recognition failed") ? <button className="button" disabled={working}
+                onClick={() => void act(() => request("jobs/"+job.id+"/retry","POST",{failedParts:"skip"}),"Continuing without the failed parts")}>Continue without failed parts</button> : null}
               {job.detail ? <p>{job.detail}</p> : null}
               {job.retryAt ? <p>Next eligible attempt <time dateTime={new Date(job.retryAt*1000).toISOString()}>
                 {new Date(job.retryAt*1000).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}</time></p> : null}

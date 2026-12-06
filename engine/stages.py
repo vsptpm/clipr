@@ -44,6 +44,11 @@ class Store:
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript(SCHEMA)
+        if "retries" not in {row["name"] for row in self.db.execute("PRAGMA table_info(stages)")}:
+            try:
+                self.db.execute("ALTER TABLE stages ADD COLUMN retries INTEGER NOT NULL DEFAULT 0")
+            except sqlite3.OperationalError:     # another process added it between the check and the change
+                pass
         self.lease = lease
         self.owner = json.dumps(dict(owner(), token=uuid4().hex), sort_keys=True)
 
@@ -146,6 +151,22 @@ class Store:
                     "SELECT key FROM stages WHERE (needs LIKE ? OR reads LIKE ?) AND state IN ('completed','failed')",
                     (f'%"{current}"%', f'%"{current}"%')))
         return reset
+
+    def reopen(self, keys, reason="retry authorised"):
+        """Let failed stages be tried again. Returns the keys reopened.
+
+        A stage that has failed its allowed attempts is otherwise left alone for good, so that nothing retries a
+        request without end. This is the way back, and it is for an explicit decision by whoever starts the run: no
+        resume, deferral or restart calls it. Only failed stages change. A completed stage keeps its result, and a
+        running one stays with its owner, so nothing finished is done twice and nothing in flight is sent twice. The
+        attempt count starts again and `retries` records how many times that has been granted.
+        """
+        reopened, now = [], time.time()
+        for key in keys:
+            if self.db.execute("UPDATE stages SET state='pending',attempts=0,retries=retries+1,progress=0,detail=?,updated=? "
+                               "WHERE key=? AND state='failed'", (str(reason)[:500], now, key)).rowcount:
+                reopened.append(key)
+        return reopened
 
     def recover(self):
         """Return stages left running by a process that has gone, or whose lease ran out, to pending."""
@@ -270,7 +291,7 @@ class Store:
     def status(self, run):
         """Stage states, progress and diagnostics for a run, without the stored values."""
         rows = self.db.execute(
-            "SELECT s.key,s.kind,s.span,s.state,s.attempts,s.progress,s.detail,s.seconds,s.needs,s.cost FROM run_stages r "
+            "SELECT s.key,s.kind,s.span,s.state,s.attempts,s.retries,s.progress,s.detail,s.seconds,s.needs,s.cost FROM run_stages r "
             "JOIN stages s ON s.key=r.key WHERE r.run=? ORDER BY r.position", (run,)).fetchall()
         stages = [dict(row, span=json.loads(row["span"] or "null"), needs=json.loads(row["needs"] or "[]"),
                        cost=json.loads(row["cost"] or "{}")) for row in rows]

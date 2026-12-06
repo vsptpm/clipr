@@ -92,6 +92,12 @@ class Consent(BaseModel):
     consent: Literal[True]
 
 
+class RetryInput(BaseModel):
+    # For a transcript-highlights job: what to do with parts that failed. "retry" tries them again, once; "skip"
+    # lets the transcript go on without chunks that could not be recognised. Finished parts are always kept.
+    failedParts: Literal["retry","skip"] | None = None
+
+
 def public_metadata(identifier):
     """Title and channel from YouTube's public oEmbed endpoint. No media is transferred."""
     from urllib.error import HTTPError
@@ -466,12 +472,21 @@ def cancel(key: str):
 
 
 @app.post("/api/jobs/{key}/retry",status_code=202)
-def retry(key: str):
+def retry(key: str, body: RetryInput | None = None):
     with database() as db:
         row = required(db,"jobs",key)
-        if row["state"] not in ("failed","cancelled"):
-            raise HTTPException(409,"Only failed or cancelled jobs can be retried")
+        unread = False
+        if row["kind"]=="transcript-highlights" and row["state"]=="completed":
+            # Finished with some parts unread: the owner may ask for those parts again.
+            result = root()/"jobs"/key/"highlights.json"
+            unread = result.is_file() and json.loads(result.read_text(encoding="utf-8")).get("complete") is False
+        if row["state"] not in ("failed","cancelled") and not unread:
+            raise HTTPException(409,"Only failed or cancelled jobs, or highlights with unread parts, can be retried")
         payload = json.loads(row["payload"])
+        if row["kind"]=="transcript-highlights":
+            # Asking for a retry is the owner's decision to try failed parts again. It holds for this one job and is
+            # used once: a continuation after a deferral or a worker restart does not repeat it.
+            payload["failedParts"] = (body.failedParts if body else None) or "retry"
         if row["kind"]=="render":
             clip = required(db,"clips",payload["clip"])
             if clip["revision"]!=payload["revision"] or clip["decision"]!="approved":

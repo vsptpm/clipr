@@ -486,7 +486,7 @@ def thirds(items, duration):
 # ---- the stage ----------------------------------------------------------------------------------------
 
 def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unnamed", guidance="", store=None, run_id=None,
-          max_requests=None, attempts=2, refresh=False, excluded=()):
+          max_requests=None, attempts=2, refresh=False, excluded=(), retry_failed=False):
     """Recommend highlights for a whole transcript. `call(request)` returns the model's answer for one window.
 
     `request` is {system, text, schema, version, window}. The answer is JSON text or a dict. A window whose
@@ -494,6 +494,8 @@ def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unname
     the next run. `max_requests` caps the calls made in this run; windows beyond it are left for a later run.
     `excluded` is [(start, end)] in source seconds that no clip may hold, such as third-party music: no wording
     offers a moment that runs into one, and a nomination that does is refused.
+    A window that has failed `attempts` times is left unread by every later run, and reported as abandoned, until a
+    run is started with `retry_failed`: an explicit decision to send those windows again. Finished windows are reused.
     A call may raise engine.routing.Deferred, which stops the run with the finished windows kept.
     """
     if not 1 <= count <= 10 or not 0 < minimum <= maximum:
@@ -517,6 +519,7 @@ def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unname
     try:
         keys = store.declare(run_id, [dict(source=revision, kind="highlight-window", settings=common,
                                            span=[row_list[first]["id"], row_list[last]["id"]]) for first, last in spans])
+        retried = store.reopen(keys, "retry authorised for run "+run_id) if retry_failed else []
         report = []
         for index, (key, (first, last)) in enumerate(zip(keys, spans)):
             if refresh:
@@ -598,7 +601,9 @@ def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unname
                              for item in chosen],
             nominations=len(nominations), duplicates=duplicates,
             shortfall=dict(requested=count, returned=len(chosen), causes=causes) if len(chosen) < count else None,
-            requests=dict(made=made, reused=sum(entry["state"] == "reused" for entry in report), waiting=sum(entry["state"] == "waiting" for entry in report)),
+            requests=dict(made=made, reused=sum(entry["state"] == "reused" for entry in report), waiting=sum(entry["state"] == "waiting" for entry in report),
+                          failed=sum(entry["state"] == "failed" for entry in report), abandoned=sum(entry["state"] == "abandoned" for entry in report),
+                          retried=len(retried)),
             deferredUntil=getattr(deferred, "until", None), run=run_id, elapsedSeconds=round(time.monotonic()-started, 3))
     finally:
         if own:
@@ -716,6 +721,7 @@ def arguments(cmd):
     cmd.add_argument("--max-duration", type=float, default=60)
     cmd.add_argument("--preferences", default="")
     cmd.add_argument("--exclude", action="append", default=[], metavar="START-END", help="Source seconds no clip may hold, such as third-party music. Repeat for more")
+    cmd.add_argument("--retry-failed", action="store_true", help="Send again the parts that failed in earlier runs. Finished parts are reused")
     cmd.add_argument("--plan-only", action="store_true", help="Print the windows and the estimated requests, and stop")
     cmd.add_argument("--run")
     cmd.add_argument("--store", type=Path)
@@ -742,7 +748,8 @@ def execute(args):
         raise ValueError("Give --answers for an offline check, or --live with --confirm-provider-requests")
     with Store(args.store) as store:
         result = build(transcript, call, count=args.clips, minimum=args.min_duration, maximum=args.max_duration, model_id=model_id,
-                       guidance=args.preferences, store=store, run_id=args.run, max_requests=budget, excluded=excluded)
+                       guidance=args.preferences, store=store, run_id=args.run, max_requests=budget, excluded=excluded,
+                       retry_failed=args.retry_failed)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")

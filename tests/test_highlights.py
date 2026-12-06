@@ -426,6 +426,53 @@ class BuildTests(unittest.TestCase):
     def run_once(self, caller, **options):
         return highlights.build(self.source, caller, store=self.store, model_id="saved-answers", **options)
 
+    def test_a_window_that_used_its_attempts_is_only_sent_again_when_a_run_is_told_to_and_nothing_else_is_repeated(self):
+        """LFA-013. Saved answers and simulated provider failures: no model."""
+        answers = self.answers()
+        broken = Counting({**answers, 1: ValueError("Provider request failed (503)")})
+        first = self.run_once(broken, attempts=2)
+        self.assertEqual(broken.asked, list(range(len(self.spans))))
+        self.assertEqual((first["complete"], first["requests"]["failed"], first["windows"][1]["state"]), (False, 1, "failed"))
+        second = self.run_once(broken, attempts=2)                   # the one further attempt a later run is allowed
+        self.assertEqual(broken.asked[len(self.spans):], [1])
+        self.assertEqual(second["requests"]["reused"], len(self.spans)-1)
+        healthy = Counting(answers)
+        third = self.run_once(healthy, attempts=2)                   # used up: left unread, reported, nothing sent
+        self.assertEqual(healthy.asked, [])
+        self.assertEqual((third["windows"][1]["state"], third["requests"]["abandoned"], third["requests"]["retried"]), ("abandoned", 1, 0))
+        self.assertFalse(third["complete"])
+        self.assertEqual(third["coverage"]["unread"], [[self.rows[self.spans[0][1]]["end"], self.rows[self.spans[2][0]]["start"]]]
+                         if self.rows[self.spans[0][1]]["end"] < self.rows[self.spans[2][0]]["start"] else third["coverage"]["unread"])
+        capped = self.run_once(healthy, attempts=2, retry_failed=True, max_requests=0)      # authorised, but no request budget
+        self.assertEqual(healthy.asked, [])
+        self.assertEqual((capped["requests"]["waiting"], capped["requests"]["retried"]), (1, 1))
+        from engine.routing import Deferred as Wait
+        waiting = Counting({**answers, 1: Wait("Minute request or token budget reached", 123.0)})
+        deferred = self.run_once(waiting, attempts=2)                # the quota ledger says wait: not a failure, not an attempt
+        self.assertEqual((waiting.asked, deferred["deferredUntil"], deferred["requests"]["waiting"]), ([1], 123.0, 1))
+        self.assertEqual(self.store.get(first["windows"][1]["key"])["attempts"], 0)
+        done = self.run_once(healthy, attempts=2)                    # reopened once already: an ordinary run now finishes it
+        self.assertEqual(healthy.asked, [1])
+        self.assertTrue(done["complete"])
+        self.assertEqual((done["requests"]["made"], done["requests"]["reused"]), (1, len(self.spans)-1))
+        self.assertEqual(self.store.get(first["windows"][1]["key"])["retries"], 1)
+        again = self.run_once(healthy, attempts=2, retry_failed=True)                       # nothing failed: nothing is sent
+        self.assertEqual(healthy.asked, [1])
+        self.assertEqual((again["requests"]["made"], again["requests"]["retried"]), (0, 0))
+
+    def test_a_window_another_process_is_reading_is_not_sent_twice_by_a_retry(self):
+        caller = Counting(self.answers())
+        keys = self.store.declare("other-run", [dict(source=highlights.fingerprint(self.rows), kind="highlight-window",
+                                                     settings=dict(version=highlights.VERSION, prompt=highlights.prompt_version(), model="saved-answers", minimum=15,
+                                                                   maximum=60, perWindow=highlights.settings()["perWindow"], guidance=""),
+                                                     span=[self.rows[first]["id"], self.rows[last]["id"]]) for first, last in self.spans])
+        with Store(self.root/"stages.sqlite3") as other:
+            self.assertEqual(other.claim(keys[0], "other-run"), "claimed")
+            result = self.run_once(caller, retry_failed=True)
+            self.assertNotIn(0, caller.asked)
+            self.assertEqual(result["windows"][0]["state"], "busy")
+            self.assertEqual(result["requests"]["retried"], 0)
+
     def test_recommendations_draw_on_the_whole_source_and_fit_the_limits(self):
         caller = Counting(self.answers())
         result = self.run_once(caller, count=5)
@@ -452,7 +499,7 @@ class BuildTests(unittest.TestCase):
         again = Counting(self.answers())
         result = self.run_once(again)
         self.assertEqual(again.asked, [])
-        self.assertEqual(result["requests"], dict(made=0, reused=len(self.spans), waiting=0))
+        self.assertEqual(result["requests"], dict(made=0, reused=len(self.spans), waiting=0, failed=0, abandoned=0, retried=0))
         changed = Counting(self.answers())
         self.run_once(changed, maximum=45)
         self.assertEqual(len(changed.asked), len(self.spans))

@@ -210,6 +210,57 @@ class TranscriptHighlightJobTests(unittest.TestCase):
                 self.assertEqual(client.get(route).json()["jobs"][0]["state"],"cancelled")
                 self.assertEqual(client.post(route+"/analysis",json={"consent":True}).status_code,202)
 
+    def test_a_failed_part_is_named_left_alone_and_sent_again_only_when_the_owner_asks(self):
+        """LFA-013 in Studio. Saved answers and a simulated provider failure stand in for the model."""
+        import json
+        stamp = lambda t: f"{int(t)//3600:02d}:{int(t)%3600//60:02d}:{int(t)%60:02d},000"
+        cues = "".join(f"{n+1}\n{stamp(n*5)} --> {stamp(n*5+4)}\nSentence number {n} of the talk ends here.\n\n" for n in range(700))
+        pick = lambda row, title, score: dict(startRow=f"r{row:05d}",endRow=f"r{row+4:05d}",title=title,reason="Saved answer",topic=title.lower(),score=score)
+        good = {"0":{"highlights":[pick(10,"Opening idea",80)]},"1":{"highlights":[pick(400,"Middle idea",90)]},"2":{"highlights":[pick(690,"Closing idea",70)]}}
+        failing = dict(good,**{"1":{"error":"Provider request failed (503)"}})
+        with tempfile.TemporaryDirectory() as tmp:
+            saved = Path(tmp)/"answers.json"
+            with patch.dict(os.environ,{"CLIPR_STUDIO_DIR":str(Path(tmp)/"studio"),"CLIPR_STATE_DIR":str(Path(tmp)/"ai"),
+                                        "CLIPR_STUDIO_HIGHLIGHT_ANSWERS":str(saved)}), TestClient(app) as client:
+                project = client.post("/api/projects",json=dict(url="https://youtu.be/OHOpb2fS-cM",duration=3600,config={"count":3})).json()
+                route = "/api/projects/"+project["id"]
+                self.assertEqual(client.post(route+"/assets",data={"kind":"subtitles","rights":"true"},files={"file":("talk.srt",cues)}).status_code,200)
+                def run(start):
+                    job = start()
+                    self.assertEqual(job.status_code,202,job.text)
+                    work(once=True)
+                    listed = next(item for item in client.get(route).json()["jobs"] if item["id"]==job.json()["job"])
+                    found = json.loads((Path(tmp)/"studio"/"jobs"/listed["id"]/"highlights.json").read_text(encoding="utf-8"))
+                    return listed, found
+                fresh = lambda: client.post(route+"/transcript-highlights",json={"consent":True})
+                saved.write_text(json.dumps(failing),encoding="utf-8")
+                job, found = run(fresh)
+                self.assertEqual(job["state"],"completed",job)
+                self.assertEqual([window["state"] for window in found["windows"]],["read","failed","read"])
+                self.assertRegex(job["detail"],r"some parts could not be read: 2 \(0:\d\d:\d\d to 0:\d\d:\d\d\)")
+                self.assertEqual(len(client.get(route).json()["clips"]),2)
+                job, found = run(fresh)                                   # the one further attempt, which fails as well
+                self.assertEqual([window["state"] for window in found["windows"]],["reused","failed","reused"])
+                saved.write_text(json.dumps(good),encoding="utf-8")       # the provider is well again
+                job, found = run(fresh)                                   # but nobody has asked: the part stays unread
+                self.assertEqual([window["state"] for window in found["windows"]],["reused","abandoned","reused"])
+                self.assertEqual(found["requests"]["made"],0)
+                self.assertIn("could not be read",job["detail"])
+                unread = job["id"]
+                job, found = run(lambda: client.post("/api/jobs/"+unread+"/retry",json={"failedParts":"retry"}))
+                self.assertEqual([window["state"] for window in found["windows"]],["reused","read","reused"])
+                self.assertEqual((found["requests"]["made"],found["requests"]["retried"],found["complete"]),(1,1,True))
+                self.assertNotIn("could not be read",job["detail"])
+                self.assertEqual(sorted(clip["candidate"]["title"] for clip in client.get(route).json()["clips"]),["Closing idea","Middle idea","Opening idea"])
+                self.assertTrue((Path(tmp)/"studio"/"jobs"/job["id"]/"retry-highlights.granted").is_file())
+                # A complete job has nothing to retry, and the grant is spent when the same job is run again.
+                self.assertEqual(client.post("/api/jobs/"+job["id"]+"/retry",json={"failedParts":"retry"}).status_code,409)
+                from studio.worker import run_transcript_highlights
+                with database() as db:
+                    row = dict(db.execute("SELECT * FROM jobs WHERE id=?",(job["id"],)).fetchone())
+                with patch("studio.worker.supervise",side_effect=lambda key,command,*rest: self.assertNotIn("--retry-failed",command) or 4):
+                    run_transcript_highlights(row)
+
     def test_a_running_stage_is_stopped_on_cancel_and_reports_progress(self):
         import sys
         import threading

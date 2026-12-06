@@ -294,8 +294,19 @@ def run_transcript_highlights(job):
             else:
                 transition(db,key,state,state,detail)
 
+    def granted(name):
+        """`--retry-failed` for one command, the first time this job runs it. The owner's retry is spent once: when the
+        job comes back after a deferral or a worker restart, parts that failed again are left alone."""
+        marker = folder/f"retry-{name}.granted"
+        if payload.get("failedParts")!="retry" or marker.exists():
+            return []
+        marker.write_text(str(time.time()),encoding="utf-8")
+        return ["--retry-failed"]
+
     command = [sys.executable,"-m","engine","transcript","--confirm-rights","--language",config["language"],
-               "--youtube-id",payload["video"],"--run",f"studio-{key}-transcript","--output",str(transcript)]
+               "--youtube-id",payload["video"],"--run",f"studio-{key}-transcript","--output",str(transcript),*granted("transcript")]
+    if payload.get("failedParts")=="skip":
+        command.append("--allow-partial")
     if payload.get("source"):
         command.extend(["--input",str(assets/payload["source"])])
         if model := speech_model(config["language"]):
@@ -317,7 +328,7 @@ def run_transcript_highlights(job):
         transition(db,key,"running","finding-highlights","Reading the transcript in parts")
     command = [sys.executable,"-m","engine","highlights","--transcript",str(transcript),"--clips",str(config["count"]),
                "--min-duration",str(config["minimum"]),"--max-duration",str(config["maximum"]),
-               "--preferences",config["instructions"],"--run",f"studio-{key}-highlights","--output",str(result)]
+               "--preferences",config["instructions"],"--run",f"studio-{key}-highlights","--output",str(result),*granted("highlights")]
     if answers := os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS"):   # saved answers for sandbox tests. Not a model
         command.extend(["--answers",answers])
     else:
@@ -355,7 +366,10 @@ def run_transcript_highlights(job):
         detail = (f"Transcript highlights · {len(clips)} of {found['limits']['count']} recommended · "
                   f"{len(found['windows'])} parts read, {requests['reused']} reused")
         if not found["complete"]:
-            detail += " · some parts could not be read"
+            clock = lambda value: f"{int(value)//3600}:{int(value)%3600//60:02d}:{int(value)%60:02d}"
+            missed = [f"{entry['index']+1} ({clock(entry['startSeconds'])} to {clock(entry['endSeconds'])})"
+                      for entry in found["windows"] if entry["state"] not in ("read","reused")]
+            detail += " · some parts could not be read: "+", ".join(missed[:4])+". Retry unread parts sends them again"
         if causes:
             detail += f" · {causes}"
         transition(db,key,"completed","completed",detail[:600])

@@ -292,6 +292,27 @@ class RecognitionTests(Base):
         self.assertEqual(result["stages"]["reused"], len(result["chunks"])-1)
         self.check_times(result)
 
+    def test_a_chunk_that_used_its_attempts_is_recognised_again_only_when_a_run_is_told_to(self):
+        """LFA-013: a simulated recogniser failure. Finished chunks are never recognised twice."""
+        state = dict(broken=True)
+        def fail(span, attempt):
+            if 0 < span[0] < 40 and state["broken"]:
+                raise RuntimeError("recogniser crashed")
+        recogniser = tone_recogniser(fail=fail)
+        with self.assertRaisesRegex(ValueError, r"Recognition failed on 1 of \d+ chunks \(\d+ to \d+ s\).*Finished chunks are kept"):
+            self.build(recogniser, attempts=1)
+        first = len(recogniser.calls)
+        state["broken"] = False                                       # the fault is gone, but the chunk has used its attempt
+        with self.assertRaisesRegex(ValueError, "Recognition failed on 1 of"):
+            self.build(recogniser, attempts=1)
+        self.assertEqual(len(recogniser.calls), first)
+        result = self.build(recogniser, attempts=1, retry_failed=True)
+        self.assertEqual(len(recogniser.calls), first+1)
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["stages"]["reused"], len(result["chunks"])-1)
+        self.check_times(result)
+        self.assertEqual(self.leftovers(), [])
+
     def test_cancellation_stops_quickly_keeps_finished_chunks_and_leaves_no_files(self):
         recogniser = tone_recogniser(delay=0.6)
         outcome = {}

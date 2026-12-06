@@ -200,6 +200,43 @@ class StageStoreTests(unittest.TestCase):
         self.assertFalse(self.store.cancelled("run-1"))
         self.assertEqual(self.store.execute("run-1", chunks[1], lambda report: 2), ("completed", 2))
 
+    def test_an_exhausted_stage_stays_abandoned_until_it_is_reopened_and_only_failed_stages_reopen(self):
+        chunks, rank = self.plan()
+        boom = lambda report: (_ for _ in ()).throw(RuntimeError("provider said 503"))
+        self.assertEqual(self.store.execute("run-1", chunks[0], lambda report: {"ok": 0}), ("completed", {"ok": 0}))
+        for _ in range(2):
+            self.assertEqual(self.store.execute("run-1", chunks[1], boom, attempts=2), ("failed", None))
+        calls = []
+        again = lambda report: calls.append(1) or {"ok": 1}
+        # Used up: no later run, and no other process, tries it again.
+        self.assertEqual(self.store.execute("run-2", chunks[1], again, attempts=2), ("abandoned", None))
+        self.plan("run-3")
+        with stages.Store(self.path) as other:
+            self.assertEqual(other.execute("run-3", chunks[1], again, attempts=2), ("abandoned", None))
+        self.assertEqual(calls, [])
+        self.assertEqual(self.store.claim(chunks[2], "run-1"), "claimed")          # a stage in flight
+        self.assertEqual(self.store.reopen([*chunks, rank], "the owner asked"), [chunks[1]])
+        record = self.store.get(chunks[1])
+        self.assertEqual((record["state"], record["attempts"], record["retries"], record["detail"]), ("pending", 0, 1, "the owner asked"))
+        self.assertEqual(self.store.value(chunks[0]), {"ok": 0})                   # finished work is kept
+        self.assertEqual(self.store.get(chunks[2])["state"], "running")            # and work in flight is not taken away
+        self.assertEqual(self.store.execute("run-3", chunks[1], again, attempts=2), ("completed", {"ok": 1}))
+        self.assertEqual(self.store.reopen(chunks), [])                            # nothing failed: nothing to reopen
+        self.assertEqual(calls, [1])
+        self.assertEqual([stage["retries"] for stage in self.store.status("run-1")["stages"]][:3], [0, 1, 0])
+
+    def test_a_store_made_before_retries_were_counted_is_upgraded_in_place(self):
+        import sqlite3
+        old = self.folder/"old.sqlite3"
+        db = sqlite3.connect(old)
+        db.executescript(stages.SCHEMA)
+        db.execute("INSERT INTO stages(key,source,kind,state,attempts) VALUES('k','s','chunk','failed',3)")
+        db.commit(); db.close()
+        with stages.Store(old) as store, stages.Store(old) as second:
+            self.assertEqual(store.get("k")["retries"], 0)
+            self.assertEqual(second.reopen(["k"]), ["k"])
+            self.assertEqual(store.get("k")["retries"], 1)
+
     def test_concurrent_claims_give_each_stage_to_one_worker(self):
         chunks, _ = self.plan()
         wins, lock = [], threading.Lock()
