@@ -159,6 +159,7 @@ def main():
     parser.add_argument("--transcript", type=Path)
     parser.add_argument("--name", default=None)
     parser.add_argument("--at", type=float, nargs="*", help="Three source times for the story: early, middle, late")
+    parser.add_argument("--cases", type=Path, help="JSON of {label: clip} to export instead of the built-in cases; a story's segments get this study's defaults")
     args = parser.parse_args()
     source = args.source.resolve()
     name = args.name or source.stem
@@ -181,6 +182,13 @@ def main():
                                              normaliseAudio=False, captionsEnabled=False, output=output),
         "story from start, middle and end": dict(title="story", output=output, segments=[segment(1, early, 8), segment(2, middle, 8), segment(3, late, 8)]),
     }
+    if args.cases:
+        cases = json.loads(args.cases.read_text(encoding="utf-8"))
+        for clip in cases.values():
+            clip.setdefault("output", output)
+            for part in clip.get("segments", []):
+                for key, value in dict(framing={"mode": "fit"}, captionsEnabled=bool(transcript), normaliseAudio=True).items():
+                    part.setdefault(key, value)
     report = dict(source=dict(file=source.name, seconds=round(duration, 3), megabytes=round(source.stat().st_size/2**20)), productionLimitSeconds=3600,
                   limitForThisStudyOnly=int(LIMIT), cases={})
     for label, clip in cases.items():
