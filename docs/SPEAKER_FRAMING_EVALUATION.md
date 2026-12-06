@@ -1,12 +1,14 @@
 # Speaker framing evaluation: proposal
 
-December 6, 2026. Task RFM-002. **A proposal. Nothing here is built, no video is downloaded and no model is chosen.**
+December 6, 2026 · RFM-002 · Acquisition and independent annotation pending
+
+The opt-in prototype passed the invalid-region control. The acquisition workstream's Commons video was still downloading into shared storage at the pilot checkpoint, below its expected 1,406,466,954 bytes. No independent turn/face annotations were available. The pilot left the source and the acquisition worktree untouched. The audio-only NASA fixture remains unsuitable for framing. [Prototype results](OPEN_SOURCE_PROTOTYPES.md)
 
 ## What is to be shown
 
 The release gate ([MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md)): the active speaker's face is fully in frame in at least 95% of sampled speaking frames, and framing follows a handoff within 1.0 s. RFM-002's own criterion: benchmarked on annotated speaker handoffs against the fixed crop, with face-loss and camera-change behaviour reported.
 
-Today `engine/reframe.py` tracks one face, or holds a stable two-face split, from YuNet picture detections. Nothing chooses who is speaking.
+Default `engine/reframe.py` tracks one face, or holds a stable two-face split, from YuNet picture detections. The experimental CPU speaker selector is available through `CLIPR_ACTIVE_SPEAKER=1`.
 
 ## Sources
 
@@ -28,6 +30,12 @@ Made by a person, independent of any detector, on excerpts and not on the whole 
 4. **Faces:** on one frame a second, a box for each visible speaker, labelled A or B. About 1,000 frames in all.
 
 Annotations stay outside Git with the media, as the transcription references do. No production code reads them.
+
+### Acquisition handoff
+
+Keep a canonical, read-only copy of the acquired video. Share its local path, SHA-256, rights and attribution record, media duration, stream timebase, and the source offset of any proxy or excerpt. Publish a separate human annotation manifest with `sourceSha256`, `sourceLicense`, `annotator` and `excerpts`. Each excerpt records `excerptStart`, `excerptEnd`, timed `turns`, `shotCuts`, and `faces`. Use absolute source seconds. A turn contains `start`, `end`, and `speaker` (`a`, `b`, `overlap`, `offscreen` or `unknown`). A face sample contains `seconds`, `speaker` and normalized `xywh`. Sample densely within one second of handoffs or cuts if timing is to be judged against the one-second gate. Mark speaker frames without a visible face explicitly. Fix the annotations before running either baseline and keep the unfilled and filled versions away from model outputs.
+
+Run `python -m tests.speaker_framing_benchmark SOURCE.webm YUNET.onnx ANNOTATIONS.json`. It verifies the source hash and rights metadata, stages each excerpt in one owned temporary directory, and compares the fixed centre crop, existing auto crop and opt-in speaker crop. The report gives separate denominators for two-visible attribution, off-screen holds and face containment. It reports handoff delays from annotated samples, false switch samples, crop path movement and median framing time across three runs. The framing geometry and handoff accounting passed a synthetic regression. Real-video playback and speaker accuracy are still pending.
 
 ## Methods compared, all local and with no new model
 
@@ -61,9 +69,9 @@ No provider request. No paid service. No new model. The download is 1.4 GB at 10
 
 Framing on a static two-shot or a split screen, until such a source is found. Anything about three or more people. Anything about Malayalam.
 
-## Order of work, each step needing approval of the one before
+## Order of work
 
 1. Owner approves the download of the Commons file for local internal evaluation.
 2. Choose the twelve excerpts from the transcript and annotate them.
 3. Run the two baselines and report.
-4. Build the mouth-motion candidate and report against the same annotations.
+4. Run the opt-in mouth-motion candidate against the same annotations and report every scoring criterion, including abstentions and commands that fell back to ordinary framing.

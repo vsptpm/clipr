@@ -19,6 +19,8 @@ Updated December 5, 2026. This file is the single list of Clipr's work: what is 
 
 ## Active sprint
 
+**Validation checkpoint, December 6.** The approved CAP-012 Sherpa pilot runs offline in isolated CPython 3.12 x64. Natural mixed speech, unseen Malayalam and independently timed words remain open. RFM-002 still needs the acquisition workstream's annotated two-speaker source. The EVD-022 holdback runs the frozen scorer on new controlled fixtures. Keep the defaults and review the findings before any additional model acquisition or integration. [Sherpa pilot](SHERPA_MALAYALAM_PILOT.md) · [Frozen holdback](VISUAL_PRIORITY_HOLDBACK.md)
+
 **Open-source follow-up, December 6.** The opt-in RFM-002 prototype passed the invalid-region control and awaits approved, annotated two-speaker footage (EVL-011). CAP-012 has a pinned Windows feasibility plan and awaits independently timed Malayalam references and model/dependency approval. EVD-022 now has an opt-in saved-report comparison at 2, 4 and 6 windows. EVD-021's provider-backed verification gate remains pending. Stop for review. The next unblocked product task remains independent review of the NASA clip pack when a reviewer is available. [Prototype results](OPEN_SOURCE_PROTOTYPES.md)
 
 **The roadmap was reorganised around a focused MVP on December 5: podcasts first, then lifestyle vlogs.** Every open task has a milestone in [MVP classification](#mvp-classification), and the scope and release gates are in [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md). No gate has been measured and MVP readiness is not declared.
@@ -55,15 +57,15 @@ Decisions that need the owner:
 
 ## Task counts
 
-133 tasks. 92 are open: 2 at P0, 33 at P1, 33 at P2 and 24 at P3. By MVP milestone: 29 in M0, 15 in M1, 31 in M2 and 17 in M3.
+134 tasks. 93 are open: 2 at P0, 33 at P1, 34 at P2 and 24 at P3. By MVP milestone: 29 in M0, 15 in M1, 32 in M2 and 17 in M3.
 
 | Priority | Completed | In progress | Pending | Blocked | Deferred | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | P0 | 17 | 0 | 1 | 0 | 1 | 19 |
 | P1 | 11 | 12 | 20 | 1 | 0 | 44 |
-| P2 | 12 | 4 | 24 | 4 | 1 | 45 |
+| P2 | 12 | 4 | 25 | 4 | 1 | 46 |
 | P3 | 1 | 0 | 12 | 0 | 12 | 25 |
-| Total | 41 | 16 | 57 | 5 | 14 | 133 |
+| Total | 41 | 16 | 58 | 5 | 14 | 134 |
 
 ## Completion rules
 
@@ -176,6 +178,7 @@ The Verification column records how far the evidence goes. These states are not 
 | PLT-003 | Hard memory, disk and concurrency limits for the worker. | P2 | Pending | Not implemented | — | Configured ceilings are enforced and a test shows a job refused or stopped at the limit. | [VIDEO_PROCESSING.md](VIDEO_PROCESSING.md). |
 | EVD-020 | Bounded-window evidence acquisition with deterministic mapping to source time, overlap handling and de-duplication. | P2 | Pending | Prototype offline verified | EVD-017 | Windows, mapping and merging run in the engine behind an option. One measured live comparison against the full-video pass, with approval. The quota reservation per window is verified against the provider before any long source is tried. | `tests/temporal_grounding_prototype.py`, [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md). 9 of 13 past `segment` calls failed with HTTP 503. |
 | EVD-021 | Timestamp-labelled frame checks for intervals that no accepted observation covers, so that verification is not limited to existing candidates. | P2 | Pending | Labels offline verified | EVD-018, EVD-022 | Token cost per sheet is measured on one approved request. Sending frames needs local authorised media and explicit consent. Results are compared with a short-window check on the same interval. | `tests/temporal_grounding_prototype.py`, [TEMPORAL_LOCALISATION.md](TEMPORAL_LOCALISATION.md). Targets and cost estimates in [EVIDENCE_COVERAGE.md](EVIDENCE_COVERAGE.md). |
+| EVD-025 | The opt-in visual ranker can spend a small budget on the tail after a late event. | P2 | Pending | Reproduced on frozen synthetic holdback | EVD-022 | Compare any revised late-slot policy with the baseline at equal budgets on separately annotated sources. Show late-event recall and distraction cost before reconsidering defaults. | At two windows the baseline covers 3/3 late quiet events and enhancement 0/3. [Frozen holdback](VISUAL_PRIORITY_HOLDBACK.md) |
 | EVD-023 | Shot index accuracy on overlays and weak changes: animated titles read as gradual changes, a periodic flicker and a fade start read as weak cuts, and jump cuts in busy shots and slow dark fades can be missed. | P2 | Pending | Measured on four fixtures | EVD-018 | An independent annotation of at least four further sources. False boundaries fall without losing the dark cuts now found. No threshold is fitted to a single source. | [SHOT_INDEX.md](SHOT_INDEX.md): 14 false and 5 missed boundaries listed by cause. |
 
 P3 work is deployment and deferred features, listed in their own sections below.
@@ -188,9 +191,9 @@ The first release targets podcasts and conversational videos, then lifestyle and
 | --- | --- | ---: |
 | M0 | Podcast MVP release blockers | 29 |
 | M1 | Lifestyle vlog MVP release blockers | 15 |
-| M2 | Shared improvements after the MVP | 31 |
+| M2 | Shared improvements after the MVP | 32 |
 | M3 | Other genres and infrastructure | 17 |
-| Total | | 92 |
+| Total | | 93 |
 
 M1 also depends on the shared M0 work on framing, captions, dialogue boundaries, audio and quota. M2 and M3 tasks are deferred until the MVP ships. Their status column still says what state the work is in. Completed tasks are history and are not classified.
 
@@ -254,6 +257,7 @@ Order of work: LFA-001 and LFA-003 first, since long sources block everything me
 
 | ID | Priority | Status | Task | Why this milestone |
 | --- | --- | --- | --- | --- |
+| EVD-025 | P2 | Pending | Validate the optional visual ranker's late-slot policy at small budgets. | Baseline stays available and defaults are untouched |
 | EDT-004 | P1 | Pending | Adaptive genre-aware editorial scoring, validated against human ratings. | Useful to both targets, not needed to release |
 | RFM-001 | P1 | Pending | General subject-aware vertical reframing for objects, hands, food, products and scenery. | Objects, food and products. People tracking is RFM-002 |
 | RFM-004 | P1 | Pending | Portrait legibility of landscape sources: blurred fit leaves the picture in about a third of the frame. | Useful to both targets, not needed to release |

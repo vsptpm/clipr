@@ -13,6 +13,14 @@
 
 ## Checkpoints
 
+### December 6, 2026 · Sherpa and frozen validation
+
+- CAP-012. Installed the owner-approved Sherpa INT8 pilot into isolated CPython 3.12 x64. Checked the pinned model and vocabulary, the root wheel and its one required core wheel. Kept the existing Python environment intact. [Pilot report](SHERPA_MALAYALAM_PILOT.md)
+- EVD-022. Froze both scoring modules before generating the late-event, low-motion and distractor cases. The comparison evaluates the same count and duration budgets for both arms and makes no provider requests. [Holdback report](VISUAL_PRIORITY_HOLDBACK.md)
+- RFM-002. The acquisition file appeared in shared storage and was still incomplete. Its downloader and separate worktree were left untouched. The real benchmark awaits source verification and independent turns and face boxes. The staged evaluator passed a synthetic attribution, handoff, containment and off-screen check. [Framing handoff](SPEAKER_FRAMING_EVALUATION.md#acquisition-handoff)
+- Sherpa measured 5.68% CER, 22.09% WER and 0.102× real time on matched Malayalam read speech with 513 MiB peak. Both recognisers missed every Latin-script reference word on the constructed mixed inputs. No forced alignment or recogniser adoption. The visual enhancement scored 0/6 at two slots, against 3/6 for the baseline. Added EVD-025 and kept both production defaults. Provider ledger remained at 95 calls, 545,522 input and 28,174 output tokens. Studio and its worker stayed active.
+- All 262 backend tests passed. The speaker benchmark CLI also staged and scored a labelled synthetic excerpt end to end. No frontend or production runtime changed.
+
 ### December 6, 2026 · Open-source prototypes
 
 - RFM-002 is in progress. The opt-in CPU probe uses measured presentation times and stable YuNet pairs. It rejected all 478 injected invalid regions with no false switches, returning the same fallback crop as the current framing. Two-speaker accuracy remains open.

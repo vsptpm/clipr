@@ -2,6 +2,8 @@
 
 December 6, 2026 · RFM-002, RFM-005, EVL-011, CAP-012, CAP-005, CAP-003, EVD-021, EVD-022 and LFA-007
 
+Follow-up measurements use the pinned Sherpa recognition pilot and a separate visual holdback with the scorer frozen at `a49c3b2`. [Sherpa pilot](SHERPA_MALAYALAM_PILOT.md) · [Frozen visual holdback](VISUAL_PRIORITY_HOLDBACK.md)
+
 The investigations were scoped to a 45-minute speaker prototype, a 30-minute audio feasibility review and a 35-minute visual comparison. The speaker guard passes the invalid-region check. The visual prototype recovers all three reference events at four and six windows across seven saved reports, while the two-window budget still trades off Food preparation and payoff. Both code paths are opt-in. Malayalam quality and runtime require separate approval and independently timed speech.
 
 ## A · Local speaker selection
