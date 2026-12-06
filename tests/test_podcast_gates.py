@@ -75,6 +75,26 @@ class PodcastGateTests(unittest.TestCase):
         bare = dict(source, segments=[{k: v for k, v in segment.items() if k != "words"} for segment in source["segments"]])
         self.assertEqual(self.status(gates.measure(result(source, [(0, 5)]), bare), "hook"), "not measured")
 
+    def test_a_filled_sheet_is_scored_only_with_a_named_reviewer_and_every_answer(self):
+        def sheet(reviewer, rows):
+            return dict(reviewer=reviewer, clips=[dict(number=number, ratings=dict(zip(
+                ("worthPosting", "firstThreeSeconds", "understoodAlone", "finishedThought", "sameTopicAs"), row))) for number, row in enumerate(rows, 1)])
+        rows = [(5, 4, "yes", "Yes", None), (4, 4, "yes", "yes", ""), (4, 2, "yes", "yes", None), (2, 5, "yes", "no", None), (3, 3, "no", "yes", None)]
+        status = lambda report: {row["gate"]: row["status"] for row in report["human"]}
+        blank = gates.score_ratings(gates.rating_sheet(dict(recommendations=[dict(startSeconds=0, endSeconds=30, text="x")])))
+        self.assertEqual(set(status(blank).values()), {"not measured"})                      # the blank form settles nothing
+        self.assertEqual(set(status(gates.score_ratings(sheet("", rows))).values()), {"not measured"})      # no reviewer named
+        scored = gates.score_ratings(sheet("A. Reviewer", rows))
+        # 3 of 5 worth posting is under 70%; 3 of 5 hooks meets 60%; 4 of 5 understood and finished meet 80%; no repeats.
+        self.assertEqual(status(scored), dict(worthPosting="not met", firstThreeSeconds="met", understoodAlone="met",
+                                              finishedThought="met", sameTopicAs="met"))
+        partial = gates.score_ratings(sheet("A. Reviewer", rows[:4]+[(None, 3, "no", "yes", None)]))
+        self.assertEqual((status(partial)["worthPosting"], status(partial)["firstThreeSeconds"]), ("not measured", "met"))
+        repeat = gates.score_ratings(sheet("A. Reviewer", rows[:4]+[(3, 3, "no", "yes", 2)]))
+        self.assertEqual(status(repeat)["sameTopicAs"], "not met")
+        with self.assertRaisesRegex(ValueError, "worthPosting"):
+            gates.score_ratings(sheet("A. Reviewer", [(9, 4, "yes", "yes", None)]))
+
 
 if __name__ == "__main__":
     unittest.main()

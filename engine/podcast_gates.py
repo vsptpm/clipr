@@ -7,6 +7,8 @@ fills in a human gate: `rating_sheet` writes the blank form a reviewer completes
 A gate with no data is reported as "not measured", never as passed. No production code reads annotations.
 
     python -m engine.podcast_gates --result talk.highlights.json --transcript talk.transcript.json [--annotations talk.annotations.json]
+    python -m engine.podcast_gates --result ... --transcript ... --sheet blank.json            write the blank reviewer sheet
+    python -m engine.podcast_gates --result ... --transcript ... --ratings filled.json         report the human gates from a filled sheet
 """
 import argparse
 import bisect
@@ -106,18 +108,62 @@ def rating_sheet(result):
                 questions={key: question for key, question, _ in HUMAN_GATES})
 
 
+def score_ratings(sheet):
+    """Human gates from a sheet a reviewer filled in. Nothing is guessed.
+
+    A gate is "not measured" when no reviewer is named or any clip is unanswered for it. A model must never fill
+    the sheet: the reviewer's name is the claim that a person who did not build the clips rated them.
+    """
+    clips = sheet.get("clips") or []
+    named = bool(str(sheet.get("reviewer") or "").strip())
+    out = []
+
+    def answers(key, allowed):
+        values = [(clip.get("ratings") or {}).get(key) for clip in clips]
+        values = [value.strip().lower() if isinstance(value, str) else value for value in values]
+        bad = [value for value in values if value not in (None, "") and not allowed(value)]
+        if bad:
+            raise ValueError(f"{key}: unexpected answer {bad[0]!r}")
+        return [value for value in values if value not in (None, "")]
+
+    def share(key, allowed, good, need, target):
+        given = answers(key, allowed)
+        if not named or not clips or len(given) < len(clips):
+            return gate(key, None, f"{len(given)} of {len(clips)} answered", target, "needs a named reviewer and an answer for every clip")
+        count = sum(good(value) for value in given)
+        return gate(key, count/len(given) >= need, f"{count} of {len(given)}", target)
+
+    targets = {key: target for key, _, target in HUMAN_GATES}
+    score = lambda value: type(value) is int and 1 <= value <= 5
+    word = lambda value: value in ("yes", "no")
+    out.append(share("worthPosting", score, lambda value: value >= 4, 0.7, targets["worthPosting"]))
+    out.append(share("firstThreeSeconds", score, lambda value: value >= 4, 0.6, targets["firstThreeSeconds"]))
+    out.append(share("understoodAlone", word, lambda value: value == "yes", 0.8, targets["understoodAlone"]))
+    out.append(share("finishedThought", word, lambda value: value == "yes", 0.8, targets["finishedThought"]))
+    numbers = {clip.get("number") for clip in clips}
+    same = answers("sameTopicAs", lambda value: type(value) is int and value in numbers)
+    judged = named and bool(clips) and all("sameTopicAs" in (clip.get("ratings") or {}) for clip in clips)
+    out.append(gate("sameTopicAs", (not same) if judged else None, f"{len(same)} clips judged to repeat another", targets["sameTopicAs"],
+                    "an empty answer means a distinct topic" if judged else "needs a named reviewer"))
+    return dict(reviewer=str(sheet.get("reviewer") or "").strip(), date=sheet.get("date") or "", clips=len(clips), human=out,
+                note="From a reviewer's answers only. Model scores count towards no gate.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--result", type=Path, required=True)
     parser.add_argument("--transcript", type=Path, required=True)
     parser.add_argument("--annotations", type=Path)
     parser.add_argument("--sheet", type=Path, help="Also write the blank rating sheet here")
+    parser.add_argument("--ratings", type=Path, help="A rating sheet a reviewer filled in: report the human gates from it")
     args = parser.parse_args()
     load = lambda path: json.loads(path.read_text(encoding="utf-8"))
     result = load(args.result)
     report = measure(result, load(args.transcript), load(args.annotations) if args.annotations else None)
     if args.sheet:
         args.sheet.write_text(json.dumps(rating_sheet(result), ensure_ascii=False, indent=1), encoding="utf-8")
+    if args.ratings:
+        report["reviewed"] = score_ratings(load(args.ratings))
     print(json.dumps(report, ensure_ascii=False, indent=1))
 
 

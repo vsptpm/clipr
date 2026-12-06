@@ -31,7 +31,8 @@
 - CAP-008, complete: `caption_source` tells Studio whether an export will have captions, and the preview and the export confirmation say so. English uses the installed Whisper Small by default. A browser check was added to the `export` suite.
 - LFA-004, in progress: `reserve_estimate` from the measured 3.3 bytes per token.
 - Status: CAP-013 and CAP-008 completed. LFA-009, CAP-003, EDT-009 and LFA-004 in progress. New: EDT-010. 131 tasks, 91 open. M0 28, M1 15, M2 31, M3 17.
-- Tests: 241 of 241 backend. Browser suite 137 of 137. TypeScript clean.
+- EVL-011: `python -m engine.podcast_gates --ratings` reports the release plan's human gates from a filled reviewer sheet. Without a named reviewer or with a clip unanswered a gate is not measured. The blank sheet of the first live run reports all five as not measured.
+- Tests: 242 of 242 backend. Browser suite 137 of 137. TypeScript clean.
 - Studio: running throughout and not restarted. The transcript route, the no-caption notice and the default English model need a restart (API, worker and web). Engine changes are on disk and each job starts a fresh engine process, so the caption screens and the voice filter should apply to the next live export; not tried on the live Studio.
 - Tried and abandoned: the Malayalam fine-tune with the voice filter on six clips gave no result in 19 minutes and was stopped. Not measured.
 - EVD-009, EVD-024 and BUG-002 stay open. The held-out vlog stays untouched. No download, no paid service, no limit change.

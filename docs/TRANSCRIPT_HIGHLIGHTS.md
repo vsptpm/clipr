@@ -169,6 +169,14 @@ Exported as audio (the source has no picture) to `storage/validation/highlights/
 
 Titles match their passages. Hook, context and payoff have not been rated by anyone independent.
 
+**For the reviewer.** `review-pack/rating-sheet.json` is a blank form with the five clips in source order and no model score. Someone who did not build the clips listens to each one without the source and fills in, per clip: `worthPosting` and `firstThreeSeconds` from 1 to 5, `understoodAlone` and `finishedThought` as `yes` or `no`, and `sameTopicAs` with the number of another clip on the same topic or nothing. They put their name in `reviewer`. Then:
+
+```
+python -m engine.podcast_gates --result storage/validation/highlights/court-live.json --transcript storage/validation/transcription/results/court-argument-en.transcript.json --ratings storage/validation/highlights/review-pack/rating-sheet.json
+```
+
+reports each human gate of the release plan as met, not met or not measured. A gate stays not measured without a named reviewer or with any clip unanswered. Run on the blank sheet today it reports all five as not measured. Ratings on a court argument would test the method, not podcast readiness.
+
 ### What the run changes
 
 1. **Length compliance is the first problem to solve** (new task EDT-010). Candidate fixes, none tried: show each row's duration and a running total, ask for a row count limit, or spend one more request asking the model to tighten an over-long pick. Each needs live requests to test, and those need approval.
