@@ -204,6 +204,12 @@ def _process(args,resources):
                 details["temporaryBytes"] = sum(path.stat().st_size for path in render_work.rglob("*") if path.is_file())
             render_seconds = time.monotonic()-render_started
             item = details.pop("streamStats") if story else rendered_streams(output)
+            level = details.get("loudness")
+            if level and level.get("withinGate") is False:
+                stats["warnings"].append(f"Clip {i}: normalised audio measures {level['integratedLufs']:.1f} LUFS with a true peak of "
+                                         f"{level['truePeakDbfs']:.1f} dBFS, outside -16 LUFS within 1 LU and -1.5 dBTP")
+            elif level and "withinGate" not in level:
+                stats["warnings"].append(f"Clip {i}: the audio is silent and was not normalised")
             if story:
                 c["mapping"] = details["mapping"]
             points = (c.get("framing") or {}).get("keyframes",[])

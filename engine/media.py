@@ -22,6 +22,64 @@ def run(args, cwd=None):
     return result.stdout
 
 
+# Loudness normalisation (AUD-003, AUD-004). The release gate is -16 LUFS within 1 LU and a true peak of at most
+# -1.5 dBTP, measured on the exported file. The filter aims half a decibel under the peak gate because the AAC encoder
+# was measured to raise the true peak by about 0.2 dB.
+LOUDNESS, LOUDNESS_TOLERANCE, PEAK_GATE, PEAK_AIM = -16.0, 1.0, -1.5, -2.0
+SILENT_BELOW = -50.0      # integrated LUFS under which a span is treated as silence and left alone
+
+
+def loudness_pass(source, start, duration, tempo=""):
+    """First pass: what the loudness filter measures on a span of the source, or None where there is nothing to level.
+
+    One pass of the filter guesses the level as it goes and missed the target by 1.2 LU on a quiet 20 s clip. The
+    figures measured here let the second pass know the whole span before it starts.
+    """
+    result = subprocess.run(["ffmpeg","-nostdin","-hide_banner","-nostats","-ss",str(start),"-t",str(duration),*INPUT,"-i",str(source),
+                             "-map","0:a:0","-vn","-af",f"aresample=48000{tempo},loudnorm=I={LOUDNESS}:TP={PEAK_AIM}:LRA=11:print_format=json",
+                             "-f","null","-"],capture_output=True,timeout=int(os.getenv("CLIPR_TIMEOUT_SECONDS","900")))
+    text = result.stderr.decode(errors="replace")
+    found = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}",text)
+    if result.returncode or not found:
+        raise ValueError(text[-800:] or "Loudness could not be measured")
+    measured = json.loads(found.group(0))
+    try:
+        values = {key: float(measured[key]) for key in ("input_i","input_tp","input_lra","input_thresh","target_offset")}
+    except ValueError:
+        return None
+    if not all(math.isfinite(value) for value in values.values()) or values["input_i"]<SILENT_BELOW:
+        return None
+    return values
+
+
+def loudness_filter(measured):
+    """Second pass: the filter told what the first pass measured. Linear gain where the peak allows, otherwise the
+    filter's dynamic mode with the true figures. Empty for a silent span: silence is not amplified."""
+    if measured is None:
+        return ""
+    spread = min(20.0,max(11.0,math.ceil(measured["input_lra"])))
+    return (f"loudnorm=I={LOUDNESS}:TP={PEAK_AIM}:LRA={spread:g}:measured_I={measured['input_i']}:measured_TP={measured['input_tp']}:"
+            f"measured_LRA={measured['input_lra']}:measured_thresh={measured['input_thresh']}:offset={measured['target_offset']}:linear=true,"
+            # The loudness filter does not hold the peak on a span of a few seconds: a 3 s story segment came out at
+            # -0.1 dBFS. A limiter after it does, with its delay compensated so the sound stays in step with the picture.
+            # It holds sample peaks; the true peak between samples and after AAC coding measured up to 0.8 dB higher on noise, so it sits 1 dB under the aim.
+            f"alimiter=limit={10**((PEAK_AIM-1)/20):.4f}:level=false:attack=5:release=50:latency=true")
+
+
+def rendered_loudness(output):
+    """Integrated loudness and true peak of an exported file, measured with the EBU R128 meter. The gate is judged on this."""
+    result = subprocess.run(["ffmpeg","-nostdin","-hide_banner","-nostats","-i",str(output),"-map","0:a:0","-af","ebur128=peak=true","-f","null","-"],
+                            capture_output=True,timeout=int(os.getenv("CLIPR_TIMEOUT_SECONDS","900")))
+    text = result.stderr.decode(errors="replace")
+    tail = text[text.rfind("Summary:"):] if "Summary:" in text else ""
+    level, peak = re.search(r"I:\s+(-?[\d.]+|-inf) LUFS",tail), re.search(r"Peak:\s+(-?[\d.]+|-inf) dBFS",tail)
+    if result.returncode or not level or not peak:
+        raise ValueError(text[-800:] or "Loudness could not be measured")
+    lufs, true_peak = float(level.group(1)), float(peak.group(1))
+    return dict(integratedLufs=lufs,truePeakDbfs=true_peak,
+                withinGate=abs(lufs-LOUDNESS)<=LOUDNESS_TOLERANCE and true_peak<=PEAK_GATE)
+
+
 def probe(source):
     if not source.is_file() or source.stat().st_size > int(os.getenv("CLIPR_MAX_BYTES", str(2**31))):
         raise ValueError("Expected a local media file within the size limit")
@@ -134,19 +192,31 @@ def render(source: Path, meta, clip, output, work):
     from .caption_placement import for_clip
     placement = for_clip(source,meta,dict(clip,sourceCrop=crop),clip["startSeconds"],clip["endSeconds"])
     filters = video_filters(dict(clip,sourceCrop=crop,captionPositions=placement and placement["positions"]),work)
+    level, loudness = None, None
+    if clip.get("normaliseAudio") and meta["hasAudio"]:
+        measure_started = time.monotonic()
+        measured = loudness_pass(source,clip["startSeconds"],clip["endSeconds"]-clip["startSeconds"])
+        level = loudness_filter(measured)
+        loudness = dict(mode="two-pass" if level else "left alone: silent",measureSeconds=time.monotonic()-measure_started,
+                        sourceLufs=measured and measured["input_i"],sourceTruePeakDbfs=measured and measured["input_tp"])
     run(["ffmpeg", "-nostdin", "-v", "error", "-n", "-threads", threads, "-ss", str(clip["startSeconds"]),
          *INPUT, "-i", str(source), "-t", str(clip["endSeconds"] - clip["startSeconds"]),
          "-map", f"0:{meta['videoStream']}", "-map", "0:a:0?", "-map_metadata", "-1", "-filter_threads", threads,
          "-vf", filters, *encoder(threads,clip.get("output",{})),
-         *(["-af","loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000"] if clip.get("normaliseAudio") and meta["hasAudio"] else []),
+         *(["-af",f"{level},aresample=48000"] if level else []),
          str(output)], cwd=work)
-    return dict({"sourceCrop":list(crop)} if crop else {},**({"captionPlacement":placement} if placement else {}))
+    if level:
+        verify_started = time.monotonic()
+        loudness.update(rendered_loudness(output),verifySeconds=time.monotonic()-verify_started)
+    return dict({"sourceCrop":list(crop)} if crop else {},**({"captionPlacement":placement} if placement else {}),
+                **({"loudness":loudness} if loudness else {}))
 
 
 def render_story(source, meta, clip, output, work, threads):
     mapping = story_mapping(clip,meta["duration"])
     options = clip.get("output",{})
     inputs, graph, video, audio = [], [], [], []
+    levelled, measure_seconds = [], 0.0
     from .caption_placement import for_clip
     placements = {}
     segments = clip["segments"]
@@ -171,8 +241,16 @@ def render_story(source, meta, clip, output, work, threads):
                      f"setpts=PTS-STARTPTS{video[-1]}")
         if meta["hasAudio"]:
             samples = cut.frames * (48000//mapping.fps)
-            loudness = ",loudnorm=I=-16:TP=-1.5:LRA=11" if segment.get("normaliseAudio") else ""
             tempo = f",atempo={speed:.12f}" if cut.speed!=1 else ""
+            loudness = ""
+            if segment.get("normaliseAudio"):
+                # Each normalised segment is measured on its own and brought to the target, so speakers recorded at
+                # different levels come out even. The whole story is measured after the render.
+                measure_started = time.monotonic()
+                level = loudness_filter(loudness_pass(source,float(cut.source_start),duration,tempo))
+                levelled.append(dict(segment=segment["id"],mode="two-pass" if level else "left alone: silent"))
+                measure_seconds += time.monotonic()-measure_started
+                loudness = ","+level if level else ""
             fade_samples = min(samples//4,segment.get("audioFadeMs",0)*48)
             fades = ""
             if fade_samples and index and segments[index-1]["endSeconds"]!=segment["startSeconds"]:
@@ -197,7 +275,14 @@ def render_story(source, meta, clip, output, work, threads):
             audio and (info["audioDurationSeconds"] is None or info["avDurationDifferenceSeconds"]>tolerance
                        or info["avStartOffsetSeconds"]>tolerance)):
         raise ValueError("Story export does not match the planned frame count or audio/video timing")
-    return dict(**({"captionPlacement":placements} if placements else {}),mapping=mapping.describe(),streamStats=info,filterGraphSeconds=verify_started-encode_started,
+    loudness = {}
+    if any(item["mode"]=="two-pass" for item in levelled):
+        loudness_started = time.monotonic()
+        loudness = dict(loudness=dict(mode="two-pass per segment",segments=levelled,measureSeconds=measure_seconds,**rendered_loudness(output),
+                                      verifySeconds=time.monotonic()-loudness_started))
+    elif levelled:
+        loudness = dict(loudness=dict(mode="left alone: silent",segments=levelled,measureSeconds=measure_seconds))
+    return dict(**({"captionPlacement":placements} if placements else {}),**loudness,mapping=mapping.describe(),streamStats=info,filterGraphSeconds=verify_started-encode_started,
                 verificationSeconds=time.monotonic()-verify_started,temporaryBytes=sum(
         p.stat().st_size for p in work.rglob("*") if p.is_file() and output.parent not in p.parents))
 
