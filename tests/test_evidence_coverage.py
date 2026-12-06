@@ -48,6 +48,16 @@ SIX = [10.0, 20.0, 30.0, 40.0, 50.0]  # six shots of ten seconds
 
 
 class ClassificationTests(unittest.TestCase):
+    def test_visual_rank_reserves_quiet_tail_and_keeps_exact_shot_edges(self):
+        result = coverage.build(index(SIX), report())
+        baseline = coverage.targets(result, 2)
+        ranked = coverage.targets(result, 2, visual=([32.000123, 53.000123], [1.0, 0.0], [1.0, 0.0]))
+        last = ranked["windows"][-1]
+        self.assertEqual((last["startSeconds"], last["endSeconds"]), (40, 60))
+        self.assertEqual(last["visualSignals"]["motion"], 0)
+        self.assertIn("reserved-late-coverage", last["reasons"])
+        self.assertNotIn("visualSignals", baseline["windows"][0])
+
     def test_each_class_and_the_per_shot_record(self):
         result = coverage.build(index(SIX), report([
             seen(10, 20), seen(20.5, 24.25), seen(30, 40, timing="uncertain"), seen(40, 50, origin="local-media-review"),

@@ -1,5 +1,9 @@
 # Benchmark record
 
+## Opt-in framing and visual evidence priority · local
+
+The speaker negative control rejected 478 invalid-region injections over 122 windows with zero accepted votes and zero false switches. Baseline and opt-in emitted identical crop paths, with 4.20 s and 5.60 s median wall time. The visual priority arm fully covered ten of ten annotated report-event pairs at four windows, up from three of ten in the frozen baseline. The two-window arm lost Food plating coverage in exchange for the finished dish. These are two distinct videos and seven saved reports. [Full comparisons, timings and Malayalam readiness](OPEN_SOURCE_PROTOTYPES.md)
+
 ## Open-source module probes · local
 
 On a 60 s single-speaker sample with an intentionally invalid second region, OpenShorts reported 58 background votes and classified the pair as a conversation. Motion and audio windows differed in count (144 and 150). Chopify's 2 fps whole-range motion peaks missed both the Travel arch and the Food plating review windows. WhisperX's Malayalam alignment was audited in source, with no compatible installed runtime for measurement. These results were obtained without new provider calls. [Pinned sources, fixtures, settings and limitations](OPEN_SOURCE_RESEARCH.md)

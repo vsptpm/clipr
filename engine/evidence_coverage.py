@@ -9,8 +9,9 @@ import json
 import re
 import sqlite3
 import time
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from contextlib import closing
+from fractions import Fraction
 from pathlib import Path
 from statistics import median
 
@@ -315,7 +316,31 @@ def summary(coverage, index):
                 selectedSeconds=round(overlap(coverage["selected"], start, end), 6))
 
 
-def targets(coverage, budget_targets=None, budget_seconds=None):
+def visual_priority(index, source):
+    """Read local motion and scene measurements on the existing shot index's PTS clock."""
+    known = index["source"]
+    if source.stat().st_size != known["bytes"] or shot_index.fingerprint(source) != known["sha256"]:
+        raise ValueError("Visual measurements require the exact local shot-index source")
+    clock = Fraction(known["stream"]["timeBase"])
+    measured = shot_index.measure(source, index["settings"], visual=True)
+    points = measured["motionPts"]
+    if (measured["decodeFailed"] or len(points) < 2 or points != measured["lagPts"]
+            or measured["pts"][0] != index["shots"][0]["startPts"]
+            or float(measured["pts"][-1]*clock) + 0.5 < index["summary"]["endSeconds"]):
+        raise ValueError("Visual measurements do not match the complete shot index")
+    # The first delta has no predecessor. Exclude cross-cut motion from the activity signal.
+    times = [round(float(value*clock), 6) for value in points[1:]]
+    cut_pts = [entry["pts"] for entry in index["boundaries"] if entry["kind"] == "cut"]
+    motion = []
+    for lo, hi, value in zip(points, points[1:], measured["motionValues"][1:]):
+        cut = bisect_right(cut_pts, lo)
+        motion.append(0.0 if cut < len(cut_pts) and cut_pts[cut] <= hi else value)
+    activity = [min(1.0, max(0.0, (value-median(motion[max(0, i-4):i+5]))/12))
+                for i, value in enumerate(motion)]
+    return times, activity, measured["lagScores"][1:]
+
+
+def targets(coverage, budget_targets=None, budget_seconds=None, *, visual=None):
     """Rank windows for later checking. A target is a place to look. It is never a finding.
 
     Selection rotates through the opening, middle and closing thirds so that late intervals keep their turn.
@@ -370,13 +395,39 @@ def targets(coverage, budget_targets=None, budget_seconds=None):
             reasons.append("short-shot")
         window.update(seconds=round(length, 6), score=round(score, 4), reasons=reasons,
                       section=("opening", "middle", "closing")[min(2, int(3*middle/end))] if end else "opening")
+        if visual is not None:
+            times, motion, scene = visual
+            lo, hi = bisect_left(times, window["startSeconds"]), bisect_left(times, window["endSeconds"])
+            activity = max(motion[lo:hi], default=0.0)
+            change = min(1.0, max(scene[lo:hi], default=0.0))
+            covered = sum(row["credibleOverlapSeconds"]*overlap([(row["startSeconds"], row["endSeconds"])],
+                          window["startSeconds"], window["endSeconds"])/(row["endSeconds"]-row["startSeconds"])
+                          for row in members)
+            gap = max(0.0, 1-covered/length)
+            window.update(score=round(0.52*gap+0.22*weight[window["classification"]]+0.10*boundary
+                                      +0.09*activity+0.07*change, 4),
+                          visualSignals=dict(gap=round(gap, 4), motion=round(activity, 4), sceneChange=round(change, 4)))
+            reasons.append("local-visual-priority")
     ranked = {name: sorted((item for item in windows if item["section"] == name),
                            key=lambda item: (-item["score"], -item["seconds"], item["startSeconds"]))
               for name in ("closing", "middle", "opening")}
     chosen, used = [], 0.0
+    if visual is not None and limit:
+        # Reserve the latest uncovered window. With four or more slots, also keep its recent lead-in.
+        closing = sorted(ranked["closing"], key=lambda item: item["endSeconds"], reverse=True)
+        for reason in ("reserved-late-coverage", "reserved-late-lead-in")[:2 if limit >= 4 else 1]:
+            late = next((item for item in closing if used+item["seconds"] <= seconds), None)
+            if late is None:
+                break
+            chosen.append(late)
+            closing.remove(late)
+            ranked["closing"].remove(late)
+            used += late["seconds"]
+            late["reasons"].append(reason)
+    order = ("middle", "opening", "closing") if chosen else ("closing", "middle", "opening")
     while len(chosen) < limit and any(ranked.values()):
         progressed = False
-        for name in ("closing", "middle", "opening"):
+        for name in order:
             while ranked[name] and len(chosen) < limit:
                 item = ranked[name].pop(0)
                 if used+item["seconds"] <= seconds+1e-9:
@@ -425,11 +476,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("index", type=Path, help="Shot index JSON written by engine.shot_index --output")
     parser.add_argument("report", type=Path, help="Saved analysis report")
+    parser.add_argument("--visual-source", type=Path, help="Opt in to local visual priority with the exact indexed media")
+    parser.add_argument("--target-count", type=int, choices=range(1, 7))
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     try:
-        coverage = build(json.loads(args.index.read_text(encoding="utf-8-sig")),
-                         json.loads(args.report.read_text(encoding="utf-8-sig")))
+        index = json.loads(args.index.read_text(encoding="utf-8-sig"))
+        coverage = build(index, json.loads(args.report.read_text(encoding="utf-8-sig")))
+        if args.visual_source or args.target_count:
+            visual = visual_priority(index, args.visual_source) if args.visual_source else None
+            coverage["targets"] = targets(coverage, args.target_count, visual=visual)
     except (OSError, ValueError) as exc:
         raise SystemExit(f"clipr: {exc}")
     if args.output:

@@ -88,16 +88,17 @@ def read_series(path):
     return points, values
 
 
-def measure(source, settings, threads=2, timeout=None):
+def measure(source, settings, threads=2, timeout=None, *, visual=False):
     """One bounded FFmpeg pass. Returns per-frame scores and luma plus the slower lag series."""
     width, lag = settings["analysisWidth"], settings["lagSeconds"]
+    motion = ",signalstats,metadata=print:key=lavfi.signalstats.YDIF:file=motion.txt" if visual else ""
     graph = (
         f"[0:v:0]scale={width}:-2:flags=fast_bilinear,split[a][b];"
         "[a]signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=luma.txt,"
         "select='gte(scene,0)',metadata=print:key=lavfi.scene_score:file=score.txt[x];"
         # Every frame at least one lag after the previous pick, so lag samples keep exact source timestamps.
         f"[b]select='isnan(prev_selected_t)+gte(t-prev_selected_t,{lag:g})',"
-        "select='gte(scene,0)',metadata=print:key=lavfi.scene_score:file=lag.txt[y]"
+        f"select='gte(scene,0)',metadata=print:key=lavfi.scene_score:file=lag.txt{motion}[y]"
     )
     timeout = timeout or int(os.getenv("CLIPR_SHOT_TIMEOUT_SECONDS", "3600"))
     with workspace("shots") as work:
@@ -106,16 +107,22 @@ def measure(source, settings, threads=2, timeout=None):
              "-an", "-sn", "-dn", "-filter_complex_threads", "1", "-filter_complex", graph,
              "-map", "[x]", "-f", "null", "-", "-map", "[y]", "-f", "null", "-"],
             cwd=work, capture_output=True, timeout=timeout)
-        files = [Path(work)/name for name in ("score.txt", "luma.txt", "lag.txt")]
+        names = ("score.txt", "luma.txt", "lag.txt", "motion.txt") if visual else ("score.txt", "luma.txt", "lag.txt")
+        files = [Path(work)/name for name in names]
         if not all(path.exists() for path in files):
             raise ValueError("FFmpeg produced no measurements")
-        (points, scores), (_, luma), (lag_points, lag_scores) = (read_series(path) for path in files)
+        (points, scores), (_, luma), (lag_points, lag_scores) = (read_series(path) for path in files[:3])
+        if visual:
+            motion_points, motion_values = read_series(files[3])
         temporary = sum(path.stat().st_size for path in files)
     count = min(len(scores), len(luma))
     if not count:
         raise ValueError("FFmpeg produced no measurements")
-    return dict(pts=points[:count], scores=scores[:count], luma=luma[:count], lagPts=lag_points, lagScores=lag_scores,
-                decodeFailed=bool(result.returncode), temporaryBytes=temporary)
+    result = dict(pts=points[:count], scores=scores[:count], luma=luma[:count], lagPts=lag_points, lagScores=lag_scores,
+                  decodeFailed=bool(result.returncode), temporaryBytes=temporary)
+    if visual:
+        result.update(motionPts=motion_points, motionValues=motion_values)
+    return result
 
 
 def detect(measured, time_base, settings, expected_end=None):

@@ -13,6 +13,14 @@
 
 ## Checkpoints
 
+### December 6, 2026 · Open-source prototypes
+
+- RFM-002 is in progress. The opt-in CPU probe uses measured presentation times and stable YuNet pairs. It rejected all 478 injected invalid regions with no false switches, returning the same fallback crop as the current framing. Two-speaker accuracy remains open.
+- EVD-022 opt-in visual ranking was compared with frozen baseline targets at two, four and six windows on seven saved reports. It achieved full coverage of all reference report-event pairs at four and six windows. At two, it gained the finished dish and lost plating coverage. EVD-021 provider verification remains pending.
+- CAP-012, CAP-005 and CAP-003 now have a pinned, isolated three-path feasibility plan and reference scorer. Additional artifacts, Python dependencies and independently timed Malayalam references await review. No new model binaries were retrieved.
+- Provider ledger remained at 95 calls, 545,522 input and 28,174 output tokens. Studio and its worker stayed active. English highlights and defaults were untouched. [Prototypes and measures](OPEN_SOURCE_PROTOTYPES.md) · [Malayalam approval breakdown](MALAYALAM_ALIGNMENT_FEASIBILITY.md)
+- All 261 backend tests passed. The Food CLI opt-in produced its expected target file, and synthetic speaker keyframes compiled through the existing crop expression. No frontend changed.
+
 ### December 6, 2026 · Late sprint
 
 - Approved by the owner: six text requests on the NASA transcript in two arms, a blind page of both, a preflight of one two-speaker video without downloading it, and an audit of the 60-minute limit without changing it.

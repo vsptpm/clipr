@@ -2,6 +2,8 @@
 
 December 6, 2026 · Two-hour research sprint · Clipr comparison baseline `cfb0178`
 
+The accepted follow-up adds opt-in CPU framing and visual-window prototypes, and prepares a model-free Malayalam assessment. [Implementation and benchmark](OPEN_SOURCE_PROTOTYPES.md) · [Malayalam feasibility and approval breakdown](MALAYALAM_ALIGNMENT_FEASIBILITY.md)
+
 The strongest near-term work is a CPU-only speaker-selection signal with an explicit fallback, a benchmark of Malayalam recognition and alignment as separate stages, and a cheap visual signal for ordering Clipr's existing verification windows. The audit supports targeted experiments. It establishes no improvement in production framing, word timing or editorial quality.
 
 ## How to repeat the audit

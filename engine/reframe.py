@@ -2,6 +2,7 @@
 import math
 import os
 import statistics
+import subprocess
 from pathlib import Path
 
 from .media import INPUT, run
@@ -35,6 +36,18 @@ def track_faces(source, meta, clip, *, two_subjects=None):
     except cv2.error:
         return [],"YuNet face model could not be loaded"
     duration = clip["endSeconds"]-clip["startSeconds"]
+    if (two_subjects is not None and os.getenv("CLIPR_ACTIVE_SPEAKER") == "1"
+            and meta.get("hasAudio") and 1.5 <= duration <= 120):
+        from . import active_speaker
+
+        try:
+            cv2.setNumThreads(1)
+            shots = active_speaker.inspect(source, meta, clip, model)
+            speaker_points = active_speaker.crop_points(shots, clip["startSeconds"])
+        except (ValueError, OSError, subprocess.SubprocessError, cv2.error):
+            speaker_points = []
+        if speaker_points:
+            return speaker_points, None
     configured_fps = float(os.getenv("CLIPR_TRACK_FPS","4"))
     if not math.isfinite(configured_fps) or not 1<=configured_fps<=8:
         raise ValueError("CLIPR_TRACK_FPS must be between 1 and 8")
