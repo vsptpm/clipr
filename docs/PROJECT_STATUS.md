@@ -26,6 +26,9 @@ The sections below summarise each area as it stood at its own checkpoint, newest
 - **Word times for local captions (CAP-003).** Locally recognised captions keep measured word times, so screens are cut at word edges and split sentences are rejoined. On the two-hour transcript: 3,885 screens, none over two lines, 78 ending on a dangling word against 257 as recognised, every word kept.
 - **No-caption notice (CAP-008, complete).** Studio says before export when a clip will have no captions and why, checked in the browser suite. English sources use the installed model by default.
 - **Reservation (LFA-004, in progress).** The highlight request reserves tokens from the measured 3.3 bytes per token, with margin.
+- **Cut boundaries (AUD-002, in progress).** Measured against the sound: no cut of the five live clips is inside a word and every end is in quiet. A clip now never starts before the middle of the gap to the sentence before, which puts 625 of 1,138 sentence starts in quiet against 585.
+- **Loudness and joins (AUD-003, in progress).** Studio exports keep the source level (-13.6 LUFS, -0.3 dBFS on one clip). The engine's existing normalising option meets the release gate (-16.7 LUFS, -2.1 dBFS). Whether Studio uses it is the owner's decision. Two story joins measured without a click-sized step.
+- **Reviewer sheet (EVL-011).** A filled sheet is scored against the human gates. None has been filled in.
 - **Not done.** RFM-002 has no two-speaker video fixture. EVD-024 was not needed.
 
 [AUTONOMOUS_SESSION.md](AUTONOMOUS_SESSION.md)

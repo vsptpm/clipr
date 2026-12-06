@@ -30,7 +30,7 @@ Session closed after the final regression. Nothing is running except the live St
 | AUD-002 · cuts between words | Measured on the five live clips against the sound: no cut inside a recognised word, all 5 ends and 3 of 5 starts in quiet | Two starts are not in quiet. Then on all 1,138 sentence starts: a clip now never starts before the middle of the gap to the sentence before, 625 starts in quiet against 585 (`e0b654f`). One recording, recogniser word times, no hand-aligned transcript |
 | AUD-003 · loudness and peaks | Measured: an engine export is -13.6 LUFS and -0.3 dBFS true peak without normalising, and -16.7 LUFS and -2.1 dBFS with the engine's existing option, inside the release gate | Studio does not normalise, and turning it on changes every export: left for the owner. Two joins of one story measured with no click-sized step; no listening review |
 
-Commits: `9a4de47` for the first five rows, `b00b544` for LFA-004 and the later caption work.
+Commits: `9a4de47` for the first five rows, `b00b544` for LFA-004 and the later caption work, `60e718c` for the caption hold, `abe6dca` for the reviewer sheet, `a2bf19f` and `e0b654f` for AUD-002, `9eab5f9` and `ff026a1` for AUD-003. All pushed to `main`.
 
 ## Test results
 
@@ -71,4 +71,4 @@ Read again at 14:44: 84 calls, 427,500 input and 25,113 output tokens. No reques
 
 ## Next action
 
-For the owner, in order: approve a live test of the length-aware wording (EDT-010, five text requests); approve a restart of the live Studio so it carries the transcript route, caption screens, voice filter and no-caption notice; supply a podcast with reviewer labels (EVL-011) and an unseen Malayalam recording with a reference (CAP-012).
+For the owner, in order: approve a live test of the length-aware wording (EDT-010, five text requests); approve a restart of the live Studio so it carries the transcript route, the no-caption notice and the default English speech model; decide whether Studio normalises loudness on every export (AUD-003); name a reviewer for the five exported clips and fill `review-pack/rating-sheet.json`; supply a podcast with reviewer labels (EVL-011) and an unseen Malayalam recording with a reference (CAP-012).

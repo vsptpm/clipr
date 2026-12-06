@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next task:** EDT-010, a live test of the length-aware highlight wording: five text requests, needs the owner's approval. Without approval: an approved restart of the live Studio for LFA-009, and an owner-supplied podcast with reviewer labels (EVL-011). The record of the unattended session is [AUTONOMOUS_SESSION.md](AUTONOMOUS_SESSION.md).
+- **Next task:** EDT-010, a live test of the length-aware highlight wording: five text requests, needs the owner's approval. Without approval: an approved restart of the live Studio for LFA-009 and CAP-008, a reviewer for the five exported clips, the owner's decision on loudness normalising in Studio (AUD-003), and an owner-supplied podcast with reviewer labels (EVL-011). The record of the unattended session is [AUTONOMOUS_SESSION.md](AUTONOMOUS_SESSION.md).
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
