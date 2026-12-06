@@ -29,6 +29,7 @@ Added December 6, 2026 (CAP-003). `engine/caption_screens.py` cuts a generated c
 - **Where it cuts**, best first: after a sentence end, after a comma or other clause mark, at a pause of 0.3 s or more, before a conjunction such as *because* or *which*, and last in the middle of a phrase. It avoids ending a screen on a word like *the*, *of* or *to*, a sentence ending in the middle of a screen, and a lone word.
 - **Every word is kept**, in order. Nothing is rewritten.
 - **Times.** With aligned word times a screen starts at its first word and ends when the next begins, held no more than 0.6 s into a pause. Without them the cue's time is shared out by length. Word pieces such as `237` and `19,` are grouped back into the written word, and each screen keeps its own word times, so word highlighting still works.
+- **Brief screens.** A screen shorter than 0.7 s is held to 0.7 s when nothing else is due, never past the start of the next screen. Word times do not move.
 - **Preview and export agree.** The screens are written into the rendered timeline, which is what Studio shows and edits after an export.
 - **Recognised word times.** Captions recognised locally keep the recogniser's own word times, marked `recognised`. They are used when no aligner is configured; aligned times, marked `audio-aligned`, replace them when one is. A real 38 s English clip exported this way gave 11 screens of at most two lines with a measured time on each of 66 words.
 - **No invented captions over music.** The recogniser skips gaps of five seconds or more with no voice (CAP-013, [measured](MULTILINGUAL_TRANSCRIPTION.md#no-speech)).
@@ -42,6 +43,21 @@ Measured on existing recogniser output at the 66 px template size, with no model
 | Narration, English | 10 | 9 | 25 | 0 | all | 15 | 6 | 0 |
 | Read Malayalam (stock model output, mostly not Malayalam) | 236 | 39 | 291 | 0 | all | 55 | 13 | 0 |
 | Read Hindi | 82 | 70 | 191 | 0 | all | 109 | 17 | 0 |
+
+**Measured again with rejoining and holding** (`python tests/caption_screen_study.py`, no model run). The table above is cutting alone. With sentences rejoined across cues first, and a screen shorter than 0.7 s held until 0.7 s or the next screen, whichever comes first:
+
+| Transcript | Screens | Over two lines | End on a dangling word | Shorter than 0.7 s | Faster than 20 characters per second | Words kept | Overlapping screens |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| Court argument, as recognised | 2,474 | 1,439 | 257 | 109 | 1,059 | | 0 |
+| Court argument, cut only | 4,219 | 0 | 278 | 247 | 1,767 | all 22,024 | 0 |
+| Court argument, rejoined, cut and held | 3,885 | 0 | 78 | 124 | 1,550 | all 22,024 | 0 |
+| Meeting, as recognised | 288 | 113 | 2 | 50 | 103 | | 0 |
+| Meeting, cut only | 430 | 0 | 3 | 60 | 166 | all | 0 |
+| Meeting, rejoined, cut and held | 422 | 0 | 1 | 35 | 146 | all | 0 |
+
+- Rejoining removes most screens that ended on a word like *the* or *of*: the recogniser had ended its own cues there 257 times, and cutting alone could not move those edges.
+- Holding helps only where the next screen does not follow at once. 124 screens on the court recording stay under 0.7 s because the speaker is already on the next words.
+- Two faults found by this measurement and fixed: where the recogniser stacked the last words of a cue on one instant, two screens got the same time (one case in the meeting), so such word times are no longer used for cutting; and a cue of 0.02 s holding ten words (one case, in stock-model output on Malayalam) is now left uncut, since it has no time to share.
 
 What this shows and does not:
 

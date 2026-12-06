@@ -148,6 +148,31 @@ class CaptionScreenTests(unittest.TestCase):
         self.assertEqual((before["overTwoLines"], after["overTwoLines"]), (1, 0))
         self.assertEqual(before["words"], after["words"])
 
+    def test_a_brief_screen_is_held_only_into_free_time(self):
+        cues = [dict(start=0.0, end=0.3, text="Okay.", sourceStart=10.0, sourceEnd=10.3, words=[dict(text="Okay.", start=0.0, end=0.3, timing="recognised")]),
+                dict(start=2.0, end=2.2, text="Right."),            # the next screen follows at once: it stays brief
+                dict(start=2.2, end=2.5, text="So."),               # free time, but less than the minimum
+                dict(start=2.6, end=4.0, text="A longer screen that needs no help."),
+                dict(start=5.0, end=5.2, text="Last.")]             # the last screen keeps its own end
+        held = cs.hold(cues)
+        self.assertEqual([(cue["start"], cue["end"]) for cue in held], [(0.0, 0.7), (2.0, 2.2), (2.2, 2.6), (2.6, 4.0), (5.0, 5.2)])
+        self.assertEqual((held[0]["sourceEnd"], held[0]["words"]), (10.7, cues[0]["words"]))      # word times are untouched
+        self.assertEqual(cues[0]["end"], 0.3)                                                        # the input is not changed
+        self.assertEqual(cs.hold([dict(start=0.0, end=0.3, text="x", textMode="condensed"), dict(start=3.0, end=4.0, text="y")])[0]["end"], 0.3)
+
+
+    def test_words_stacked_on_one_instant_are_not_used_as_cut_times(self):
+        text = "Not too long plugging. It is a good thing we do not have to try to cap it."
+        tokens = text.split()
+        words = [dict(text=token, start=min(1.0+0.2*index, 2.4), end=min(1.2+0.2*index, 2.4), timing="recognised") for index, token in enumerate(tokens)]
+        out = cs.shape([dict(start=1.0, end=2.4, text=text, words=words)])
+        self.assertGreater(len(out), 1)
+        self.assertEqual(" ".join(piece["text"] for piece in out), text)
+        self.assertTrue(all(a["end"] <= b["start"]+1e-6 and a["start"] < b["start"] for a, b in zip(out, out[1:])))
+        self.assertTrue(all("words" not in piece for piece in out))
+        instant = dict(start=5.0, end=5.02, text=text)             # no time to share between screens: left as it is
+        self.assertEqual(cs.shape([instant]), [instant])
+
 
 if __name__ == "__main__":
     unittest.main()

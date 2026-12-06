@@ -134,8 +134,8 @@ def split(tokens, limit, gaps=None, seconds=None):
 def token_times(cue, tokens):
     """(start, end) per token, whether they were measured, and the cue's word entries grouped by token.
 
-    Measured word times are used only when the words spell the text in order. A token may be made of several
-    word pieces, as a recogniser writes `23719,` in two.
+    Measured word times are used only when the words spell the text in order and each starts after the one
+    before. A token may be made of several word pieces, as a recogniser writes `23719,` in two.
     """
     words = cue.get("words") or []
     groups, at = [], 0
@@ -152,7 +152,10 @@ def token_times(cue, tokens):
                 usable = False
                 break
             groups.append(group)
-        usable = usable and at == len(words) and all(a["start"] <= b["start"] for a, b in zip(words, words[1:]))
+        # Each written word must start after the one before. A recogniser that loses its place stacks the last
+        # words of a cue on one instant, and screens cut there would share a time.
+        usable = (usable and at == len(words) and all(a["start"] <= b["start"] for a, b in zip(words, words[1:]))
+                  and all(a[0]["start"] < b[0]["start"] for a, b in zip(groups, groups[1:])))
     if usable:
         return [(float(group[0]["start"]), float(group[-1]["end"])) for group in groups], True, groups
     weights = [max(1.0, width(token))+1 for token in tokens]
@@ -203,6 +206,9 @@ def shape(cues, size=66, limit=None):
         times, measured, groups = token_times(cue, tokens)
         gaps = [times[i+1][0]-times[i][1] for i in range(len(tokens)-1)] if measured else None
         starts = split(tokens, limit, gaps, [start for start, _ in times]+[cue["end"]])
+        if cue["end"]-cue["start"] < 0.1*len(starts):         # a cue with no time to share: screens would overlap
+            out.append(cue)
+            continue
         for index, first in enumerate(starts):
             last = starts[index+1] if index+1 < len(starts) else len(tokens)
             begin = cue["start"] if index == 0 else max(cue["start"], times[first][0])
@@ -218,6 +224,23 @@ def shape(cues, size=66, limit=None):
             else:
                 piece.pop("words", None)
             out.append(piece)
+    return out
+
+
+def hold(cues, minimum=MINIMUM_SECONDS):
+    """Keep a brief screen up for `minimum` seconds when the time before the next screen is free.
+
+    Only the end moves, never past the start of the next screen and never for the last screen, whose end is the
+    cue's own. Word times are untouched. A screen that is brief because the next one follows at once stays brief.
+    """
+    out = []
+    for index, cue in enumerate(cues):
+        after = cues[index+1]["start"] if index+1 < len(cues) else None
+        length = cue["end"]-cue["start"]
+        if after is not None and cue.get("textMode", "verbatim") == "verbatim" and 0 < length < minimum and after > cue["end"]:
+            end = round(min(cue["start"]+minimum, after), 3)
+            cue = dict(cue, end=end, **({"sourceEnd": round(cue["sourceEnd"]+end-cue["end"], 3)} if "sourceEnd" in cue else {}))
+        out.append(cue)
     return out
 
 
