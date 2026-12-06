@@ -19,6 +19,8 @@ Updated December 5, 2026. This file is the single list of Clipr's work: what is 
 
 ## Active sprint
 
+**Open-source research checkpoint, December 6.** The audit of eleven repositories is complete and awaits owner review. RFM-002's next offline gate is a rights-checked two-speaker fixture with annotated handoffs and abstention controls (EVL-011). CAP-012 still needs unseen Malayalam references and verified word timing. EVD-021 and EVD-022 have a proposed offline target re-ranking comparison. The research changes no implementation or release gate status. [Ranked audit and acceptance proposals](OPEN_SOURCE_RESEARCH.md)
+
 **The roadmap was reorganised around a focused MVP on December 5: podcasts first, then lifestyle vlogs.** Every open task has a milestone in [MVP classification](#mvp-classification), and the scope and release gates are in [MVP_RELEASE_PLAN.md](MVP_RELEASE_PLAN.md). No gate has been measured and MVP readiness is not declared.
 
 **CAP-002, intelligent caption placement, was built and measured on December 5 and stays in progress.** Its criterion is met in full frame and blurred fit and not in a centre crop. The remainder is recorded as CAP-009, CAP-010 and CAP-011. No live experiment is approved.

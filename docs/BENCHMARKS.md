@@ -1,5 +1,9 @@
 # Benchmark record
 
+## Open-source module probes · local
+
+On a 60 s single-speaker sample with an intentionally invalid second region, OpenShorts reported 58 background votes and classified the pair as a conversation. Motion and audio windows differed in count (144 and 150). Chopify's 2 fps whole-range motion peaks missed both the Travel arch and the Food plating review windows. WhisperX's Malayalam alignment was audited in source, with no compatible installed runtime for measurement. These results were obtained without new provider calls. [Pinned sources, fixtures, settings and limitations](OPEN_SOURCE_RESEARCH.md)
+
 ## Two-pass loudness normalisation · local
 
 December 6, 2026, night. AUD-004. `python tests/loudness_study.py`, FFmpeg 8.1.2, every figure measured on the exported file with `ebur128=peak=true`. 20 s clips cut from two authorised fixtures and levelled by hand to make the cases. Gate: -16 LUFS within 1 LU, true peak at most -1.5 dBTP, audio and video starting within 45 ms.

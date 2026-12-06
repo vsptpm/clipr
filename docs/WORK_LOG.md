@@ -13,6 +13,12 @@
 
 ## Checkpoints
 
+### December 6, 2026 · Open-source research
+
+- Audited all eleven requested source snapshots. Deep investigations covered OpenShorts (RFM-002), WhisperX (CAP-012) and Chopify (EVD-021, EVD-022). An isolated Lighthouse interval-suppression check supplied a comparison for overlap handling.
+- The single-speaker negative control exposed false OpenShorts votes for an invalid background track and mismatched audio and motion window counts. Chopify's global motion peak missed both late review windows. WhisperX's pinned Malayalam default is documented, and inference was unavailable in the installed runtime.
+- Backend unittest summary was 255 passing in the existing working tree with unrelated local changes. The probes left the ledger at 95 calls, 545,522 input and 28,174 output tokens. Studio and worker were left running. An initial pyautoflip clone transferred committed model blobs, which were left unused outside Clipr. [Findings, source pins and licence checks](OPEN_SOURCE_RESEARCH.md)
+
 ### December 6, 2026 · Night sprint
 
 - Approved by the owner: an offline prototype of constrained candidate selection, two-pass loudness normalisation, NASA episode 418 as the first podcast benchmark if its rights allow, and a click-test of the review page. Not approved and not done: any provider request, any model download, any change to duration limits, any restart.
