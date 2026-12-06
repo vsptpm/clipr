@@ -13,6 +13,14 @@
 
 ## Checkpoints
 
+### December 6, 2026 · AutoClip evaluation
+
+- Isolated evaluation of AutoClip at commit `be2b1bc`, cloned outside Clipr. The application was not installed or started: its highlight pipeline needs a language model and none was approved. Single modules were run on Clipr's rights-cleared fixtures. No network request, model download or provider request. No Clipr code changed.
+- Measured: sentence-safe cuts land within 1 s of a real sentence boundary for 90% of cuts against 41% for subtitle row edges. Cue snapping returned 100 of 100 ranges on cue edges. Two-line caption layout held on 600 rows. Mouth-motion framing found the one speaker in 180 of 180 looks at 0.09 of real time, and fails silently on an unbroken 60 s shot with FFmpeg 8.1.2.
+- Not measured: highlight relevance, two-person speaker choice, rendering, its speech recognition. Its language list has no Malayalam and its models are stock Whisper and SenseVoice.
+- Recommendation: selective reuse of ideas and small MIT modules for EDT-007, LFA-002, CAP-003 and RFM-002. Not a foundation. Stopped for review. No roadmap status changed. [AUTOCLIP_EVALUATION.md](AUTOCLIP_EVALUATION.md)
+- Studio is not running: its background process exited on its own before this work. It was not restarted.
+
 ### December 5, 2026 · Malayalam model comparison, step 1
 
 - Task: CAP-012. Baseline `b93e3ab`. The owner approved step 1 of the proposed benchmark.
