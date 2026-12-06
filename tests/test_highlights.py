@@ -241,11 +241,22 @@ class RankTests(unittest.TestCase):
         with patch.dict(os.environ, {"CLIPR_HIGHLIGHT_PROMPT": "v2"}):
             aware = highlights.prompt(self.rows, window, 15, 60, 4)
         self.assertEqual(aware["version"], highlights.PROMPT_VERSION_2)
-        first = aware["text"].splitlines()[0].split("|")
+        first = aware["text"].splitlines()[0].split("|", 4)
         self.assertEqual(first[0], self.rows[0]["id"])
         self.assertEqual(float(first[2]), round(self.rows[0]["end"]-self.rows[0]["start"]))
         self.assertIn("thrown away", aware["system"])
         self.assertNotIn("thrown away", usual["system"])
+        # The range shown for each row is exactly what the resolver accepts: every end inside it, none outside.
+        at = {row["id"]: row["index"] for row in self.rows}
+        shown = 0
+        for line in aware["text"].splitlines():
+            start, _, _, allowed, _ = line.split("|", 4)
+            inside = [] if allowed == "none" else list(range(at[allowed.split("-")[0]], at[allowed.split("-")[1]]+1))
+            shown += bool(inside)
+            for end in range(at[start], window[1]+1):
+                clip, reason = highlights.resolve(self.rows, window, dict(startRow=start, endRow=self.rows[end]["id"], title="t", score=50), 15, 60)
+                self.assertEqual(clip is not None, end in inside, (start, end, reason))
+        self.assertGreater(shown, 0)
         self.assertEqual(len(aware["text"].splitlines()), len(usual["text"].splitlines()))
 
     def test_the_reservation_stays_above_what_english_was_charged_and_is_cautious_elsewhere(self):

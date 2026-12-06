@@ -34,7 +34,7 @@ PROMPT_VERSION_2 = "highlight-prompt-v2"
 
 
 def prompt_version():
-    """The request wording in use. v1 is the default and the only one tried with a model. CLIPR_HIGHLIGHT_PROMPT=v2 is opt-in."""
+    """The request wording in use. v1 is the default. CLIPR_HIGHLIGHT_PROMPT=v2 is opt-in and gives each row its allowed end rows."""
     return PROMPT_VERSION_2 if os.getenv("CLIPR_HIGHLIGHT_PROMPT", "v1").strip().lower() == "v2" else PROMPT_VERSION
 SENTENCE_END = re.compile(r"[.?!…][\"'”’)\]]*$")
 # A full stop after one of these does not end a sentence.
@@ -172,24 +172,55 @@ def prompt(row_list, window, minimum, maximum, count, guidance=""):
     if prompt_version() == PROMPT_VERSION:
         lines = "\n".join(f"{row['id']}|{clock(row['start'])}|{row['text']}" for row in row_list[first:last+1])
         return dict(system=instruction, text=lines, schema=SCHEMA, version=PROMPT_VERSION)
-    # Opt-in variant, not yet tried with a model (EDT-010). The first live run kept row ids and ignored the length
-    # limit in 13 of 20 nominations. This variant gives each row's start and length in seconds and a row budget,
-    # so the length can be added up instead of worked out from clock times.
-    shown = row_list[first:last+1]
-    typical = sorted(row["end"]-row["start"] for row in shown)[len(shown)//2]
-    budget = max(1, int(maximum/max(typical, 0.5)))
+    # Opt-in variant (EDT-010). The first live run kept row ids and ignored the length limit in 13 of 20 nominations:
+    # it had clock times and was left to subtract them. This variant does the sum for the model. Each row carries its
+    # start and length in seconds and the range of rows a moment starting there may end on, worked out by the same
+    # arithmetic that `resolve` uses to accept or refuse. Times in the result still come from the rows alone.
     instruction = instruction.replace(
         "Each line is one sentence: row id, time and text.",
-        "Each line is one sentence: row id, start in seconds, length in seconds, and text.").replace(
+        "Each line is one sentence: row id, start in seconds, length in seconds, the allowed endRow range for a moment "
+        "that starts on this row, and text.").replace(
         "judged from the times shown.",
-        f"measured as the start of endRow plus its length, minus the start of startRow. Work that sum out for every "
-        f"moment before you answer. A moment longer than {maximum:g} seconds is thrown away, however good it is, so choose the "
-        f"tightest stretch that still makes sense: here that is rarely more than {budget} rows.")
-    lines = "\n".join(f"{row['id']}|{row['start']:.0f}|{row['end']-row['start']:.0f}|{row['text']}" for row in shown)
-    return dict(system=instruction, text=lines, schema=SCHEMA, version=PROMPT_VERSION_2)
+        "and that has been worked out for you: for a moment that starts on a row, endRow must be one of the ids in that "
+        "row's range, from the first id to the last, both included. An endRow outside the range makes the moment too short "
+        f"or longer than {maximum:g} seconds, and it is thrown away, however good it is. The range is a limit, not a target: end on "
+        "the sentence that completes the thought, which is often well before the last id. If the thought needs more than the "
+        "range allows, start later, at a sentence a new listener can still follow, or choose another moment. A row whose range "
+        "is `none` cannot start a moment.")
+    lines = []
+    for index in range(first, last+1):
+        row, ends = row_list[index], end_range(row_list, window, index, minimum, maximum)
+        allowed = f"{row_list[ends[0]]['id']}-{row_list[ends[1]]['id']}" if ends else "none"
+        lines.append(f"{row['id']}|{row['start']:.0f}|{row['end']-row['start']:.0f}|{allowed}|{row['text']}")
+    return dict(system=instruction, text="\n".join(lines), schema=SCHEMA, version=PROMPT_VERSION_2)
 
 
 # ---- validating a model answer ------------------------------------------------------------------------
+
+def edges(row_list, start, end, lead=0.15, tail=0.25):
+    """Source times of a clip made of rows `start` to `end`: a little air either side, never into a neighbouring sentence."""
+    # Never before the middle of the gap to the sentence before: the recogniser often ends that sentence's last word
+    # early, and a cut on that end starts the clip on the word's tail. Measured on 1,138 sentence starts of a
+    # two-hour recording: 625 starts in quiet against 585, and 268 loud starts against 302 (AUD-002).
+    before = (row_list[start-1]["end"]+row_list[start]["start"])/2 if start else 0.0
+    begin = max(row_list[start]["start"]-lead, before, 0.0)
+    finish = row_list[end]["end"]+tail
+    if end+1 < len(row_list):
+        finish = min(finish, row_list[end+1]["start"])
+    return begin, max(finish, row_list[end]["end"])
+
+
+def end_range(row_list, window, start, minimum, maximum):
+    """(first, last) row indexes a moment starting on row `start` may end on inside the window, or None when there is none."""
+    allowed = []
+    for end in range(start, window[1]+1):
+        begin, finish = edges(row_list, start, end)
+        if finish-begin > maximum:
+            break
+        if finish-begin >= minimum:
+            allowed.append(end)
+    return (allowed[0], allowed[-1]) if allowed else None
+
 
 def resolve(row_list, window, item, minimum, maximum, lead=0.15, tail=0.25):
     """A nomination with source times taken from the rows, or a reason for refusing it.
@@ -225,15 +256,7 @@ def resolve(row_list, window, item, minimum, maximum, lead=0.15, tail=0.25):
     score = item.get("score")
     if type(score) not in (int, float) or not math.isfinite(score) or not 0 <= score <= 100:
         return None, "score is not a number from 0 to 100"
-    # Never before the middle of the gap to the sentence before: the recogniser often ends that sentence's last word
-    # early, and a cut on that end starts the clip on the word's tail. Measured on 1,138 sentence starts of a
-    # two-hour recording: 625 starts in quiet against 585, and 268 loud starts against 302 (AUD-002).
-    before = (row_list[start-1]["end"]+row_list[start]["start"])/2 if start else 0.0
-    begin = max(row_list[start]["start"]-lead, before, 0.0)
-    finish = row_list[end]["end"]+tail
-    if end+1 < len(row_list):
-        finish = min(finish, row_list[end+1]["start"])
-    finish = max(finish, row_list[end]["end"])
+    begin, finish = edges(row_list, start, end, lead, tail)
     length = finish-begin
     if length < minimum:
         return None, f"shorter than {minimum:g} s"
@@ -446,6 +469,7 @@ def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unname
         for entry in report:
             if "value" in entry:
                 found = entry.pop("value")["nominations"]
+                entry["accepted"] = [{key: item[key] for key in ("startRow", "endRow", "title", "score", "durationSeconds")} for item in found]
                 order = sorted(range(len(found)), key=lambda i: (-found[i]["score"], i))
                 nominations += [dict(item, window=entry["index"], windowRank=order.index(i)+1) for i, item in enumerate(found)]
                 scores = [item["score"] for item in found]+[item["score"] for item in entry["refused"] if isinstance(item.get("score"), (int, float))]

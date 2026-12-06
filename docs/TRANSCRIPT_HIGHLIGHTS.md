@@ -201,6 +201,64 @@ December 6, later the same day. The five saved answers were replayed through the
 
 The review pack holds the first list. Both lists come from the same seven accepted nominations. Which is better is a reviewer's call and has not been judged.
 
+## Second live run: length-aware wording
+
+December 6, 2026, evening. Approved by the owner: at most five more text-only requests on the same transcript, model and windows, no retry, no YouTube time. Task EDT-010.
+
+**What changed in the request.** Each row now carries its start and length in seconds and **the range of rows a moment starting there may end on**, worked out by the same arithmetic the resolver uses to accept or refuse (`end_range` and `edges` in `engine/highlights.py`). A line reads `r00023|412|9|r00024-r00027|text`. The instructions say an end row outside the range is thrown away, that the range is a limit and not a target, and that a row marked `none` cannot start a moment. Nothing else changed: answers are still row identifiers only, every time still comes from the rows, and a nomination outside the limits is still refused with its reason, never stretched or cut. `CLIPR_HIGHLIGHT_PROMPT=v2` selects it. The default wording is unchanged.
+
+| Item | First wording | Length-aware wording |
+| --- | --- | --- |
+| Requests | 5 sent, 5 answered, 0 retried | 5 sent, 5 answered, 0 retried. 0 YouTube seconds |
+| Ledger | 79 calls, 377,062 in, 23,148 out, to 84, 427,500, 25,113 | 84, 427,500, 25,113, to 89 calls, 495,198 in, 26,624 out |
+| Tokens charged | 50,438 in, 1,965 out | 67,698 in, 1,511 out |
+| Estimated before sending | about 50,000 in | about 56,000 in (bytes over 3.3). **Low by 17%**: lines of identifiers and numbers cost more tokens per byte than prose, 2.7 bytes per token here |
+| Reserved | 167,060 | 76,308. Every window stayed under its reservation, the closest by 5% (15,798 of 16,644) |
+| Latency | 2.4 to 5.0 s | 2.0 to 3.8 s |
+| Nominations returned | 20 | 16 |
+| Row references valid | 40 of 40 | 32 of 32 |
+| **Accepted** | **7 of 20, 35%** | **9 of 16, 56%** |
+| Refused | 13, all longer than 60 s (64.7 to 186.0 s) | 7: six longer than 60 s (65.1 to 93.9 s), one shorter than 15 s (9.7 s) |
+| Median nominated length | 77.6 s | 55.9 s |
+| Parts with nothing accepted | 1 of 5 (minutes 81 to 111) | 1 of 5, the same part |
+| Parts whose highest score was refused | 4 of 5 | 3 of 5 |
+| Recommended | 5, 49.9 to 57.8 s | 5, 35.0 to 59.5 s |
+| Reuse | second run 0 requests | second run 0 requests, same list |
+
+**The acceptance criterion of EDT-010 is not met.** It asks for at least 80% of nominations inside the limits; this run reached 56%. The wording helps and does not solve it: the model ended seven moments outside the range printed on the very row it started from. Over-long picks are now much closer to the limit, which suggests it reads the range as advice.
+
+### Beyond the acceptance rate
+
+These are mechanical measures and the developer's reading of the text. **Nobody independent has rated either list.**
+
+- **Coverage.** Both runs read all 7,744 s. Accepted nominations by third of the recording: 3, 2, 2 before and 4, 2, 3 now. Recommended: 1, 2, 2 and 2, 1, 2. Minutes 81 to 111 gave nothing usable in either run: all three of its nominations were 80 to 94 s.
+- **Diversity.** Word likeness between recommended clips is 0.01 to 0.11 before and 0.01 to 0.14 now, far under the 0.45 threshold in both. No nomination was removed as a repeat in either. Six of the 16 new nominations came back without a topic label, which the schema allows; ranking does not depend on it.
+- **Sentence completeness.** All five clips of the first list end on sentence punctuation. Four of five of the new list do. The fifth (1:13:32 to 1:14:32, rows `r00654` to `r00656`) ends on "well certainly your honor the fact": that stretch of the transcript has no punctuation, so its rows are cut by the 20-second row limit and not at sentences, and the last row the range allowed ends mid-sentence. The model chose the longest end the range permitted, 59.5 s. **The range keeps a clip inside the length limit; it cannot make a row a sentence.** Both lists start every clip after sentence punctuation.
+- **Relevance, in the developer's reading.** Two clips are in both lists (the closing warning at 2:08:07 and the "what happens next" exchange at 1:51:55, which the new run ends two sentences earlier, on the answer, leaving out a follow-up question). New in this list: a brisk exchange on whether the rule is "gerrymandered" (36:52, 40.9 s, question, denial and concession), and the long question about states disqualifying each other's candidates (1:13:32), which is a strong passage cut off before its answer. Gone: the run of rhetorical questions on defining insurrection, the textualist question that opened on crosstalk, and the passage on the purpose of the 14th Amendment. The first list's weakest opening is gone and the new list has one incomplete ending. Which list is better is a reviewer's call.
+- **Fewer nominations.** The model returned 16 where it was asked for up to 20. One part returned two.
+
+### Comparative review pack
+
+`python -m engine.review_page` builds, in `storage/validation/highlights/review-v2/` (outside Git):
+
+- `review.html`: the nine distinct clips recommended by either run, in source order, each with a player, source times, the transcript with a sentence of context, and rating controls. It shows no score, title, reason or rank and does not say which run chose a clip. Answers stay in the browser until "Download ratings" saves a sheet.
+- `comparison.html` and `comparison.json`: for the developer and the owner. The table above, every nomination of both runs with its outcome, and the nine clips with the run that chose each.
+- `rating-sheet.json`: the blank sheet.
+
+A filled sheet is scored for one run at a time, since it holds clips of both:
+
+```
+python -m engine.podcast_gates --result storage/validation/highlights/court-live-v2.json --transcript storage/validation/transcription/results/court-argument-en.transcript.json --ratings rating-sheet-filled.json
+```
+
+The five clips exported after the first run are among the nine. The page was loaded in a headless browser and its script ran; the rating controls were not clicked through by a test.
+
+### What this run changes
+
+1. **Printing the allowed range is worth keeping but is not enough.** The untried next steps, each needing approval for live requests: ask for a start row and a number of rows instead of an end row; a second short request that asks the model to tighten each over-long pick; or a lower stated limit than the real one.
+2. **Rows cut by the 20-second limit are not sentences** and can end a clip mid-thought when the transcript lacks punctuation. A range could leave out end rows that do not end a sentence. Not done: it changes what the model may choose and needs a live run to judge.
+3. **The reservation of a token per 2.5 bytes held, narrowly.** Identifier-heavy rows cost a token per 2.7 bytes (LFA-004).
+
 ### Still open
 
-A podcast source with reviewer labels (EVL-011). Independent ratings of these five clips. Any second run. Malayalam.
+A podcast source with reviewer labels (EVL-011). Independent ratings of the nine clips in the review pack. Length compliance of 80% (EDT-010). Malayalam.

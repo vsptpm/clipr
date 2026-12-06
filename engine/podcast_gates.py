@@ -108,6 +108,23 @@ def rating_sheet(result):
                 questions={key: question for key, question, _ in HUMAN_GATES})
 
 
+def for_result(sheet, result):
+    """The part of a rating sheet that concerns one result's recommendations.
+
+    A sheet from `engine.review_page` can hold the clips of several runs. A clip judged the same topic as one that
+    this run did not recommend counts as distinct here. Raises ValueError when a recommendation is not on the sheet.
+    """
+    wanted = [(clip["startSeconds"], clip["endSeconds"]) for clip in result["recommendations"]]
+    near = lambda clip, edge: abs(clip.get("startSeconds", -1)-edge[0]) < 0.01 and abs(clip.get("endSeconds", -1)-edge[1]) < 0.01
+    kept = [clip for clip in sheet.get("clips") or [] if any(near(clip, edge) for edge in wanted)]
+    if len(kept) != len(wanted):
+        raise ValueError(f"The sheet covers {len(kept)} of this result's {len(wanted)} recommendations")
+    numbers = {clip.get("number") for clip in kept}
+    clips = [dict(clip, ratings={key: None if key == "sameTopicAs" and value not in numbers else value for key, value in (clip.get("ratings") or {}).items()})
+             for clip in kept]
+    return dict(sheet, clips=clips)
+
+
 def score_ratings(sheet):
     """Human gates from a sheet a reviewer filled in. Nothing is guessed.
 
@@ -163,7 +180,7 @@ def main():
     if args.sheet:
         args.sheet.write_text(json.dumps(rating_sheet(result), ensure_ascii=False, indent=1), encoding="utf-8")
     if args.ratings:
-        report["reviewed"] = score_ratings(load(args.ratings))
+        report["reviewed"] = score_ratings(for_result(load(args.ratings), result))
     print(json.dumps(report, ensure_ascii=False, indent=1))
 
 
