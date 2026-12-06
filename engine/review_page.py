@@ -158,12 +158,14 @@ for (const input of document.querySelectorAll('[data-clip]')) {
   if (input.type === 'radio') input.checked = String(got.ratings[name]) === input.value;
   else if (name === 'notes') input.value = got.notes || '';
   else input.value = got.ratings[name] == null ? '' : got.ratings[name];
-  input.addEventListener('input', () => {
+  const keep = () => {
     if (name === 'notes') got.notes = input.value;
     else if (scale.includes(name) || name === 'sameTopicAs') got.ratings[name] = input.value === '' ? null : Number(input.value);
     else got.ratings[name] = input.value;
     store();
-  });
+  };
+  input.addEventListener('input', keep);
+  input.addEventListener('change', keep);
 }
 document.getElementById('download').addEventListener('click', () => {
   const sheet = JSON.parse(JSON.stringify(pack.sheet));

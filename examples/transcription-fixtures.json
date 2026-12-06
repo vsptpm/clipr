@@ -53,14 +53,26 @@
       "url": "https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Netha_speaking_Malayalam.webm",
       "licence": "Creative Commons, as stated on its Wikimedia Commons page",
       "reference": "None. Output is shown as an example only and no accuracy is claimed"
+    },
+    {
+      "key": "nasa-hwhap-418",
+      "covers": "English two-person podcast interview, 66 minutes, with an official speaker-labelled transcript. Audio only: not a test of speaker framing",
+      "durationSeconds": 3935.9,
+      "source": "NASA, Houston We Have a Podcast, episode 418, \"Ascension: Looking Back at the Space Shuttle\", published April 17, 2026, recorded March 13, 2026. Host Leah Cheshier, guest Steven Hirshorn",
+      "url": "https://www.nasa.gov/podcasts/houston-we-have-a-podcast/ascension-looking-back-at-the-space-shuttle/",
+      "media": "https://www.nasa.gov/wp-content/uploads/2026/04/ep418-ascension-looking-back-at-space-shuttle.mp3 (47,235,340 bytes, sha256 ba5c3f64c63f46e83ca00bfa27413a16a06ee72ff54cfe01fbb39c39ead58e27, fetched December 6, 2026 from nasa.gov, the file the episode page links)",
+      "licence": "No Creative Commons licence. NASA media guidelines (https://www.nasa.gov/nasa-brand-center/images-and-media/): NASA content is generally not subject to copyright in the United States and may be used for educational or informational purposes. The owner reviewed the episode page and the guidelines on December 6, 2026 and approved local internal evaluation",
+      "conditions": "Internal evaluation only. No NASA insignia and no suggestion of endorsement. The guest was a NASA employee speaking in that role: no commercial use of his voice or name. The intro and outro music is not credited on the page and is treated as third-party: the spans marked Intro Music and Outro Music in the transcript are left out of any clip. No other third-party material is credited on the episode page. Nothing made from this recording is published",
+      "reference": "The official transcript on the episode page: 32 speaker turns, 8,859 words, two named speakers. It is edited for reading, so spoken fillers and false starts may be missing, which raises the measured word error. It has no times"
     }
   ],
   "missing": [
     {"need": "Malayalam and English mixed in one conversation", "reason": "No rights-cleared recording with a reference written by a fluent person was found. Code-switching accuracy is therefore not measured"},
-    {"need": "Two-person podcast, in Malayalam and in English", "reason": "No rights-cleared recording with a reference transcript and speaker turns"},
+    {"need": "Two-person podcast in Malayalam", "reason": "No rights-cleared recording with a reference transcript and speaker turns"},
     {"need": "Malayalam conversation with several speakers, laughter or background noise", "reason": "The only Malayalam fixture with a reference is read speech recorded one sentence at a time"},
     {"need": "Malayalam word-level timing reference", "reason": "FLEURS gives sentence text only. Only sentence edges can be checked"},
     {"need": "Long-form Malayalam recording", "reason": "The held-out vlog is not to be used. No other authorised source over an hour exists"},
-    {"need": "Podcast recordings as such", "reason": "The meeting and the court argument are conversations, not podcasts. The release plan's sources P1 to P6 are still to be chosen by the owner"}
+    {"need": "Two-person podcast with both speakers on video", "reason": "The NASA episode is audio only. No rights-cleared two-speaker video with a reference has been found, so speaker framing is untested"},
+    {"need": "Hand-timed sentence boundaries and speaker turns for a podcast", "reason": "The NASA transcript gives text and speakers without times. Times derived by aligning it to recognised words are not independent of the recogniser"}
   ]
 }

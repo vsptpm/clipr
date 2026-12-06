@@ -160,6 +160,43 @@ def prepare_quiet():
         (REFERENCES/f"{name}.json").write_text(json.dumps(dict(kind="no-speech")), encoding="utf-8")
 
 
+PODCAST = "nasa-hwhap-418"
+PODCAST_SPEAKERS = ("Leah Cheshier", "Steven Hirshorn")
+
+
+def prepare_podcast():
+    """NASA, Houston We Have a Podcast, episode 418: the audio as published and the transcript on its page as speaker turns.
+
+    The raw files are fetched by hand after the rights check recorded in examples/transcription-fixtures.json:
+    raw/nasa-hwhap-418.mp3 and raw/nasa-hwhap-418.html. The page marks intro and outro music, which is third-party
+    material: the markers are kept as positions so that the music can be left out of any clip.
+    """
+    import html
+    for folder in (MEDIA, REFERENCES, RESULTS, TEMP):
+        folder.mkdir(parents=True, exist_ok=True)
+    to_mov(RAW/f"{PODCAST}.mp3", MEDIA/f"{PODCAST}.mov")
+    page = (RAW/f"{PODCAST}.html").read_text(encoding="utf-8")
+    page = re.sub(r"<script.*?</script>|<style.*?</style>", " ", page, flags=re.S)
+    lines = [line.strip() for line in html.unescape(re.sub(r"<[^>]+>", "\n", page)).split("\n") if line.strip()]
+    first = max(i for i, line in enumerate(lines) if line == "Transcript")+1
+    last = next(i for i in range(first, len(lines)) if lines[i] == "National Aeronautics and Space Administration")
+    turns, music = [], []
+    for line in lines[first:last]:
+        if line in PODCAST_SPEAKERS:
+            turns.append(dict(speaker=line, text=""))
+        elif re.fullmatch(r"<[^<>]*Music[^<>]*>", line):
+            music.append(dict(marker=line.strip("<>"), afterTurn=len(turns)-1))
+        elif turns:
+            joiner = "" if re.match(r"[.,;:!?]", line) else " "
+            turns[-1]["text"] = (turns[-1]["text"]+joiner+line).strip()
+    turns = [turn for turn in turns if turn["text"]]
+    (REFERENCES/f"{PODCAST}.json").write_text(json.dumps(dict(
+        kind="turns", turns=turns, speakers=sorted({turn["speaker"] for turn in turns}), music=music,
+        note="The official transcript on the episode page. It is edited for reading, so fillers and false starts that are spoken may be absent."),
+        indent=1, ensure_ascii=False), encoding="utf-8")
+    return len(turns), len({turn["speaker"] for turn in turns}), sum(len(turn["text"].split()) for turn in turns), music
+
+
 def prepare():
     for folder in (MEDIA, REFERENCES, RESULTS, TEMP):
         folder.mkdir(parents=True, exist_ok=True)
@@ -425,7 +462,7 @@ def interrupt(name, language):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("prepare", "run", "interrupt"))
+    parser.add_argument("action", choices=("prepare", "prepare-podcast", "run", "interrupt"))
     parser.add_argument("fixture", nargs="?")
     parser.add_argument("--language", default="auto")
     parser.add_argument("--label")
@@ -433,6 +470,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.action == "prepare":
         prepare()
+    elif args.action == "prepare-podcast":
+        print(json.dumps(prepare_podcast(), ensure_ascii=False))
     elif args.action == "run":
         run(args.fixture, args.language, args.store, args.label)
     else:
