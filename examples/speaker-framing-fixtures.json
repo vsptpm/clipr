@@ -1,0 +1,19 @@
+{
+ "note": "Video fixtures for speaker framing (RFM-002, EVL-011), December 2026. Media stays outside Git under storage/validation/video. Annotations are written by people and are read only by tests/speaker_framing_benchmark.py, never by production code.",
+ "fixtures": [
+  {
+   "key": "cowen-abdul-jabbar-2016",
+   "covers": "English two-person conversation on a stage, 82 minutes, three cameras cut live: a wide shot with both speakers small, and one close shot per speaker. Camera cuts, small faces, wide shots and faces lost at a cut. Not a static two-shot and not a split screen",
+   "durationSeconds": 4897.0,
+   "source": "Mercatus Center, Conversations with Tyler: Kareem Abdul-Jabbar with Tyler Cowen, recorded at the Mercatus Center event in Arlington, Virginia, published February 2, 2016",
+   "url": "https://commons.wikimedia.org/wiki/File:Kareem_Abdul-Jabbar_with_Tyler_Cowen_at_the_Mercatus_Center,_February_2016.webm",
+   "original": "https://www.youtube.com/watch?v=lIRr6C62Hzk",
+   "media": "https://upload.wikimedia.org/wikipedia/commons/6/68/Kareem_Abdul-Jabbar_with_Tyler_Cowen_at_the_Mercatus_Center%2C_February_2016.webm (1,406,466,954 bytes, WebM, VP8 1920x1080 at 29.97 frames a second, Vorbis stereo 44.1 kHz, 4,896.998 s; sha1 a81ce33724d7374344d7af50b80330746b1df275, equal to the value the Commons API records; sha256 9c31d8dd000aadc1844844c24b8a79299955eaf4465ef374c4fff35999056246; fetched December 6, 2026 from upload.wikimedia.org)",
+   "localPath": "storage/validation/video/raw/cowen-abdul-jabbar-2016.webm, read-only, never edited: excerpts are cut to temporary files",
+   "licence": "Creative Commons Attribution 3.0 Unported (https://creativecommons.org/licenses/by/3.0). Recorded on the Commons file page with a reviewer's confirmation of March 22, 2016, and shown on the YouTube page itself on December 6, 2026. The owner approved the download for internal evaluation on December 6, 2026",
+   "attribution": "Mercatus Center, \"Kareem Abdul-Jabbar (full) | Conversations with Tyler\", CC BY 3.0, via Wikimedia Commons. Excerpts are cut from it and not otherwise changed",
+   "conditions": "Internal evaluation only. Nothing made from this recording is published. The licence covers Mercatus's recording, not the guest's or the audience's publicity rights: no use of anyone's name, face or voice outside local measurement. Left out of every excerpt: the first 15 s, which carry a location caption, and everything from 3,780 s, where audience questions begin and members of the audience are shown in close-up. The Mercatus set branding and a book cover on the table are in most shots and are part of the recording",
+   "reference": "None yet. Mercatus publishes a transcript, which was not opened. Speaker turns, shot cuts and face boxes are to be written by a person into the unfilled manifest that tests/speaker_excerpt_scout.py writes beside the media. Speaker a is on the left of the wide shot (Kareem Abdul-Jabbar), speaker b on the right (Tyler Cowen)"
+  }
+ ]
+}
