@@ -72,3 +72,7 @@ Read again at 14:44: 84 calls, 427,500 input and 25,113 output tokens. No reques
 ## Next action
 
 For the owner, in order: approve a live test of the length-aware wording (EDT-010, five text requests); approve a restart of the live Studio so it carries the transcript route, the no-caption notice and the default English speech model; decide whether Studio normalises loudness on every export (AUD-003); name a reviewer for the five exported clips and fill `review-pack/rating-sheet.json`; supply a podcast with reviewer labels (EVL-011) and an unseen Malayalam recording with a reference (CAP-012).
+
+## After this session
+
+The owner approved the first three items the same evening. The results are in [WORK_LOG.md](WORK_LOG.md) under "Evening sprint" and in [PROJECT_STATUS.md](PROJECT_STATUS.md).

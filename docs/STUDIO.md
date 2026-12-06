@@ -55,6 +55,33 @@ Limits that have not changed: a project source is at most 60 minutes, and an exp
 
 Verified in the sandbox with saved answers in place of the model (`CLIPR_STUDIO_HIGHLIGHT_ANSWERS`, used only by tests). No live request has been made from Studio through this route.
 
+## Export audio
+
+A new project has an **Export audio** setting: normalised loudness, the default, or the original source level. It sets each clip the project creates. The editor's Audio control changes it per clip, and per segment in a story. The preview panel says which level an export will have. The preview itself always plays the source; only the exported file is normalised.
+
+Projects made before this setting have no value and keep the source level, and so do their new clips. Nothing about an existing clip changes.
+
+Normalisation is the engine's existing filter, aimed at -16 LUFS and -1.5 dBTP. It runs in one pass and can miss by more than 1 LU on a short quiet clip (AUD-004).
+
+## Restart check, December 6
+
+The live Studio was restarted with `start.cmd --no-open` after confirming no job was active, and checked through its API. No provider request was made.
+
+| Check | Result |
+| --- | --- |
+| API, web, worker | 200, 200, worker active with a fresh heartbeat |
+| Existing data | 6 projects, 7 clips, 22 jobs and 6 asset records identical to the snapshot before the restart. SQLite integrity check ok |
+| Existing projects | All load with their clips. None has an audio setting, so all keep the source level |
+| Caption source | Reported per project: a subtitle file for one, local English recognition for five. The no-caption notice itself was checked on screen in the sandbox suite, not here |
+| Transcript route | Refuses a project without a source (409) and a request without consent (422). On a new project it built 1 of 3 transcript parts locally and stopped on cancel, keeping the part. **Not resumed here**: the next stage would send provider requests. Resume and reuse are verified in the sandbox with saved answers |
+| English recognition | Both exports carry six locally recognised cues, four with word times. The first reads "Amorize these protons,": recognition works and is not error-free |
+| Candidates, edit, export | A candidate imported, its start trimmed and approved, a stale save refused (409), exported, switched to the source level (the old export withdrawn), exported again |
+| Cancel and resume | An export cancelled in 0.6 s, then retried to completion in 26.5 s |
+| Audio | See [Export audio](#export-audio) and [BENCHMARKS.md](BENCHMARKS.md) |
+| Not checked on the live Studio | Anything on screen. The browser driver refuses the live ports by design; the same build passed 138 of 138 in the sandbox |
+
+The check left one project in Studio, "Smoke test after restart (safe to delete)".
+
 ## Editing on the timeline
 
 Block widths on the timeline are output durations. The label on each block, the trim handles and the inspector's **Source start** and **Source end** fields are source times. The readout beside the heading shows both for the playhead.

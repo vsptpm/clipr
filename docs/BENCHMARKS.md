@@ -9,6 +9,10 @@ December 6, 2026. FFmpeg 8.1.2, `ebur128=peak=true`. One 38 s clip of the educat
 | Source range | -13.6 LUFS | 0.0 dBFS |
 | Engine export, as Studio does it | -13.6 LUFS | -0.3 dBFS |
 | Engine export with `--normalise-audio` | -16.7 LUFS | -2.1 dBFS |
+| Live Studio export, 20 s of the MRI fixture, project set to normalised (December 6, evening) | -14.8 LUFS | -1.4 dBFS |
+| The same clip with the editor's Audio control off | -22.6 LUFS | -6.8 dBFS |
+
+The live normalised export is 0.2 LU and 0.1 dB outside the gate (AUD-004): the filter runs in one pass and reports its own miss. In both live exports the audio and video streams start at 0 and last 20.0 s, and the normalised sound lags the original by 0 ms at 1 ms resolution (envelope correlation 0.98).
 
 Joins, a three-cut story cut mid-speech on purpose, two joins: the largest step between neighbouring samples at a hard join is 0.36 and 0.14 times the clip's 99.9th-percentile step; with the 12 ms soften option 0.02 and 0.03 times. No listening review.
 
