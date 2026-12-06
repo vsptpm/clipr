@@ -6,7 +6,7 @@ Scope and limits for the session: no paid service, no new model download, no Gem
 
 ## Current task
 
-Final regression and report. No new implementation task is started after 15:40.
+Session closed after the final regression. Nothing is running except the live Studio.
 
 ## Completed in this session
 
@@ -38,10 +38,11 @@ Commits: `9a4de47` for the first five rows, `b00b544` for LFA-004 and the later 
 | 13:32 | Browser regression, isolated sandbox, 8 suites | 136 of 136, with the new `transcript` suite of 6. Sandbox provider usage: none |
 | 12:54 | TypeScript | no errors |
 | 14:14 | Backend, after CAP-013, CAP-008, LFA-004 and word times | 239 of 239 |
-| 14:36 | Backend, after the caption hold and the two screen-time fixes | 241 of 241 |
+| 14:19 | Backend, after the caption hold and the two screen-time fixes | 241 of 241 |
 | 14:12 | Browser regression, isolated sandbox, 8 suites, on the final code | 137 of 137, with a new check of the no-caption notice. Sandbox provider usage: none |
 | 13:43 | TypeScript | no errors |
 | 14:03 | Real export of one 38 s English clip with locally recognised captions, fresh cache | 11 screens of at most two lines, 66 words with measured times. The first attempt failed on NumPy times from the voice filter; fixed |
+| 14:45 | Regression on the committed code: backend, TypeScript, browser suite, and the same real export on a fresh cache | 241 of 241. No errors. 137 of 137, sandbox provider usage none. 11 screens of at most two lines, no overlap, every word timed |
 
 ## Provider usage
 
@@ -50,7 +51,7 @@ Commits: `9a4de47` for the first five rows, `b00b544` for LFA-004 and the later 
 | Before the live run | 79 | 377,062 | 23,148 |
 | After the live run | 84 | 427,500 | 25,113 |
 
-No request is planned for the rest of the session.
+Read again at 14:44: 84 calls, 427,500 input and 25,113 output tokens. No request was made after the five approved ones.
 
 ## Blockers
 
@@ -58,7 +59,8 @@ No request is planned for the rest of the session.
 | --- | --- |
 | No podcast source with reviewer labels or independent ratings | Every editorial criterion of EDT-006, EDT-007, EDT-009, LFA-002 |
 | A live test of the length-aware wording needs approval | EDT-010 |
-| The live Studio must be restarted to carry the new route and caption screens, and a restart needs approval | LFA-009, CAP-003 in daily use |
+| The live Studio must be restarted to carry the transcript route, the no-caption notice and the default English speech model (API, worker and web changes), and a restart needs approval. Engine changes (caption screens, voice filter, recognised word times) are on disk and each job starts a fresh engine process, so they should apply to the next live export; this follows from the design and was not tried on the live Studio | LFA-009, CAP-008 in daily use |
+| The Malayalam fine-tune was not measured with the voice filter: a check on six clips was stopped after 19 minutes without a result | CAP-012, CAP-013 limits |
 | No unseen Malayalam recording with a reference, and no hand-timed Malayalam words | CAP-012 |
 | No authorised video with two speakers on screen | RFM-002. Not started |
 
