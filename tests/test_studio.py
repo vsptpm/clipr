@@ -37,6 +37,18 @@ class CaptionTemplateTests(unittest.TestCase):
 
 @unittest.skipUnless(TestClient,"Install requirements-app.txt for Studio tests")
 class StudioTests(unittest.TestCase):
+    def test_status_tolerates_temporary_storage_files_disappearing_during_scan(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            temporary = root/"studio.sqlite3-shm"
+            asset = root/"asset.txt"
+            asset.write_bytes(b"123")
+            with patch("studio.api.root",return_value=root), patch.object(Path,"rglob",return_value=[temporary,asset]), \
+                    patch("studio.__main__.gemini_status",return_value=(False,"Fixture")), TestClient(app) as client:
+                response = client.get("/api/status")
+            self.assertEqual(response.status_code,200,response.text)
+            self.assertEqual(response.json()["storage"]["usedBytes"],3)
+
     def test_quota_wait_releases_worker_and_job_becomes_due(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"CLIPR_STUDIO_DIR":tmp}), TestClient(app) as client:
             project = client.post("/api/projects",json={"url":"https://youtu.be/OHOpb2fS-cM","duration":60}).json()

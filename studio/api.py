@@ -2,6 +2,7 @@
 import json
 import os
 import sqlite3
+import stat
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -136,7 +137,14 @@ def status():
     from .__main__ import gemini_status
     ready, detail = gemini_status()
     store = root()
-    used = sum(path.stat().st_size for path in store.rglob("*") if path.is_file())
+    used = 0
+    for path in store.rglob("*"):
+        try:
+            info = path.stat()
+        except FileNotFoundError:
+            continue  # The worker and SQLite can remove temporary files during the scan.
+        if stat.S_ISREG(info.st_mode):
+            used += info.st_size
     heartbeat = store/"worker.heartbeat"
     seen = heartbeat.stat().st_mtime if heartbeat.is_file() else 0
     return dict(gemini=dict(ready=ready,detail=detail),

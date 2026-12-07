@@ -5,7 +5,8 @@
 import {suite, seedProject, api, waitForExport, ffprobe, API, delay} from "./driver.mjs";
 import {join} from "node:path";
 import {readFileSync, writeFileSync} from "node:fs";
-import {execFileSync} from "node:child_process";
+import {execFile, execFileSync} from "node:child_process";
+import {promisify} from "node:util";
 
 const SANDBOX = process.env.CLIPR_TEST_SANDBOX;
 const stamp = t => `00:00:${String(Math.floor(t)).padStart(2,"0")},${String(Math.round(t%1*1000)).padStart(3,"0")}`;
@@ -180,13 +181,14 @@ print(key)
       t.equal(resumed.state,"completed",resumed.detail);
       t.equal(read(resumed.id).windows.map(item=>item.state),["reused","reused","reused"],"resume reused every window");
       const fixture = join(SANDBOX,"long-source.mp4");
-      execFileSync("ffmpeg",["-nostdin","-v","error","-n","-f","lavfi","-i",
+      await promisify(execFile)("ffmpeg",["-nostdin","-v","error","-n","-f","lavfi","-i",
         "nullsrc=s=64x36:r=2:d=3600,geq=lum='if(gte(T,3400),190,35)':cb=128:cr=128",
         "-c:v","libx264","-preset","ultrafast","-g","4","-movflags","+faststart",fixture],{timeout:60000});
       const source = new FormData();
       source.set("kind","source"); source.set("rights","true");
       source.set("file",new Blob([readFileSync(fixture)],{type:"video/mp4"}),"long-source.mp4");
-      t.assert((await fetch(`${API}/api/${target}/assets`,{method:"POST",body:source})).ok,"attach source at the supported hour boundary");
+      t.assert((await fetch(`${API}/api/${target}/assets`,{method:"POST",headers:{Connection:"close"},body:source})).ok,
+        "attach source at the supported hour boundary");
       await t.openProject(longTitle);
       await t.openEditor(lateIndex);
       await t.waitFor("document.querySelector('.editMonitor video')?.currentTime>3400",20,"late-source local preview plays from the cut");
