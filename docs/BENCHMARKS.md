@@ -1,5 +1,9 @@
 # Benchmark record
 
+## Sprint 7 · Full-length English Studio workflow
+
+The 82-minute Mercatus source completed English speech recognition in 1,517.4 seconds with no unread intervals. An isolated Studio replay reused the transcript and three saved response windows. Late exports passed timing and loudness after correcting continuous audio duration. The 129-minute court source and generated four-hour boundary fixture also passed replay and late export. Simulated nominations and saved role comparisons are identified separately. [Sprint 7 measurements](SPRINT_7.md)
+
 ## Sprint 6 · Output reliability and narrative roles
 
 The corrected late court highlight cleared its previous loudness warning. An additional FFmpeg study passed seven of seven sound-bearing exports after bounded correction, with zero measured envelope lag on both corrected cases. The controlled narrative trial used nine text requests, 4,603 input and 4,904 output tokens, and found four 90-second candidates for independent listening. The same responses yielded zero 60-second candidates. [Measurements and review instructions](SPRINT_6.md)

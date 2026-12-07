@@ -1,5 +1,7 @@
 # Long-form analysis
 
+The Sprint 7 sandbox validates English transcript projects and local source processing up to four hours, with the live rollout held on recognition performance. [Current results](SPRINT_7.md) ? [Studio workflow](PODCAST_STUDIO.md)
+
 December 5, 2026. Audit, design and offline feasibility for sources longer than 60 minutes. **Nothing here is in production.** The duration limits are unchanged, no provider request was made, and the held-out vlog was not downloaded or analysed. The first two steps of the sequence, and the cleanup defect, are built behind an opt-in interface: [Foundation built](#foundation-built). [Why this matters](MALAYALAM_VLOG_BASELINE.md)
 
 ## Audit: what limits a long source today

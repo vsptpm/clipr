@@ -13,6 +13,13 @@
 
 ## Checkpoints
 
+### December 7, 2026 · Sprint 7 English podcast validation
+
+- Centralised duration policy, added local podcast project setup, reused transcript cues, and integrated saved narrative roles and experimental shot framing with the Story editor.
+- The 82-minute English source produced a complete local transcript. Isolated Studio replay used three saved windows and no provider calls. Court and four-hour boundary fixtures verified late continuous and Story exports.
+- Fixed continuous-export start and end drift and the Studio worker's handling of the recogniser's partial-result exit code. The live duration policy stays at 60 minutes while the processing-time gate remains open. [Full results and provider cost proposal](SPRINT_7.md)
+- On `ee0ce14`, 294 backend tests, 141 isolated browser checks, TypeScript and the isolated production build passed. The Gemini ledger stayed at 105 calls. Live Studio stayed healthy. The verified commits remain local for review.
+
 ### December 7, 2026 · Sprint 6 consolidation
 
 - Synchronized `main` at `cc701a8` with a clean worktree and preserved the sibling worktree. Restarted Studio when the existing jobs were terminal. API, frontend, worker and SQLite verified.

@@ -1,6 +1,8 @@
 # Edit an English podcast in Clipr Studio
 
-On Windows, start Clipr from the project folder with `python -m studio` in the existing Clipr environment. The launcher opens Studio at `http://127.0.0.1:3011`.
+From the Clipr folder in Windows PowerShell, run `.\.venv\Scripts\python.exe -m studio`. The launcher opens Studio at `http://127.0.0.1:3011`. If Studio is already running, open that address directly.
+
+The steps below describe the Sprint 7 build. The live Studio remains on the prior build until the processing-time gate has been reviewed.
 
 1. Choose **Use a local podcast**. Pick an authorised MP4 or MOV, confirm you have permission, and create the project. Studio reads the source duration from the video when the browser supports the file. Enter it in seconds or `h:mm:ss` if needed. A public YouTube URL is optional for a local project.
 2. Attach a timed SRT or WebVTT under **Source assets** if you have one. Otherwise Studio uses the installed English speech model when available. The application keeps completed transcript stages so retries can reuse work.

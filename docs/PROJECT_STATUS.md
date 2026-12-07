@@ -4,6 +4,8 @@ Updated December 7, 2026.
 
 ## Current checkpoint
 
+- **Sprint 7, December 7.** The 82-minute English podcast completed whole-source recognition and an isolated Studio replay. Court and four-hour fixtures passed local ingest, transcript replay and late export. 294 backend tests, 141 browser checks, TypeScript and the isolated production build passed. The longer limits remain disabled in live Studio because cold recognition exceeded the processing-time gate. [Results and owner guide](SPRINT_7.md)
+
 - **Sprint 6, December 7.** Studio restarted while idle and passed health and database checks. CAP-014 and AUD-005 verified on real exports. Nine text-only role requests yielded three 90-second stories and one continuous cut for review, and zero passes at 60 seconds. 293 Windows backend tests and 139 browser checks passed with TypeScript and the isolated production build. Blind listening and speaker annotation packs are ready. [Sprint 6 results](SPRINT_6.md)
 
 - **Malayalam research.** Sherpa INT8 is the preferred experimental Malayalam recogniser. The offline hybrid recovered 56 of 69 exact Latin-script words in the constructed mixed clips and was slower and less accurate than Sherpa on monolingual Malayalam. CTC token emission points and inferred word ends remain separate. The acquired Mercatus source is verified and has ten unlabelled excerpts. [Malayalam research](MALAYALAM_HYBRID_RESEARCH.md) · [Speaker handoff](SPEAKER_FRAMING_EVALUATION.md#acquisition-handoff)
