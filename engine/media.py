@@ -258,11 +258,19 @@ def render(source: Path, meta, clip, output, work):
         level = loudness_filter(measured)
         loudness = dict(mode="two-pass" if level else "left alone: silent",measureSeconds=time.monotonic()-measure_started,
                         sourceLufs=measured and measured["input_i"],sourceTruePeakDbfs=measured and measured["input_tp"])
+    audio_filters = []
+    if meta["hasAudio"]:
+        samples = frames*(48000//fps)
+        filters_for_audio = "aresample=48000,asetpts=PTS-STARTPTS"
+        if level:
+            filters_for_audio += f",{level},aresample=48000"
+        filters_for_audio += f",apad,atrim=end_sample={samples},asetpts=N/SR/TB"
+        audio_filters = ["-af",filters_for_audio]
     run(["ffmpeg", "-nostdin", "-v", "error", "-n", "-threads", threads, "-ss", str(clip["startSeconds"]),
          "-t", str(span), *INPUT, "-i", str(source),
          "-map", f"0:{meta['videoStream']}", "-map", "0:a:0?", "-map_metadata", "-1", "-filter_threads", threads,
          "-vf", filters, *encoder(threads,clip.get("output",{})),
-         *(["-af",f"asetpts=PTS-STARTPTS,{level},aresample=48000"] if level else []),
+         *audio_filters,
          str(output)], cwd=work)
     if level:
         verify_started = time.monotonic()

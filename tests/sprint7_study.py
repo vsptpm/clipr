@@ -160,8 +160,11 @@ def main():
             folder,cost = run_job(client,clip_route+"/render")
             media_file = next(folder.glob("run-*/*.mp4"))
             renders = json.loads((media_file.parent/"report.json").read_text(encoding="utf-8"))
-            exports[label] = dict(cost=cost,streams=media.rendered_streams(media_file),
-                                  loudness=media.rendered_loudness(media_file),report=renders.get("renders"))
+            streams = media.rendered_streams(media_file)
+            loudness = media.rendered_loudness(media_file)
+            assert streams["avDurationDifferenceSeconds"]<=1/30 and streams["avStartOffsetSeconds"]<=.045,streams
+            assert loudness["integratedLufs"]<media.SILENT_BELOW or loudness["withinGate"],loudness
+            exports[label] = dict(cost=cost,streams=streams,loudness=loudness,report=renders.get("renders"))
 
         export(late,"highlight")
         if args.face_model:

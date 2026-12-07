@@ -341,7 +341,7 @@ def run_transcript_highlights(job):
                      lambda: stage_progress(f"studio-{key}-transcript","Transcript"))
     if code is None or code==4:
         return finish("cancelled")
-    if code or not transcript.is_file():
+    if (code and not (code==3 and payload.get("failedParts")=="skip")) or not transcript.is_file():
         return finish("failed",log_reason(folder/f"transcript-{execution}.log") or "The transcript could not be built. See the job log.")
 
     with database() as db:
