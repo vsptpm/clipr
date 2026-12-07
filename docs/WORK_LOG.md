@@ -13,6 +13,13 @@
 
 ## Checkpoints
 
+### December 7, 2026 · Approved Mac restart using existing environment (PLT-001)
+
+- Owner reported the key present in `.env` while Studio showed it missing. The prior local-only launcher explicitly set an empty `GEMINI_API_KEY` and free-project override; `load_settings` correctly preserves process settings. Confirmed only key presence and free-tier flag, without displaying credentials or changing `.env`.
+- Owner explicitly approved the restart. Queue idle under `BEGIN IMMEDIATE`; snapshotted all saved tables, stopped only the Mac launcher gracefully and confirmed no surviving children. Relaunched with the two process overrides unset, allowing the existing `.env` values to load.
+- Verified API 8010, frontend 3011, proxied configuration status, active heartbeat, SQLite integrity/foreign keys and identical saved-table hashes. Studio reports the key present and the free-tier project confirmed. No Gemini request; ledger remains 0 calls / 0 reserved YouTube seconds. Local evidence: `storage/validation/env-restart/{before,after}.json`, outside Git. No application code changed, so verification was the local service/data/configuration check; regression suites were not rerun.
+- Next: a specific authorised source for SRC-001 live acquisition, independent local quality review when a reviewer is available, or PLT-005 offline packaging audit. Windows Studio and Oracle untouched.
+
 ### December 7, 2026 · Rights-confirmed YouTube source downloader (SRC-001)
 
 - Clean baseline `62c5e80`; no pre-existing tracked changes. Owner requested a YouTube downloader. Added SRC-001 to M0 before implementation; retained the engine/API/SQLite single-worker/Next.js architecture. No deployment, Oracle access, AI model acquisition, paid service or Gemini request. The known EVL-006 held-out ID is refused before client construction.
