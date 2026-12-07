@@ -1,7 +1,28 @@
 import { useEffect, useState } from "react";
 
 export type CaptionMode = "verbatim" | "condensed" | "overlay";
-export type Cue = { start: number; end: number; text: string; textMode?: CaptionMode; words?: unknown[] };
+type CaptionWord = { start: number; end: number; text: string; timing?: string };
+export type Cue = { start: number; end: number; text: string; textMode?: CaptionMode; words?: CaptionWord[] };
+
+/** Keep this source-boundary rule in sync with engine/captions.py. */
+export function trimCue(cue: Cue, lower: number, upper: number): Cue | undefined {
+  const start = Math.max(lower,cue.start), end = Math.min(upper,cue.end);
+  if (start>=end) return;
+  const epsilon = 1e-9;
+  if (start<=cue.start+epsilon && end>=cue.end-epsilon) return cue;
+  if (cue.textMode==="overlay") return {...cue,start,end,words:undefined};
+  const words = cue.words;
+  const compact = (text: string) => text.replace(/\s/gu,"");
+  if (!words?.length || !words.every((word,index) => word && typeof word.text==="string" && word.text.trim()
+    && (word.timing==="recognised" || word.timing==="audio-aligned")
+    && Number.isFinite(word.start) && Number.isFinite(word.end) && word.start<word.end
+    && word.start>=cue.start-epsilon && word.end<=cue.end+epsilon
+    && (!index || words[index-1].end<=word.start+epsilon))
+    || compact(words.map(word=>word.text).join(""))!==compact(cue.text)) return;
+  const kept = words.filter(word=>word.start>=start-epsilon && word.end<=end+epsilon);
+  if (kept.length) return {...cue,start:Math.max(start,kept[0].start),end:Math.min(end,kept[kept.length-1].end),
+    words:kept,text:kept.map(word=>word.text.trim()).join(" ")};
+}
 export type CaptionReview = {
   reference: string;
   status: "review" | "matches-reference" | "unverified";

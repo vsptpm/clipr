@@ -22,13 +22,13 @@ def smooth(samples, window=5):
     return result
 
 
-def track_faces(source, meta, clip, *, two_subjects=None):
+def track_faces(source, meta, clip, *, two_subjects=None, model=None, allow_speaker=True, samples=None):
     try:
         import cv2
         import numpy as np
     except ImportError:
         return [],"OpenCV unavailable"
-    model = Path(os.getenv("CLIPR_FACE_MODEL","models/face_detection_yunet_2026may.onnx"))
+    model = model or Path(os.getenv("CLIPR_FACE_MODEL","models/face_detection_yunet_2026may.onnx"))
     if not model.is_file():
         return [],"YuNet face model unavailable"
     try:
@@ -36,7 +36,7 @@ def track_faces(source, meta, clip, *, two_subjects=None):
     except cv2.error:
         return [],"YuNet face model could not be loaded"
     duration = clip["endSeconds"]-clip["startSeconds"]
-    if (two_subjects is not None and os.getenv("CLIPR_ACTIVE_SPEAKER") == "1"
+    if (allow_speaker and two_subjects is not None and os.getenv("CLIPR_ACTIVE_SPEAKER") == "1"
             and meta.get("hasAudio") and 1.5 <= duration <= 120):
         from . import active_speaker
 
@@ -61,6 +61,8 @@ def track_faces(source, meta, clip, *, two_subjects=None):
     size = 320*320*3
     picture_width = min(320,320*meta["width"]/meta["height"])
     left = (320-picture_width)/2
+    picture_height = min(320,320*meta["height"]/meta["width"])
+    top = (320-picture_height)/2
     found = []
     pairs = []
     scene_cuts = []
@@ -77,6 +79,11 @@ def track_faces(source, meta, clip, *, two_subjects=None):
             return [],"YuNet inference unavailable"
         if faces is None:
             continue
+        if samples is not None:
+            boxes = [(float((x-left)/picture_width),float((y-top)/picture_height),
+                      float(w/picture_width),float(h/picture_height)) for x,y,w,h,*_ in faces]
+            samples.extend((i/fps, box) for box in boxes if
+                           0 <= box[0] < box[0]+box[2] <= 1 and 0 <= box[1] < box[1]+box[3] <= 1)
         if len(faces)==2:
             centres = sorted(float((face[0]+face[2]/2-left)/picture_width) for face in faces)
             if 0<=centres[0]<centres[1]<=1 and centres[1]-centres[0]>=0.22:

@@ -4,6 +4,8 @@
 // and nothing here says which moments are good.
 import {suite, seedProject, api, waitForExport, ffprobe, API, delay} from "./driver.mjs";
 import {join} from "node:path";
+import {readFileSync, writeFileSync} from "node:fs";
+import {execFileSync} from "node:child_process";
 
 const SANDBOX = process.env.CLIPR_TEST_SANDBOX;
 const stamp = t => `00:00:${String(Math.floor(t)).padStart(2,"0")},${String(Math.round(t%1*1000)).padStart(3,"0")}`;
@@ -104,5 +106,79 @@ await suite("transcript", async t => {
   await t.test("the usual analysis action is still offered beside the new one", async () => {
     await t.openProject(title);
     t.assert(await t.evaluate(`[...document.querySelectorAll('.workHead button')].some(b => /Analyse/.test(b.textContent))`),"Analyse button missing");
+  });
+
+  await t.test("processing retries only the failed window and retains finished long-source stages", async () => {
+    const longTitle = "Long transcript recovery "+Date.now();
+    const long = await api.post("projects",{url:"https://youtu.be/OHOpb2fS-cM",duration:3600,title:longTitle,config:{count:3}});
+    const target = "projects/"+long.id;
+    const times = seconds => new Date(seconds*1000).toISOString().slice(11,23).replace(".",",");
+    const text = Array.from({length:700},(_,n)=>`${n+1}\n${times(n*5)} --> ${times(n*5+4)}\nSentence number ${n} of the talk ends here.\n\n`).join("");
+    const form = new FormData();
+    form.set("kind","subtitles"); form.set("rights","true");
+    form.set("file",new Blob([text],{type:"text/plain"}),"long.srt");
+    t.assert((await fetch(`${API}/api/${target}/assets`,{method:"POST",body:form})).ok,"upload long transcript fixture");
+    const savedPath = join(SANDBOX,"highlight-answers.json");
+    const original = readFileSync(savedPath);
+    const highlight = (row,title,score) => ({highlights:[{startRow:"r"+String(row).padStart(5,"0"),
+      endRow:"r"+String(row+4).padStart(5,"0"),title,topic:title,reason:"Saved answer",score}]});
+    const good = {"0":highlight(10,"Opening idea",80),"1":highlight(400,"Middle idea",90),"2":highlight(690,"Closing idea",70)};
+    const jobStates = ["completed","failed","cancelled"];
+    const read = key => JSON.parse(readFileSync(join(SANDBOX,"studio","jobs",key,"highlights.json"),"utf8"));
+    try {
+      writeFileSync(savedPath,JSON.stringify({...good,"1":{error:"Provider request failed (503)"}}));
+      const started = await api.post(target+"/transcript-highlights",{consent:true});
+      const first = await waitForJob(long.id,"transcript-highlights",jobStates);
+      t.equal(first.id,started.job,"first processing job");
+      t.equal(first.state,"completed","partial completion");
+      t.equal(read(first.id).windows.map(item=>item.state),["read","failed","read"],"two completed windows");
+      const earlier = (await api.get(target)).clips.map(clip=>clip.id);
+      writeFileSync(savedPath,JSON.stringify(good));
+      await t.openProject(longTitle);
+      await t.click("Processing",".projectTabs button");
+      await t.click("Retry unread parts",".jobs button");
+      await t.waitFor("!document.querySelector('.jobs .job:first-of-type button') || !document.querySelector('.jobs .job:first-of-type').textContent.includes('could not be read')",20,"retry submitted");
+      let latest;
+      for (let attempt=0; attempt<240; attempt++) {
+        const found = (await api.get(target)).jobs.find(job=>job.id!==first.id && jobStates.includes(job.state));
+        if (found) { latest=found; break; }
+        await delay(250);
+      }
+      t.assert(latest,"retried job completed");
+      t.equal(latest.state,"completed",latest.detail);
+      const result = read(latest.id);
+      t.equal(result.windows.map(item=>item.state),["reused","read","reused"],"only the failed window was read");
+      t.equal(result.requests.made,1,"one saved answer read");
+      const detail = await api.get(target);
+      t.assert(earlier.every(id=>detail.clips.some(clip=>clip.id===id)),"previous clips preserved");
+      const lateIndex = detail.clips.findIndex(clip=>clip.timeline.startSeconds>3400);
+      t.assert(lateIndex>=0,"late-source candidate retained");
+      const fixture = join(SANDBOX,"long-source.mp4");
+      execFileSync("ffmpeg",["-nostdin","-v","error","-n","-f","lavfi","-i",
+        "nullsrc=s=64x36:r=2:d=3600,geq=lum='if(gte(T,3400),190,35)':cb=128:cr=128",
+        "-c:v","libx264","-preset","ultrafast","-g","4","-movflags","+faststart",fixture],{timeout:60000});
+      const source = new FormData();
+      source.set("kind","source"); source.set("rights","true");
+      source.set("file",new Blob([readFileSync(fixture)],{type:"video/mp4"}),"long-source.mp4");
+      t.assert((await fetch(`${API}/api/${target}/assets`,{method:"POST",body:source})).ok,"attach source at the supported hour boundary");
+      await t.openProject(longTitle);
+      await t.openEditor(lateIndex);
+      await t.waitFor("document.querySelector('.editMonitor video')?.currentTime>3400",20,"late-source local preview plays from the cut");
+      const initial = detail.clips[lateIndex];
+      const edit = {...initial.timeline,startSeconds:initial.timeline.startSeconds+1};
+      const saved = await fetch(`${API}/api/clips/${initial.id}`,{method:"PATCH",headers:{"content-type":"application/json"},
+        body:JSON.stringify({decision:"approved",revision:initial.revision,timeline:edit})});
+      t.assert(saved.ok,"late-source trim accepted");
+      await api.post(`clips/${initial.id}/render`,{consent:true});
+      const exported = await waitForExport(long.id,initial.id);
+      const version = exported.clips.find(clip=>clip.id===initial.id).mediaVersion;
+      const file = `${API}/api/clips/${initial.id}/media?v=${version}`;
+      t.near(Number(ffprobe(file).format.duration),edit.endSeconds-edit.startSeconds,.2,"late-source export length");
+      const tooLong = await fetch(`${API}/api/projects`,{method:"POST",headers:{"content-type":"application/json"},
+        body:JSON.stringify({url:"https://youtu.be/OHOpb2fS-cM",duration:3601,title:"Duration guard"})});
+      t.equal(tooLong.status,422,"production project duration limit remains one hour");
+    } finally {
+      writeFileSync(savedPath,original);
+    }
   });
 });

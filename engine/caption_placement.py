@@ -338,6 +338,7 @@ def plan(source, meta, timeline, video_id=None):
     (face tracking, automatic) are analysed as the blurred-fit layout and marked approximate.
     """
     from .media import letterbox
+    from .captions import trim_cue
     from .timeline import story_mapping
 
     def resolved(framing, default):
@@ -351,7 +352,8 @@ def plan(source, meta, timeline, video_id=None):
         framing, approximate = resolved(timeline.get("framing"), "center")
         clip = dict(timeline, framing=framing, sourceCrop=letterbox(source, meta, start, end))
         span = end-start
-        kept = [(index, cue) for index, cue in enumerate(timeline.get("captions") or []) if cue["start"] < span]
+        kept = [(index, mapped) for index, cue in enumerate(timeline.get("captions") or [])
+                if (mapped := trim_cue(cue, 0, span))]
         found = for_clip(source, meta, dict(clip, captions=[cue for _, cue in kept]), start, end)
         cues = [None]*len(timeline.get("captions") or [])
         for (index, _), position in zip(kept, found["positions"] if found else []):

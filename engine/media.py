@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from .routing import slot
 from .caption_styles import PLACEMENTS, settings, header, bgr
-from .captions import WORD_TIMINGS
+from .captions import WORD_TIMINGS, trim_cue
 from .timeline import story_mapping
 
 INPUT = ["-protocol_whitelist", "file", "-f", "mov"]
@@ -78,6 +78,56 @@ def rendered_loudness(output):
     lufs, true_peak = float(level.group(1)), float(peak.group(1))
     return dict(integratedLufs=lufs,truePeakDbfs=true_peak,
                 withinGate=abs(lufs-LOUDNESS)<=LOUDNESS_TOLERANCE and true_peak<=PEAK_GATE)
+
+
+def verify_audio_gate(output, fps, allow_correction=True):
+    """Try one bounded audio remux. Keep the first encode unless the attempt passes both gates."""
+    initial = rendered_loudness(output)
+    if initial["withinGate"]:
+        return initial
+    if not allow_correction:
+        return dict(initial, correction={"status": "skipped", "reason": "story includes original-level audio"})
+    loudness, peak = initial["integratedLufs"], initial["truePeakDbfs"]
+    if not all(map(math.isfinite, (loudness, peak))) or loudness < SILENT_BELOW:
+        return initial
+    safe_gain = PEAK_GATE-0.25-peak
+    gain = round(max(-3.0, min(3.0, LOUDNESS-loudness, safe_gain)), 2)
+    # Uniform gain cannot fix a high crest factor if it would also push speech below the loudness gate.
+    limiting = loudness+gain < LOUDNESS-LOUDNESS_TOLERANCE and peak > PEAK_GATE
+    if limiting:
+        gain = round(max(-3.0,min(3.0,LOUDNESS-loudness)),2)
+        if peak+gain > PEAK_GATE+4:
+            return dict(initial, correction={"status":"skipped","reason":"required peak reduction exceeds 4 dB"})
+    if not gain and not limiting:
+        return initial
+    trial = output.with_name(f"{output.stem}.audio-correction{output.suffix}")
+    details = dict(gainDb=gain, peakLimiter=limiting, status="rejected", initial=initial)
+    try:
+        before = rendered_streams(output)
+        filters = f"volume={gain}dB"
+        if limiting:
+            limit = 10**((PEAK_GATE-.7)/20)
+            filters += (f",aresample=192000,alimiter=limit={limit:.5f}:level=false:attack=3:release=30:latency=true"
+                        ",aresample=48000")
+        run(["ffmpeg", "-nostdin", "-v", "error", "-n", "-i", str(output), "-map", "0:v:0", "-map", "0:a:0",
+             "-c:v", "copy", "-af", filters, "-c:a", "aac", "-b:a", "160k",
+             "-movflags", "+faststart", str(trial)])
+        final = rendered_loudness(trial)
+        after = rendered_streams(trial)
+        details["trial"] = final
+        tolerance = 1/fps + 1e-6
+        sync = all(after[key] is not None and after[key] <= max(tolerance, before[key]+1e-6)
+                   for key in ("avStartOffsetSeconds", "avDurationDifferenceSeconds"))
+        same_picture = all(after[key] == before[key] for key in ("frameCount", "videoDurationSeconds"))
+        if final["withinGate"] and sync and same_picture:
+            trial.replace(output)
+            return dict(final, correction=dict(details, status="accepted"))
+        details["reason"] = "corrected audio or stream timing failed verification"
+    except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
+        details["reason"] = str(exc)
+    finally:
+        trial.unlink(missing_ok=True)
+    return dict(initial, correction=details)
 
 
 def probe(source):
@@ -188,6 +238,9 @@ def render(source: Path, meta, clip, output, work):
     threads = str(max(1, min(8, int(os.getenv("CLIPR_THREADS", "2")))))
     if "segments" in clip:
         return render_story(source,meta,clip,output,work,threads)
+    if clip.get("captions"):
+        span = clip["endSeconds"]-clip["startSeconds"]
+        clip = dict(clip,captions=[kept for cue in clip["captions"] if (kept := trim_cue(cue,0,span))])
     crop = letterbox(source,meta,clip["startSeconds"],clip["endSeconds"])
     from .caption_placement import for_clip
     placement = for_clip(source,meta,dict(clip,sourceCrop=crop),clip["startSeconds"],clip["endSeconds"])
@@ -207,7 +260,7 @@ def render(source: Path, meta, clip, output, work):
          str(output)], cwd=work)
     if level:
         verify_started = time.monotonic()
-        loudness.update(rendered_loudness(output),verifySeconds=time.monotonic()-verify_started)
+        loudness.update(verify_audio_gate(output,clip.get("output",{}).get("fps",30)),verifySeconds=time.monotonic()-verify_started)
     return dict({"sourceCrop":list(crop)} if crop else {},**({"captionPlacement":placement} if placement else {}),
                 **({"loudness":loudness} if loudness else {}))
 
@@ -278,7 +331,9 @@ def render_story(source, meta, clip, output, work, threads):
     loudness = {}
     if any(item["mode"]=="two-pass" for item in levelled):
         loudness_started = time.monotonic()
-        loudness = dict(loudness=dict(mode="two-pass per segment",segments=levelled,measureSeconds=measure_seconds,**rendered_loudness(output),
+        verified = verify_audio_gate(output,mapping.fps,allow_correction=len(levelled)==len(segments))
+        info = rendered_streams(output)
+        loudness = dict(loudness=dict(mode="two-pass per segment",segments=levelled,measureSeconds=measure_seconds,**verified,
                                       verifySeconds=time.monotonic()-loudness_started))
     elif levelled:
         loudness = dict(loudness=dict(mode="left alone: silent",segments=levelled,measureSeconds=measure_seconds))

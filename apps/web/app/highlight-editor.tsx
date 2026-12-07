@@ -4,7 +4,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "reac
 import { PanelLeft, PanelRight, Plus, Redo2, Scissors, Undo2 } from "lucide-react";
 import { commandKey, ShortcutHelp, useEditorShortcuts, useHistory, usePanels } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
-import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, useCaptionPlacement,
+import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
   type Cue, type CaptionReview, type PlaceCaptions } from "./caption-review";
 import { clock, InspectorTabs, TimeRuler } from "./studio-ui";
 
@@ -26,8 +26,8 @@ const MINIMUM_CUT = 1;
 /** Cues are timed from the start of the cut. Only the part inside the cut is shown and exported. */
 function cuesInCut(cues: Cue[] | undefined, span: number) {
   return cues?.flatMap(cue => {
-    const start = Math.max(0,cue.start), end = Math.round(Math.min(span,cue.end)*1000)/1000;
-    return start<end ? [start===cue.start && end===cue.end ? cue : {...cue,start,end,words:undefined}] : [];
+    const trimmed = trimCue(cue,0,span);
+    return trimmed ? [trimmed] : [];
   });
 }
 
@@ -94,9 +94,12 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
 
   useImperativeHandle(ref,() => ({toggle:() => void toggle()}));
 
-  const captions = timeline.captions?.filter(cue=>cue.start<=at && at<cue.end);
-  const spoken = captions?.find(cue=>cue.textMode!=="overlay");
-  const overlay = captions?.find(cue=>cue.textMode==="overlay");
+  const captions = timeline.captions?.flatMap((cue,index)=>{
+    const trimmed = trimCue(cue,0,span);
+    return trimmed && trimmed.start<=at && at<trimmed.end ? [{cue:trimmed,index}] : [];
+  });
+  const spoken = captions?.find(({cue})=>cue.textMode!=="overlay");
+  const overlay = captions?.find(({cue})=>cue.textMode==="overlay");
   return <div className="storyPlayback">
     <div className={`sourceMonitor framing-${timeline.framing?.mode ?? "center"}`}>
       <video ref={media} src={source} playsInline preload="metadata" aria-label="Source highlight preview"
@@ -105,8 +108,8 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
         onError={() => setPlaybackError("The source video could not be opened.")}/>
       {spoken ? <p className={`sourceCaption caption-${captionPosition(timeline.captionAppearance,
-        placed?.[timeline.captions?.indexOf(spoken) ?? -1])}`}>{spoken.text}</p> : null}
-      {overlay ? <p className="sourceCaption sourceOverlay">{overlay.text}</p> : null}
+        placed?.[spoken.index])}`}>{spoken.cue.text}</p> : null}
+      {overlay ? <p className="sourceCaption sourceOverlay">{overlay.cue.text}</p> : null}
     </div>
     <div className="monitorControls"><button className="button" type="button" disabled={span<=0} onClick={() => void toggle()}>
       {playing ? "Pause" : "Play source highlight"}</button><span>{clock(at,true)} / {clock(span,true)}</span></div>
@@ -137,9 +140,11 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
       // Cues are timed from the start of the cut. Moving the start keeps each cue on the same source moment,
       // so the preview, the caption track and the export stay in step. Nothing is discarded until export.
       const shift = next.startSeconds-old.startSeconds;
-      if (shift && Number.isFinite(shift) && !("captions" in patch) && old.captions)
-        next.captions = old.captions.map(cue => ({...cue,start:Math.round((cue.start-shift)*1000)/1000,
-          end:Math.round((cue.end-shift)*1000)/1000,words:undefined}));
+      if (shift && Number.isFinite(shift) && !("captions" in patch) && old.captions) {
+        const relative = (time: number) => Math.round((time-shift)*1e9)/1e9;
+        next.captions = old.captions.map(cue=>({...cue,start:relative(cue.start),end:relative(cue.end),
+          words:cue.words?.map(word=>({...word,start:relative(word.start),end:relative(word.end)}))}));
+      }
       return next;
     },group);
   };
@@ -174,7 +179,10 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
   }
   function undo() { if (!history.canUndo) return; onDirty(); setInvalid(""); history.undo(); }
   function redo() { if (!history.canRedo) return; onDirty(); setInvalid(""); history.redo(); }
-  const currentCue = draft.captions?.findIndex(cue => cue.start<=playhead && playhead<cue.end) ?? -1;
+  const currentCue = draft.captions?.findIndex(cue => {
+    const trimmed = trimCue(cue,0,span);
+    return trimmed && trimmed.start<=playhead && playhead<trimmed.end;
+  }) ?? -1;
   const command = commandKey();
   useEditorShortcuts({
     toggle:() => player.current?.toggle(),

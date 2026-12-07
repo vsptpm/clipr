@@ -35,16 +35,24 @@ class CaptionTests(unittest.TestCase):
         track = Track("creator","en",False,[cue(0,3,"Hello"),cue(0,3,"Hello"),cue(2,5,"Goodbye")])
         auto = Track("auto","en",True,[cue(0,6,"Automatic")])
         wrong = Track("wrong","ml",False,auto.cues)
-        selected = choose([wrong,auto,track],"en",1,4,0.6)
-        out = project(selected,1,4)
+        self.assertIsNone(choose([wrong,auto,track],"en",1,4,0.6))
+        selected = choose([wrong,auto,track],"en",0,6,0.6)
+        out = project(selected,0,6)
         self.assertEqual([(c["start"],c["end"],c["sourceStart"],c["sourceEnd"]) for c in out],
-                         [(0,1,0,3),(1,3,2,5)])
-        self.assertEqual(choose([wrong,track,auto],"en",5,6,0.6).provider,"auto")
+                         [(0,2,0,3),(2,5,2,5)])
         self.assertIsNone(choose([track],"en",0,20,0.6))
         self.assertIsNone(choose([Track("noise","en",False,[cue(0,6,"[Music]")])],"en",0,6,0.6))
         self.assertEqual(analysis_input(track,6,False)[0],"transcript")
         self.assertEqual(analysis_input(track,6,True),("video",None))
         self.assertEqual(analysis_input(None,6,False),("video",None))
+
+    def test_projection_uses_only_contained_words(self):
+        words = [(0.5,1.2,"First"),(1.2,1.8,"middle"),(1.8,2.2,"last")]
+        track = Track("local","en",True,[cue(0.5,2.2,"First middle last",words)])
+        row, = project(track,1,2)
+        self.assertEqual((row["text"],row["start"],row["end"]),("middle",.2,.8))
+        self.assertEqual((row["sourceStart"],row["sourceEnd"]),(.5,2.2))
+        self.assertEqual(row["words"],[dict(text="middle",start=.2,end=.8,timing="recognised")])
 
     @patch.dict("os.environ",{"CLIPR_YOUTUBE_TOKEN":"test-only"})
     def test_youtube_permission_and_cache(self):

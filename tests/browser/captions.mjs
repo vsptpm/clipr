@@ -130,7 +130,7 @@ await suite("captions", async t => {
     let list = await cues();
     t.equal(list.map(c => [c.start,c.end]),[[-1,1],[2,4],[6,8]],"cues after Source start 10 -> 12");
     t.assert(list.every(c => !c.outside && !c.hint),"A cue that still overlaps the cut is not flagged");
-    t.equal((await track()).map(b => [b.left,b.width,b.title]),[[0,10,"ALPHA"],[20,20,"BRAVO"],[60,20,"CHARLIE"]],"caption track after the field edit (first cue clipped at 0)");
+    t.equal((await track()).map(b => [b.left,b.width,b.title]),[[20,20,"BRAVO"],[60,20,"CHARLIE"]],"caption track hides the partial untimed first cue");
 
     // Trim-handle drag, checked while the button is still down and again after release.
     const handle = await t.rect(".timelinePanel .trimHandle.start"), lane = await t.rect(".timelinePanel .storyTrack");
@@ -148,8 +148,8 @@ await suite("captions", async t => {
     sameMoments(await cues(),dragged,moments,"after the drag");
     const span = 22-dragged;
     const blocks = await track();
-    t.equal(blocks.length,3,"caption blocks after the drag");
-    (await cues()).forEach((cue,i) => {
+    t.equal(blocks.length,2,"caption blocks after the drag");
+    (await cues()).slice(1).forEach((cue,i) => {
       t.near(blocks[i].left,100*Math.max(0,cue.start)/span,.02,`block ${i+1} left after the drag`);
       t.near(blocks[i].width,100*(Math.min(span,cue.end)-Math.max(0,cue.start))/span,.02,`block ${i+1} width after the drag`);
     });
@@ -182,11 +182,10 @@ await suite("captions", async t => {
     t.equal(list.map(c => c.outside),[true,false,false],"only the cue before the cut is flagged");
     t.equal(list.map(c => c.hint),[OUTSIDE,"",""],"outside hint");
     const inCut = await track();
-    t.equal(inCut.map(b => b.title),["BRAVO","CHARLIE"],"caption track shows only the cues inside the cut");
-    t.near(inCut[0].left,0,.001,"BRAVO block starts at the cut start"); t.near(inCut[0].width,100/7,.01,"BRAVO block is clipped to 1 s of 7");
-    t.near(inCut[1].left,300/7,.01,"CHARLIE block left"); t.near(inCut[1].width,200/7,.01,"CHARLIE block width");
+    t.equal(inCut.map(b => b.title),["CHARLIE"],"caption track shows only the complete cue inside the cut");
+    t.near(inCut[0].left,300/7,.01,"CHARLIE block left"); t.near(inCut[0].width,200/7,.01,"CHARLIE block width");
     let now = await scrub(.5);
-    t.equal(now.caption,"BRAVO","preview caption at 0.5 s is the straddling cue, not the one before the cut");
+    t.equal(now.caption,null,"preview hides the straddling cue without verified word timings");
 
     // End 22 -> 17.5: CHARLIE now starts after the cut.
     await setField("Source end (s)",17.5);
@@ -194,24 +193,24 @@ await suite("captions", async t => {
     t.equal(list.map(c => [c.start,c.end]),[[-4,-2],[-1,1],[3,5]],"moving the end does not shift cues");
     t.equal(list.map(c => c.outside),[true,false,true],"cue after the cut is flagged too");
     t.equal(list[2].hint,OUTSIDE,"outside hint on the cue after the cut");
-    t.equal((await track()).map(b => b.title),["BRAVO"],"caption track with both outer cues outside");
+    t.equal((await track()).map(b => b.title),[],"no safely displayable captions remain");
     await setField("Source end (s)",22);
     t.equal((await cues()).map(c => c.outside),[true,false,false],"flag clears when the cut covers the cue again");
 
     await save();
     const saved = (await clipOf(clipA.id)).timeline;
     t.equal([saved.startSeconds,saved.endSeconds],[15,22],"saved cut");
-    t.equal(saved.captions,[{start:0,end:1,text:"BRAVO"},{start:3,end:5,text:"CHARLIE"}],"saved cues: outside cue dropped, straddling cue clipped to the cut");
+    t.equal(saved.captions,[{start:3,end:5,text:"CHARLIE"}],"saved cues exclude the partial untimed speech");
   });
 
   // Expected state for the export: cut 14.7–22 (7.3 s) with cues at 0.3–1.3, 3.3–5.3 and 5.8–6.8.
-  const exportCues = [{start:.3,end:1.3,text:"BRAVO"},{start:3.3,end:5.3,text:"CHARLIE"},{start:5.8,end:6.8,text:"DELTA"}];
+  const exportCues = [{start:3.3,end:5.3,text:"CHARLIE"},{start:5.8,end:6.8,text:"DELTA"}];
   let firstVersion = null;
 
   await t.test("preview caption, caption track, cue list and saved timeline agree on cue timing", async () => {
     await openClip(0);
     await tab("Captions");
-    t.equal((await cues()).map(c => [c.start,c.end,c.text]),[[0,1,"BRAVO"],[3,5,"CHARLIE"]],"reopened editor shows the saved cues");
+    t.equal((await cues()).map(c => [c.start,c.end,c.text]),[[3,5,"CHARLIE"]],"reopened editor shows the saved cues");
     await addCues([{start:5.5,end:6.5,text:"DELTA"}]);
     await setField("Source start (s)",14.7);
     t.equal((await cues()).map(c => ({start:c.start,end:c.end,text:c.text})),exportCues,"cues after moving the start 15 -> 14.7");
@@ -223,7 +222,7 @@ await suite("captions", async t => {
     await tab("Captions");
     const span = 7.3;
     const blocks = await track();
-    t.equal(blocks.length,3,"caption blocks");
+    t.equal(blocks.length,2,"caption blocks");
     for (const [i,cue] of exportCues.entries()) {
       t.near(blocks[i].left,100*cue.start/span,.01,`track block ${i+1} left`);
       t.near(blocks[i].width,100*(cue.end-cue.start)/span,.01,`track block ${i+1} width`);
@@ -278,7 +277,7 @@ await suite("captions", async t => {
     t.equal([job.report.frameCount,job.report.videoDurationSeconds],[219,7.3],"report.json frame count and duration (7.3 s at 30 fps)");
 
     // Burned-in text: the fixture frame is flat grey, so a frame inside a cue has far more luma spread than one in a gap.
-    const inside = [.8,4.3,6.3].map(at => frameSpread(exported(clipA.id),at));
+    const inside = [4.3,6.3].map(at => frameSpread(exported(clipA.id),at));
     const outside = [.1,2.3,5.55,7.1].map(at => frameSpread(exported(clipA.id),at));
     t.assert(Math.max(...outside)<1.5,`frames outside every cue should be flat, spread ${q(outside)}`);
     t.assert(Math.min(...inside)>Math.max(...outside)+2,`frames inside a cue should carry text: inside ${q(inside)} outside ${q(outside)}`);
@@ -303,11 +302,11 @@ await suite("captions", async t => {
     await settled();
     await setField("Source end (s)",19);
     await tab("Captions");
-    t.equal((await cues()).map(c => c.outside),[false,false,true],"DELTA is outside the shortened cut");
+    t.equal((await cues()).map(c => c.outside),[false,true],"DELTA is outside the shortened cut");
     await save();
     let clip = await clipOf(clipA.id);
     t.equal([clip.timeline.startSeconds,clip.timeline.endSeconds],[14.7,19],"saved cut");
-    t.equal(clip.timeline.captions,[exportCues[0],{start:3.3,end:4.3,text:"CHARLIE"}],"saved cues after the trim");
+    t.equal(clip.timeline.captions,[],"saved cues exclude dialogue without verified word bounds at the shortened end");
     t.equal([clip.hasMedia,clip.mediaVersion,clip.decision],[false,null,"approved"],"the API withdraws the old export and keeps the approval");
     const gone = await fetch(exported(clipA.id));
     t.equal(gone.status,404,"old media is no longer served");
@@ -341,10 +340,10 @@ await suite("captions", async t => {
     t.assert((await t.evaluate("document.querySelector('.preview a[download]').getAttribute('href')")).includes("v="+second),"download link uses the new export");
     t.near(Number(ffprobe(exported(clipA.id)).format.duration),4.3,.08,"served file has the new duration");
     const job = jobOutput(second);
-    t.equal(plain(job.rendered.captions),[exportCues[0],{start:3.3,end:4.3,text:"CHARLIE"}],"cues in the re-export's rendered timeline.json (CHARLIE clipped, DELTA dropped)");
+    t.equal(plain(job.rendered.captions),[],"cue list in the re-export");
     t.equal([job.report.frameCount,job.report.videoDurationSeconds],[129,4.3],"report.json of the re-export");
     t.assert(frameSpread(exported(clipA.id),2.3)<1.5,"re-export has no caption in the gap at 2.3 s");
-    t.assert(frameSpread(exported(clipA.id),3.8)>frameSpread(exported(clipA.id),2.3)+2,"re-export still burns in CHARLIE at 3.8 s");
+    t.assert(frameSpread(exported(clipA.id),3.8)<1.5,"re-export hides the partial untimed cue");
   });
 
   await t.test("previous/next cue navigation moves the playhead, updates the counter and stops at the ends", async () => {

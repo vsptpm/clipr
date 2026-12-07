@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type 
 import { ArrowDown, ArrowUp, Copy, PanelLeft, PanelRight, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
 import { commandKey, ShortcutHelp, useEditorShortcuts, useHistory, usePanels } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
-import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, useCaptionPlacement,
+import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
   type CaptionReview, type Cue, type PlaceCaptions } from "./caption-review";
 import { clock, EmptyState, InspectorTabs, LoadingState, TimeRuler } from "./studio-ui";
 
@@ -151,13 +151,15 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
   useImperativeHandle(ref,() => ({toggle:() => void play()}));
 
   const segment = segments.find(item => item.id===cuts[index.current]?.id);
-  const visible = segment?.captionsEnabled!==false ?
-    segment?.captions?.filter(item => item.start<=sourceTime && sourceTime<item.end) : undefined;
-  const spoken = visible?.find(item => item.textMode!=="overlay");
-  const caption = spoken?.text;
+  const visible = segment && segment.captionsEnabled!==false ? segment.captions?.flatMap((cue,index)=>{
+    const trimmed = trimCue(cue,segment.startSeconds,segment.endSeconds);
+    return trimmed && trimmed.start<=sourceTime && sourceTime<trimmed.end ? [{cue:trimmed,index}] : [];
+  }) : undefined;
+  const spoken = visible?.find(({cue})=>cue.textMode!=="overlay");
+  const caption = spoken?.cue.text;
   const position = captionPosition(segment?.captionAppearance,
-    segment && spoken ? placed?.[segment.id]?.[segment.captions?.indexOf(spoken) ?? -1] : undefined);
-  const overlay = visible?.find(item => item.textMode==="overlay")?.text;
+    segment && spoken ? placed?.[segment.id]?.[spoken.index] : undefined);
+  const overlay = visible?.find(({cue})=>cue.textMode==="overlay")?.cue.text;
   return <div className="storyPlayback">
     <div className={`sourceMonitor framing-${segment?.framing?.mode ?? "full-frame"}`}><video ref={video} src={source} preload="metadata" playsInline aria-label="Source sequence preview"
       onLoadedMetadata={() => jump(seek?.time ?? 0)} onSeeked={event => updatePosition(event.currentTarget)}
@@ -298,7 +300,10 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
   const sourceAt = cutAt ? Math.min(cutAt.sourceEndSeconds,cutAt.sourceStartSeconds+
     Math.max(0,playhead-cutAt.outputStartSeconds)*cutAt.effectiveSpeed) : 0;
   const currentCue = cutAt?.id===segment.id && segment.captionsEnabled!==false ?
-    segment.captions?.findIndex(cue => cue.start<=sourceAt && sourceAt<cue.end) ?? -1 : -1;
+    segment.captions?.findIndex(cue => {
+      const trimmed = trimCue(cue,cutAt.sourceStartSeconds,cutAt.sourceEndSeconds);
+      return trimmed && trimmed.start<=sourceAt && sourceAt<trimmed.end;
+    }) ?? -1 : -1;
   const command = commandKey();
 
   function scrub(time: number) {
@@ -444,12 +449,12 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
           {total>0 ? cuts.flatMap(cut => {
             const item = draft.segments.find(value => value.id===cut.id);
             return (item?.captionsEnabled===false ? [] : item?.captions ?? []).map((cue,index) => {
-              const start = Math.max(cut.sourceStartSeconds,cue.start);
-              const end = Math.min(cut.sourceEndSeconds,cue.end);
-              if (end<=start) return null;
+              const trimmed = trimCue(cue,cut.sourceStartSeconds,cut.sourceEndSeconds);
+              if (!trimmed) return null;
+              const {start,end,text} = trimmed;
               const offset = cut.outputStartSeconds+(start-cut.sourceStartSeconds)/cut.effectiveSpeed;
               const width = (end-start)/cut.effectiveSpeed;
-              return <i key={`${cut.id}-${index}`} title={cue.text} style={{
+              return <i key={`${cut.id}-${index}`} title={text} style={{
                 left:`${100*offset/total}%`,width:`${100*width/total}%`}}/>;
             });
           }) : null}

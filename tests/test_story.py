@@ -44,9 +44,13 @@ class TimelineMappingTests(unittest.TestCase):
         cues = [{"start":3.9,"end":4.5,"text":"Corrected शब्द","words":[word]},
                 {"start":4.5,"end":5,"text":"മലയാളം"}]
         mapped = list(mapping.cuts["first"].captions(cues))
-        self.assertEqual((mapped[0]["start"],mapped[0]["end"],mapped[0]["text"]),(0,.25,"Corrected शब्द"))
-        self.assertNotIn("words",mapped[0])
-        self.assertEqual(mapped[1]["text"],"മലയാളം")
+        self.assertEqual([row["text"] for row in mapped],["മലയാളം"])
+        verified = dict(start=3.5,end=4.5,text="Before Word",sourceStart=3.5,sourceEnd=4.5,
+                        words=[dict(start=3.5,end=4,text="Before",timing="recognised"),word])
+        retained, = mapping.cuts["first"].captions([verified])
+        self.assertEqual((retained["start"],retained["end"],retained["text"]),(0,.25,"Word"))
+        self.assertEqual(retained["words"],[dict(word,start=0,end=.25)])
+        self.assertEqual(retained["sourceStart"],3.5)
         framing = {"keyframes":[[3,0],[5,1],[7,0]]}
         self.assertEqual(mapping.cuts["first"].framing(framing)["keyframes"],[[0,.5],[.5,1],[1,.5]])
         self.assertEqual(story_mapping(dict(clip,segments=[third,second,first]),10).cuts["first"].first_frame,120)

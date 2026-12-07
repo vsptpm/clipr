@@ -277,7 +277,7 @@ def main():
     parser = argparse.ArgumentParser(description="Assemble annotated moments into stories, offline. No model is called.")
     parser.add_argument("annotations", type=Path)
     parser.add_argument("--transcript", type=Path, help="transcript to take rows from; without it the annotations file's own rows are used")
-    parser.add_argument("--budget", type=float, nargs="*", default=[60, 90])
+    parser.add_argument("--budget", type=float, nargs="+", default=[60])
     parser.add_argument("--candidates", nargs="*", default=[], help="constrained candidate identifiers to compare, such as r00128+4")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()

@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from fractions import Fraction
 
-from .captions import WORD_TIMINGS
+from .captions import WORD_TIMINGS, trim_cue
 
 
 def timecode(value):
@@ -53,21 +53,15 @@ class Cut:
 
     def captions(self, cues):
         for cue in cues:
-            start = max(self.source_start, timecode(cue["start"]))
-            end = min(self.source_end, timecode(cue["end"]))
-            if start >= end:
+            prepared = trim_cue(cue, float(self.source_start), float(self.source_end))
+            if not prepared:
                 continue
-            mapped = dict(cue, start=float(self.relative(start)), end=float(self.relative(end)))
-            if start != timecode(cue["start"]) or end != timecode(cue["end"]):
-                # A partial cue keeps the corrected line as text without animating unheard words.
-                mapped.pop("words", None)
-            elif isinstance(cue.get("words"), list):
-                mapped["words"] = []
-                for word in cue["words"]:
-                    pair = word_times(word)
-                    if pair is not None and start <= pair[0] < pair[1] <= end:
-                        a,b = pair
-                        mapped["words"].append(dict(word,start=float(self.relative(a)),end=float(self.relative(b))))
+            def mapped_times(row):
+                return dict(row, start=float(self.relative(timecode(row["start"]))),
+                            end=float(self.relative(timecode(row["end"]))))
+            mapped = mapped_times(prepared)
+            if prepared.get("words"):
+                mapped["words"] = [mapped_times(word) for word in prepared["words"]]
             yield mapped
 
     def framing(self, framing):

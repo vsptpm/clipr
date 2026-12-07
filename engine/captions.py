@@ -1,6 +1,7 @@
 """Source-time caption tracks and clip-time projections."""
 from dataclasses import dataclass, replace
 import html
+import math
 import re
 import unicodedata
 from typing import Protocol, Iterable
@@ -42,6 +43,32 @@ def plain(text):
 # How a caption word got its time. Both may drive word highlighting. `audio-aligned` is forced alignment of known
 # text; `recognised` is the recogniser's own word time, measured within 250 ms for 83% of English words (CAP-004).
 WORD_TIMINGS = ("audio-aligned", "recognised")
+
+
+def trim_cue(item, start, end):
+    """Keep only speech supported entirely inside the selection. Times stay on the input clock."""
+    a, b = max(start, item["start"]), min(end, item["end"])
+    if a >= b:
+        return None
+    row = dict(item, start=a, end=b)
+    original = row.pop("words", None)
+    words = original if isinstance(original, list) else []
+    valid = bool(words) and all(isinstance(w, dict) and w.get("timing") in WORD_TIMINGS
+        and isinstance(w.get("text"), str) and w["text"].strip()
+        and all(type(w.get(key)) in (float, int) and math.isfinite(w[key]) for key in ("start", "end"))
+        and item["start"]-1e-9 <= w["start"] < w["end"] <= item["end"]+1e-9 for w in words)
+    valid = valid and all(x["end"] <= y["start"]+1e-9 for x, y in zip(words, words[1:]))
+    valid = valid and "".join("".join(w["text"].split()) for w in words) == "".join(item["text"].split())
+    partial = a > item["start"]+1e-9 or b < item["end"]-1e-9
+    if partial and item.get("textMode") != "overlay":
+        retained = [w for w in words if a-1e-9 <= w["start"] < w["end"] <= b+1e-9] if valid else []
+        if not retained:
+            return None
+        row.update(start=max(a, retained[0]["start"]), end=min(b, retained[-1]["end"]),
+                   text=" ".join(w["text"].strip() for w in retained), words=retained)
+    elif valid and not partial:
+        row["words"] = words
+    return row
 
 
 def cue(start, end, text, words=()):
@@ -99,14 +126,23 @@ def normalize(cues, start, end):
 def project(track, start, end):
     out = []
     for c in normalize(track.cues, start, end):
-        item = dict(start=c.start-start, end=c.end-start, text=c.text, sourceStart=c.original_start,
-                    sourceEnd=c.original_end, provider=track.provider, language=track.language)
-        # Word times are kept only when they spell the cue and lie inside what is left of it after trimming.
-        if (c.words and "".join(text for _, _, text in c.words) == "".join(c.text.split())
-                and c.start-1e-6 <= c.words[0][0] and c.words[-1][1] <= c.end+1e-6
-                and all(a < b for a, b, _ in c.words) and all(x[1] <= y[0]+1e-6 for x, y in zip(c.words, c.words[1:]))):
-            item["words"] = [dict(text=text, start=round(a-start, 3), end=round(b-start, 3), timing="recognised") for a, b, text in c.words]
-        out.append(item)
+        item = trim_cue(dict(start=c.original_start, end=c.original_end, text=c.text, sourceStart=c.original_start,
+                            sourceEnd=c.original_end, provider=track.provider, language=track.language,
+                            words=[dict(text=text, start=a, end=b, timing="recognised") for a, b, text in c.words]),
+                        start, end)
+        if item:
+            # Display overlaps must not be confused with a source cut.
+            item["start"], item["end"] = max(item["start"], c.start), min(item["end"], c.end)
+            if item["start"] >= item["end"]:
+                continue
+            if any(w["start"] < item["start"] or w["end"] > item["end"] for w in item.get("words", [])):
+                item.pop("words")
+            def relative(row):
+                return dict(row, start=round(max(0, row["start"]-start), 9), end=round(row["end"]-start, 9))
+            item = relative(item)
+            if item.get("words"):
+                item["words"] = [relative(w) for w in item["words"]]
+            out.append(item)
     return out
 
 
@@ -125,8 +161,9 @@ def choose(tracks, language, start, end, minimum):
             letters = [ch for c in cues for ch in c.text if ch.isalpha()]
             if letters and not any(scripts[primary] in unicodedata.name(ch,"") for ch in letters):
                 continue
-        coverage = sum(c.end-c.start for c in cues) / (end-start)
-        if cues and coverage >= minimum:
-            filtered = replace(track, cues=cues)
+        filtered = replace(track, cues=cues)
+        usable = project(filtered, start, end)
+        coverage = sum(c["end"]-c["start"] for c in usable) / (end-start)
+        if usable and coverage >= minimum:
             candidates.append((track.automatic, track.language.lower() != language.lower(), -coverage, filtered))
     return min(candidates, key=lambda item: item[:3])[-1] if candidates else None
