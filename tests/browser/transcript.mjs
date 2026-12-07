@@ -208,11 +208,31 @@ print(key)
       const version = exported.clips.find(clip=>clip.id===initial.id).mediaVersion;
       const file = `${API}/api/clips/${initial.id}/media?v=${version}`;
       t.near(Number(ffprobe(file).format.duration),edit.endSeconds-edit.startSeconds,.2,"late-source export length");
+      const {limits} = await api.get("status");
       const tooLong = await fetch(`${API}/api/projects`,{method:"POST",headers:{"content-type":"application/json"},
-        body:JSON.stringify({url:"https://youtu.be/OHOpb2fS-cM",duration:3601,title:"Duration guard"})});
-      t.equal(tooLong.status,422,"production project duration limit remains one hour");
+        body:JSON.stringify({url:"https://youtu.be/OHOpb2fS-cM",duration:limits.englishSeconds+1,title:"Duration guard"})});
+      t.equal(tooLong.status,422,"Studio rejects a source above its shared policy");
     } finally {
       writeFileSync(savedPath,original);
     }
+  });
+
+  await t.test("Continue without failed parts keeps completed recognition and shows the unread interval", async () => {
+    const title = "Partial recognition "+Date.now();
+    const project = await seedProject(title);
+    const target = "projects/"+project.id;
+    execFileSync(process.env.CLIPR_TEST_PYTHON,["-m","tests.studio_failed_recognition",project.id],{timeout:20000});
+    const started = await api.post(target+"/transcript-highlights",{consent:true});
+    const failure = await waitForJob(project.id,"transcript-highlights",["failed"]);
+    t.equal(failure.id,started.job,"initial recognition job");
+    t.assert(failure.detail.includes("Recognition failed"),failure.detail);
+    await t.openProject(title);
+    await t.click("Processing",".projectTabs button");
+    await t.click("Continue without failed parts",".jobs button");
+    const complete = await waitForJob(project.id,"transcript-highlights",["completed"]);
+    t.assert(complete.detail.includes("Unrecognised source intervals: 0:00:30 to 0:01:00"),complete.detail);
+    const saved = JSON.parse(readFileSync(join(SANDBOX,"studio","jobs",complete.id,"transcript.json"),"utf8"));
+    t.equal(saved.coverage.unread,[[30,60]],"unread source interval");
+    t.equal(saved.stages.reused,1,"recognised chunk was reused");
   });
 });

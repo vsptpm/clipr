@@ -166,6 +166,8 @@ def record_candidates(db, project, report):
             edit["mapping"] = story_mapping(edit,row["duration"],row["video"]).describe()
         else:
             edit = {field:candidate[field] for field in ("title","startSeconds","endSeconds")}
+            if candidate.get("transcriptGrounding") and "captions" in candidate:
+                edit["captions"] = candidate["captions"]
             edit["captionAppearance"] = {"template":template}
             if normalised:
                 edit["normaliseAudio"] = True

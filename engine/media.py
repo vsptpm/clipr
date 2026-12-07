@@ -10,6 +10,7 @@ from pathlib import Path
 from .routing import slot
 from .caption_styles import PLACEMENTS, settings, header, bgr
 from .captions import WORD_TIMINGS, trim_cue
+from .duration import media_limit
 from .timeline import story_mapping
 
 INPUT = ["-protocol_whitelist", "file", "-f", "mov"]
@@ -139,7 +140,7 @@ def probe(source):
         raise ValueError("No video stream")
     video = videos[0]
     duration = float(video.get("duration", data["format"]["duration"]))
-    if not math.isfinite(duration) or not 0 < duration <= int(os.getenv("CLIPR_MAX_SECONDS", "3600")):
+    if not math.isfinite(duration) or not 0 < duration <= media_limit():
         raise ValueError("Unsupported video duration")
     return dict(duration=duration, width=video["width"], height=video["height"], videoStream=video["index"],
                 hasAudio=any(s["codec_type"] == "audio" for s in data["streams"]))
@@ -238,13 +239,18 @@ def render(source: Path, meta, clip, output, work):
     threads = str(max(1, min(8, int(os.getenv("CLIPR_THREADS", "2")))))
     if "segments" in clip:
         return render_story(source,meta,clip,output,work,threads)
+    span = clip["endSeconds"]-clip["startSeconds"]
     if clip.get("captions"):
-        span = clip["endSeconds"]-clip["startSeconds"]
         clip = dict(clip,captions=[kept for cue in clip["captions"] if (kept := trim_cue(cue,0,span))])
     crop = letterbox(source,meta,clip["startSeconds"],clip["endSeconds"])
     from .caption_placement import for_clip
     placement = for_clip(source,meta,dict(clip,sourceCrop=crop),clip["startSeconds"],clip["endSeconds"])
     filters = video_filters(dict(clip,sourceCrop=crop,captionPositions=placement and placement["positions"]),work)
+    fps = clip.get("output",{}).get("fps",30)
+    frames = max(1,math.floor(span*fps+.5))
+    # A seek can start the first decoded video frame after the audio start. Use the same output clock and
+    # end-frame rounding as an individual Story segment.
+    filters = f"setpts=PTS-STARTPTS,{filters},tpad=stop_mode=clone:stop={frames},trim=end_frame={frames}"
     level, loudness = None, None
     if clip.get("normaliseAudio") and meta["hasAudio"]:
         measure_started = time.monotonic()
@@ -253,14 +259,14 @@ def render(source: Path, meta, clip, output, work):
         loudness = dict(mode="two-pass" if level else "left alone: silent",measureSeconds=time.monotonic()-measure_started,
                         sourceLufs=measured and measured["input_i"],sourceTruePeakDbfs=measured and measured["input_tp"])
     run(["ffmpeg", "-nostdin", "-v", "error", "-n", "-threads", threads, "-ss", str(clip["startSeconds"]),
-         *INPUT, "-i", str(source), "-t", str(clip["endSeconds"] - clip["startSeconds"]),
+         "-t", str(span), *INPUT, "-i", str(source),
          "-map", f"0:{meta['videoStream']}", "-map", "0:a:0?", "-map_metadata", "-1", "-filter_threads", threads,
          "-vf", filters, *encoder(threads,clip.get("output",{})),
-         *(["-af",f"{level},aresample=48000"] if level else []),
+         *(["-af",f"asetpts=PTS-STARTPTS,{level},aresample=48000"] if level else []),
          str(output)], cwd=work)
     if level:
         verify_started = time.monotonic()
-        loudness.update(verify_audio_gate(output,clip.get("output",{}).get("fps",30)),verifySeconds=time.monotonic()-verify_started)
+        loudness.update(verify_audio_gate(output,fps),verifySeconds=time.monotonic()-verify_started)
     return dict({"sourceCrop":list(crop)} if crop else {},**({"captionPlacement":placement} if placement else {}),
                 **({"loudness":loudness} if loudness else {}))
 

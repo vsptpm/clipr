@@ -63,14 +63,14 @@ def _process(args,resources):
         print(destination)
         return
     plan = json.loads(args.timeline.read_text(encoding="utf-8-sig")) if args.timeline else None
+    if isinstance(plan,dict) and "sourceDurationSeconds" in plan and abs(seconds(plan["sourceDurationSeconds"])-duration)>2:
+        raise ValueError("Local source duration differs from the reviewed video")
     if isinstance(plan,dict) and "youtubeId" in plan:
         identifier = plan["youtubeId"]
         if not isinstance(identifier,str) or not VIDEO_ID.fullmatch(identifier):
             raise ValueError("Invalid reviewed YouTube video identifier")
         if args.youtube_id and args.youtube_id!=identifier:
             raise ValueError("YouTube caption source differs from the approved timeline")
-        if "sourceDurationSeconds" in plan and abs(seconds(plan["sourceDurationSeconds"])-duration)>2:
-            raise ValueError("Local source duration differs from the reviewed YouTube video")
     stats = dict(localTranscribedSeconds=0.0, transcriptionWallSeconds=0.0,
                  geminiTokens=dict(input=0,output=0,total=0), warnings=[],renders=[])
     planned = validate(plan,duration,args.min_duration,args.max_duration,END_SLACK) if plan is not None else None

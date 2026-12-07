@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import psutil
+from .duration import transcript_limit
 
 PREFIX = "clipr-"
 MARKER = ".clipr-owner"
@@ -35,7 +36,7 @@ def limits():
             raise ValueError(f"{name} must not be negative")
         return value
     return dict(
-        maxSourceSeconds=number("CLIPR_LOCAL_MAX_SECONDS", 4*3600),
+        maxSourceSeconds=transcript_limit("en"),
         chunkSeconds=number("CLIPR_TRANSCRIPT_CHUNK_SECONDS", 600),
         overlapSeconds=number("CLIPR_TRANSCRIPT_OVERLAP_SECONDS", 15),
         stepTimeoutSeconds=number("CLIPR_LOCAL_STEP_TIMEOUT_SECONDS", 1800),

@@ -14,12 +14,15 @@ from pydantic import BaseModel, Field, field_validator
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from engine.captions import Track, language_tag, parse
+from engine.captions import Track, language_tag, parse, project as project_captions, trim_cue
 from engine.caption_fidelity import inspect as caption_fidelity
 from engine.caption_placement import plan as place_captions
 from engine.editorial_quality import assess, evidence_windows, refine
 from engine.content import CATEGORIES
 from engine.director import PACING
+from engine import duration as durations, highlights, narrative
+from engine.story import source_annotations
+from engine.transcript import caption_track
 from engine.media import INPUT, probe, run
 from engine.routing import Router, load_settings
 from engine.timeline import migrate_highlight, story_mapping, validate
@@ -60,6 +63,7 @@ class Config(BaseModel):
     # source level, as they always did (AUD-003).
     audio: Literal["normalised","original"] = "normalised"
     instructions: str = Field("",max_length=2000)
+    story_budget: Literal[60,90] = 60
 
     @field_validator("content_category")
     @classmethod
@@ -77,9 +81,9 @@ class Config(BaseModel):
 
 
 class ProjectInput(BaseModel):
-    url: str = Field(max_length=400)
+    url: str = Field("",max_length=400)
     title: str = Field("",max_length=150)
-    duration: float = Field(gt=0,le=3600)
+    duration: float = Field(gt=0,le=durations.LONG_SECONDS)
     config: Config = Field(default_factory=Config)
 
 
@@ -149,6 +153,7 @@ def status():
     seen = heartbeat.stat().st_mtime if heartbeat.is_file() else 0
     return dict(gemini=dict(ready=ready,detail=detail),
                 worker=dict(active=time.time()-seen<15),
+                limits=durations.studio_policy(),
                 storage=dict(path=str(store),usedBytes=used,freeBytes=shutil.disk_usage(store).free))
 
 
@@ -196,19 +201,21 @@ def projects():
 @app.post("/api/projects",status_code=201)
 def create(body: ProjectInput):
     import time
+    key = uuid4().hex
     try:
-        identifier = video_id(body.url)
+        identifier = video_id(body.url) if body.url.strip() else "local-"+key
         language_tag(body.config.language)
+        durations.project(body.duration,body.config.language)
         if body.config.minimum>body.config.maximum:
             raise ValueError("Minimum length exceeds maximum")
         if body.config.target_duration is not None and not body.config.minimum<=body.config.target_duration<=body.config.maximum:
             raise ValueError("Preferred duration must be within the clip duration bounds")
     except ValueError as exc:
         raise HTTPException(422,str(exc)) from exc
-    key = uuid4().hex
     with database() as db:
         db.execute("INSERT INTO projects VALUES(?,?,?,?,?,NULL,NULL,?)",
-                   (key,body.title.strip() or "YouTube project",identifier,body.duration,body.config.model_dump_json(),time.time()))
+                   (key,body.title.strip() or ("Local podcast" if identifier.startswith("local-") else "YouTube project"),
+                    identifier,body.duration,body.config.model_dump_json(),time.time()))
         return summary(db,required(db,"projects",key))
 
 
@@ -326,6 +333,13 @@ def asset(key: str, file: UploadFile = File(...), kind: Literal["source","subtit
     path = directory/name
     try:
         limit = int(os.getenv("CLIPR_MAX_BYTES",str(2**31))) if kind=="source" else 8_000_000
+        if file.size is not None and file.size>limit:
+            raise ValueError("Asset exceeds size limit")
+        # Source uploads persist after the request, so use the free-space reserve without the per-step temp cap.
+        import shutil
+        from engine.workspace import limits
+        if shutil.disk_usage(directory).free-(file.size or limit)<limits()["minFreeBytes"]:
+            raise ValueError("Not enough free disk space for this upload")
         with path.open("xb") as out:
             size = 0
             while chunk := file.file.read(1024*1024):
@@ -360,6 +374,76 @@ def import_candidates(key: str, report: dict):
     return {"imported":True}
 
 
+def transcript_snapshot(db, row):
+    jobs = db.execute("SELECT id,payload FROM jobs WHERE project=? AND kind='transcript-highlights' "
+                      "AND state='completed' ORDER BY created DESC LIMIT 20",(row["id"],))
+    for job in jobs:
+        payload = json.loads(job["payload"])
+        if (payload.get("source"),payload.get("subtitles")) != (row["source"],row["subtitles"]):
+            continue
+        file = root()/"jobs"/job["id"]/"transcript.json"
+        if file.is_file():
+            return json.loads(file.read_text(encoding="utf-8"))
+    raise HTTPException(409,"Complete transcript highlights for the current source first")
+
+
+@app.get("/api/projects/{key}/narrative-rows")
+def narrative_rows(key: str):
+    with database() as db:
+        document = transcript_snapshot(db,required(db,"projects",key))
+    rows = highlights.rows(document)
+    return dict(transcriptFingerprint=highlights.fingerprint(rows),rows=rows)
+
+
+class SavedRoles(BaseModel):
+    transcriptFingerprint: str = Field(min_length=24,max_length=24)
+    title: str = Field("Transcript story",min_length=1,max_length=150)
+    response: dict
+
+
+@app.post("/api/projects/{key}/narrative")
+def import_narrative(key: str, body: SavedRoles):
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = required(db,"projects",key)
+        document = transcript_snapshot(db,row)
+        rows = highlights.rows(document)
+        if highlights.fingerprint(rows)!=body.transcriptFingerprint:
+            raise HTTPException(409,"The saved roles belong to a different transcript revision")
+        config = json.loads(row["config"])
+        try:
+            supplied = body.response.get("rows")
+            if not isinstance(supplied,list) or not 1<=len(supplied)<=250:
+                raise ValueError("Provide roles for one moment of up to 250 rows")
+            start,end = (narrative.index_of(item["id"]) for item in (supplied[0],supplied[-1]))
+            if not 0<=start<=end<len(rows) or narrative.whole_sentences(rows,start,end)!=(start,end):
+                raise ValueError("Story role rows must begin and end on whole sentences")
+            if highlights.crosses(rows[start]["start"],rows[end]["end"],document["coverage"]["unread"]):
+                raise ValueError("The story crosses unrecognised source audio")
+            verified = narrative.verified_assignment(body.response,rows[start:end+1])
+            if not verified:
+                raise ValueError("The moment does not contain an essential hook, context, insight and payoff")
+            budget = config.get("story_budget",60)
+            result = narrative.assemble(rows,dict(verified,title=body.title),budget,row["video"])
+            if not result["fits"]:
+                raise ValueError(result["reason"])
+            for check in result["checks"]:
+                if check["result"]=="review":
+                    raise ValueError("Story needs context for "+check["detail"])
+            clip = result["clip"]
+            track = caption_track(document,config["language"])
+            for segment, cut in zip(clip["segments"],result["cuts"]):
+                a,b = segment["startSeconds"],segment["endSeconds"]
+                if highlights.crosses(a,b,document["coverage"]["unread"]):
+                    raise ValueError("Story cut crosses unrecognised source audio")
+                segment["captions"] = source_annotations(project_captions(track,a,b),a)
+                segment["transcriptGrounding"] = dict(startRow=cut["startRow"],endRow=cut["endRow"])
+            record_candidates(db,key,dict(videoId=row["video"],clips=[],stories=[clip]))
+        except (ValueError,TypeError,KeyError,IndexError) as exc:
+            raise HTTPException(422,str(exc) or "Invalid saved sentence roles") from exc
+    return dict(imported=True,seconds=result["seconds"],cuts=len(result["cuts"]))
+
+
 @app.patch("/api/clips/{key}")
 def edit(key: str, body: Edit):
     with database() as db:
@@ -367,11 +451,20 @@ def edit(key: str, body: Edit):
         project_row = required(db,"projects",clip["project"])
         try:
             version = 3 if "segments" in body.timeline else 2
+            old = json.loads(clip["edit"])
+            if version==2 and "segments" not in old and old.get("captions") and old["captions"]==body.timeline.get("captions"):
+                start,end = body.timeline["startSeconds"],body.timeline["endSeconds"]
+                if (start,end)!=(old["startSeconds"],old["endSeconds"]):
+                    projected = []
+                    for cue in source_annotations(old["captions"],old["startSeconds"]):
+                        if kept := trim_cue(cue,start,end):
+                            projected.append(source_annotations([kept],-start)[0])
+                    body.timeline["captions"] = projected
             validate({"version":version,"youtubeId":project_row["video"],"clips":[body.timeline]},
                      project_row["duration"],1,180)
             if version==3:
                 body.timeline["mapping"] = story_mapping(body.timeline,project_row["duration"],project_row["video"]).describe()
-        except (TypeError,ValueError) as exc:
+        except (KeyError,TypeError,ValueError) as exc:
             raise HTTPException(422,str(exc)) from exc
         unchanged = body.timeline==json.loads(clip["edit"])
         written = db.execute("UPDATE clips SET edit=?,decision=?,revision=revision+1,media=? WHERE id=? AND revision=?",
@@ -393,6 +486,20 @@ def preview_story(key: str, timeline: dict):
             return timeline
         except (KeyError,TypeError,ValueError) as exc:
             raise HTTPException(422,str(exc)) from exc
+
+
+@app.post("/api/projects/{key}/shot-framing")
+def shot_frame(key: str, timeline: dict):
+    from engine.shot_framing import storyboard
+    with database() as db:
+        row = required(db,"projects",key)
+    if not row["source"]:
+        raise HTTPException(409,"Attach the matching local video first")
+    try:
+        validate(dict(version=2,clips=[timeline]),row["duration"],1,120)
+        return storyboard(root()/"assets"/key/row["source"],timeline,row["video"])
+    except (KeyError,TypeError,ValueError,OSError) as exc:
+        raise HTTPException(422,str(exc) or "Shot framing could not be planned") from exc
 
 
 @lru_cache(maxsize=32)
@@ -429,6 +536,8 @@ def caption_placement(key: str, timeline: dict):
 def analysis(key: str, body: Consent):
     with database() as db:
         row = required(db,"projects",key)
+        if row["video"].startswith("local-") or row["duration"]>durations.NATIVE_SECONDS:
+            raise HTTPException(422,"Native video analysis needs a YouTube source up to 60 minutes. Use Highlights from transcript.")
         try:
             return {"job":enqueue(db,key,"analysis",dict(video=row["video"],duration=row["duration"],
                                       source_title=source_title(db,row["video"]),
@@ -442,11 +551,16 @@ def transcript_highlights(key: str, body: Consent):
     """Opt-in: build a whole-source transcript and recommend highlights from it. The usual analysis is unchanged."""
     with database() as db:
         row = required(db,"projects",key)
+        config = json.loads(row["config"])
+        try:
+            durations.project(row["duration"],config["language"])
+        except ValueError as exc:
+            raise HTTPException(422,str(exc)) from exc
         if not row["source"] and not row["subtitles"]:
             raise HTTPException(409,"Attach the matching local video or a subtitle file first")
         try:
             return {"job":enqueue(db,key,"transcript-highlights",dict(video=row["video"],duration=row["duration"],
-                                      source=row["source"],subtitles=row["subtitles"],config=json.loads(row["config"])))}
+                                      source=row["source"],subtitles=row["subtitles"],config=config))}
         except sqlite3.IntegrityError as exc:
             raise HTTPException(409,"Transcript highlights are already being prepared") from exc
 

@@ -398,6 +398,7 @@ def build(source=None, *, language="auto", subtitles=None, automatic=False, vide
           retry_failed=False,
           caption_cache="storage/transcripts/cache.sqlite3"):
     """Return the whole-source transcript, reusing a compatible one. Raises ValueError naming every route that failed."""
+    from .duration import check, transcript_limit
     language = "auto" if language == "auto" else language_tag(language)
     source = Path(source).resolve() if source else None
     own = store is None
@@ -416,6 +417,7 @@ def build(source=None, *, language="auto", subtitles=None, automatic=False, vide
             meta = dict(durationSeconds=float(duration), hasAudio=False)
             identity = dict(sha256=None, bytes=None, videoId=video)
             revision = "video:"+str(video or file_sha(subtitles))
+        check(duration, transcript_limit(language), "Transcript processing")
         if recogniser is None and model:
             if backend not in BACKENDS:
                 raise ValueError(f"Unknown speech backend. Available: {', '.join(sorted(BACKENDS))}")
@@ -480,6 +482,15 @@ def build(source=None, *, language="auto", subtitles=None, automatic=False, vide
     finally:
         if own:
             store.close()
+
+
+def caption_track(document, language):
+    """Reuse measured transcript timings for edits on the same immutable source."""
+    from .captions import Track, cue
+    return Track("whole-source-transcript",language,True,[
+        cue(row["start"],row["end"],row["text"],[(w["start"],w["end"],w["text"]) for w in row.get("words",[])])
+        for row in document["segments"]
+    ])
 
 
 def arguments(cmd):

@@ -29,6 +29,7 @@ type Project = {
 type Status = {
   gemini: { ready: boolean; detail: string }; worker: { active: boolean };
   storage: { path: string; usedBytes: number; freeBytes: number };
+  limits: {nativeSeconds: number; englishSeconds: number; otherSeconds: number; mediaSeconds: number};
 };
 type Metadata = { videoId: string; title: string; author: string };
 
@@ -80,7 +81,7 @@ const isActive = (job: Job) => ["queued","running","cancelling"].includes(job.st
 
 function ProjectPoster({project}: {project: Project}) {
   const [failed,setFailed] = useState(false);
-  return failed ? <Film size={24} aria-label="Source image unavailable"/> :
+  return failed || (!project.hasSource && project.video.startsWith("local-")) ? <Film size={24} aria-label="Source image unavailable"/> :
     <img src={project.hasSource ? `/api/projects/${project.id}/poster` :
       `https://i.ytimg.com/vi/${project.video}/mqdefault.jpg`} alt="" width={480} height={270} loading="lazy" onError={() => setFailed(true)}/>;
 }
@@ -201,6 +202,7 @@ export default function Studio() {
           instructions: form.get("instructions"), content_category: form.get("content_category") || null,
           output_mode: form.get("output_mode"), pacing: form.get("pacing"),
           target_duration: form.get("target_duration") ? Number(form.get("target_duration")) : null,
+          story_budget: Number(form.get("story_budget")),
         },
       });
       setSelected(project.id);
@@ -269,6 +271,7 @@ export default function Studio() {
   }
 
   const transcriptPending = detail?.jobs.some(job => job.kind==="transcript-highlights" && isActive(job));
+  const transcriptOnly = !!detail && (detail.video.startsWith("local-") || !!status && detail.duration>status.limits.nativeSeconds);
   const renderPending = detail?.jobs.some(job => job.kind==="render" && isActive(job));
   const analysisPending = detail?.jobs.find(job => job.kind==="analysis" && isActive(job));
   const analysisLabel = analysisPending?.stage==="waiting-for-quota" ? "Waiting for quota" :
@@ -329,11 +332,11 @@ export default function Studio() {
               <p className="hint">System follows this computer. The choice affects the Studio interface only, never exported video.</p></div>
           </div>
         </section> : !selected ? <>
-          {adding ? <ProjectForm starterUrl={starterUrl} working={working} canAnalyse={status?.gemini.ready!==false}
+          {adding ? <ProjectForm starterUrl={starterUrl} working={working} canAnalyse={status?.gemini.ready!==false} limits={status?.limits}
             onCreate={create} onCancel={() => setAdding(false)}/> :
             <section className="intro">
               <h1>Start a new edit</h1>
-              <p>Turn a YouTube video into vertical highlights or a multi-cut story.</p>
+              <p>Turn a podcast or YouTube video into vertical highlights or a multi-cut story.</p>
               <form className="urlbar" onSubmit={event => {
                 event.preventDefault();
                 setStarterUrl(String(new FormData(event.currentTarget).get("starter") ?? starterUrl));
@@ -343,6 +346,7 @@ export default function Studio() {
                   value={starterUrl} onChange={event => setStarterUrl(event.target.value)} required type="url"/>
                 <button className="primary" type="submit">Set up project <ArrowRight size={17}/></button>
               </form>
+              <button className="button" onClick={()=>{setStarterUrl("");setAdding(true);}}>Use a local podcast</button>
             </section>}
           <section aria-labelledby="recent-projects">
             <div className="sectionHead"><h2 id="recent-projects">Recent projects</h2>
@@ -371,20 +375,26 @@ export default function Studio() {
                 const timeline = await mapStory(draft);
                 setDraftDirty(true);
                 setEditing({...editing,timeline});
-              })}/>}
+              })} onShots={draft=>act(async()=>{
+                const timeline = await request<StoryTimeline>(`projects/${detail.id}/shot-framing`,"POST",draft);
+                setDraftDirty(true);
+                setEditing({...editing,timeline});
+              },"Shot framing ready to review")}/>}
         </> : <>
           <div className="workHead">
             <div className="projectIdentity"><div className="projectPoster"><ProjectPoster project={detail}/></div>
               <div><div className="projectMeta"><span>{timestamp(detail.duration)} source</span><StatusPill state={detail.status?.state}
                 stage={detail.status?.stage}/></div><h1>{detail.title}</h1></div></div>
             <div className="actions">
-              <button className="primary" disabled={working || !!analysisPending || status?.gemini.ready===false}
-                onClick={() => askAnalysis(detail)}><CirclePlay size={17}/>{analysisLabel}</button>
+              {transcriptOnly ? <button className="primary" disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles)}
+                onClick={()=>askTranscriptHighlights(detail)}><Scissors size={15}/>{transcriptPending ? "Transcript highlights in progress" : "Highlights from transcript"}</button> :
+                <button className="primary" disabled={working || !!analysisPending || status?.gemini.ready===false}
+                  onClick={() => askAnalysis(detail)}><CirclePlay size={17}/>{analysisLabel}</button>}
               <details className="menu"><summary className="iconButton" aria-label="Project actions" title="Project actions">···</summary>
-                <div><button className="button" disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles)}
+                <div>{!transcriptOnly ? <button className="button" disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles)}
                   title={detail.hasSource || detail.hasSubtitles ? "Opt-in: whole-source transcript, then highlights chosen from it" :
                     "Attach the local video or a subtitle file first"}
-                  onClick={() => askTranscriptHighlights(detail)}><Scissors size={15}/> {transcriptPending ? "Transcript highlights in progress" : "Highlights from transcript"}</button>
+                  onClick={() => askTranscriptHighlights(detail)}><Scissors size={15}/> {transcriptPending ? "Transcript highlights in progress" : "Highlights from transcript"}</button> : null}
                   <button className="button danger" disabled={working} onClick={() => setConfirmation({
                   title:"Delete project?",description:"This permanently deletes the project and its local uploads and exports.",
                   action:"Delete project",danger:true,run:() => void act(async () => {
@@ -414,6 +424,22 @@ export default function Studio() {
               }}><label>Saved analysis report<input name="report" type="file" accept=".json" required/></label>
                 <button className="button" disabled={working}>Import candidates</button>
               </form></details>
+            {detail.jobs.some(job=>job.kind==="transcript-highlights" && job.state==="completed") ? <details>
+              <summary>Assemble a story from saved sentence roles</summary>
+              <p className="hint">Use roles for this transcript revision. Clipr checks the spoken sequence and the project’s story budget locally.</p>
+              <a className="button" href={`/api/projects/${detail.id}/narrative-rows`} download="transcript-rows.json">Download transcript rows</a>
+              <form className="asset" onSubmit={event=>{
+                event.preventDefault();
+                const file = new FormData(event.currentTarget).get("roles");
+                if (file instanceof File) void act(async()=>{
+                  if (file.size>500_000) throw new Error("Sentence role file exceeds 500 KB.");
+                  await request(`projects/${detail.id}/narrative`,"POST",JSON.parse(await file.text()));
+                  setProjectTab("clips");
+                },"Story assembled");
+              }}><label>Saved sentence roles<input name="roles" type="file" accept=".json" required/></label>
+                <button className="button" disabled={working}>Assemble story</button>
+              </form>
+            </details> : null}
           </section> : projectTab==="activity" ? <section className="panel jobs"><h2>Processing</h2>
             {detail.jobs.length ? detail.jobs.map(job => <div className="job" key={job.id}>
               <strong>{job.kind==="render" ? "Export MP4" : job.kind==="transcript-highlights" ? "Highlights from transcript" : "Analyse source"}</strong>
@@ -539,8 +565,9 @@ function ExportPreview({clip,project,source,rendering,wasExported,busy,close,onE
   </aside>;
 }
 
-function ProjectForm({ starterUrl, working, canAnalyse, onCreate, onCancel }: {
+function ProjectForm({ starterUrl, working, canAnalyse, limits, onCreate, onCancel }: {
   starterUrl: string; working: boolean; canAnalyse: boolean;
+  limits?: Status["limits"];
   onCreate: (form: FormData, duration: number, source: File | null, generate: boolean) => void; onCancel: () => void;
 }) {
   const [url, setUrl] = useState(starterUrl);
@@ -551,12 +578,13 @@ function ProjectForm({ starterUrl, working, canAnalyse, onCreate, onCancel }: {
   const [duration, setDuration] = useState("");
   const [durationOrigin, setDurationOrigin] = useState("");
   const [source, setSource] = useState<File | null>(null);
+  const [language,setLanguage] = useState("en");
   const [invalid, setInvalid] = useState("");
   const [playerSeconds, setPlayerSeconds] = useState<number | null>(null);
   const [fileSeconds, setFileSeconds] = useState<number | null>(null);
   const durationEdited = useRef(false);
   // A local copy must be the same edit as the YouTube upload. Players round, so allow two seconds.
-  const mismatch = playerSeconds!==null && fileSeconds!==null && Math.abs(playerSeconds-fileSeconds)>2;
+  const mismatch = !!url && playerSeconds!==null && fileSeconds!==null && Math.abs(playerSeconds-fileSeconds)>2;
 
   useEffect(() => {
     if (!/^https:\/\/[^ ]+$/.test(url.trim())) return;
@@ -632,7 +660,12 @@ function ProjectForm({ starterUrl, working, canAnalyse, onCreate, onCancel }: {
   return <form className="panel config" onSubmit={(event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const seconds = parseDuration(duration);
-    if (!(seconds>0 && seconds<=3600)) { setInvalid("Enter the video duration as seconds or m:ss, up to 60 minutes."); return; }
+    const ceiling = language==="en" ? limits?.englishSeconds : limits?.otherSeconds;
+    if (!ceiling) { setInvalid("Studio is still loading its source limits."); return; }
+    if (!(seconds>0 && seconds<=ceiling && (!source || seconds<=(limits?.mediaSeconds ?? ceiling)))) {
+      setInvalid(`Enter a duration within the ${Math.min(ceiling,source ? limits?.mediaSeconds ?? ceiling : ceiling)/60}-minute limit.`); return;
+    }
+    if (!url.trim() && !source) { setInvalid("Choose an authorised local source or enter a YouTube URL."); return; }
     if (mismatch) { setInvalid("Choose a local video that matches the YouTube upload, or remove the file to continue without one."); return; }
     setInvalid("");
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
@@ -641,7 +674,7 @@ function ProjectForm({ starterUrl, working, canAnalyse, onCreate, onCancel }: {
     <div className="sectionHead"><div><h1>New project</h1><p className="hint">Choose the source and the kind of edit you want.</p></div>
       <button type="button" className="iconButton" aria-label="Close project setup" onClick={onCancel}><X size={19}/></button></div>
     <div className="formGrid">
-      <label className="wide">Public YouTube URL<input name="url" type="url" required value={url} onChange={(event) => setUrl(event.target.value)}/>
+      <label className="wide">Public YouTube URL (optional for local sources)<input name="url" type="url" value={url} onChange={(event) => setUrl(event.target.value)}/>
         {metadata ? <small className="hint">{metadata.title} · {metadata.author}</small> : lookup ? <small className="hint">{lookup}</small> : null}</label>
       <label>Project name<input name="title" placeholder="Uses the YouTube title" maxLength={150} value={shownTitle}
         onChange={(event) => { setTitleEdited(true); setTitle(event.target.value); }}/></label>
@@ -664,7 +697,7 @@ function ProjectForm({ starterUrl, working, canAnalyse, onCreate, onCancel }: {
       <label>Export audio<select name="audio" defaultValue="normalised"><option value="normalised">Normalised loudness (recommended)</option>
         <option value="original">Original source level</option></select>
         <small className="hint">Sets each new clip. Change it per clip under Audio in the editor.</small></label>
-      <details className="wide formDisclosure"><summary>Local source video</summary>
+      <details className="wide formDisclosure" open={starterUrl ? undefined : true}><summary>Local source video</summary>
       <label>Matching local video (optional, needed for export)
         <input type="file" accept=".mp4,.mov" onChange={(event) => measure(event.target.files?.[0] ?? null)}/>
         <small className="hint">Clipr never downloads from YouTube. Attach a copy you are allowed to edit; its duration fills the field above.</small></label>
@@ -673,7 +706,8 @@ function ProjectForm({ starterUrl, working, canAnalyse, onCreate, onCancel }: {
       {source ? <label className="check wide"><input type="checkbox" required/> I have permission to use this file</label> : null}</details>
       <details className="wide formDisclosure"><summary>Advanced analysis settings</summary><div className="formGrid">
         <label>Analysis mode<select name="mode"><option value="auto">Automatic</option><option value="transcript">Transcript-first</option><option value="hybrid">Hybrid</option><option value="visual-first">Visual-first</option><option value="audio-visual">Audio and visual</option></select></label>
-      <label>Language<select name="language"><option value="en">English</option><option value="ml">Malayalam</option><option value="hi">Hindi</option></select></label>
+      <label>Language<select name="language" value={language} onChange={event=>setLanguage(event.target.value)}><option value="en">English</option><option value="ml">Malayalam</option><option value="hi">Hindi</option></select></label>
+      <label>Story budget<select name="story_budget"><option value="60">60 seconds</option><option value="90">90 seconds (opt-in)</option></select></label>
       <label>Requested clips<input name="count" type="number" min="1" max="10" defaultValue="5"/></label>
       <label>Minimum clip duration<input name="minimum" type="number" min="1" max="180" defaultValue="15"/></label>
       <label>Maximum clip duration<input name="maximum" type="number" min="1" max="180" defaultValue="60"/></label>
@@ -681,7 +715,7 @@ function ProjectForm({ starterUrl, working, canAnalyse, onCreate, onCancel }: {
     </div>
     {invalid ? <p role="alert">{invalid}</p> : null}
     <div className="actions"><button className="button" disabled={working}>Create project</button>
-      <button className="primary" disabled={working || !canAnalyse} value="generate">Create &amp; analyse <ArrowRight size={16}/></button>
+      <button className="primary" disabled={working || !canAnalyse || !url.trim() || !limits || parseDuration(duration)>limits.nativeSeconds} value="generate">Create &amp; analyse <ArrowRight size={16}/></button>
       <button type="button" className="button" onClick={onCancel}>Cancel</button></div>
   </form>;
 }

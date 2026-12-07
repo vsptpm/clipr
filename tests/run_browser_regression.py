@@ -131,6 +131,8 @@ def main():
         CLIPR_TEST_FIXTURE_SECONDS=str(FIXTURE_SECONDS),CLIPR_TEST_ARTIFACTS=str(out/"artifacts"),
         CLIPR_TEST_PYTHON=sys.executable,
         CLIPR_TEST_SANDBOX=str(out),
+        CLIPR_STUDIO_WHISPER_MODEL=str(out/"recognition-fixture"),
+        CLIPR_TRANSCRIPT_CHUNK_SECONDS="30",CLIPR_TRANSCRIPT_OVERLAP_SECONDS="0",
         # Saved answers stand in for the model on the transcript highlight route. Rows r00000 to r00011 of the suite's subtitles.
         CLIPR_STUDIO_HIGHLIGHT_ANSWERS=str(out/"highlight-answers.json"))
     (out/"highlight-answers.json").write_text(json.dumps({"0":{"highlights":[

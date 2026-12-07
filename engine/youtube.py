@@ -581,10 +581,11 @@ def arguments(parser):
 
 
 def execute(args):
+    from .duration import NATIVE_SECONDS
     load_settings()
     started = time.monotonic()
     identifier = video_id(args.url)
-    if not 0<args.duration<=3600 or not 0<args.min_duration<=args.max_duration<=3600:
+    if not 0<args.duration<=NATIVE_SECONDS or not 0<args.min_duration<=args.max_duration<=NATIVE_SECONDS:
         raise ValueError("Check the verified duration and clip bounds (maximum 60 minutes)")
     if not 0 < args.min_coverage <= 1:
         raise ValueError("Minimum caption coverage must be in (0, 1]")

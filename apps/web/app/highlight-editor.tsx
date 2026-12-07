@@ -117,12 +117,13 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
   </div>;
 }
 
-export function HighlightEditor({ initial, generatedCaptions, duration, source, videoId, review, warning, busy, onDirty, onSave, onStory, placeCaptions }: {
+export function HighlightEditor({ initial, generatedCaptions, duration, source, videoId, review, warning, busy, onDirty, onSave, onStory, onShots, placeCaptions }: {
   placeCaptions?: PlaceCaptions;
   initial: Timeline; generatedCaptions: Cue[]; duration: number; busy: boolean;
   source?: string; videoId: string; review?: CaptionReview | null; warning?: string;
   onDirty: () => void;
   onSave: (timeline: Timeline) => Promise<void>; onStory: (timeline: Timeline) => Promise<void>;
+  onShots?: (timeline: Timeline) => Promise<void>;
 }) {
   const history = useHistory(initial);
   const draft = history.present;
@@ -250,6 +251,8 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
         <button className="iconButton" type="button" title={`Redo (${command}+Shift+Z)`} aria-label="Redo" aria-keyshortcuts="Control+Shift+Z"
           disabled={!history.canRedo} onClick={redo}><Redo2 size={17}/></button>
         <button className="button" type="button" disabled={busy} onClick={() => submit(onStory)}>Convert to story</button>
+        {source && onShots ? <button className="button" type="button" disabled={busy || span>120}
+          onClick={()=>submit(onShots)}>Plan shot framing (experimental)</button> : null}
         <button className="primary" disabled={busy} aria-keyshortcuts="Control+S" title={`Save changes (${command}+S)`}>Save changes</button></div>
     </div>
     {invalid ? <p className="error" role="alert">{invalid}</p> : null}

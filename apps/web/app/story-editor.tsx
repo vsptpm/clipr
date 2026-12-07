@@ -12,7 +12,7 @@ type Layout = "center" | "full-frame" | "fit" | "split" | "track" | "auto";
 type Template = "minimal" | "karaoke" | "bold" | "dynamic";
 type Segment = {
   id: string; sourceVideoId: string; startSeconds: number; endSeconds: number; playbackSpeed?: number;
-  framing?: { mode: Layout; centre?: number; left?: number; right?: number };
+  framing?: { mode: Layout; centre?: number; left?: number; right?: number; keyframes?: [number, number][] };
   captions?: Cue[]; captionsEnabled?: boolean; captionAppearance?: { template: Template; position?: string };
   normaliseAudio?: boolean; audioFadeMs?: number; purpose?: string;
   directorDecision?: { subject?: string; regionOfInterest?: string };
@@ -52,6 +52,23 @@ function estimate(segments: Segment[]): Cut[] {
   });
 }
 
+function cropPosition(framing: Segment["framing"], sourceTime: number, aspect: number) {
+  if (!framing || !["center","track"].includes(framing.mode)) return undefined;
+  const points = framing.keyframes;
+  let centre = framing.centre ?? .5;
+  if (points?.length) {
+    const next = points.findIndex(([at])=>sourceTime<at);
+    if (next===-1) centre = points[points.length-1][1];
+    else if (next===0) centre = points[0][1];
+    else {
+      const [[a,x],[b,y]] = points.slice(next-1,next+1);
+      centre = x+(y-x)*(sourceTime-a)/(b-a);
+    }
+  }
+  const width = Math.min(1,(9/16)/aspect);
+  return width<1 ? `${100*Math.max(0,Math.min(1,(centre-width/2)/(1-width)))}% 50%` : "center";
+}
+
 export function StoryPlayback({ source, mapping, segments, seek, onPosition, placed, ref }: {
   placed?: Record<string,(string | null)[]>;
   source: string; mapping: Mapping; segments: Segment[]; seek?: Seek; onPosition?: (output: number) => void;
@@ -62,6 +79,7 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
   const playing = useRef(false);
   const [active, setActive] = useState<number | null>(null);
   const [failure, setFailure] = useState("");
+  const [aspect,setAspect] = useState(16/9);
   const [sourceTime,setSourceTime] = useState(mapping.segments[0].sourceStartSeconds);
   const cuts = mapping.segments;
   const running = active!==null;
@@ -162,7 +180,12 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
   const overlay = visible?.find(({cue})=>cue.textMode==="overlay")?.cue.text;
   return <div className="storyPlayback">
     <div className={`sourceMonitor framing-${segment?.framing?.mode ?? "full-frame"}`}><video ref={video} src={source} preload="metadata" playsInline aria-label="Source sequence preview"
-      onLoadedMetadata={() => jump(seek?.time ?? 0)} onSeeked={event => updatePosition(event.currentTarget)}
+      style={{objectPosition:cropPosition(segment?.framing,sourceTime,aspect),objectFit:segment?.framing?.keyframes?.length ? "cover" : undefined}}
+      onLoadedMetadata={event => {
+        const {videoWidth,videoHeight}=event.currentTarget;
+        if (videoHeight) setAspect(videoWidth/videoHeight);
+        jump(seek?.time ?? 0);
+      }} onSeeked={event => updatePosition(event.currentTarget)}
       onTimeUpdate={event => updatePosition(event.currentTarget)}
       onError={() => setFailure("The source video could not be opened. Check the local attachment.")}
       onEnded={() => {

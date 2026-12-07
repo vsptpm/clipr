@@ -67,10 +67,10 @@ class DurationLimitTests(unittest.TestCase):
         self.assertGreaterEqual(len(spans), 8)                       # read in parts of at most thirty minutes
         self.assertEqual((spans[0][0], spans[-1][1]), (0, len(rows)-1))
 
-    def test_the_new_project_form_says_sixty_minutes(self):
+    def test_the_new_project_form_uses_shared_policy(self):
         page = (ROOT/"apps"/"web"/"app"/"studio.tsx").read_text(encoding="utf-8")
-        self.assertIn("seconds<=3600", page)
-        self.assertIn("up to 60 minutes", page)
+        self.assertIn("limits?.englishSeconds", page)
+        self.assertIn("limits.nativeSeconds", page)
 
     @unittest.skipUnless(TestClient, "Install requirements-app.txt for Studio tests")
     def test_studio_refuses_a_project_over_sixty_minutes_on_every_route_and_an_upload_over_it(self):
@@ -85,6 +85,19 @@ class DurationLimitTests(unittest.TestCase):
                 refused = client.post("/api/projects/"+project.json()["id"]+"/assets", data={"kind": "source", "rights": "true"}, files={"file": ("over.mp4", file)})
             self.assertEqual(refused.status_code, 422, refused.text)
             self.assertIn("duration", refused.text.lower())
+
+    @unittest.skipUnless(TestClient, "Install requirements-app.txt for Studio tests")
+    def test_long_form_is_english_only_and_never_reaches_native_analysis(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"CLIPR_STUDIO_DIR":tmp,"CLIPR_LONG_FORM":"1"}), TestClient(app) as client:
+            self.assertEqual(client.get("/api/status").json()["limits"]["englishSeconds"],4*HOUR)
+            def make(language,duration):
+                return client.post("/api/projects",json=dict(title="Local podcast",duration=duration,config=dict(language=language)))
+            self.assertEqual(make("ml",HOUR+1).status_code,422)
+            self.assertEqual(make("en",4*HOUR+1).status_code,422)
+            created = make("en",4*HOUR)
+            self.assertEqual(created.status_code,201,created.text)
+            self.assertEqual(client.post("/api/projects/"+created.json()["id"]+"/analysis",json={"consent":True}).status_code,422)
+            self.assertGreater(media.probe(self.over)["duration"],HOUR)
 
 
 if __name__ == "__main__":

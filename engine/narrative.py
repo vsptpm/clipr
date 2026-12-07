@@ -61,6 +61,31 @@ def units(row_list, start, end):
     return found
 
 
+def verified_assignment(raw, visible):
+    """Accept saved roles only for exactly the grounded rows, in their original order."""
+    ids = [row["id"] for row in visible]
+    found = raw.get("rows")
+    if not ids or not isinstance(found, list) or any(not isinstance(row,dict) for row in found) or [row.get("id") for row in found] != ids:
+        raise ValueError("Roles must list each row once in source order")
+    if type(raw.get("complete")) is not bool:
+        raise ValueError("Missing completeness decision")
+    roles, needs, essential_rows = {}, {}, []
+    for row in found:
+        key, role, essential, prior = (row.get(k) for k in ("id","role","essential","needs"))
+        if role not in ROLES or type(essential) is not bool or not isinstance(prior,list) or any(
+                dependency not in ids or dependency >= key for dependency in prior):
+            raise ValueError("Invalid role or prerequisite")
+        roles[key], needs[key] = role, prior
+        if essential:
+            essential_rows.append(key)
+    for unit in units(visible,0,len(visible)-1):
+        if len({roles[ids[index]] for index in unit}) != 1:
+            raise ValueError("Rows within one sentence received different roles")
+    if not raw["complete"] or not set(STORY_ROLES) <= {roles[key] for key in essential_rows}:
+        return None
+    return dict(startRow=ids[0],endRow=ids[-1],roles=roles,core=essential_rows,needs=needs)
+
+
 def seconds(row_list, unit):
     return row_list[unit[-1]]["end"]-row_list[unit[0]]["start"]
 

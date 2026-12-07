@@ -12,7 +12,9 @@ from uuid import uuid4
 
 import psutil
 
-from engine import analysis_cache
+from engine import analysis_cache, duration as durations
+from engine.captions import project as project_captions
+from engine.transcript import caption_track
 from engine.routing import Router, load_settings, slot
 from engine.workspace import sweep
 from .store import database, defer, root, record_candidates, source_title, speech_model, transition
@@ -151,9 +153,12 @@ def run_job(job, pending=None):
     else:
         plan = folder/"timeline.json"
         version = 3 if "segments" in payload["timeline"] else 2
-        plan.write_text(json.dumps(dict(version=version,youtubeId=payload["video"],sourceDurationSeconds=payload["duration"],
-                                        sourceReference={"asset":payload["source"],"project":project},
-                                        clips=[payload["timeline"]]),ensure_ascii=False),encoding="utf-8")
+        timeline = dict(version=version,sourceDurationSeconds=payload["duration"],
+                        sourceReference={"asset":payload["source"],"project":project},clips=[payload["timeline"]])
+        local = payload["video"].startswith("local-")
+        if not local:
+            timeline["youtubeId"] = payload["video"]
+        plan.write_text(json.dumps(timeline,ensure_ascii=False),encoding="utf-8")
         command.extend(["process","--input",str(assets/payload["source"]),"--timeline",str(plan),
                         "--language",config["language"],"--confirm-rights","--max-duration","180",
                         "--output",str(folder)])
@@ -164,7 +169,7 @@ def run_job(job, pending=None):
             command.extend(["--framing",framing["mode"],"--tracking-fallback","fit"])
         if source_caption:
             command.extend(["--subtitles",config["language"],str(source_caption)])
-        else:
+        elif not local:
             command.extend(["--youtube-id",payload["video"]])
         if model := speech_model(config["language"]):
             command.extend(["--whisper-model",model])
@@ -303,8 +308,11 @@ def run_transcript_highlights(job):
         marker.write_text(str(time.time()),encoding="utf-8")
         return ["--retry-failed"]
 
+    durations.project(payload["duration"],config["language"])
     command = [sys.executable,"-m","engine","transcript","--confirm-rights","--language",config["language"],
-               "--youtube-id",payload["video"],"--run",f"studio-{key}-transcript","--output",str(transcript),*granted("transcript")]
+               "--run",f"studio-{key}-transcript","--output",str(transcript),*granted("transcript")]
+    if not payload["video"].startswith("local-"):
+        command.extend(["--youtube-id",payload["video"]])
     if payload.get("failedParts")=="skip":
         command.append("--allow-partial")
     if payload.get("source"):
@@ -350,23 +358,32 @@ def run_transcript_highlights(job):
         return
     recommendations = found["recommendations"]
     causes = "; ".join((found.get("shortfall") or {}).get("causes",[]))
+    info = json.loads(transcript.read_text(encoding="utf-8"))
+    unread_audio = info["coverage"]["unread"]
+    clock = lambda value: f"{int(value)//3600}:{int(value)%3600//60:02d}:{int(value)%60:02d}"
+    warning = ""
+    if unread_audio:
+        warning = ("Unrecognised source intervals: "+", ".join(f"{clock(a)} to {clock(b)}" for a,b in unread_audio[:4])
+                   + (f" and {len(unread_audio)-4} more" if len(unread_audio)>4 else "")+" · ")
     if not recommendations:
-        return finish("failed","No highlight passed the checks"+(f": {causes}" if causes else ""))
+        return finish("failed",warning+"No highlight passed the checks"+(f": {causes}" if causes else ""))
     clips = [dict(title=item["title"],startSeconds=item["startSeconds"],endSeconds=item["endSeconds"],
                   editorialScore=item["score"],rationale=item["reason"],
                   transcriptGrounding=dict(startRow=item["startRow"],endRow=item["endRow"],measuredEdges=item["measuredEdges"],
                                            topic=item["topic"],rank=item["rank"],text=item["text"]))
              for item in sorted(recommendations,key=lambda item: item["rank"])]
+    track = caption_track(info,config["language"])
+    for clip in clips:
+        clip["captions"] = project_captions(track,clip["startSeconds"],clip["endSeconds"])
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT state FROM jobs WHERE id=?",(key,)).fetchone()[0]=="cancelling":
             transition(db,key,"cancelled","cancelled")
             return
         record_candidates(db,project,dict(videoId=payload["video"],clips=clips))
-        detail = (f"Transcript highlights · {len(clips)} of {found['limits']['count']} recommended · "
+        detail = (f"{warning}Transcript highlights · {len(clips)} of {found['limits']['count']} recommended · "
                   f"{len(found['windows'])} parts read, {requests['reused']} reused")
         if not found["complete"]:
-            clock = lambda value: f"{int(value)//3600}:{int(value)%3600//60:02d}:{int(value)%60:02d}"
             missed = [f"{entry['index']+1} ({clock(entry['startSeconds'])} to {clock(entry['endSeconds'])})"
                       for entry in found["windows"] if entry["state"] not in ("read","reused")]
             detail += " · some parts could not be read: "+", ".join(missed[:4])+". Retry unread parts sends them again"
