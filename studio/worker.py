@@ -16,7 +16,7 @@ from engine import analysis_cache, duration as durations
 from engine.captions import project as project_captions
 from engine.transcript import caption_track
 from engine.routing import Router, load_settings, slot
-from engine.workspace import sweep
+from engine.workspace import ResourceLimit, check_memory, sweep
 from .store import database, defer, root, record_candidates, source_title, speech_model, transition
 
 
@@ -255,6 +255,10 @@ def stage_progress(run, noun):
 def supervise(key, command, log_path, stage, progress):
     """Run one stage command. Reports progress, and stops it when the job is being cancelled. Returns the exit code, or None when cancelled."""
     shown, detail, tick = None, "", 0
+    seconds = int(os.getenv("CLIPR_STUDIO_STAGE_TIMEOUT_SECONDS","21600"))
+    if seconds<=0:
+        raise ValueError("CLIPR_STUDIO_STAGE_TIMEOUT_SECONDS must be positive")
+    deadline = time.monotonic()+seconds
     with log_path.open("xb") as log:
         process = subprocess.Popen(command,stdout=log,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL)
         try:
@@ -271,6 +275,16 @@ def supervise(key, command, log_path, stage, progress):
                     stop(process)
                     sweep()
                     return None
+                try:
+                    if time.monotonic()>deadline:
+                        raise ResourceLimit(f"Stage exceeded its {seconds:g}-second processing timeout. Completed parts were kept.")
+                    if tick%5==1:
+                        check_memory()
+                except ResourceLimit as exc:
+                    stop(process)
+                    sweep()
+                    log.write(f"\nclipr: {exc}\n".encode("utf-8"))
+                    return 1
                 heartbeat()
                 time.sleep(0.4)
         finally:

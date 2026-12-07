@@ -731,8 +731,7 @@ def arguments(cmd):
 def execute(args):
     transcript = json.loads(args.transcript.read_text(encoding="utf-8"))
     from .duration import check, transcript_limit
-    requested = transcript.get("language",{}).get("requested") or "en"
-    check(transcript["source"]["durationSeconds"],transcript_limit(requested),"Transcript highlights")
+    check(transcript["source"]["durationSeconds"],transcript_limit("en"),"Transcript highlights")
     excluded = [tuple(float(part) for part in span.split("-", 1)) for span in args.exclude]
     if args.plan_only:
         row_list = rows(transcript)

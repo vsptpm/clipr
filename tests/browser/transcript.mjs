@@ -4,7 +4,7 @@
 // and nothing here says which moments are good.
 import {suite, seedProject, api, waitForExport, ffprobe, API, delay} from "./driver.mjs";
 import {join} from "node:path";
-import {readFileSync, writeFileSync} from "node:fs";
+import {readFileSync, rmdirSync, unlinkSync, writeFileSync} from "node:fs";
 import {execFile, execFileSync} from "node:child_process";
 import {promisify} from "node:util";
 
@@ -217,22 +217,54 @@ print(key)
     }
   });
 
+  await t.test("the enabled four-hour local source previews and edits in its final minutes", async () => {
+    const {limits} = await api.get("status");
+    if (limits.englishSeconds===limits.nativeSeconds) return;
+    const duration = limits.englishSeconds, title = "Local long source "+Date.now();
+    const video = await api.post("projects",{title,duration});
+    const target = "projects/"+video.id;
+    const fixture = join(SANDBOX,"four-hours.mp4");
+    await promisify(execFile)("ffmpeg",["-nostdin","-v","error","-n","-f","lavfi","-i","color=c=black:s=32x32:r=1",
+      "-t",String(duration),"-c:v","libx264","-preset","ultrafast","-g","4","-movflags","+faststart",fixture],{timeout:90000});
+    const source = new FormData();
+    source.set("kind","source"); source.set("rights","true");
+    source.set("file",new Blob([readFileSync(fixture)],{type:"video/mp4"}),"four-hours.mp4");
+    t.assert((await fetch(`${API}/api/${target}/assets`,{method:"POST",body:source,headers:{Connection:"close"}})).ok,
+             "four-hour local ingest");
+    await api.post(target+"/candidates",{videoId:video.video,clips:[{title:"Final minutes",startSeconds:duration-43,endSeconds:duration-20}]});
+    await t.openProject(title);
+    await t.openEditor(0);
+    await t.waitFor(`document.querySelector('.editMonitor video')?.currentTime>${duration-44}`,20,"late-range local preview");
+    await t.click("Video",".inspector [role=tab]");
+    await t.setValue(".inspector .formGrid input[type=number]:first-of-type",String(duration-40));
+    await t.click("Save changes");
+    await t.waitFor("!document.querySelector('.editorPanels')",20,"saved four-hour timeline");
+    const detail = await api.get(target);
+    t.equal(detail.clips[0].timeline.startSeconds,duration-40,"saved absolute source time");
+  });
+
   await t.test("Continue without failed parts keeps completed recognition and shows the unread interval", async () => {
     const title = "Partial recognition "+Date.now();
-    const project = await seedProject(title);
+    const project = await seedProject(title,{clips:[{title:"Seeded clip",startSeconds:49,endSeconds:54}]});
     const target = "projects/"+project.id;
-    execFileSync(process.env.CLIPR_TEST_PYTHON,["-m","tests.studio_failed_recognition",project.id],{timeout:20000});
-    const started = await api.post(target+"/transcript-highlights",{consent:true});
-    const failure = await waitForJob(project.id,"transcript-highlights",["failed"]);
-    t.equal(failure.id,started.job,"initial recognition job");
-    t.assert(failure.detail.includes("Recognition failed"),failure.detail);
-    await t.openProject(title);
-    await t.click("Processing",".projectTabs button");
-    await t.click("Continue without failed parts",".jobs button");
-    const complete = await waitForJob(project.id,"transcript-highlights",["completed"]);
-    t.assert(complete.detail.includes("Unrecognised source intervals: 0:00:30 to 0:01:00"),complete.detail);
-    const saved = JSON.parse(readFileSync(join(SANDBOX,"studio","jobs",complete.id,"transcript.json"),"utf8"));
-    t.equal(saved.coverage.unread,[[30,60]],"unread source interval");
-    t.equal(saved.stages.reused,1,"recognised chunk was reused");
+    const model = join(SANDBOX,"recognition-fixture");
+    try {
+      execFileSync(process.env.CLIPR_TEST_PYTHON,["-m","tests.studio_failed_recognition",project.id],{timeout:20000});
+      const started = await api.post(target+"/transcript-highlights",{consent:true});
+      const failure = await waitForJob(project.id,"transcript-highlights",["failed"]);
+      t.equal(failure.id,started.job,"initial recognition job");
+      t.assert(failure.detail.includes("Recognition failed"),failure.detail);
+      await t.openProject(title);
+      await t.click("Processing",".projectTabs button");
+      await t.click("Continue without failed parts",".jobs button");
+      const complete = await waitForJob(project.id,"transcript-highlights",["completed"]);
+      t.assert(complete.detail.includes("Unrecognised source intervals: 0:00:30 to 0:01:00"),complete.detail);
+      const saved = JSON.parse(readFileSync(join(SANDBOX,"studio","jobs",complete.id,"transcript.json"),"utf8"));
+      t.equal(saved.coverage.unread,[[30,60]],"unread source interval");
+      t.equal(saved.stages.reused,1,"recognised chunk was reused");
+    } finally {
+      try { unlinkSync(join(model,"model.bin")); rmdirSync(model); }
+      catch (error) { if (error.code!=="ENOENT") throw error; }
+    }
   });
 });

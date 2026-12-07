@@ -398,7 +398,7 @@ def build(source=None, *, language="auto", subtitles=None, automatic=False, vide
           retry_failed=False,
           caption_cache="storage/transcripts/cache.sqlite3"):
     """Return the whole-source transcript, reusing a compatible one. Raises ValueError naming every route that failed."""
-    from .duration import check, transcript_limit
+    from .duration import check
     language = "auto" if language == "auto" else language_tag(language)
     source = Path(source).resolve() if source else None
     own = store is None
@@ -417,7 +417,9 @@ def build(source=None, *, language="auto", subtitles=None, automatic=False, vide
             meta = dict(durationSeconds=float(duration), hasAudio=False)
             identity = dict(sha256=None, bytes=None, videoId=video)
             revision = "video:"+str(video or file_sha(subtitles))
-        check(duration, transcript_limit(language), "Transcript processing")
+        # Standalone subtitle imports keep their existing local ceiling, regardless of the language.
+        # Studio applies the narrower route and recognition language policy before this stage.
+        check(duration,limits()["maxSourceSeconds"],"Transcript processing")
         if recogniser is None and model:
             if backend not in BACKENDS:
                 raise ValueError(f"Unknown speech backend. Available: {', '.join(sorted(BACKENDS))}")

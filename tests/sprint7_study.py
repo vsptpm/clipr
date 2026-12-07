@@ -88,7 +88,8 @@ def saved_story(rows, ceiling, late, video):
             for unit,role in zip(window,("hook","context","aside","insight","payoff")) for position in unit])
         roles = narrative.verified_assignment(response,rows[first:last+1])
         story = narrative.assemble(rows,roles,90,video)
-        if story["fits"] and len(story["cuts"])>1 and all(item["result"]!="review" for item in story["checks"]):
+        if (story["fits"] and len(story["cuts"])>1 and story["cuts"][-1]["endSeconds"]<=ceiling
+                and all(item["result"]!="review" for item in story["checks"])):
             return response
     raise ValueError("No structurally valid multi-cut fixture was found in the permitted late region")
 

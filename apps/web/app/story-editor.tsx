@@ -75,6 +75,7 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
   ref?: Ref<PlaybackHandle>;
 }) {
   const video = useRef<HTMLVideoElement>(null);
+  const backdrop = useRef<HTMLCanvasElement>(null);
   const index = useRef(0);
   const playing = useRef(false);
   const [active, setActive] = useState<number | null>(null);
@@ -169,6 +170,16 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
   useImperativeHandle(ref,() => ({toggle:() => void play()}));
 
   const segment = segments.find(item => item.id===cuts[index.current]?.id);
+  const fitted = segment?.framing?.mode==="fit";
+  useEffect(()=>{
+    const canvas = backdrop.current, media = video.current;
+    if (!fitted || !canvas || !media || media.readyState<2 || !media.videoHeight) return;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    const scale = Math.max(canvas.width/media.videoWidth,canvas.height/media.videoHeight);
+    const width = media.videoWidth*scale, height = media.videoHeight*scale;
+    context.drawImage(media,(canvas.width-width)/2,(canvas.height-height)/2,width,height);
+  },[fitted,sourceTime,aspect]);
   const visible = segment && segment.captionsEnabled!==false ? segment.captions?.flatMap((cue,index)=>{
     const trimmed = trimCue(cue,segment.startSeconds,segment.endSeconds);
     return trimmed && trimmed.start<=sourceTime && sourceTime<trimmed.end ? [{cue:trimmed,index}] : [];
@@ -179,7 +190,9 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
     segment && spoken ? placed?.[segment.id]?.[spoken.index] : undefined);
   const overlay = visible?.find(({cue})=>cue.textMode==="overlay")?.cue.text;
   return <div className="storyPlayback">
-    <div className={`sourceMonitor framing-${segment?.framing?.mode ?? "full-frame"}`}><video ref={video} src={source} preload="metadata" playsInline aria-label="Source sequence preview"
+    <div className={`sourceMonitor framing-${segment?.framing?.mode ?? "full-frame"}`}>
+      {fitted ? <canvas ref={backdrop} className="fitBackdrop" width={90} height={160} aria-hidden="true"/> : null}
+      <video ref={video} src={source} preload="metadata" playsInline aria-label="Source sequence preview"
       style={{objectPosition:cropPosition(segment?.framing,sourceTime,aspect),objectFit:segment?.framing?.keyframes?.length ? "cover" : undefined}}
       onLoadedMetadata={event => {
         const {videoWidth,videoHeight}=event.currentTarget;
