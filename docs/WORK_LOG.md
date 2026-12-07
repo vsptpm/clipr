@@ -18,6 +18,7 @@
 - Synchronized `main` at `cc701a8` with a clean worktree and preserved the sibling worktree. Restarted Studio when the existing jobs were terminal. API, frontend, worker and SQLite verified.
 - CAP-014, AUD-005 and the shot-aware research plan were implemented alongside an isolated Studio regression for long transcript window recovery. Used nine approved Gemini text-only requests for EDT-012 with no retry. Four 90-second assemblies are in the anonymous review pack. No rating has been filled.
 - Malayalam and visual priorities were reconciled from existing artefacts. Independent conversation and timed references remain pending. [Implementation, reproducible measurements and local review packs](SPRINT_6.md)
+- Clean-code checkpoint `d879860` passed 293 backend tests, 139 browser checks, TypeScript and the isolated Next.js production build. The sandbox made zero Gemini calls. Live Studio remained healthy and its eight projects, 13 clips and 28 terminal jobs passed the final database check.
 
 ### December 7, 2026 · Malayalam timing, routing and visual replay
 
