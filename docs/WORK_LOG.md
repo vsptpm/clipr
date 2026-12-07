@@ -13,6 +13,14 @@
 
 ## Checkpoints
 
+### December 7, 2026 · Malayalam timing, routing and visual replay
+
+- Sherpa INT8 is the preferred experimental Malayalam recogniser. The isolated prototype compared four arms, separated CTC token emissions from word estimates and tested source-relative joins and in-flight cancellation. Hybrid mixed WER was 26.88% with 56/69 exact Latin words. Monolingual WER and runtime were worse than Sherpa alone. Natural code-switching and independently timed Malayalam words remain pending. [Results](MALAYALAM_HYBRID_RESEARCH.md)
+- EVD-025. A closing-interior reservation recovered two of three late quiet events at two slots on the known fixtures. The frozen baseline covered three and the frozen enhancement zero. The diagnostic replay leaves the original files and scorer intact. [Visual replay](VISUAL_PRIORITY_HOLDBACK.md#diagnostic-temporal-slot-replay)
+- RFM-002. Verified the canonical Mercatus checksum and sampled A/V decodes. Reused the other worktree's scout, contact sheets and unlabelled manifest; no second scout or accuracy run. The dry run returned no speaker votes. A human needs to label turns and faces before scoring accuracy or handoff delay. [Speaker handoff](SPEAKER_FRAMING_EVALUATION.md#acquisition-handoff)
+- Rebased on sprint 5, preserving its six commits. Gemini ledger held at 95 calls, 545,522 input and 28,174 output tokens. Studio stayed running. No models or dependencies were acquired.
+- Backend verification passed 265 tests before the rebase and 290 on the combined branch. This checkpoint changes research tools and documentation only.
+
 ### December 6, 2026 · Sprint 5: recovery, long-source export, narrative assembly, video acquisition
 
 - **Phase 0, coordination.** Another session was changing files in the main tree while this one worked. Created the worktree `clipr-sprint` on branch `sprint/recovery-narrative`, rebased onto its first push `a49c3b2`, merged its second `e1503a8` at the end, and did all work there. Its uncommitted files were left alone. The web build refuses a linked `node_modules`, so the worktree has its own copy.

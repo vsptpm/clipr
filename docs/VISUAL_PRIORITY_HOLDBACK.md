@@ -24,3 +24,17 @@ All event starts that were reached also received full coverage in this fixture s
 The enhanced path reserved the final eligible window at two slots. On two fixtures that window was the busy tail. On the third it was a short static section after the late event. The reserved lead-in at four slots recovered two late events, but in `quiet-before-tail` it reserved a one-second remnant of the preceding shot, after the quiet event. The enhanced arm recovered two quiet events earlier in the source at four slots and lost one late quiet event. Six slots tied on total coverage and spent more time on distractors. Additional visual extraction took 0.33–0.51 s per synthetic source on Windows.
 
 Keep the enhanced path opt-in. The strong two-window regression (EVD-025) warrants a follow-up comparison of the late-slot policy on separately labelled sources. The holdback cases are now known and cannot be reused as an independent check of any policy fitted to these failures. Neither scorer changed during this experiment.
+
+## Diagnostic temporal-slot replay
+
+The original two-window enhanced arm selected the terminal eligible window in every case. That rule used the last end time, so it had no obligation to inspect the interior of the closing third. The two busy tails and the short static post-event section consumed the reserved slot regardless of their motion score.
+
+`python -m tests.visual_temporal_ablation` verifies the frozen source and scorer hashes. It replaces the enhanced terminal slot with a temporal grid point at five-sixths of source duration and retains other nonduplicate enhanced choices under the original count and seconds caps. This is a candidate policy built after learning the failures. The same fixtures are a diagnostic replay and no longer an independent benchmark for this candidate.
+
+| Budget | Temporal replay full events | Late quiet events | Mean seconds selected | Mean distractor seconds |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 2/6 | 2/3 | 17.33 | 5.00 |
+| 4 | 4/6 | 2/3 | 41.67 | 14.67 |
+| 6 | 5/6 | 3/3 | 70.33 | 40.33 |
+
+At two slots the replay recovers two late events relative to the enhanced frozen arm, and the baseline still covers all three. The replay also uses fewer seconds than the enhanced arm, because it retains existing candidates without backfilling a duplicate or an over-budget candidate. These measurements isolate a useful failure mechanism, with different realised window lengths remaining a confounder. No ranking implementation or default changed. [Diagnostic code](../tests/visual_temporal_ablation.py)

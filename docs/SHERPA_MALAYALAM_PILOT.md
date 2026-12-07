@@ -2,6 +2,8 @@
 
 December 6, 2026 · CAP-012, CAP-005, CAP-003 · Recognition only
 
+Sherpa is now the preferred experimental Malayalam recogniser. The follow-up tests decoder timing, long audio and mixed-language routing in isolation. [Malayalam research](MALAYALAM_HYBRID_RESEARCH.md)
+
 ## Isolated Windows runtime
 
 The pilot uses the official CPython 3.12.10 x64 embeddable distribution in `storage/validation/sherpa-pilot/python/`. Its isolated `python312._pth` contains only the standard library, runtime directory and adjacent private wheel contents. Wheel metadata was examined before use and neither wheel injected startup `.pth` code. No Python registration, global launcher or Clipr package changed. The model and vocabulary are local files. The benchmark sets offline Hugging Face and Transformers flags and uses no model loader that executes remote code. The pinned root Sherpa wheel has one dependency, `sherpa-onnx-core==1.12.38`; the core wheel has no declared dependencies. [CPython artifacts](https://www.python.org/downloads/release/python-31210/) · [Sherpa runtime](https://pypi.org/project/sherpa-onnx/1.12.38/) · [Sherpa core](https://pypi.org/project/sherpa-onnx-core/1.12.38/)

@@ -1,8 +1,8 @@
 # Speaker framing evaluation: proposal
 
-December 6, 2026 · RFM-002 · Acquisition and independent annotation pending
+December 6, 2026 · RFM-002 · Source verified, independent annotation pending
 
-The opt-in prototype passed the invalid-region control. The acquisition workstream's Commons video was still downloading into shared storage at the pilot checkpoint, below its expected 1,406,466,954 bytes. No independent turn/face annotations were available. The pilot left the source and the acquisition worktree untouched. The audio-only NASA fixture remains unsuitable for framing. [Prototype results](OPEN_SOURCE_PROTOTYPES.md)
+The opt-in prototype passed the invalid-region control. The acquisition workstream completed the Commons video in shared storage. Its 1,406,466,954 bytes matched Commons SHA-1 `a81ce33724d7374344d7af50b80330746b1df275`. The local SHA-256 is `9c31d8dd000aadc1844844c24b8a79299955eaf4465ef374c4fff35999056246`. FFprobe reported 1920 × 1080 VP8 video, Vorbis audio and a 4,896.998 s duration. One-second A/V decodes succeeded around 1, 2,448 and 4,895 s. The read-only integrity record is `storage/validation/malayalam-hybrid/speaker-source-integrity.json`. The other worktree supplied ten excerpt contact sheets and `storage/validation/video/scout/manifest-unfilled.json`. Its source hash matches. The manifest has no annotator, turns or face boxes. The acquisition and dry-run work was left with that session. Independent speaker scores remain pending. [Prototype results](OPEN_SOURCE_PROTOTYPES.md) · [Authorised Commons source](https://commons.wikimedia.org/wiki/File:Kareem_Abdul-Jabbar_with_Tyler_Cowen_at_the_Mercatus_Center,_February_2016.webm)
 
 ## What is to be shown
 
@@ -14,7 +14,7 @@ Default `engine/reframe.py` tracks one face, or holds a stable two-face split, f
 
 | Picture | What it tests | Source | State |
 | --- | --- | --- | --- |
-| Three-camera stage interview | Camera cuts, a face lost at a cut, two small faces in a wide shot | Kareem Abdul-Jabbar with Tyler Cowen, CC BY 3.0. [Preflight](PODCAST_VALIDATION_SOURCES.md#preflight-of-candidate-1-december-6) | Rights and layout checked. Not downloaded: needs approval |
+| Three-camera stage interview | Camera cuts, a face lost at a cut, two small faces in a wide shot | Kareem Abdul-Jabbar with Tyler Cowen, CC BY 3.0. [Preflight](PODCAST_VALIDATION_SOURCES.md#preflight-of-candidate-1-december-6) | Acquired, checksum and sampled decodes passed. Annotation pending |
 | Static two-shot, both people in frame throughout | Choosing the speaker when nothing else changes. The main podcast case | None found | Still wanted |
 | Split screen or video call | Choosing a tile | None found | Still wanted |
 
@@ -35,7 +35,9 @@ Annotations stay outside Git with the media, as the transcription references do.
 
 Keep a canonical, read-only copy of the acquired video. Share its local path, SHA-256, rights and attribution record, media duration, stream timebase, and the source offset of any proxy or excerpt. Publish a separate human annotation manifest with `sourceSha256`, `sourceLicense`, `annotator` and `excerpts`. Each excerpt records `excerptStart`, `excerptEnd`, timed `turns`, `shotCuts`, and `faces`. Use absolute source seconds. A turn contains `start`, `end`, and `speaker` (`a`, `b`, `overlap`, `offscreen` or `unknown`). A face sample contains `seconds`, `speaker` and normalized `xywh`. Sample densely within one second of handoffs or cuts if timing is to be judged against the one-second gate. Mark speaker frames without a visible face explicitly. Fix the annotations before running either baseline and keep the unfilled and filled versions away from model outputs.
 
-Run `python -m tests.speaker_framing_benchmark SOURCE.webm YUNET.onnx ANNOTATIONS.json`. It verifies the source hash and rights metadata, stages each excerpt in one owned temporary directory, and compares the fixed centre crop, existing auto crop and opt-in speaker crop. The report gives separate denominators for two-visible attribution, off-screen holds and face containment. It reports handoff delays from annotated samples, false switch samples, crop path movement and median framing time across three runs. The framing geometry and handoff accounting passed a synthetic regression. Real-video playback and speaker accuracy are still pending.
+Run `python -m tests.speaker_framing_benchmark SOURCE.webm YUNET.onnx ANNOTATIONS.json`. It verifies the source hash and rights metadata, stages each excerpt in one owned temporary directory, and compares the fixed centre crop, existing auto crop and opt-in speaker crop. The report gives separate denominators for two-visible attribution, off-screen holds and face containment. It reports handoff delays from annotated samples, false switch samples, crop path movement and median framing time across three runs. The framing geometry and handoff accounting passed a synthetic regression.
+
+The acquisition session's `storage/validation/video/scout/dry-run.json` recorded zero speaker votes across 1,791 windows and zero crop changes across 16 unlabelled runs. The two framing paths took 3.1–3.6 s and 8.1–11.2 s respectively for a 60 s excerpt. Accuracy, false-switch rate against reference, handoff delay and face containment still need independent labels. [Acquisition and dry-run record](PODCAST_VALIDATION_SOURCES.md#acquired-candidate-1-december-6)
 
 ## Methods compared, all local and with no new model
 

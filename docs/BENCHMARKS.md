@@ -1,5 +1,9 @@
 # Benchmark record
 
+## Malayalam token timing and bilingual routing · local
+
+On constructed mixed clips the hybrid reached 26.88% WER and 56/69 exact Latin words, at 2.391× real time. Sherpa alone was faster and more accurate on monolingual Malayalam at 0.102× real time and 22.09% WER. On 180 s of existing continuous Malayalam, twelve buffered chunks ran in 13.84 s with a 459 MiB Sherpa worker peak. The chunked and single-pass hypotheses disagreed by 35 word edits over the shared first 90 s. Independent word timing remains unmeasured. [All arms and resource results](MALAYALAM_HYBRID_RESEARCH.md)
+
 ## Speaker framing dry run · local
 
 December 6, 2026, sprint 5. RFM-002, EVL-011. `python tests/speaker_framing_dry_run.py`, ten unannotated 60 s excerpts of the acquired Mercatus recording and six single shots, YuNet on CPU. A description of behaviour. No accuracy is measured.

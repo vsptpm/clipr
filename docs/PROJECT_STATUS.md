@@ -1,9 +1,10 @@
 ﻿# Clipr project status
 
-Updated December 6, 2026.
+Updated December 7, 2026.
 
 ## Current checkpoint
 
+- **Malayalam research.** Sherpa INT8 is the preferred experimental Malayalam recogniser. The offline hybrid recovered 56 of 69 exact Latin-script words in the constructed mixed clips and was slower and less accurate than Sherpa on monolingual Malayalam. CTC token emission points and inferred word ends remain separate. The acquired Mercatus source is verified and has ten unlabelled excerpts. [Malayalam research](MALAYALAM_HYBRID_RESEARCH.md) · [Speaker handoff](SPEAKER_FRAMING_EVALUATION.md#acquisition-handoff)
 - **Sherpa and frozen validation.** Sherpa improved read-speech WER and speed on the matched Malayalam pilot and missed all Latin-script reference words on synthetic mixed sequences. It remains unadopted. The frozen visual enhancement regressed at two windows and stays opt-in. No annotated two-speaker video was available to score. [Sherpa results](SHERPA_MALAYALAM_PILOT.md) · [Visual holdback](VISUAL_PRIORITY_HOLDBACK.md)
 - **Open-source follow-up.** Opt-in speaker framing passed the invalid-region control. Two-speaker accuracy is pending. Visual prioritisation recovered all annotated report-event pairs at four and six windows on the saved fixtures, with a preparation/payoff tradeoff at two. The Malayalam model and dependency plan is ready for approval and independent references. [Prototype results](OPEN_SOURCE_PROTOTYPES.md) · [Malayalam requirements](MALAYALAM_ALIGNMENT_FEASIBILITY.md)
 - **Open-source research.** Eleven upstream implementations audited, with deeper checks of OpenShorts, Chopify and WhisperX. The Windows probes found unsafe votes when a second face track is invalid and showed that whole-source motion maxima missed both reviewed late visual windows. No adoption decision or production change. [Research and five proposed improvements](OPEN_SOURCE_RESEARCH.md)
