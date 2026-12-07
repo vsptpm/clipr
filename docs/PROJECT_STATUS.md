@@ -4,7 +4,7 @@ Updated December 7, 2026.
 
 ## Current checkpoint
 
-- **Personal alpha, December 7.** Live Windows Studio supports English transcript projects and local media up to 240 minutes, with a first-pass recognition estimate. Native video and other Studio languages stay at 60 minutes. The measured 18.6 minutes per source hour leaves the original ten-minute target open. The Mercatus Gemini experiment was cancelled and the recording stays local. The updated Studio adds a local transcript job and explicit Gemini transcript consent. Live Studio was checked without a restart. [Alpha results](PERSONAL_ALPHA.md)
+- **Personal alpha, December 7.** Windows Studio was restarted on accepted build `bc8bb74` while idle. The API, frontend, worker, database integrity, local transcript download and external-processing permission checks passed on the running build. English transcript projects and local media retain the 240-minute limit. Native video and other Studio languages retain the 60-minute limit. Recognition defaults were preserved. The measured 18.6 minutes per source hour leaves the ten-minute target open. The Mercatus recording stays local and Gemini usage was zero. [Live verification](PERSONAL_ALPHA.md#approved-studio-restart) · [Podcast guide](PODCAST_STUDIO.md)
 
 - **Sprint 7, December 7.** The 82-minute English podcast completed whole-source recognition and an isolated Studio replay. Court and four-hour fixtures passed local ingest, transcript replay and late export. 294 backend tests, 141 browser checks, TypeScript and the isolated production build passed at that checkpoint. The later personal alpha approval enabled the English route on Windows. [Results and owner guide](SPRINT_7.md)
 

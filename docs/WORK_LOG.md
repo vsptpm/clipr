@@ -13,6 +13,12 @@
 
 ## Checkpoints
 
+### December 7, 2026 · Personal alpha restart
+
+- Restarted Studio on the owner-approved build `bc8bb74`. The queue was idle under the shutdown lock. The launcher rebuilt the production frontend, and the API, frontend and worker passed the live smoke check.
+- LFA-005 preserved the 240-minute English transcript and local media limits, 60-minute native and other-language limits, and recognition defaults. LFA-009 passed live checks for consent denial, the Mercatus restriction and local synthetic transcript creation and download.
+- SQLite integrity and foreign-key checks passed. After removing the two temporary smoke projects, all snapshotted tables matched the idle pre-restart snapshot. Gemini usage was zero. [Live verification](PERSONAL_ALPHA.md#approved-studio-restart) · [Owner guide](PODCAST_STUDIO.md)
+
 ### December 7, 2026 · Local-only podcast follow-up
 
 - Cancelled the Mercatus live experiment before any job or provider request. Retained the media and transcript locally. The ledger stayed at 105 calls, 676,400 input tokens, 35,277 output tokens and 27,679.981 seconds of video input.
