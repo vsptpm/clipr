@@ -13,6 +13,11 @@
 
 ## Checkpoints
 
+### December 7, 2026 · Windows personal alpha
+
+- Pushed the verified Sprint 7 checkpoint `d51f215`, added estimated first-pass recognition time and enabled the local alpha. Restarted only while idle and verified the preserved project, clip and job rows.
+- Found no external-processing clearance in the local environment or source record. Used zero provider requests and prepared a review page from existing offline exports. Profiled the installed English model with two thread counts and batch size two. The original performance criterion remains open. [Alpha measurements and owner guide](PERSONAL_ALPHA.md)
+
 ### December 7, 2026 · Sprint 7 English podcast validation
 
 - Centralised duration policy, added local podcast project setup, reused transcript cues, and integrated saved narrative roles and experimental shot framing with the Story editor.

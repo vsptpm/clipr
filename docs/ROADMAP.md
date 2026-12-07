@@ -19,6 +19,8 @@ Updated December 5, 2026. This file is the single list of Clipr's work: what is 
 
 ## Active sprint
 
+**Windows personal alpha, December 7.** LFA-005 is enabled locally for the controlled English route and remains in progress against the original performance target. EVL-012 cannot run the approved live experiment until the exact text is cleared for unpaid external processing. Recognition profiling identified model inference as the main cost. The next unblocked item is a quiet-machine recognition comparison with independent text and timing references. [Personal alpha](PERSONAL_ALPHA.md)
+
 **Sprint 7, December 7.** The isolated Studio handles an 82-minute English podcast, the 129-minute court fixture and synthetic four-hour media. LFA-005 remains gated by cold recognition performance. LFA-009, LFA-013, EDT-012 and RFM-002 have isolated workflow evidence. EVL-012 still needs independent editorial review. The next unblocked work is a bounded speed study using the existing English model and saved fixtures, with word timing and accuracy controls. [Sprint 7 results](SPRINT_7.md)
 
 **Sprint 6, December 7.** CAP-014 and AUD-005 have implementation and measured export evidence. EDT-012 has a nine-request live role comparison and four opt-in 90-second review pairs. RFM-002 has a per-shot research plan and an annotation page for the ten acquired excerpts. LFA-013 has browser coverage for failed highlight retry, partial results, scheduled cancellation and resume, and late-source editing and export. The next checkpoint is independent listening and face/turn annotation. [Sprint 6 measurements and limitations](SPRINT_6.md)

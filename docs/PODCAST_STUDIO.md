@@ -2,7 +2,7 @@
 
 From the Clipr folder in Windows PowerShell, run `.\.venv\Scripts\python.exe -m studio`. The launcher opens Studio at `http://127.0.0.1:3011`. If Studio is already running, open that address directly.
 
-The steps below describe the Sprint 7 build. The live Studio remains on the prior build until the processing-time gate has been reviewed.
+The Windows personal alpha is enabled. First-time local recognition is estimated at 20–30 minutes per source hour. Reusing attached subtitles or a matching cached transcript can avoid recognition. The ten-minute MVP performance target remains open. [Personal alpha status](PERSONAL_ALPHA.md)
 
 1. Choose **Use a local podcast**. Pick an authorised MP4 or MOV, confirm you have permission, and create the project. Studio reads the source duration from the video when the browser supports the file. Enter it in seconds or `h:mm:ss` if needed. A public YouTube URL is optional for a local project.
 2. Attach a timed SRT or WebVTT under **Source assets** if you have one. Otherwise Studio uses the installed English speech model when available. The application keeps completed transcript stages so retries can reuse work.
@@ -22,4 +22,4 @@ With the existing local YuNet model configured through `CLIPR_FACE_MODEL`, open 
 
 ## Duration and validation
 
-The extended policy is controlled by `CLIPR_LONG_FORM=1`. A Studio launched with the flag supports English transcript projects and local media up to 240 minutes. Native YouTube analysis and non-English Studio projects stay at 60 minutes. Standard highlight duration settings stay the same. The standalone subtitle-import command keeps its existing four-hour ceiling. See the [Sprint 7 record](SPRINT_7.md) for the results and whether the expanded policy has been enabled in the live Studio.
+The extended policy is controlled by `CLIPR_LONG_FORM=1`. English transcript projects and local media can run up to 240 minutes. Native YouTube analysis and non-English Studio projects stay at 60 minutes. Standard highlight duration settings stay the same. The standalone subtitle-import command keeps its existing four-hour ceiling. [Sprint 7 baseline](SPRINT_7.md) · [Alpha rollout](PERSONAL_ALPHA.md)

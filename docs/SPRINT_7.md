@@ -1,5 +1,7 @@
 # Clipr Sprint 7 · Long-form English podcast workflow
 
+The release decision below describes the Sprint 7 checkpoint. The owner subsequently approved the Windows personal alpha while keeping the original performance criterion open. [Personal alpha rollout](PERSONAL_ALPHA.md)
+
 Baseline `98e1439`. Scope covers LFA-005, LFA-009, LFA-013, EDT-012, RFM-002 and EVL-012. The work keeps Windows and the existing installed models. Tests use isolated Studio storage, jobs and provider state.
 
 ## Implemented workflow
