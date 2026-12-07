@@ -139,8 +139,10 @@ class CaptionScreenTests(unittest.TestCase):
         self.assertEqual([(w["text"], w["start"], w["end"], w["timing"]) for w in shown["words"]],
                          [("Hello", 1.0, 1.4, "recognised"), ("there,", 1.5, 2.0, "recognised"), ("friend.", 2.1, 2.6, "recognised")])
         self.assertTrue(any(r"\1c" in event for event in caption_lines(shown, settings({"template": "karaoke"}))))
-        # A cut through the cue leaves words outside it: the cue is shown without word times instead of wrong ones.
-        self.assertNotIn("words", project(track, 10.8, 15.0)[0])
+        # A cut through a word keeps only the fully contained next word and its measured timing.
+        partial, = project(track, 10.8, 15.0)
+        self.assertEqual(partial["text"],"friend.")
+        self.assertEqual(partial["words"],[dict(text="friend.",start=.3,end=.8,timing="recognised")])
         self.assertNotIn("words", project(Track("whisper", "en", True, [make(10.0, 12.0, "Different text.", words)]), 9.0, 15.0)[0])
 
     def test_report_counts_layout_faults(self):

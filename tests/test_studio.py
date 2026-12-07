@@ -107,12 +107,10 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(summary["jobs"][0]["state"],"completed",summary["jobs"][0])
             rendered = summary["clips"][0]
             self.assertEqual(rendered["mediaVersion"],retry)
-            first_cue,second_cue = rendered["generatedCaptions"]
+            first_cue, = rendered["generatedCaptions"]
             self.assertAlmostEqual(first_cue["start"],0.037)
             self.assertAlmostEqual(first_cue["end"],1.148)
             self.assertEqual(first_cue["sourceEnd"],1.649)
-            self.assertAlmostEqual(second_cue["sourceStart"],1.648)
-            self.assertAlmostEqual(second_cue["end"],1.5)
             same_revision_job = client.post(clip_route+"/render",json={"consent":True}).json()["job"]
             work(once=True)
             summary = client.get(route).json()

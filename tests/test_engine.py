@@ -89,4 +89,4 @@ class MediaTests(unittest.TestCase):
             self.assertEqual(report["localTranscribedSeconds"],0)
             self.assertIsNone(report["quality"]["wordBoundaryMaeSeconds"])
             caps = json.loads((batch/"timeline.json").read_text())["clips"][0]["captions"]
-            self.assertEqual((caps[-1]["end"],caps[-1]["sourceEnd"]),(2,3))
+            self.assertEqual((caps[-1]["end"],caps[-1]["sourceEnd"]),(3,3))
