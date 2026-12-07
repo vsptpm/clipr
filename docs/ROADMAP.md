@@ -19,6 +19,8 @@ Updated December 7, 2026. This file is the single list of Clipr's work: what is 
 
 ## Active sprint
 
+**YouTube source download, December 7 (SRC-001, M0).** Implemented and offline verified: explicit download/edit rights, canonical single video, selectable 480p/720p/1080p ceiling, bounded size/disk/duration, cancellable worker job and retry, staged probing and attachment without AI analysis or replacing an upload. 309 backend tests pass; 145 browser checks pass across the full existing-suite run and the corrected three-check download rerun; TypeScript and production build pass. SRC-002 interrupted-file cleanup passes. No real source has been downloaded; no live source is authorised. Activation awaits the separate Mac-only restart question. [Usage and verification](STUDIO.md#download-an-authorised-youtube-source-src-001). Next highest-priority migration work available without a new source/reviewer is PLT-005's offline FFmpeg packaging audit. SRC-001 live smoke needs one specific authorised source; independent local M0 review remains next when a reviewer is available.
+
 **Sprint 8, December 7 — Apple Silicon migration (owner-requested M2/M3 override).** PLT-001 is Mac-verified on a fresh database; Ubuntu stays pending. PLT-002 has three-run software/VideoToolbox quality/resource measurements, caption and shot measurements, a late four-hour synthetic export, and a five-minute mixed-load observation. Transferred-model recognition and a matched Windows run are blocked on the files in [MACOS_SETUP.md](MACOS_SETUP.md); no acceleration defaults changed. PLT-003 has tested admission/polling safeguards and owned export cleanup, not OS-hard quotas. **300 backend tests, all 142 browser checks, TypeScript and production build pass.** Mac Studio runs locally with provider access disabled; the owner-authorised restart onto Python 3.13.18 passed idle-queue, identical-table, health and integrity checks. The FFmpeg dependency chain unexpectedly bundled OCR data; it was removed unused and PLT-005 records the packaging limitation. [Measured results and remaining blockers](M4_BENCHMARKS.md). **Next highest-priority unblocked local migration task: PLT-005, audit a libass-enabled FFmpeg package without bundled OCR models before any further acquisition.** The next M0 checkpoint remains independent local export/listening review (EVL-012) when a reviewer is available; recognition comparison resumes after approved artifact transfer. Stop for review.
 
 **Windows personal alpha, December 7.** LFA-005 is enabled locally for the controlled English route and remains in progress against the ten-minute target. The Mercatus live experiment is cancelled (EVL-012). The idle restart on bc8bb74 enabled LFA-009's local transcript job and external-processing permission gate. Both passed live checks with zero provider calls. The offline recognition comparison found a speed–accuracy trade-off with batching. Keep current settings. The next unblocked quality step is independent local review of the existing exports and speaker excerpts. Live podcast validation requires a different cleared source and a new approved provider budget. [Personal alpha](PERSONAL_ALPHA.md)
@@ -125,6 +127,7 @@ The Verification column records how far the evidence goes. These states are not 
 
 | ID | Task | Priority | Status | Verification | Depends on | Acceptance criteria | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| SRC-001 | Download an authorised YouTube source into Studio (M0). | P1 | In progress | Implemented and offline verified; live YouTube acquisition and activation pending | — | Explicit rights confirmation; canonical single-video URL; held-out source denied before network; bounded size/duration/disk/quality; cancellable queued job and retry; probe/identity validation before atomic attachment; preserve existing assets and provider consent; generated-fixture backend/browser checks pass. | Owner request December 7. `engine/download.py`, queued Studio API/worker and Source assets form; nine generated-media backend checks, 309 total backend and 145 browser checks across the full run plus corrected downloader rerun. No live media acquisition authorised by this feature request alone. [Guide](STUDIO.md#download-an-authorised-youtube-source-src-001). |
 | EDT-001 | Narrative understanding and story assembly from autonomously acquired evidence. | P1 | Pending | Assembly offline verified on reviewed intervals | EVD-009 | With setup and payoff evidence acquired without human intervals, the plan covers the expected beats inside the duration budget on at least one fixture per validated genre. Saved-evidence replay passes before any live run. | Story timeline `dc5ead0`. Live Manhattan story from reviewed saved evidence `68335bb`. Reviewed-interval assembly `c762385`. |
 | EDT-002 | Autonomous multi-segment editing end to end in Studio: analysis proposes a story with no human-supplied interval. | P1 | Pending | Not verified | EDT-001 | A live Studio analysis yields a multi-cut story that validates, exports and contains its promised payoff on two genres. Assisted results are reported separately. | The live temporal run returned no stories in either arm (`ea5e076`). An assisted travel story exists (`63e2599`). |
 | EDT-003 | Hook, setup, progression, payoff and reaction detection as timed, validated roles. | P1 | Pending | Kinds defined, detection unverified | EVD-008 | Roles arrive as source-valid observations and are compared with reviewer event marks on the fixtures. Discovery rate is reported per role. | Kinds are listed in `engine/observation_contract.py` (`0b0e707`). |
@@ -207,11 +210,11 @@ The first release targets podcasts and conversational videos, then lifestyle and
 
 | Milestone | Meaning | Open tasks |
 | --- | --- | ---: |
-| M0 | Podcast MVP release blockers | 32 |
+| M0 | Podcast MVP release blockers | 33 |
 | M1 | Lifestyle vlog MVP release blockers | 15 |
 | M2 | Shared improvements after the MVP | 32 |
 | M3 | Other genres and infrastructure | 19 |
-| Total | | 98 |
+| Total | | 99 |
 
 M1 also depends on the shared M0 work on framing, captions, dialogue boundaries, audio and quota. M2 and M3 tasks are deferred until the MVP ships. Their status column still says what state the work is in. Completed tasks are history and are not classified.
 
@@ -219,6 +222,7 @@ M1 also depends on the shared M0 work on framing, captions, dialogue boundaries,
 
 | ID | Priority | Status | Task | Why this milestone |
 | --- | --- | --- | --- | --- |
+| SRC-001 | P1 | In progress | Download an authorised YouTube source into Studio. | Source acquisition for local editing and podcast transcripts |
 | EDT-006 | P1 | In progress | Semantic deduplication and recommendation diversity, including the candidate shortfall (one or two… | Shortfall and repeats affect every recommendation |
 | EDT-007 | P1 | In progress | Transcript-grounded podcast highlights: self-contained conversational moments chosen from a timed… | Core of the podcast product |
 | EDT-008 | P1 | Pending | Transcript-grounded multi-cut podcast stories: question, answer and payoff with tangents removed. | Multi-cut stories are in scope |
@@ -425,6 +429,7 @@ Completed means the stated criteria were met at the stated level of verification
 
 | ID | Task | Priority | Status | Verification | Depends on | Acceptance criteria | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| SRC-002 | A worker interrupted after validation can leave an unattached download file (M0). | P2 | Completed | Offline recovery regression verified | SRC-001 | Recovery removes unpublished download MP4/JSON staging and never automatically starts another transfer. | Source-download-specific startup cleanup and generated-fixture test in `tests/test_download.py`. Found in implementation review before release. |
 | PLT-007 | A redundant worker waiting for SQLite admission delays graceful SIGTERM (M3). | P2 | Completed | Native two-process regression verified | PLT-003 | A waiting worker stops within ten seconds without clearing the active owner's heartbeat. | `slot` retains its 900 s default elsewhere; Studio uses one-second retryable admission waits so Python handles signals promptly. Regression passes on CPython 3.13.18. |
 | PLT-006 | A waiting worker must not remove the active owner's heartbeat on exit (M3). | P2 | Completed | Native process regression verified | PLT-003 | Terminating a second worker waiting for the SQLite lock preserves the active worker's heartbeat; the owner clears it on exit. | Owner-scoped `worker_slot` cleanup and the two-process SIGTERM regression in `tests/test_worker_resources.py`. Found during Sprint 8 diff review before commit. |
 | PLT-004 | POSIX launcher/test port probes falsely report TIME_WAIT sockets as occupied (M3). | P2 | Completed | Native regression verified | PLT-001 | Reject active listeners and allow a port after a closed connection. | `SO_REUSEADDR` only on POSIX; real socket test in `tests/test_worker_resources.py`. Windows semantics unchanged. |

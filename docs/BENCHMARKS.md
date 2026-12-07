@@ -1,5 +1,10 @@
 # Benchmark record
 
+## YouTube source acquisition · December 7, 2026
+
+SRC-001: 309 backend tests passed in 48.293 s; 145 browser checks passed across the full existing-suite run and the corrected three-check downloader rerun. TypeScript, production build and dependency check passed. Acquisition mechanics use generated H.264/AAC footage and a fake downloader, plus a real sleeping subprocess for cancellation/retry; no YouTube media transfer was measured. Provider calls/reserved YouTube seconds stayed 0/0. Real throughput, format availability and platform-specific YouTube restrictions remain unverified until a particular source is authorised. [Behavior and limits](STUDIO.md#download-an-authorised-youtube-source-src-001).
+
+
 ## Sprint 8 · Apple Silicon migration · December 7, 2026
 
 Native M4/macOS measurements and reproducible settings: [M4_BENCHMARKS.md](M4_BENCHMARKS.md). Three eight-second 1080×1920 encode runs: libx264 median 1.0662 s / VideoToolbox 1.2200 s; mean decoded SSIM 0.984668 / 0.985100; files 1.39 / 3.38 MB; zero measured sound-envelope lag and stream start offset. Hardware uses less sampled CPU but is slower and larger at these settings; defaults unchanged. Caption export median 1.3043 s; shot index median 0.1751 s. A late five-second export from four-hour generated media has equal stream durations and zero start offset. A five-minute mixed workload is contention evidence, not an isolated thermal result. Missing Windows models/fixtures prevent a matched recognition/face comparison. Fresh Mac and sandbox provider usage stays zero. Runtime/import checks do not count as model inference.

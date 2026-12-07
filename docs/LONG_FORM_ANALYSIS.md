@@ -346,7 +346,7 @@ The transcript route itself is ready for more: `engine transcript` allows `CLIPR
 - 600 s chunks with 15 s overlap, each a stored stage tried up to three times, two threads, CPU.
 - Measured: 0.34 times real time on the 66-minute podcast and 1.02 GB peak memory; 2 h 9 min in 14 chunks earlier.
 - Studio has a local English model only. Malayalam has no adopted model (CAP-012).
-- **A YouTube project has no audio.** Clipr does not download from YouTube. The transcript route needs a matching local file uploaded with the rights box ticked, a subtitle file, or the owner's own captions.
+- **A YouTube project needs local audio or captions.** SRC-001 adds an explicit rights-confirmed source download; the earlier upload, subtitle-file and owner-caption paths remain available. See [Studio download limits](STUDIO.md#download-an-authorised-youtube-source-src-001).
 
 **Resource safeguards.**
 

@@ -17,6 +17,8 @@ def main():
     load_settings()
     parser = argparse.ArgumentParser(description="Inspect local MP4/MOV footage or render an edit plan")
     commands = parser.add_subparsers(dest="command", required=True)
+    from . import download
+    download.arguments(commands.add_parser("download",help="Download one rights-confirmed YouTube source locally"))
     youtube.arguments(commands.add_parser("youtube",help="Analyse a public YouTube URL without downloading media"))
     commands.add_parser("resume",help="Process due Gemini projects from the durable queue")
     project.arguments(commands.add_parser("process", help="Reuse captions and render a reviewed timeline"))
@@ -34,6 +36,9 @@ def main():
     from . import highlights
     highlights.arguments(commands.add_parser("highlights", help="Recommend highlights from a whole-source transcript (opt-in)"))
     args = parser.parse_args()
+    if args.command=="download":
+        download.execute(args)
+        return
     if args.command=="highlights":
         raise SystemExit(highlights.execute(args))
     if args.command=="transcript":

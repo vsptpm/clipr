@@ -28,3 +28,7 @@ With the existing local YuNet model configured through `CLIPR_FACE_MODEL`, open 
 ## Duration and validation
 
 The extended policy is controlled by `CLIPR_LONG_FORM=1`. English transcript projects and local media can run up to 240 minutes. Native YouTube analysis and non-English Studio projects stay at 60 minutes. Standard highlight duration settings stay the same. The standalone subtitle-import command keeps its existing four-hour ceiling. [Sprint 7 baseline](SPRINT_7.md) · [Alpha rollout](PERSONAL_ALPHA.md)
+
+## Download a YouTube source
+
+Create the YouTube project first, then open **Source assets → Download from YouTube**, choose a maximum resolution and confirm permission to download and edit it. Use **Processing** to cancel or retry. Once the video is attached, local transcripts and export use that copy. This action does not start AI analysis or confirm external-processing rights. [Limits, setup and verification](STUDIO.md#download-an-authorised-youtube-source-src-001). The updated feature requires an authorised Studio restart.

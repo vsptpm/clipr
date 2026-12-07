@@ -109,6 +109,37 @@ class RetryInput(BaseModel):
     failedParts: Literal["retry","skip"] | None = None
 
 
+class DownloadRequest(BaseModel):
+    rights: StrictBool
+    height: Literal[480,720,1080] = 720
+
+
+def download_payload(row, height, rights):
+    from engine.download import identifier
+    if rights is not True:
+        raise HTTPException(403,"Confirm permission to download and edit this source")
+    try:
+        identifier("https://www.youtube.com/watch?v="+row["video"])
+        durations.project(row["duration"],json.loads(row["config"])["language"])
+    except ValueError as exc:
+        raise HTTPException(422,str(exc)) from exc
+    if row["source"]:
+        raise HTTPException(409,"A source is already attached; the downloader will not replace it")
+    return dict(video=row["video"],duration=row["duration"],language=json.loads(row["config"])["language"],
+                height=height,rights=True)
+
+
+@app.post("/api/projects/{key}/download",status_code=202)
+def download_source(key: str, body: DownloadRequest):
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        payload = download_payload(required(db,"projects",key),body.height,body.rights)
+        try:
+            return {"job":enqueue(db,key,"source-download",payload)}
+        except sqlite3.IntegrityError as exc:
+            raise HTTPException(409,"A source download is already active") from exc
+
+
 def public_metadata(identifier):
     """Title and channel from YouTube's public oEmbed endpoint. No media is transferred."""
     from urllib.error import HTTPError
@@ -638,6 +669,8 @@ def retry(key: str, body: RetryInput | None = None):
         if row["state"] not in ("failed","cancelled") and not unread:
             raise HTTPException(409,"Only failed or cancelled jobs, or highlights with unread parts, can be retried")
         payload = json.loads(row["payload"])
+        if row["kind"]=="source-download":
+            payload = download_payload(required(db,"projects",row["project"]),payload["height"],payload.get("rights"))
         if row["kind"]=="transcript-highlights":
             if not payload.get("localOnly") and not os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS"):
                 project = required(db,"projects",row["project"])

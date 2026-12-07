@@ -425,6 +425,9 @@ export default function Studio() {
           </div>
           {projectTab==="source" ? <section className="panel assets">
             <h2>Source assets</h2>
+            {!detail.hasSource && !detail.video.startsWith("local-") ? <YouTubeDownload working={working}
+              pending={detail.jobs.some(job => job.kind==="source-download" && isActive(job))}
+              onDownload={(height,rights) => act(() => request(`projects/${detail.id}/download`,"POST",{height,rights}),"Source download queued")}/> : null}
             <Asset project={detail} kind="source" onUpload={form => act(() => request("projects/"+detail.id+"/assets","POST",form),"Video attached")}/>
             <Asset project={detail} kind="subtitles" onUpload={form => act(() => request("projects/"+detail.id+"/assets","POST",form),"Subtitles attached")}/>
             <div className="actions">
@@ -465,7 +468,7 @@ export default function Studio() {
             </details> : null}
           </section> : projectTab==="activity" ? <section className="panel jobs"><h2>Processing</h2>
             {detail.jobs.length ? detail.jobs.map(job => <div className="job" key={job.id}>
-              <strong>{job.kind==="render" ? "Export MP4" : job.kind==="transcript-highlights" ?
+              <strong>{job.kind==="source-download" ? "Download YouTube source" : job.kind==="render" ? "Export MP4" : job.kind==="transcript-highlights" ?
                 (job.localOnly ? "Build local transcript" : "Highlights from transcript") : "Analyse source"}</strong>
               <StatusPill state={job.state} stage={job.stage}/>
               {isActive(job) && job.state!=="cancelling" ? <button className="button" disabled={working}
@@ -726,7 +729,7 @@ function ProjectForm({ starterUrl, working, canAnalyse, limits, onCreate, onCanc
       <details className="wide formDisclosure" open={starterUrl ? undefined : true}><summary>Local source video</summary>
       <label>Matching local video (optional, needed for export)
         <input type="file" accept=".mp4,.mov" onChange={(event) => measure(event.target.files?.[0] ?? null)}/>
-        <small className="hint">Clipr never downloads from YouTube. Attach a copy you are allowed to edit; its duration fills the field above.</small></label>
+        <small className="hint">Attach a copy you are allowed to edit, or create the YouTube project and download an authorised copy under Source assets.</small></label>
       {mismatch ? <p role="alert" className="error wide">This file runs {timestamp(fileSeconds ?? 0)} but the YouTube video runs {timestamp(playerSeconds ?? 0)}.
         It is a different edit, so suggested cuts would land on the wrong moments. Choose a matching copy.</p> : null}
       {source ? <label className="check wide"><input type="checkbox" required/> I have permission to use this file</label> : null}</details>
@@ -743,6 +746,24 @@ function ProjectForm({ starterUrl, working, canAnalyse, limits, onCreate, onCanc
     <div className="actions"><button className="button" disabled={working}>Create project</button>
       <button className="primary" disabled={working || !canAnalyse || !url.trim() || !limits || parseDuration(duration)>limits.nativeSeconds} value="generate">Create &amp; analyse <ArrowRight size={16}/></button>
       <button type="button" className="button" onClick={onCancel}>Cancel</button></div>
+  </form>;
+}
+
+function YouTubeDownload({working,pending,onDownload}: {working: boolean; pending: boolean;
+  onDownload: (height: number,rights: boolean) => Promise<void>}) {
+  const [rights,setRights] = useState(false);
+  const [height,setHeight] = useState(720);
+  return <form className="asset" onSubmit={event => {event.preventDefault(); void onDownload(height,rights);}}>
+    <h3>Download from YouTube</h3>
+    <p className="hint">Download this project's public video for local editing. This does not start AI analysis.
+      Private, protected and live videos are not supported.</p>
+    <label>Maximum download resolution<select value={height} onChange={event=>setHeight(Number(event.target.value))}>
+      <option value={480}>480p · smaller file</option><option value={720}>720p</option><option value={1080}>1080p</option>
+    </select></label>
+    <label className="check"><input type="checkbox" checked={rights} onChange={event=>setRights(event.target.checked)}/>
+      I have permission to download and edit this video</label>
+    <button className="button" disabled={working || pending || !rights}>{pending ? "Download queued or running" : "Download source video"}</button>
+    <small className="hint">Check Processing for progress, cancellation or retry. A size limit and free-space reserve apply.</small>
   </form>;
 }
 

@@ -28,6 +28,7 @@ WEB_PORT = int(os.getenv("CLIPR_TEST_WEB_PORT","3012"))
 CHROME_PORT = int(os.getenv("CLIPR_TEST_BROWSER_PORT","9372"))
 FIXTURE_SECONDS = 60
 SUITES = {
+    "download":"browser/download.mjs",
     "smoke":"browser_story_smoke.mjs",
     "timeline":"browser/timeline.mjs",
     "history":"browser/history.mjs",

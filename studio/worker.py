@@ -83,7 +83,8 @@ def claim():
                             WHERE state='queued' AND (due IS NULL OR due<=?) ORDER BY created LIMIT 1""",
                          (time.time(),)).fetchone()
         if job:
-            stage = {"analysis":"selecting-clips","transcript-highlights":"building-transcript"}.get(job["kind"],"rendering-media")
+            stage = {"analysis":"selecting-clips","transcript-highlights":"building-transcript",
+                     "source-download":"downloading-source"}.get(job["kind"],"rendering-media")
             db.execute("DELETE FROM job_schedule WHERE job=?",(job["id"],))
             transition(db,job["id"],"running",stage)
         return job
@@ -114,6 +115,8 @@ def stop(process):
 
 
 def execute(job):
+    if job["kind"]=="source-download":
+        return run_download(job)
     if job["kind"]=="transcript-highlights":
         return run_transcript_highlights(job)
     if job["kind"]!="analysis":
@@ -286,10 +289,10 @@ def stage_progress(run, noun):
     return f"{noun}: {counts['completed']} of {total} parts done" if total else ""
 
 
-def supervise(key, command, log_path, stage, progress):
+def supervise(key, command, log_path, stage, progress, timeout_seconds=None):
     """Run one stage command. Reports progress, and stops it when the job is being cancelled. Returns the exit code, or None when cancelled."""
     shown, detail, tick = None, "", 0
-    seconds = int(os.getenv("CLIPR_STUDIO_STAGE_TIMEOUT_SECONDS","21600"))
+    seconds = int(os.getenv("CLIPR_STUDIO_STAGE_TIMEOUT_SECONDS","21600") if timeout_seconds is None else timeout_seconds)
     if seconds<=0:
         raise ValueError("CLIPR_STUDIO_STAGE_TIMEOUT_SECONDS must be positive")
     deadline = time.monotonic()+seconds
@@ -325,7 +328,74 @@ def supervise(key, command, log_path, stage, progress):
         finally:
             if process.poll() is None:
                 stop(process)
+            sweep(log_path.parent)
     return process.returncode
+
+
+def run_download(job):
+    """Acquire in a subprocess, then attach only to the unchanged, uncancelled project."""
+    from engine.download import byte_limit, identifier
+    from engine.workspace import folder_bytes, limits
+    key = job["id"]
+    payload = json.loads(job["payload"])
+    if payload.get("rights") is not True:
+        raise ValueError("Source download requires confirmed rights")
+    identifier("https://www.youtube.com/watch?v="+payload["video"])
+    durations.project(payload["duration"],payload["language"])
+    with database() as db:
+        row = db.execute("SELECT source,video FROM projects WHERE id=?",(job["project"],)).fetchone()
+        if row["source"] or row["video"]!=payload["video"]:
+            raise ResourceLimit("The project's source changed; download was not started")
+    folder = root()/"jobs"/key
+    folder.mkdir(parents=True,exist_ok=True)
+    target = folder/"download.mp4"
+    command = [sys.executable,"-m","engine","download","https://www.youtube.com/watch?v="+payload["video"],
+               "--confirm-rights","--height",str(payload["height"]),"--duration",str(payload["duration"]),
+               "--language",payload["language"],"--output",str(target)]
+    def progress():
+        used = folder_bytes(folder)
+        cap = min(byte_limit()*2,limits()["maxTempBytes"] or byte_limit()*2)
+        if used>cap:
+            raise ResourceLimit("Download staging exceeds its storage budget")
+        return f"Downloading source · {used/2**20:.1f} MiB staged"
+    try:
+        log = folder/f"download-{uuid4().hex}.log"
+        code = supervise(key,command,log,"downloading-source",progress,
+                         timeout_seconds=int(os.getenv("CLIPR_YOUTUBE_TIMEOUT_SECONDS","3600")))
+        with database() as db:
+            db.execute("BEGIN IMMEDIATE")
+            state = db.execute("SELECT state FROM jobs WHERE id=?",(key,)).fetchone()[0]
+            if code is None or state=="cancelling":
+                transition(db,key,"cancelled","cancelled","Download stopped. Retry starts a fresh transfer.")
+                return
+            if code or not target.is_file():
+                # yt-dlp diagnostics may include signed URLs; do not publish them in API errors.
+                transition(db,key,"failed","failed","YouTube download failed. The video may be unavailable, restricted, too large, or lack a compatible MP4 format. You can retry or attach an authorised local copy.")
+                return
+            row = db.execute("SELECT source,video,duration FROM projects WHERE id=?",(job["project"],)).fetchone()
+            if row["source"] or row["video"]!=payload["video"] or row["duration"]!=payload["duration"]:
+                transition(db,key,"failed","failed","The source changed during download. The existing source was kept.")
+                return
+            from engine.media import probe
+            meta = probe(target)
+            if abs(meta["duration"]-row["duration"])>2 or target.stat().st_size>byte_limit():
+                raise ResourceLimit("Downloaded media does not match this project or its size limit")
+            assets = root()/"assets"/job["project"]
+            assets.mkdir(parents=True,exist_ok=True)
+            name = uuid4().hex+".mp4"
+            destination = assets/name
+            target.rename(destination)
+            try:
+                db.execute("UPDATE projects SET source=? WHERE id=?",(name,job["project"]))
+                db.execute("INSERT INTO asset_metadata VALUES(?,?,?)",(name,job["project"],json.dumps(meta)))
+                transition(db,key,"completed","completed","YouTube source attached locally. No AI analysis was requested.")
+            except BaseException:
+                destination.unlink(missing_ok=True)
+                raise
+    finally:
+        target.unlink(missing_ok=True)
+        target.with_suffix(".json").unlink(missing_ok=True)
+        sweep(folder)
 
 
 def run_transcript_highlights(job):
@@ -472,6 +542,12 @@ def work(once=False):
                 sweep(folder)
         with database() as db:
             for row in db.execute("SELECT id,state,kind FROM jobs WHERE state IN ('running','cancelling')").fetchall():
+                if row["kind"]=="source-download":
+                    # A killed worker may leave the validated file between
+                    # subprocess completion and attachment. It is still staging.
+                    staged = root()/"jobs"/row["id"]/"download.mp4"
+                    staged.unlink(missing_ok=True)
+                    staged.with_suffix(".json").unlink(missing_ok=True)
                 if row["state"]=="running" and row["kind"]=="transcript-highlights":
                     # Its finished parts are in the stage store, so it continues instead of failing.
                     transition(db,row["id"],"queued","queued","Continuing after a worker restart. Finished parts are kept.")
