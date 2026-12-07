@@ -43,7 +43,9 @@ The browser recovery fixture seeded one completed and one exhausted recognition 
 
 **Live rollout stays off.** The 25-minute recognition run exceeded the [MVP target](MVP_RELEASE_PLAN.md#acceptance-criteria) of ten minutes of local work for each source hour even with the helper processes. The sandbox verifies English transcript and local media processing up to four hours. The live Studio is still on its prior 60-minute policy. Cold-recognition performance, independent editorial scores and speaker labels remain open. Under the sprint's release condition, the verified work remains committed locally and live Studio was left running.
 
-## Proposed first live video podcast experiment
+## Withdrawn first live video podcast experiment
+
+**December 7 decision:** the Mercatus experiment was cancelled before execution. Its transcript and recordings remain local. The following figures are the historical plan. A future experiment needs a different cleared source and fresh approval. [Personal alpha record](PERSONAL_ALPHA.md#cancelled-mercatus-experiment)
 
 For an independently rights-cleared full 82-minute transcript, use the currently verified Gemini 3.1 Flash Lite text route with the existing three-window plan. The saved transcript produces 87,889 UTF-8 bytes of prompt text and instructions. The current reserve estimator gives 36,700 input tokens in total and 12,687 for the largest request. Budget about 27,000–37,000 input and up to 1,500 output tokens for planning. These are estimates from the previous English runs. Recompute for the authorised transcript and check availability, cooldown and shared RPM, TPM and daily room before making any request. Use at most three requests, zero retries and zero YouTube seconds. Record actual usage, late coverage and independently scored editorial results. Repeating the identical plan should reuse the stage cache. A filtered excerpt study can only go ahead after the allowed intervals have been confirmed. This proposal has made no calls.
 

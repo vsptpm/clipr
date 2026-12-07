@@ -17,6 +17,7 @@ from engine.captions import project as project_captions
 from engine.transcript import caption_track
 from engine.routing import Router, load_settings, slot
 from engine.workspace import ResourceLimit, check_memory, sweep
+from .external_processing import LOCAL_ONLY_REASON, LOCAL_ONLY_VIDEO, restricted_transcript
 from .store import database, defer, root, record_candidates, source_title, speech_model, transition
 
 
@@ -127,6 +128,10 @@ def run_job(job, pending=None):
     source_caption = assets/payload["subtitles"] if payload["subtitles"] else None
     command = [sys.executable,"-m","engine"]
     if kind=="analysis":
+        if payload["video"]==LOCAL_ONLY_VIDEO:
+            with database() as db:
+                transition(db,key,"failed","failed",LOCAL_ONLY_REASON)
+            return
         report = folder/f"analysis-{execution}.json"
         command.extend(["youtube",f"https://www.youtube.com/watch?v={payload['video']}",
                         "--duration",str(payload["duration"]),"--mode",config["mode"],
@@ -304,6 +309,8 @@ def run_transcript_highlights(job):
     execution = uuid4().hex
     assets = root()/"assets"/project
     transcript, result = folder/"transcript.json", folder/"highlights.json"
+    local_only = payload.get("localOnly") is True
+    answers = os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS")
 
     def finish(state, detail=""):
         with database() as db:
@@ -322,10 +329,16 @@ def run_transcript_highlights(job):
         marker.write_text(str(time.time()),encoding="utf-8")
         return ["--retry-failed"]
 
+    if not local_only and not answers:
+        if payload["video"]==LOCAL_ONLY_VIDEO:
+            return finish("failed",LOCAL_ONLY_REASON)
+        if payload.get("externalProcessing") is not True:
+            return finish("failed","Start a new highlights run to confirm permission to send the transcript to Gemini.")
+
     durations.project(payload["duration"],config["language"])
     command = [sys.executable,"-m","engine","transcript","--confirm-rights","--language",config["language"],
                "--run",f"studio-{key}-transcript","--output",str(transcript),*granted("transcript")]
-    if not payload["video"].startswith("local-"):
+    if not local_only and not payload["video"].startswith("local-"):
         command.extend(["--youtube-id",payload["video"]])
     if payload.get("failedParts")=="skip":
         command.append("--allow-partial")
@@ -344,14 +357,29 @@ def run_transcript_highlights(job):
     if (code and not (code==3 and payload.get("failedParts")=="skip")) or not transcript.is_file():
         return finish("failed",log_reason(folder/f"transcript-{execution}.log") or "The transcript could not be built. See the job log.")
 
+    info = json.loads(transcript.read_text(encoding="utf-8"))
+    unread_audio = info["coverage"]["unread"]
+    if local_only:
+        detail = "Local transcript ready."
+        if unread_audio:
+            detail += f" {len(unread_audio)} source intervals could not be read."
+        return finish("completed",detail)
+    if not answers and restricted_transcript(info):
+        return finish("failed",LOCAL_ONLY_REASON)
     with database() as db:
-        if db.execute("SELECT state FROM jobs WHERE id=?",(key,)).fetchone()[0]=="cancelling":
-            return finish("cancelled")
-        transition(db,key,"running","finding-highlights","Reading the transcript in parts")
+        current = db.execute("SELECT state FROM jobs WHERE id=?",(key,)).fetchone()[0]
+        attached = db.execute("SELECT source,subtitles FROM projects WHERE id=?",(project,)).fetchone()
+        assets_changed = tuple(attached)!=(payload.get("source"),payload.get("subtitles"))
+        if current!="cancelling" and (answers or not assets_changed):
+            transition(db,key,"running","finding-highlights","Reading the transcript in parts")
+    if current=="cancelling":
+        return finish("cancelled")
+    if not answers and assets_changed:
+        return finish("failed","The attached assets changed. Confirm permission in a new highlights run.")
     command = [sys.executable,"-m","engine","highlights","--transcript",str(transcript),"--clips",str(config["count"]),
                "--min-duration",str(config["minimum"]),"--max-duration",str(config["maximum"]),
                "--preferences",config["instructions"],"--run",f"studio-{key}-highlights","--output",str(result),*granted("highlights")]
-    if answers := os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS"):   # saved answers for sandbox tests. Not a model
+    if answers:
         command.extend(["--answers",answers])
     else:
         command.extend(["--live","--confirm-provider-requests",os.getenv("CLIPR_STUDIO_HIGHLIGHT_REQUESTS","8")])
@@ -372,8 +400,6 @@ def run_transcript_highlights(job):
         return
     recommendations = found["recommendations"]
     causes = "; ".join((found.get("shortfall") or {}).get("causes",[]))
-    info = json.loads(transcript.read_text(encoding="utf-8"))
-    unread_audio = info["coverage"]["unread"]
     clock = lambda value: f"{int(value)//3600}:{int(value)%3600//60:02d}:{int(value)%60:02d}"
     warning = ""
     if unread_audio:

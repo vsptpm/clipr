@@ -1,5 +1,9 @@
 # Benchmark record
 
+## Windows English recognition follow-up (December 7, 2026)
+
+LFA-005. Two repeated offline runs per setting on human reference excerpts, with the existing Whisper Small multilingual INT8 and VAD. Batch size two reduced median model runtime by about 20% on the 55 s AMI meeting clip and 11% on 37.98 s of FLEURS. AMI WER rose from 34.62% to 36.54% and matched-word median start error from 65 to 80 ms. Four threads used about 2.4–2.5× the CPU and slowed both excerpts. Defaults were kept. The measured full-length 18.6 minutes per hour remains above the ten-minute target. The Mercatus live experiment was cancelled. [Settings, reference limitations and results](PERSONAL_ALPHA.md#independent-reference-follow-up)
+
 ## Sprint 7 · Full-length English Studio workflow
 
 The 82-minute Mercatus source completed English speech recognition in 1,517.4 seconds with no unread intervals. An isolated Studio replay reused the transcript and three saved response windows. Late exports passed timing and loudness after correcting continuous audio duration. The 129-minute court source and generated four-hour boundary fixture also passed replay and late export. Simulated nominations and saved role comparisons are identified separately. [Sprint 7 measurements](SPRINT_7.md)

@@ -41,12 +41,13 @@ export function LoadingState({label}: {label: string}) {
   return <div className="loadingState" role="status"><LoaderCircle size={17}/>{label}</div>;
 }
 
-export type Confirmation = {title: string; description: string; action: string; danger?: boolean; run: () => void};
+export type Confirmation = {title: string; description: string; action: string; danger?: boolean; acknowledgment?: string; run: () => void};
 
 export function ConfirmDialog({value, dismiss}: {value: Confirmation; dismiss: () => void}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const id = useId();
+  const [acknowledged,setAcknowledged] = useState(false);
   // A modal dialog focuses its first control, which is Close. Start on the safe choice instead.
   useEffect(() => { dialog.current?.showModal(); cancel.current?.focus(); }, []);
   return <dialog ref={dialog} className="dialog" aria-labelledby={id} onClose={dismiss} onClick={event => {
@@ -56,9 +57,11 @@ export function ConfirmDialog({value, dismiss}: {value: Confirmation; dismiss: (
       <header className="sectionHead"><h2 id={id}>{value.title}</h2>
         <button className="iconButton" title="Close" aria-label="Close" onClick={() => dialog.current?.close()}><X size={18}/></button></header>
       <p>{value.description}</p>
+      {value.acknowledgment ? <label><input type="checkbox" checked={acknowledged}
+        onChange={event => setAcknowledged(event.target.checked)}/> {value.acknowledgment}</label> : null}
       <div className="actions">
         <button ref={cancel} className="button" onClick={() => dialog.current?.close()}>Cancel</button>
-        <button className={value.danger ? "button danger" : "primary"} onClick={() => {
+        <button className={value.danger ? "button danger" : "primary"} disabled={!!value.acknowledgment && !acknowledged} onClick={() => {
           dialog.current?.close(); value.run();
         }}>{value.action}</button>
       </div>

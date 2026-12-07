@@ -165,6 +165,77 @@ class StudioTests(unittest.TestCase):
 class TranscriptHighlightJobTests(unittest.TestCase):
     """The opt-in transcript route in the Studio worker. Saved answers stand in for the model."""
 
+    def test_external_consent_and_local_transcript(self):
+        from studio.external_processing import LOCAL_ONLY_VIDEO
+
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{
+            "CLIPR_STUDIO_DIR":str(Path(tmp)/"studio"),"CLIPR_STATE_DIR":str(Path(tmp)/"ai"),
+            "CLIPR_STUDIO_HIGHLIGHT_ANSWERS":"","GEMINI_API_KEY":"",
+        }), TestClient(app) as client:
+            confirmed = {"consent":True,"externalProcessing":True}
+            cue = "1\n00:00:01,000 --> 00:00:04,000\nA sample transcript.\n"
+            for video in ("OHOpb2fS-cM",LOCAL_ONLY_VIDEO):
+                project = client.post("/api/projects",json={"url":f"https://youtu.be/{video}","duration":200}).json()
+                route = "/api/projects/"+project["id"]
+                def attach():
+                    return client.post(route+"/assets",data={"kind":"subtitles","rights":"true"},
+                                       files={"file":("test.srt",cue)})
+                self.assertEqual(attach().status_code,200)
+                self.assertEqual(client.post(route+"/transcript-highlights",json={"consent":True}).status_code,403)
+                self.assertEqual(client.get(route).json()["jobs"],[])
+                if video==LOCAL_ONLY_VIDEO:
+                    self.assertEqual(client.post(route+"/analysis",json={"consent":True}).status_code,403)
+                    self.assertEqual(client.post(route+"/transcript-highlights",json=confirmed).status_code,403)
+                    self.assertFalse(client.get(route).json()["externalAnalysisAllowed"])
+                else:
+                    response = client.post(route+"/transcript-highlights",json=confirmed)
+                    self.assertEqual(response.status_code,202)
+                    job = "/api/jobs/"+response.json()["job"]
+                    self.assertEqual(client.post(job+"/cancel").status_code,200)
+                    self.assertEqual(attach().status_code,200)
+                    self.assertEqual(client.post(job+"/retry").status_code,409)
+                response = client.post(route+"/transcript-highlights",json={"consent":True,"localOnly":True})
+                self.assertEqual(response.status_code,202)
+                work(once=True)
+                detail = client.get(route).json()
+                self.assertTrue(detail["hasTranscript"])
+                events = client.get("/api/jobs/"+response.json()["job"]+"/events").text
+                self.assertIn("Local transcript ready.",events)
+                self.assertNotIn("finding-highlights",events)
+                self.assertEqual(detail["clips"],[])
+                self.assertIn("attachment",client.get(route+"/transcript").headers["content-disposition"])
+                self.assertEqual(attach().status_code,200)
+                self.assertFalse(client.get(route).json()["hasTranscript"])
+                self.assertEqual(client.get(route+"/transcript").status_code,409)
+
+    def test_worker_blocks_known_restricted_file_before_provider(self):
+        from studio.external_processing import LOCAL_ONLY_MEDIA, LOCAL_ONLY_REASON
+
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{
+            "CLIPR_STUDIO_DIR":str(Path(tmp)/"studio"),"CLIPR_STATE_DIR":str(Path(tmp)/"ai"),
+            "CLIPR_STUDIO_HIGHLIGHT_ANSWERS":"",
+        }), TestClient(app) as client:
+            project = client.post("/api/projects",json={"url":"https://youtu.be/OHOpb2fS-cM","duration":200}).json()
+            route = "/api/projects/"+project["id"]
+            cue = "1\n00:00:01,000 --> 00:00:04,000\nA sample transcript.\n"
+            self.assertEqual(client.post(route+"/assets",data={"kind":"subtitles","rights":"true"},
+                                         files={"file":("test.srt",cue)}).status_code,200)
+            job = client.post(route+"/transcript-highlights",json={"consent":True,"externalProcessing":True})
+            self.assertEqual(job.status_code,202)
+
+            def recogniser(key, command, *_):
+                self.assertEqual(command[3],"transcript")
+                Path(command[command.index("--output")+1]).write_text(json.dumps({
+                    "source":{"sha256":next(iter(LOCAL_ONLY_MEDIA))},"coverage":{"unread":[]},
+                }),encoding="utf-8")
+                return 0
+
+            with patch("studio.worker.supervise",side_effect=recogniser) as supervise:
+                work(once=True)
+            self.assertEqual(supervise.call_count,1)
+            status = client.get(route).json()["jobs"][0]
+            self.assertEqual((status["state"],status["detail"]),("failed",LOCAL_ONLY_REASON))
+
     def test_job_builds_transcript_recommends_and_resumes(self):
         import json
         stamp = lambda t: f"00:{int(t)//60:02d}:{int(t)%60:02d},{int(t*1000)%1000:03d}"

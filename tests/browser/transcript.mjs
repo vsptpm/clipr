@@ -35,6 +35,7 @@ await suite("transcript", async t => {
     await t.waitFor("Boolean(document.querySelector('dialog[open]'))",10,"confirmation");
     const text = await t.evaluate("document.querySelector('dialog[open]').innerText");
     t.assert(/No video or audio is sent/.test(text),"The confirmation names what is sent: "+text);
+    t.assert(await t.evaluate("document.querySelector('dialog[open] button.primary').disabled"),"External processing needs explicit confirmation");
     await t.click("Cancel");
     t.assert(!(await api.get(route)).jobs.some(job => job.kind==="transcript-highlights"),"Cancelling the dialog queued a job");
   });
@@ -48,6 +49,7 @@ await suite("transcript", async t => {
     await t.openProject(title);
     await openMenu();
     await t.click("Highlights from transcript");
+    await t.evaluate("document.querySelector('dialog[open] input[type=checkbox]').click()");
     await t.click("Find highlights");
     const job = await waitForJob(project.id,"transcript-highlights",["completed","failed","cancelled"]);
     t.equal(job.state,"completed","job state ("+job.detail+")");
@@ -267,5 +269,26 @@ print(key)
       try { unlinkSync(join(model,"model.bin")); rmdirSync(model); }
       catch (error) { if (error.code!=="ENOENT") throw error; }
     }
+  });
+
+  await t.test("build and download a transcript without the highlights stage", async () => {
+    const title = "Local captions "+Date.now();
+    const project = await seedProject(title,{clips:[{title:"Existing clip",startSeconds:49,endSeconds:54}]});
+    const target = "projects/"+project.id;
+    const form = new FormData();
+    form.set("kind","subtitles"); form.set("rights","true");
+    form.set("file",new Blob([SRT],{type:"text/plain"}),"local.srt");
+    t.assert((await fetch(`${API}/api/${target}/assets`,{method:"POST",body:form})).ok,"attach local SRT");
+    await t.openProject(title);
+    await t.click("Source assets",".projectTabs button");
+    await t.click("Build local transcript");
+    const job = await waitForJob(project.id,"transcript-highlights",["completed","failed"]);
+    t.equal(job.state,"completed",job.detail);
+    t.assert(job.localOnly,"the job was marked local-only");
+    t.equal((await api.get(target)).clips.length,1,"the local job leaves existing clips alone");
+    await t.click("Source assets",".projectTabs button");
+    await t.waitFor("Boolean(document.querySelector('a[download=\"transcript.json\"]'))",10,"local transcript download");
+    const response = await fetch(`${API}/api/${target}/transcript`);
+    t.assert(response.ok && response.headers.get("content-disposition")?.includes("attachment"),"download is available");
   });
 });

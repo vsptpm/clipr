@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Review the Sprint 6 blind listening pairs and annotate the ten podcast excerpts. The [Sprint 6 record](SPRINT_6.md) links the artefacts, quota usage, validation and remaining limits.
+- **Next checkpoint:** Review the saved exports locally and annotate the ten podcast excerpts. The Mercatus live experiment is cancelled. A different cleared source and new approval are required for a live experiment. [Personal alpha record](PERSONAL_ALPHA.md) · [Sprint 6 review artefacts](SPRINT_6.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,6 +12,14 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 7, 2026 · Local-only podcast follow-up
+
+- Cancelled the Mercatus live experiment before any job or provider request. Retained the media and transcript locally. The ledger stayed at 105 calls, 676,400 input tokens, 35,277 output tokens and 27,679.981 seconds of video input.
+- LFA-009 added **Build local transcript** and a timed JSON download. A separate external-processing confirmation is required for live transcript highlights. Known Mercatus publication, media and transcript identities are blocked from Studio's provider paths. Consent is tied to the attached media and subtitles. No quota rules were changed.
+- LFA-005 profiled the existing English recogniser on AMI and FLEURS. Four threads slowed both runs and used more CPU. Batching improved speed but raised AMI word and timing error. The 18.6-minute-per-hour full-source result leaves the ten-minute target open. [Offline measurements](PERSONAL_ALPHA.md#independent-reference-follow-up)
+- Verified the running 240-minute English alpha, 60-minute native and other-language limits, a current worker heartbeat, and an idle and consistent database with eight projects, 13 clips and 29 jobs. Studio continued running while the updated build was validated in isolation.
+- Passed 296 backend tests, 142 browser checks across the eight suites, TypeScript and the isolated production build. The backend default-duration checks ran with the alpha switch off. The browser sandbox had the switch on for four-hour checks. The final transcript suite passed after correcting the new test's empty-project fixture.
 
 ### December 7, 2026 · Windows personal alpha
 

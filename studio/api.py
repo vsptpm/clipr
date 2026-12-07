@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StrictBool, field_validator
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -27,6 +27,7 @@ from engine.media import INPUT, probe, run
 from engine.routing import Router, load_settings
 from engine.timeline import migrate_highlight, story_mapping, validate
 from engine.youtube import video_id
+from .external_processing import LOCAL_ONLY_REASON, LOCAL_ONLY_VIDEO
 from .store import caption_source, database, root, enqueue, transition, record_candidates, source_title
 
 load_settings()
@@ -95,6 +96,11 @@ class Edit(BaseModel):
 
 class Consent(BaseModel):
     consent: Literal[True]
+
+
+class TranscriptRequest(Consent):
+    localOnly: StrictBool = False
+    externalProcessing: StrictBool = False
 
 
 class RetryInput(BaseModel):
@@ -255,9 +261,12 @@ def project(key: str):
                                       editorialCompleteness=quality,editorialRefinement=refinement,
                                       captionFidelity=caption_fidelity(edit_plan,reference)))
         info["jobs"] = [dict(j) for j in db.execute(
-            """SELECT jobs.id,kind,state,stage,detail,attempt,due AS retryAt FROM jobs
+            """SELECT jobs.id,kind,state,stage,detail,attempt,due AS retryAt,
+                      json_extract(payload,'$.localOnly') AS localOnly FROM jobs
                LEFT JOIN job_schedule ON job_schedule.job=jobs.id
                WHERE project=? ORDER BY created DESC LIMIT 20""",(key,))]
+        info["hasTranscript"] = transcript_file(db,row) is not None
+        info["externalAnalysisAllowed"] = row["video"]!=LOCAL_ONLY_VIDEO
         return info
 
 
@@ -374,7 +383,7 @@ def import_candidates(key: str, report: dict):
     return {"imported":True}
 
 
-def transcript_snapshot(db, row):
+def transcript_file(db, row):
     jobs = db.execute("SELECT id,payload FROM jobs WHERE project=? AND kind='transcript-highlights' "
                       "AND state='completed' ORDER BY created DESC LIMIT 20",(row["id"],))
     for job in jobs:
@@ -383,8 +392,21 @@ def transcript_snapshot(db, row):
             continue
         file = root()/"jobs"/job["id"]/"transcript.json"
         if file.is_file():
-            return json.loads(file.read_text(encoding="utf-8"))
-    raise HTTPException(409,"Complete transcript highlights for the current source first")
+            return file
+    return None
+
+
+def transcript_snapshot(db, row):
+    if file := transcript_file(db,row):
+        return json.loads(file.read_text(encoding="utf-8"))
+    raise HTTPException(409,"Build a transcript for the current source first")
+
+
+@app.get("/api/projects/{key}/transcript")
+def download_transcript(key: str):
+    with database() as db:
+        document = transcript_snapshot(db,required(db,"projects",key))
+    return JSONResponse(document,headers={"Content-Disposition":'attachment; filename="transcript.json"'})
 
 
 @app.get("/api/projects/{key}/narrative-rows")
@@ -536,6 +558,8 @@ def caption_placement(key: str, timeline: dict):
 def analysis(key: str, body: Consent):
     with database() as db:
         row = required(db,"projects",key)
+        if row["video"]==LOCAL_ONLY_VIDEO:
+            raise HTTPException(403,LOCAL_ONLY_REASON)
         if row["video"].startswith("local-") or row["duration"]>durations.NATIVE_SECONDS:
             raise HTTPException(422,"Native video analysis needs a YouTube source up to 60 minutes. Use Highlights from transcript.")
         try:
@@ -547,8 +571,8 @@ def analysis(key: str, body: Consent):
 
 
 @app.post("/api/projects/{key}/transcript-highlights",status_code=202)
-def transcript_highlights(key: str, body: Consent):
-    """Opt-in: build a whole-source transcript and recommend highlights from it. The usual analysis is unchanged."""
+def transcript_highlights(key: str, body: TranscriptRequest):
+    """Build a local transcript, optionally followed by an approved highlights run."""
     with database() as db:
         row = required(db,"projects",key)
         config = json.loads(row["config"])
@@ -558,9 +582,15 @@ def transcript_highlights(key: str, body: Consent):
             raise HTTPException(422,str(exc)) from exc
         if not row["source"] and not row["subtitles"]:
             raise HTTPException(409,"Attach the matching local video or a subtitle file first")
+        if not body.localOnly and not os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS"):
+            if row["video"]==LOCAL_ONLY_VIDEO:
+                raise HTTPException(403,LOCAL_ONLY_REASON)
+            if not body.externalProcessing:
+                raise HTTPException(403,"Confirm permission to send the transcript to Gemini, or build it locally")
         try:
             return {"job":enqueue(db,key,"transcript-highlights",dict(video=row["video"],duration=row["duration"],
-                                      source=row["source"],subtitles=row["subtitles"],config=config))}
+                                      source=row["source"],subtitles=row["subtitles"],config=config,
+                                      localOnly=body.localOnly,externalProcessing=body.externalProcessing))}
         except sqlite3.IntegrityError as exc:
             raise HTTPException(409,"Transcript highlights are already being prepared") from exc
 
@@ -600,12 +630,22 @@ def retry(key: str, body: RetryInput | None = None):
         unread = False
         if row["kind"]=="transcript-highlights" and row["state"]=="completed":
             # Finished with some parts unread: the owner may ask for those parts again.
-            result = root()/"jobs"/key/"highlights.json"
-            unread = result.is_file() and json.loads(result.read_text(encoding="utf-8")).get("complete") is False
+            local_only = json.loads(row["payload"]).get("localOnly")
+            result = root()/"jobs"/key/("transcript.json" if local_only else "highlights.json")
+            if result.is_file():
+                data = json.loads(result.read_text(encoding="utf-8"))
+                unread = bool(data["coverage"]["unread"]) if local_only else data.get("complete") is False
         if row["state"] not in ("failed","cancelled") and not unread:
             raise HTTPException(409,"Only failed or cancelled jobs, or highlights with unread parts, can be retried")
         payload = json.loads(row["payload"])
         if row["kind"]=="transcript-highlights":
+            if not payload.get("localOnly") and not os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS"):
+                project = required(db,"projects",row["project"])
+                if project["video"]==LOCAL_ONLY_VIDEO:
+                    raise HTTPException(403,LOCAL_ONLY_REASON)
+                if (payload.get("externalProcessing") is not True or
+                    (payload.get("source"),payload.get("subtitles"))!=(project["source"],project["subtitles"])):
+                    raise HTTPException(409,"Start a new highlights run to confirm permission for the current assets")
             # Asking for a retry is the owner's decision to try failed parts again. It holds for this one job and is
             # used once: a continuation after a deferral or a worker restart does not repeat it.
             payload["failedParts"] = (body.failedParts if body else None) or "retry"

@@ -19,10 +19,11 @@ type Clip = {
   editorialCompleteness?: { status: string; reason: string };
   editorialRefinement?: { strategy: string; timeline: Timeline | StoryTimeline } | null;
 };
-type Job = { id: string; kind: string; state: string; stage: string; detail: string; retryAt?: number };
+type Job = { id: string; kind: string; state: string; stage: string; detail: string; retryAt?: number; localOnly?: boolean };
 type Project = {
   id: string; title: string; video: string; duration: number; clipCount: number; created: number;
   hasSource: boolean; hasSubtitles: boolean; clips: Clip[]; jobs: Job[];
+  hasTranscript?: boolean; externalAnalysisAllowed?: boolean;
   captions?: { source: string; note: string };
   status: { state: string; stage: string } | null;
 };
@@ -273,8 +274,9 @@ export default function Studio() {
       ? " "+localRecognitionEstimate(project.duration) : "";
     setConfirmation({title:"Find highlights from the transcript?",
       description:"Clipr builds a timed transcript of the whole source on this computer, or reads the attached subtitles, and sends the transcript text to the configured Gemini project. No video or audio is sent."+estimate,
+      acknowledgment:"I have permission to send this transcript to Gemini, including all speakers and third-party material.",
       action:"Find highlights",run:() => {
-        void act(() => request("projects/"+project.id+"/transcript-highlights","POST",{consent:true}),"Transcript highlights queued");
+        void act(() => request("projects/"+project.id+"/transcript-highlights","POST",{consent:true,externalProcessing:true}),"Transcript highlights queued");
         setProjectTab("activity");
       }});
   }
@@ -395,12 +397,13 @@ export default function Studio() {
               <div><div className="projectMeta"><span>{timestamp(detail.duration)} source</span><StatusPill state={detail.status?.state}
                 stage={detail.status?.stage}/></div><h1>{detail.title}</h1></div></div>
             <div className="actions">
-              {transcriptOnly ? <button className="primary" disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles)}
+              {detail.externalAnalysisAllowed===false ? <span className="hint">Local evaluation only</span> :
+                transcriptOnly ? <button className="primary" disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles)}
                 onClick={()=>askTranscriptHighlights(detail)}><Scissors size={15}/>{transcriptPending ? "Transcript highlights in progress" : "Highlights from transcript"}</button> :
                 <button className="primary" disabled={working || !!analysisPending || status?.gemini.ready===false}
                   onClick={() => askAnalysis(detail)}><CirclePlay size={17}/>{analysisLabel}</button>}
               <details className="menu"><summary className="iconButton" aria-label="Project actions" title="Project actions">···</summary>
-                <div>{!transcriptOnly ? <button className="button" disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles)}
+                <div>{!transcriptOnly && detail.externalAnalysisAllowed!==false ? <button className="button" disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles)}
                   title={detail.hasSource || detail.hasSubtitles ? "Opt-in: whole-source transcript, then highlights chosen from it" :
                     "Attach the local video or a subtitle file first"}
                   onClick={() => askTranscriptHighlights(detail)}><Scissors size={15}/> {transcriptPending ? "Transcript highlights in progress" : "Highlights from transcript"}</button> : null}
@@ -424,6 +427,14 @@ export default function Studio() {
             <h2>Source assets</h2>
             <Asset project={detail} kind="source" onUpload={form => act(() => request("projects/"+detail.id+"/assets","POST",form),"Video attached")}/>
             <Asset project={detail} kind="subtitles" onUpload={form => act(() => request("projects/"+detail.id+"/assets","POST",form),"Subtitles attached")}/>
+            <div className="actions">
+              <button className="button" disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles)}
+                onClick={() => {
+                  void act(() => request(`projects/${detail.id}/transcript-highlights`,"POST",{consent:true,localOnly:true}),"Local transcript queued");
+                  setProjectTab("activity");
+                }}>Build local transcript</button>
+              {detail.hasTranscript ? <a className="button" href={`/api/projects/${detail.id}/transcript`} download="transcript.json">Download transcript</a> : null}
+            </div>
             <details><summary>Import an existing analysis</summary>
               <form className="asset" onSubmit={event => {
                 event.preventDefault();
@@ -436,7 +447,7 @@ export default function Studio() {
               }}><label>Saved analysis report<input name="report" type="file" accept=".json" required/></label>
                 <button className="button" disabled={working}>Import candidates</button>
               </form></details>
-            {detail.jobs.some(job=>job.kind==="transcript-highlights" && job.state==="completed") ? <details>
+            {detail.hasTranscript ? <details>
               <summary>Assemble a story from saved sentence roles</summary>
               <p className="hint">Use roles for this transcript revision. Clipr checks the spoken sequence and the project’s story budget locally.</p>
               <a className="button" href={`/api/projects/${detail.id}/narrative-rows`} download="transcript-rows.json">Download transcript rows</a>
@@ -454,7 +465,8 @@ export default function Studio() {
             </details> : null}
           </section> : projectTab==="activity" ? <section className="panel jobs"><h2>Processing</h2>
             {detail.jobs.length ? detail.jobs.map(job => <div className="job" key={job.id}>
-              <strong>{job.kind==="render" ? "Export MP4" : job.kind==="transcript-highlights" ? "Highlights from transcript" : "Analyse source"}</strong>
+              <strong>{job.kind==="render" ? "Export MP4" : job.kind==="transcript-highlights" ?
+                (job.localOnly ? "Build local transcript" : "Highlights from transcript") : "Analyse source"}</strong>
               <StatusPill state={job.state} stage={job.stage}/>
               {isActive(job) && job.state!=="cancelling" ? <button className="button" disabled={working}
                 onClick={() => void act(() => request("jobs/"+job.id+"/cancel","POST"),"Cancellation requested")}>Cancel</button> : null}
