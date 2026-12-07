@@ -233,6 +233,7 @@ print(key)
              "four-hour local ingest");
     await api.post(target+"/candidates",{videoId:video.video,clips:[{title:"Final minutes",startSeconds:duration-43,endSeconds:duration-20}]});
     await t.openProject(title);
+    await t.waitFor("document.body.innerText.includes('80–120 minutes')",10,"four-hour local recognition estimate");
     await t.openEditor(0);
     await t.waitFor(`document.querySelector('.editMonitor video')?.currentTime>${duration-44}`,20,"late-range local preview");
     await t.click("Video",".inspector [role=tab]");

@@ -70,6 +70,13 @@ function timestamp(n: number) {
   return clock(n);
 }
 
+function localRecognitionEstimate(seconds: number) {
+  const low = Math.round(seconds/3600*20);
+  const high = Math.round(seconds/3600*30);
+  return `Allow roughly ${low}–${high} minutes for a first local transcription on this Windows setup. `
+    +"Speech density and other activity can affect timing. Attached subtitles or a matching cached transcript skip recognition.";
+}
+
 const projectDate = new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric",year:"numeric"});
 const clipDuration = (timeline: Clip["timeline"]) => "segments" in timeline ?
   timeline.mapping?.durationSeconds : timeline.endSeconds-timeline.startSeconds;
@@ -262,8 +269,10 @@ export default function Studio() {
   }
 
   function askTranscriptHighlights(project: Project) {
+    const estimate = status && project.duration>status.limits.nativeSeconds && !project.hasSubtitles
+      ? " "+localRecognitionEstimate(project.duration) : "";
     setConfirmation({title:"Find highlights from the transcript?",
-      description:"Clipr builds a timed transcript of the whole source on this computer, or reads the attached subtitles, and sends the transcript text to the configured Gemini project. No video or audio is sent.",
+      description:"Clipr builds a timed transcript of the whole source on this computer, or reads the attached subtitles, and sends the transcript text to the configured Gemini project. No video or audio is sent."+estimate,
       action:"Find highlights",run:() => {
         void act(() => request("projects/"+project.id+"/transcript-highlights","POST",{consent:true}),"Transcript highlights queued");
         setProjectTab("activity");
@@ -402,6 +411,9 @@ export default function Studio() {
                   },"Project deleted",false)})}><Trash2 size={15}/> Delete project</button></div></details>
             </div>
           </div>
+          {status && detail.duration>status.limits.nativeSeconds ? <p className="notice">
+            {detail.hasSubtitles ? "Long-form transcript analysis will try the attached subtitles first." : localRecognitionEstimate(detail.duration)}
+          </p> : null}
           {status && !status.gemini.ready ? <p className="notice">{status.gemini.detail}</p> : null}
           <div className="projectTabs" role="group" aria-label="Project view">
             <button aria-pressed={projectTab==="clips"} onClick={() => setProjectTab("clips")}>Clips <span>{detail.clipCount}</span></button>
@@ -681,6 +693,8 @@ function ProjectForm({ starterUrl, working, canAnalyse, limits, onCreate, onCanc
       <label>Source duration (seconds or m:ss)<input name="duration" inputMode="decimal" required placeholder="e.g. 1:56" value={duration}
         onChange={(event) => { durationEdited.current = true; setDuration(event.target.value); setDurationOrigin(""); }}/>
         {durationOrigin ? <small className="hint">{durationOrigin}</small> : null}</label>
+      {limits && language==="en" && parseDuration(duration)>limits.nativeSeconds && parseDuration(duration)<=limits.englishSeconds
+        ? <p className="hint wide">{localRecognitionEstimate(parseDuration(duration))}</p> : null}
       <fieldset className="wide outputOptions"><legend>Output</legend>
         {[["auto","Auto","Let Clipr choose"],["highlight","Highlight","One continuous cut"],["story","Story","A sequence of cuts"]].map(
           ([id,name,description]) => <label key={id}><input type="radio" name="output_mode" value={id} defaultChecked={id==="auto"}/>
