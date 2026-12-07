@@ -18,9 +18,9 @@ def state_dir():
 
 
 @contextmanager
-def slot(name):
+def slot(name, timeout=900):
     # Separate databases allow one render alongside one analysis, even across processes.
-    db = sqlite3.connect(state_dir()/f"{name}.lock.sqlite3", timeout=900)
+    db = sqlite3.connect(state_dir()/f"{name}.lock.sqlite3", timeout=timeout)
     try:
         db.execute("BEGIN IMMEDIATE")
         yield

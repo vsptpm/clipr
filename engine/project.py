@@ -1,7 +1,6 @@
 """Caption-first project processing, from source transcripts to editable exports."""
 import json
 import os
-import tempfile
 import time
 from contextlib import closing
 from pathlib import Path
@@ -19,6 +18,7 @@ from .timeline import END_SLACK, seconds, validate
 from .story import source_annotations, timecode
 from .youtube import VIDEO_ID
 from .routing import Deferred, Router, digest
+from .workspace import workspace
 from .providers import file_id
 
 
@@ -79,7 +79,7 @@ def _process(args,resources):
         for clip in planned for segment in clip.get("segments",[clip])
     )
     cache = Cache(args.cache)
-    with closing(cache.db), tempfile.TemporaryDirectory(dir=root) as tmp:
+    with closing(cache.db), workspace("export", root=root) as tmp:
         work = Path(tmp)
         batch = work / "batch"
         batch.mkdir()

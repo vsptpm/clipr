@@ -39,7 +39,7 @@ class DurationLimitTests(unittest.TestCase):
         cls.folder.cleanup()
 
     def test_local_files_and_so_every_export_stop_at_sixty_minutes_unless_the_setting_is_raised(self):
-        with patch.dict(os.environ, {}, clear=False):
+        with patch.dict(os.environ, {"CLIPR_LONG_FORM":"0"}, clear=False):
             os.environ.pop("CLIPR_MAX_SECONDS", None)
             self.assertAlmostEqual(media.probe(self.at_limit)["duration"], HOUR, delta=1.5)
             with self.assertRaisesRegex(ValueError, "Unsupported video duration"):
@@ -74,7 +74,7 @@ class DurationLimitTests(unittest.TestCase):
 
     @unittest.skipUnless(TestClient, "Install requirements-app.txt for Studio tests")
     def test_studio_refuses_a_project_over_sixty_minutes_on_every_route_and_an_upload_over_it(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"CLIPR_STUDIO_DIR": str(Path(tmp)/"studio"), "CLIPR_STATE_DIR": str(Path(tmp)/"ai")}), \
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"CLIPR_LONG_FORM":"0", "CLIPR_STUDIO_DIR": str(Path(tmp)/"studio"), "CLIPR_STATE_DIR": str(Path(tmp)/"ai")}), \
              TestClient(app) as client:
             make = lambda seconds: client.post("/api/projects", json=dict(url="https://youtu.be/OHOpb2fS-cM", duration=seconds))
             self.assertEqual(make(HOUR+1).status_code, 422)

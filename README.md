@@ -24,3 +24,7 @@ python -m unittest discover -s tests -v
 The renderer prints the new export folder. Open `clip-01.mp4` there. Use `--confirm-rights` for material you own or have permission to edit. Use a local source at least two seconds long for the example. Adjust source-relative clip boundaries and clip-relative caption cues in the JSON file to edit your own footage. Every run preserves its timeline and a measured render report. Change limits through shell environment variables listed in [.env.example](.env.example).
 
 [Structure and scope](docs/PROJECT_STRUCTURE_AND_SCOPE.md) · [Implementation plan](docs/IMPLEMENTATION_PLAN.md) · [Project status](docs/PROJECT_STATUS.md) · [Original brief](docs/PROJECT_BRIEF.md)
+
+## Native macOS development
+
+Follow [macOS setup](docs/MACOS_SETUP.md), then run `./start.sh` for Studio at <http://127.0.0.1:3011>. [Apple Silicon measurements and remaining blockers](docs/M4_BENCHMARKS.md). Windows `start.cmd` remains supported.

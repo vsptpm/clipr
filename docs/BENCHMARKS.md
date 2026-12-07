@@ -1,5 +1,10 @@
 # Benchmark record
 
+## Sprint 8 · Apple Silicon migration · December 7, 2026
+
+Native M4/macOS measurements and reproducible settings: [M4_BENCHMARKS.md](M4_BENCHMARKS.md). Three eight-second 1080×1920 encode runs: libx264 median 1.0662 s / VideoToolbox 1.2200 s; mean decoded SSIM 0.984668 / 0.985100; files 1.39 / 3.38 MB; zero measured sound-envelope lag and stream start offset. Hardware uses less sampled CPU but is slower and larger at these settings; defaults unchanged. Caption export median 1.3043 s; shot index median 0.1751 s. A late five-second export from four-hour generated media has equal stream durations and zero start offset. A five-minute mixed workload is contention evidence, not an isolated thermal result. Missing Windows models/fixtures prevent a matched recognition/face comparison. Fresh Mac and sandbox provider usage stays zero. Runtime/import checks do not count as model inference.
+
+
 ## Windows English recognition follow-up (December 7, 2026)
 
 LFA-005. Two repeated offline runs per setting on human reference excerpts, with the existing Whisper Small multilingual INT8 and VAD. Batch size two reduced median model runtime by about 20% on the 55 s AMI meeting clip and 11% on 37.98 s of FLEURS. AMI WER rose from 34.62% to 36.54% and matched-word median start error from 65 to 80 ms. Four threads used about 2.4–2.5× the CPU and slowed both excerpts. Defaults were kept. The measured full-length 18.6 minutes per hour remains above the ten-minute target. The Mercatus live experiment was cancelled. [Settings, reference limitations and results](PERSONAL_ALPHA.md#independent-reference-follow-up)

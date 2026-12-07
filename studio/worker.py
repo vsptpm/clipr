@@ -7,7 +7,7 @@ import sqlite3
 import subprocess
 import sys
 import time
-from contextlib import closing
+from contextlib import closing, contextmanager, ExitStack
 from uuid import uuid4
 
 import psutil
@@ -16,7 +16,7 @@ from engine import analysis_cache, duration as durations
 from engine.captions import project as project_captions
 from engine.transcript import caption_track
 from engine.routing import Router, load_settings, slot
-from engine.workspace import ResourceLimit, check_memory, sweep
+from engine.workspace import ResourceLimit, check_disk, check_memory, sweep
 from .external_processing import LOCAL_ONLY_REASON, LOCAL_ONLY_VIDEO, restricted_transcript
 from .store import database, defer, root, record_candidates, source_title, speech_model, transition
 
@@ -27,6 +27,26 @@ def heartbeat():
         (root()/"worker.heartbeat").touch()
     except OSError:
         pass
+
+
+@contextmanager
+def worker_slot():
+    # Only the lock owner may remove the shared heartbeat; a second worker
+    # interrupted while waiting for the lock must not hide the active worker.
+    with ExitStack() as stack:
+        while True:
+            try:
+                # A long SQLite busy wait delays Python's SIGTERM handler.
+                # Retry bounded waits so a redundant worker can stop promptly.
+                stack.enter_context(slot("studio-worker",timeout=1))
+                break
+            except sqlite3.OperationalError as exc:
+                if getattr(exc,"sqlite_errorcode",None) not in (sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED):
+                    raise
+        try:
+            yield
+        finally:
+            (root()/"worker.heartbeat").unlink(missing_ok=True)
 
 
 def log_reason(path):
@@ -122,6 +142,8 @@ def run_job(job, pending=None):
     payload = json.loads(job["payload"])
     folder = root()/"jobs"/key
     folder.mkdir(parents=True,exist_ok=True)
+    check_disk(folder)
+    check_memory()
     execution = uuid4().hex
     assets = root()/"assets"/project
     config = payload["config"]
@@ -183,6 +205,7 @@ def run_job(job, pending=None):
     job_log = folder/f"worker-{execution}.log"
     with job_log.open("xb") as log:
         process = subprocess.Popen(command,stdout=log,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL)
+        tick = 0
         try:
             while process.poll() is None:
                 with database() as db:
@@ -190,12 +213,18 @@ def run_job(job, pending=None):
                 if state=="cancelling":
                     stop(process)
                     sweep()   # a stopped process cannot remove its own temporary folder
+                    sweep(folder)
                     break
+                if tick%5==0:
+                    check_memory()
+                    check_disk(folder)
+                tick += 1
                 heartbeat()
                 time.sleep(0.4)
         finally:
             if process.poll() is None:
                 stop(process)
+            sweep(folder)
 
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
@@ -285,6 +314,7 @@ def supervise(key, command, log_path, stage, progress):
                         raise ResourceLimit(f"Stage exceeded its {seconds:g}-second processing timeout. Completed parts were kept.")
                     if tick%5==1:
                         check_memory()
+                        check_disk(log_path.parent)
                 except ResourceLimit as exc:
                     stop(process)
                     sweep()
@@ -435,8 +465,11 @@ def run_transcript_highlights(job):
 
 def work(once=False):
     load_settings()
-    with slot("studio-worker"):
+    with worker_slot():
         sweep()   # folders left by a worker that was interrupted
+        for folder in (root()/"jobs").glob("*"):
+            if folder.is_dir():
+                sweep(folder)
         with database() as db:
             for row in db.execute("SELECT id,state,kind FROM jobs WHERE state IN ('running','cancelling')").fetchall():
                 if row["state"]=="running" and row["kind"]=="transcript-highlights":
@@ -455,7 +488,8 @@ def work(once=False):
                     with database() as db:
                         state = db.execute("SELECT state FROM jobs WHERE id=?",(job["id"],)).fetchone()[0]
                         state = "cancelled" if state=="cancelling" else "failed"
-                        transition(db,job["id"],state,state,f"Worker error ({type(exc).__name__})")
+                        detail = str(exc) if isinstance(exc,ResourceLimit) else f"Worker error ({type(exc).__name__})"
+                        transition(db,job["id"],state,state,detail)
             if once:
                 return
             if not job:
@@ -463,6 +497,13 @@ def work(once=False):
 
 
 if __name__=="__main__":
+    import signal
+    def interrupted(*_):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM,interrupted)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--once",action="store_true")
-    work(parser.parse_args().once)
+    try:
+        work(parser.parse_args().once)
+    except KeyboardInterrupt:
+        pass

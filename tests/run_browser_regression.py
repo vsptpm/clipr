@@ -111,6 +111,8 @@ def main():
         parser.error("Unknown suite: "+", ".join(unknown))
     for port in (API_PORT,WEB_PORT,CHROME_PORT):
         with socket.socket() as check:
+            if os.name!="nt":
+                check.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
             try:
                 check.bind(("127.0.0.1",port))
             except OSError:
@@ -126,6 +128,7 @@ def main():
         CLIPR_STUDIO_ORIGIN_REGEX=rf"http://(127\.0\.0\.1|localhost):{WEB_PORT}",
         NEXT_PUBLIC_CLIPR_API_PORT=str(API_PORT),CLIPR_WEB_DIST_DIR=DIST,
         GEMINI_API_KEY="",CLIPR_GEMINI_FREE_PROJECT="",
+        CLIPR_LONG_FORM="1",
         CLIPR_TEST_API=f"http://127.0.0.1:{API_PORT}",CLIPR_TEST_WEB=f"http://127.0.0.1:{WEB_PORT}",
         CLIPR_TEST_BROWSER_PORT=str(CHROME_PORT),CLIPR_TEST_FIXTURE=str(out/"fixture.mp4"),
         CLIPR_TEST_FIXTURE_SECONDS=str(FIXTURE_SECONDS),CLIPR_TEST_ARTIFACTS=str(out/"artifacts"),

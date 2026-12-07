@@ -53,7 +53,8 @@ class Cancelled(Exception):
 class Sherpa:
     def __enter__(self):
         self.messages = queue.Queue()
-        self.process = subprocess.Popen([str(PILOT/"python/python.exe"), str(Path(__file__).resolve()), "--worker"],
+        runtime = os.getenv("CLIPR_SHERPA_PYTHON") or (str(PILOT/"python/python.exe") if os.name=="nt" else sys.executable)
+        self.process = subprocess.Popen([runtime, str(Path(__file__).resolve()), "--worker"],
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="ascii")
 
         def read():

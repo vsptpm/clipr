@@ -379,7 +379,7 @@ class TranscriptHighlightJobTests(unittest.TestCase):
             model.mkdir(parents=True)
             (model/"model.bin").write_bytes(b"0")
             self.assertEqual(client.get(route).json()["captions"]["source"],"local-speech")
-            self.assertEqual(speech_model("en-US"),str(model))
+            self.assertEqual(Path(speech_model("en-US")).resolve(),model.resolve())
             self.assertIsNone(speech_model("ml"))
             malayalam = client.post("/api/projects",json=dict(url="https://youtu.be/OHOpb2fS-cM",duration=200,config={"language":"ml"})).json()
             self.assertEqual(client.get("/api/projects/"+malayalam["id"]).json()["captions"]["source"],"none")

@@ -1,8 +1,10 @@
-﻿# Clipr project status
+# Clipr project status
 
 Updated December 7, 2026.
 
 ## Current checkpoint
+
+- **Sprint 8, December 7 — native Mac migration.** Fresh Mac Studio served frontend 3011 / API 8010, active worker, intact SQLite, local transcript cancellation/retry, editing, preview and captioned export. 300 backend tests, all 142 browser checks, TypeScript and the production build pass on ARM64. `start.sh` and an exact Mac Python package snapshot are available. English four-hour policy and provider safeguards pass; local ledger remains zero calls/seconds. Software encoding remains default after three-run VideoToolbox comparison. Approved Windows models/fixtures are absent, so recognition/face and matched-host performance remain pending. A five-minute mixed workload cannot establish thermal throttling. PLT-001/002/003 remain in progress; Ubuntu and hard OS limits are unverified. Homebrew unexpectedly bundled unused OCR model data; it was removed and PLT-005 tracks a smaller distribution. Python was restored as explicit 3.13.18 after auto-removal during cleanup; the owner-authorised Mac-only restart onto that interpreter passed with identical saved table hashes and an idle queue. Windows Studio was untouched. [Setup and transfer inventory](MACOS_SETUP.md) · [Measurements and limitations](M4_BENCHMARKS.md)
 
 - **Personal alpha, December 7.** Windows Studio was restarted on accepted build `bc8bb74` while idle. The API, frontend, worker, database integrity, local transcript download and external-processing permission checks passed on the running build. English transcript projects and local media retain the 240-minute limit. Native video and other Studio languages retain the 60-minute limit. Recognition defaults were preserved. The measured 18.6 minutes per source hour leaves the ten-minute target open. The Mercatus recording stays local and Gemini usage was zero. [Live verification](PERSONAL_ALPHA.md#approved-studio-restart) · [Podcast guide](PODCAST_STUDIO.md)
 

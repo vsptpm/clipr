@@ -30,6 +30,8 @@ def tool_output(command):
 
 def port_free(port):
     with socket.socket() as probe:
+        if os.name!="nt":
+            probe.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
         try:
             probe.bind(("127.0.0.1",port))
         except OSError:
@@ -104,8 +106,10 @@ def checks(build=True):
         store = root()
         free = shutil.disk_usage(store).free
         notes.append(f"Project storage: {store} ({free/2**30:.1f} GiB free)")
-        if free<2*2**30:
-            warnings.append("Less than 2 GiB of free disk space remains for uploads and exports.")
+        from engine.workspace import limits
+        floor = max(2*2**30, limits()["minFreeBytes"])
+        if free<floor:
+            warnings.append(f"Less than {floor/2**30:g} GiB of free disk space remains for local processing.")
     return errors, warnings, notes
 
 
@@ -192,6 +196,11 @@ def main():
     options = parser.parse_args()
     os.chdir(ROOT)
     sys.path.insert(0,str(ROOT))
+    from engine.routing import load_settings
+    load_settings()
+    if sys.platform=="darwin":
+        # Preserve headroom on the 256 GB development machine. Explicit settings win.
+        os.environ.setdefault("CLIPR_LOCAL_MIN_FREE_BYTES",str(40*2**30))
     print("Clipr Studio: checking this computer")
     errors, warnings, notes = checks(build=not options.no_build)
     for note in notes:
@@ -241,7 +250,8 @@ def main():
                 log.write(f"\n--- started {time.strftime('%Y-%m-%d %H:%M:%S')} ---\n".encode())
                 log.flush()
                 child = subprocess.Popen(command,cwd=folder,env=environment,stdout=log,
-                                         stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL)
+                                         stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,
+                                         start_new_session=os.name!="nt")
                 if adopt:
                     adopt(child)
                 children.append((name,child,path))

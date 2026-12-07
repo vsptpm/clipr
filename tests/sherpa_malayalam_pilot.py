@@ -71,6 +71,9 @@ def prepare():
 
 
 def peak_mib():
+    if os.name != "nt":
+        from engine.metrics import peak_memory
+        return round(peak_memory()/2**20, 2)
     # Windows OS high-water mark, including allocations inside native inference libraries.
     class Counters(ctypes.Structure):
         _fields_ = [("cb", ctypes.c_ulong), ("faults", ctypes.c_ulong),

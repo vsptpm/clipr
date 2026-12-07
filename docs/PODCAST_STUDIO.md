@@ -2,6 +2,8 @@
 
 From the Clipr folder in Windows PowerShell, run `.\.venv\Scripts\python.exe -m studio`. The launcher opens Studio at `http://127.0.0.1:3011`. If Studio is already running, open that address directly.
 
+On macOS, follow [native setup](MACOS_SETUP.md), then run `./start.sh` from the Clipr folder. The local address and editing steps are the same. The Mac uses a fresh database; no Windows projects are migrated. Supplied subtitles work now; local recognition needs the existing approved model transferred from Windows.
+
 The Windows personal alpha is enabled. First-time local recognition is estimated at 20–30 minutes per source hour. Reusing attached subtitles or a matching cached transcript can avoid recognition. The ten-minute MVP performance target remains open. [Personal alpha status](PERSONAL_ALPHA.md)
 
 1. Choose **Use a local podcast**. Pick an authorised MP4 or MOV, confirm you have permission, and create the project. Studio reads the source duration from the video when the browser supports the file. Enter it in seconds or `h:mm:ss` if needed. A public YouTube URL is optional for a local project.
