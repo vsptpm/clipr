@@ -13,6 +13,14 @@
 
 ## Checkpoints
 
+### December 7, 2026 · Fresh Mac model discovery repaired (PLT-009)
+
+- Owner screenshot showed completed source download and failed normal Studio analyses: `No configured IDs discovered`. Clean baseline `c5c7efa`; local router had 0 model rows, 0 evidence rows and 0 generation-call rows. The key/configuration was present; the fresh Mac catalogue had never been initialised. Added PLT-009 (M3 owner-requested setup repair) before mutation.
+- Ran `python -m engine.discovery list` using the existing settings. This contacts the model metadata API, not a generation endpoint: no prompt, media or held-out source is submitted and no model weights are downloaded. It returned 28 available IDs. Verified `models_for(router,'low',None)` resolves `models/gemini-3.1-flash-lite`; did not invent capability evidence or change routing defaults.
+- API/status, active heartbeat and SQLite quick check pass. Failed analysis jobs remain untouched, no Studio restart, no generation request/probe, and ledger remains 0 calls / 0 reserved YouTube seconds. Generation and editorial quality were not tested. Local metadata verification is `storage/validation/model-discovery/metadata-check.json`. No application code changed; verification was catalogue/route/service/data inspection, not a repeated regression suite.
+- Observed one owner-initiated source-download job completed, with `rights=true` and an attached file present; no additional media processing was performed. SRC-001 now has user-workflow acquisition evidence, beyond its generated-media tests. The downloader's broader format/platform coverage remains limited as documented.
+- Added model discovery to the Mac setup guide. PLT-009 complete at metadata-verification level. Next user action: retry one failed normal Studio analysis if desired. Next migration task available without generation/reviewer/model transfer remains PLT-005 offline packaging audit. Commit/publish documentation; no credentials exposed or altered.
+
 ### December 7, 2026 · Approved Mac restart using existing environment (PLT-001)
 
 - Owner reported the key present in `.env` while Studio showed it missing. The prior local-only launcher explicitly set an empty `GEMINI_API_KEY` and free-project override; `load_settings` correctly preserves process settings. Confirmed only key presence and free-tier flag, without displaying credentials or changing `.env`.

@@ -97,3 +97,9 @@ The engine already passes subprocess arguments as lists, uses `Path`, discovers 
 ## Git publication
 
 The Mac's existing HTTPS credential in `osxkeychain` was rejected by GitHub. No credential was printed, copied or changed. Sprint 8 was published through the connected GitHub account instead: every blob SHA and the complete tree SHA were checked against the locally verified commit before updating `main` with an expected-head lease. Published code checkpoint `24c334a` has the same tree as local `d3cc533`, retained on `sprint8/local-verified`. Future CLI pushes need the owner to repair GitHub authentication (PLT-008); use an approved GitHub sign-in or SSH setup and never put tokens in repository files.
+
+## Gemini model catalogue
+
+A configured key and free-project flag do not populate a fresh router database. Before using Gemini analysis on a new machine, run `python -m engine.discovery list` with the intended local settings. This contacts the Gemini **model metadata listing API only**; it does not send a prompt/media, download weights, generate content or reserve YouTube input time. The running worker reads the resulting catalogue on its next job, so no Studio restart is needed. Do not automatically retry failed analysis jobs or run capability probes as part of this setup.
+
+On December 7 the fresh Mac catalogue was empty and normal Studio analysis failed with `No configured IDs discovered`. Metadata discovery returned 28 available IDs; the existing native video route then resolved to `models/gemini-3.1-flash-lite`. No generation request was sent and the generation ledger remained zero. The user can retry one failed normal Studio job after this repair. Capability probes or additional experiments still require their separate approval/budget; catalogue availability is not a measured generation or quality result (PLT-009).
