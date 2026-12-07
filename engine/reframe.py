@@ -82,8 +82,9 @@ def track_faces(source, meta, clip, *, two_subjects=None, model=None, allow_spea
         if samples is not None:
             boxes = [(float((x-left)/picture_width),float((y-top)/picture_height),
                       float(w/picture_width),float(h/picture_height)) for x,y,w,h,*_ in faces]
-            samples.extend((i/fps, box) for box in boxes if
-                           0 <= box[0] < box[0]+box[2] <= 1 and 0 <= box[1] < box[1]+box[3] <= 1)
+            valid = [0 <= x < x+w <= 1 and 0 <= y < y+h <= 1 for x,y,w,h in boxes]
+            samples.extend((i/fps, box) for box, keep in zip(boxes,valid) if keep)
+            faces = faces[valid]
         if len(faces)==2:
             centres = sorted(float((face[0]+face[2]/2-left)/picture_width) for face in faces)
             if 0<=centres[0]<centres[1]<=1 and centres[1]-centres[0]>=0.22:

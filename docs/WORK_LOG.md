@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next task:** the owner's review of sprint 5 of December 6: a Studio restart for the retry buttons (LFA-013), a person for the ten video excerpts (RFM-002) and for the nine role annotations (EDT-012), approval for nine role requests, and whether a story may run to 90 s. Without approval or a person: AUD-005, CAP-014. Before sprint 5: the owner's review of the late sprint of December 6: a reviewer for `storage/validation/highlights/review-nasa/review.html`, then the clip length question, one request for the unread window, the Commons download for RFM-002 and the route-specific limits. Without approval: LFA-013. Before that: the night sprint and a decision on the [proposed first live podcast experiment](TRANSCRIPT_HIGHLIGHTS.md#proposed-first-live-podcast-experiment) (six text requests). Also for the owner: a reviewer for `storage/validation/highlights/review-v2/review.html`, a check of the spot-check sheet in the NASA annotations, and a look at a frame of the two-speaker video candidates. Before that: the owner's review of the evening sprint of December 6. Then, each needing a decision: a further EDT-010 variant live; a reviewer for `storage/validation/highlights/review-v2/review.html`; the podcast sources to download (EVL-011). Without approval: AUD-004, a measured second pass for loudness normalisation.
+- **Next checkpoint:** Review the Sprint 6 blind listening pairs and annotate the ten podcast excerpts. The [Sprint 6 record](SPRINT_6.md) links the artefacts, quota usage, validation and remaining limits.
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,6 +12,12 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 7, 2026 · Sprint 6 consolidation
+
+- Synchronized `main` at `cc701a8` with a clean worktree and preserved the sibling worktree. Restarted Studio when the existing jobs were terminal. API, frontend, worker and SQLite verified.
+- CAP-014, AUD-005 and the shot-aware research plan were implemented alongside an isolated Studio regression for long transcript window recovery. Used nine approved Gemini text-only requests for EDT-012 with no retry. Four 90-second assemblies are in the anonymous review pack. No rating has been filled.
+- Malayalam and visual priorities were reconciled from existing artefacts. Independent conversation and timed references remain pending. [Implementation, reproducible measurements and local review packs](SPRINT_6.md)
 
 ### December 7, 2026 · Malayalam timing, routing and visual replay
 

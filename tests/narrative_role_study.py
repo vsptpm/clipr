@@ -147,7 +147,7 @@ def blind_pack(moments, source, include_90):
     key, sections = [], []
     for row in moments:
         variants = [("continuous",[(row["start"],row["end"])])]
-        for budget in (("60","90") if include_90 else ("60",)):
+        for budget in ((60,90) if include_90 else (60,)):
             proposal = row["stories"].get(budget,{})
             if proposal.get("fits"):
                 variants.append((f"story-{budget}",[(cut["startSeconds"],cut["endSeconds"]) for cut in proposal["cuts"]]))

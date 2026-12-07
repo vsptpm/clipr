@@ -129,6 +129,7 @@ def main():
         CLIPR_TEST_API=f"http://127.0.0.1:{API_PORT}",CLIPR_TEST_WEB=f"http://127.0.0.1:{WEB_PORT}",
         CLIPR_TEST_BROWSER_PORT=str(CHROME_PORT),CLIPR_TEST_FIXTURE=str(out/"fixture.mp4"),
         CLIPR_TEST_FIXTURE_SECONDS=str(FIXTURE_SECONDS),CLIPR_TEST_ARTIFACTS=str(out/"artifacts"),
+        CLIPR_TEST_PYTHON=sys.executable,
         CLIPR_TEST_SANDBOX=str(out),
         # Saved answers stand in for the model on the transcript highlight route. Rows r00000 to r00011 of the suite's subtitles.
         CLIPR_STUDIO_HIGHLIGHT_ANSWERS=str(out/"highlight-answers.json"))

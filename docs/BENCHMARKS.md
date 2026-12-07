@@ -1,5 +1,9 @@
 # Benchmark record
 
+## Sprint 6 · Output reliability and narrative roles
+
+The corrected late court highlight cleared its previous loudness warning. An additional FFmpeg study passed seven of seven sound-bearing exports after bounded correction, with zero measured envelope lag on both corrected cases. The controlled narrative trial used nine text requests, 4,603 input and 4,904 output tokens, and found four 90-second candidates for independent listening. The same responses yielded zero 60-second candidates. [Measurements and review instructions](SPRINT_6.md)
+
 ## Malayalam token timing and bilingual routing · local
 
 On constructed mixed clips the hybrid reached 26.88% WER and 56/69 exact Latin words, at 2.391× real time. Sherpa alone was faster and more accurate on monolingual Malayalam at 0.102× real time and 22.09% WER. On 180 s of existing continuous Malayalam, twelve buffered chunks ran in 13.84 s with a 459 MiB Sherpa worker peak. The chunked and single-pass hypotheses disagreed by 35 word edits over the shared first 90 s. Independent word timing remains unmeasured. [All arms and resource results](MALAYALAM_HYBRID_RESEARCH.md)

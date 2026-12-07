@@ -159,7 +159,8 @@ await suite("history", async t => {
     t.near(r.video.time,source,.06,"preview video position vs readout source time");
     if (cues) {
       const entry = cues[at<0 ? n-1 : at], time = r.video.time;
-      const list = entry.showCaptions===false ? [] : entry.cues;
+      const list = entry.showCaptions===false ? [] : entry.cues.filter(cue =>
+        Number(cue.start)>=cut.start && Number(cue.end)<=cut.end);
       if (!list.some(cue => Math.abs(time-Number(cue.start))<.06 || Math.abs(time-Number(cue.end))<.06))
         t.equal(r.shownCaptions,list.filter(cue => Number(cue.start)<=time && time<Number(cue.end)).map(cue => cue.text),"preview caption at the playhead");
     }
@@ -178,7 +179,8 @@ await suite("history", async t => {
     t.assert(output<=span+.011,`playhead ${output} is inside the ${span} s cut`);
     t.near(r.video.time,source,.06,"preview video position vs readout source time");
     t.near(secs((r.monitor || "").split("/")[0]),output,.011,"monitor time vs readout");
-    const shown = r.fields.cues.map(cue => ({text:cue.text,start:Math.max(0,Number(cue.start)),end:Math.min(span,Number(cue.end))})).filter(cue => cue.start<cue.end);
+    const shown = r.fields.cues.map(cue => ({text:cue.text,start:Number(cue.start),end:Number(cue.end)}))
+      .filter(cue => cue.start>=0 && cue.end<=span+1e-9 && cue.start<cue.end);
     t.equal(r.captionTrack.map(i => i.title),shown.map(cue => cue.text),"caption track vs cue list");
     if (!shown.some(cue => Math.abs(output-cue.start)<.06 || Math.abs(output-cue.end)<.06))
       t.equal(r.shownCaptions,shown.filter(cue => cue.start<=output && output<cue.end).map(cue => cue.text),"preview caption at the playhead");

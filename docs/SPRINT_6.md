@@ -1,0 +1,44 @@
+# Clipr Sprint 6 · December 7, 2026
+
+## Baseline and live Studio
+
+The main worktree began clean and matched `origin/main` at `cc701a8`, which already included sprint 5. The sibling worktree was preserved. The existing Studio launcher was restarted when all 27 jobs were terminal. The API and frontend returned HTTP 200 and the worker heartbeat was current. SQLite quick and foreign-key checks passed before and after the restart. One unrelated Studio job completed subsequently. Browser validation uses separate ports, job storage, render locks and quota state.
+
+## CAP-014 and AUD-005
+
+- At a selection boundary a dialogue cue keeps only whole words supported by recognised or audio-aligned times that match the displayed wording. For an untimed partial cue, the editor preserves its input for further trimming and withholds its text in preview and export. Editorial overlays can be clipped by time. Cue provenance stays on the original source clock. Word timing is shifted with edits and mapped through story playback speed and joins.
+- Normalised exports get at most one additional AAC pass if the encoded file fails its loudness or true-peak gate. The pass copies the picture, limits gain to ±3 dB, and uses an oversampled peak limiter only where gain alone would drop speech below the loudness floor. The original encode is kept if the attempt fails either audio gate, changes the video timing or fails audio/video timing checks. Stories containing original-level audio skip the whole-output correction.
+- The FFmpeg speech/music study passed the gate in all seven sound-bearing cases after correction. Silence was untouched. Two cases needed the limiter, ending at −16.1 and −16.0 LUFS, both at −2.2 dBTP. Both had zero measured envelope lag and 10 ms audio/video duration difference. The separate court fixture's 30-second export near the end of a 7,745-second source cleared its previous loudness warning. All five checked cuts lined up to source audio at 0 ms. The screen text on the 30-second export contained 16 of 17 exact cue matches to the saved transcript, so this verifies boundary handling rather than full transcription fidelity.
+- Local measurements are in `storage/validation/sprint6/audio.json` and `storage/validation/long/sprint6-court-study.json`. The new audio run used NASA and Travel source audio and reused the audio study's generated filenames. Prior measurements remain in [BENCHMARKS.md](BENCHMARKS.md).
+
+## EDT-012 · Live sentence-role assignment
+
+One request per existing NASA moment was sent using the verified Gemini 3.1 Flash Lite text route. Only transcript rows with stable IDs went in. Developer role labels, edited cuts and duration budgets were withheld. The quota guard recorded 11 prior calls for the provider day, zero in the previous minute and no cooldown. The reserve estimate was 12,155 input tokens across nine calls, paced at four per minute. There were nine responses with no retries, comprising 4,603 input and 4,904 output tokens and zero YouTube seconds.
+
+| Moment | 60-second decision | 90-second decision |
+| --- | --- | --- |
+| 1 | Requires at least 67.2 s | 77.58 s assembly |
+| 2 | Requires 105.01 s | Same refusal |
+| 3 | Requires 121.48 s | Same refusal |
+| 4 | Omission would change meaning | 82.71 s assembly |
+| 5 | Requires 73.50 s | 73.50 s assembly |
+| 6 | Requires 122.75 s | Same refusal |
+| 7 | Requires 102.11 s | Same refusal |
+| 8 | Multiple rows of one sentence had different roles | Same structural rejection |
+| 9 | Requires 80.66 s | 80.66 s assembly |
+
+Both budgets were replayed from identical responses. The standalone narrative CLI defaults to 60 seconds. Pass `--budget 60 90` to run the longer opt-in configuration. The four 90-second passes are candidates for review. The blind pack gives each a continuous rendition of its same source moment with anonymous pair labels, playable audio and a blank CSV. The continuous rendition retains the whole moment, so duration and listening preference should be recorded separately. Open `storage/validation/sprint6/narrative/blind/index.html`. The identity key is a separate file in the parent directory. Independent review is pending.
+
+The shared ledger went from 95 calls and 545,522 input / 28,174 output to 105 calls and 676,400 input / 35,277 output. The ninth study request was followed by a separate Studio analysis using 126,275 input and 2,199 output tokens. Those tokens are excluded from EDT-012. Offline replay, exports and the browser sandbox made zero Gemini calls.
+
+## RFM-002 · Shot framing and independent labels
+
+The opt-in research plan uses an exact shot index and independent YuNet tracks for each shot. For stable close-ups it holds a fixed crop. For moving faces it uses smoothed tracks. For an uncertain or small-face shot it fits the frame. When two valid faces are stable, the existing speaker scorer may supply a crop if it passes attribution checks, with split as fallback. A visible face on its own is recorded as visual evidence only. The production framing path retains its existing defaults.
+
+The annotation pack reads the authorised Mercatus recording after a checksum check. Open `storage/validation/sprint6/framing/annotations.html`, enter a reviewer ID, select an excerpt, label turns and camera cuts, and draw face boxes on paused frames. Download the JSON to preserve progress. The pack excludes predictions. Measure independent face containment, speaker accuracy and handoff delays only once there are labels. The benchmark's detector-derived containment uses the same YuNet family as the framing system and reports only geometry on detected boxes.
+
+## Malayalam and visual research
+
+The diagnostic reran only the existing continuous recording and reproduced 35 edits over 169 whole-run words: 29 substitutions, four deletions and two insertions. Measured by the recognisers' token-derived anchors, only 1 of 35 disagreements was within 0.5 seconds of a join, 3 within one second and 7 within two seconds. Of 171 aligned operations, 7, 18 and 40 respectively were inside those bands. Disagreements were spread through chunk interiors on this fixture. The 0.5-second overlap and inferred word grouping preserve source coordinates, and native CTC emissions stay distinct from inferred ends. The gap-removal language probe abstained on the mixed window and on a Malayalam shoulder mislabelled English at low confidence. Independent conversational Malayalam-English references and timed words remain needed. The diagnostic measures recogniser disagreement. No equivalent read-speech comparison was repeated. Sherpa INT8 and the hybrid route remain experimental. [Prior measurements](MALAYALAM_HYBRID_RESEARCH.md)
+
+The frozen visual baseline remains the default. The enhanced scorer remains opt-in. The holdback fixtures were neither tuned nor rerun. A new independent source is required for another visual prioritisation comparison. [Frozen results](VISUAL_PRIORITY_HOLDBACK.md)

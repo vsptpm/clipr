@@ -75,6 +75,24 @@ class LoudnessTests(unittest.TestCase):
         for part in ("I=-16.0", "TP=-2.0", "LRA=15", "measured_I=-22.61", "measured_TP=-6.77", "measured_LRA=14.2", "measured_thresh=-32.43", "offset=-1.18", "linear=true", "alimiter=limit=0.7079", "latency=true"):
             self.assertIn(part, text)
 
+    def test_encoded_audio_correction_preserves_the_picture_and_obeys_opt_out(self):
+        path = source(self.folder,"under-gate.mp4","sine=frequency=1000:r=48000,volume=3dB")
+        before = media.rendered_loudness(path)
+        self.assertLess(before["integratedLufs"],-17.0)
+        self.assertTrue(-19.0 < before["integratedLufs"])
+        picture = media.rendered_streams(path)
+        original = path.read_bytes()
+        skipped = media.verify_audio_gate(path,30,allow_correction=False)
+        self.assertEqual(skipped["correction"]["status"],"skipped")
+        self.assertEqual(path.read_bytes(),original)
+        after = media.verify_audio_gate(path,30)
+        self.assertEqual(after["correction"]["status"],"accepted")
+        self.assertTrue(after["withinGate"])
+        streams = media.rendered_streams(path)
+        self.assertEqual(streams["frameCount"],picture["frameCount"])
+        self.assertEqual(streams["videoDurationSeconds"],picture["videoDurationSeconds"])
+        self.assertLess(streams["avStartOffsetSeconds"],1/30)
+
 
 if __name__ == "__main__":
     unittest.main()

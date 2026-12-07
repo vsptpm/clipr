@@ -153,6 +153,32 @@ await suite("transcript", async t => {
       t.assert(earlier.every(id=>detail.clips.some(clip=>clip.id===id)),"previous clips preserved");
       const lateIndex = detail.clips.findIndex(clip=>clip.timeline.startSeconds>3400);
       t.assert(lateIndex>=0,"late-source candidate retained");
+      // A scheduled sandbox job provides a deterministic Cancel target while the real worker stays on.
+      const deferred = execFileSync(process.env.CLIPR_TEST_PYTHON,["-c",`
+import json, sys, time
+from studio.store import database, enqueue, defer
+with database() as db:
+    row = db.execute("SELECT project,kind,payload FROM jobs WHERE id=?", (sys.argv[1],)).fetchone()
+    key = enqueue(db,row["project"],row["kind"],json.loads(row["payload"]))
+    defer(db,key,time.time()+300,"Sandbox scheduling fixture")
+print(key)
+`,latest.id],{encoding:"utf8"}).trim();
+      await t.openProject(longTitle);
+      await t.click("Processing",".projectTabs button");
+      await t.waitFor("document.querySelector('.jobs .job')?.textContent.includes('Sandbox scheduling fixture')",15,"scheduled job");
+      await t.click("Cancel",".jobs .job:first-of-type button");
+      const cancelled = await waitForJob(long.id,"transcript-highlights",["cancelled"],20);
+      t.equal(cancelled.id,deferred,"scheduled job cancelled in Processing");
+      await t.click("Retry",".jobs .job:first-of-type button");
+      let resumed;
+      for (let attempt=0; attempt<240; attempt++) {
+        const found = (await api.get(target)).jobs[0];
+        if (found.id!==deferred && jobStates.includes(found.state)) { resumed=found; break; }
+        await delay(250);
+      }
+      t.assert(resumed,"cancelled job resumed from Processing");
+      t.equal(resumed.state,"completed",resumed.detail);
+      t.equal(read(resumed.id).windows.map(item=>item.state),["reused","reused","reused"],"resume reused every window");
       const fixture = join(SANDBOX,"long-source.mp4");
       execFileSync("ffmpeg",["-nostdin","-v","error","-n","-f","lavfi","-i",
         "nullsrc=s=64x36:r=2:d=3600,geq=lum='if(gte(T,3400),190,35)':cb=128:cr=128",
@@ -166,9 +192,15 @@ await suite("transcript", async t => {
       await t.waitFor("document.querySelector('.editMonitor video')?.currentTime>3400",20,"late-source local preview plays from the cut");
       const initial = detail.clips[lateIndex];
       const edit = {...initial.timeline,startSeconds:initial.timeline.startSeconds+1};
-      const saved = await fetch(`${API}/api/clips/${initial.id}`,{method:"PATCH",headers:{"content-type":"application/json"},
-        body:JSON.stringify({decision:"approved",revision:initial.revision,timeline:edit})});
-      t.assert(saved.ok,"late-source trim accepted");
+      await t.click("Video",".inspector [role=tab]");
+      await t.setValue(".inspector .formGrid input[type=number]:first-of-type",String(edit.startSeconds));
+      await t.click("Save changes");
+      await t.waitFor("!document.querySelector('.editorPanels')",20,"long-source timeline saved");
+      const trimmed = (await api.get(target)).clips.find(clip=>clip.id===initial.id);
+      t.near(trimmed.timeline.startSeconds,edit.startSeconds,.001,"late-source trim saved from the browser");
+      const approved = await fetch(`${API}/api/clips/${initial.id}`,{method:"PATCH",headers:{"content-type":"application/json"},
+        body:JSON.stringify({decision:"approved",revision:trimmed.revision,timeline:trimmed.timeline})});
+      t.assert(approved.ok,"late-source clip approved");
       await api.post(`clips/${initial.id}/render`,{consent:true});
       const exported = await waitForExport(long.id,initial.id);
       const version = exported.clips.find(clip=>clip.id===initial.id).mediaVersion;

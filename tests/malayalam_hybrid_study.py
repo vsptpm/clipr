@@ -106,7 +106,7 @@ class Sherpa:
         self.process.stdout.close()
 
 
-def run(long_only=False, boundary_only=False):
+def run(long_only=False, boundary_only=False, join_diagnostic=False):
     os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_DATASETS_OFFLINE="1")
     import numpy as np
     from faster_whisper import WhisperModel
@@ -201,7 +201,21 @@ def run(long_only=False, boundary_only=False):
                 chunks.append((begin/RATE, end/RATE, words))
             elapsed = time.perf_counter()-started
         words, joins = stitch(chunks, ev.normalise)
-        first_half = " ".join(w["text"] for w in words if w["anchor"] < 90)
+        timed_half = [w for w in words if w["anchor"] < 90]
+        first_half = " ".join(w["text"] for w in timed_half)
+        if join_diagnostic:
+            timed = lambda sequence: [(word,w["anchor"]) for w in sequence for word in ev.tokens(w["text"])]
+            ref, hyp = timed(whole), timed(timed_half)
+            operations = ev.align([word for word,_ in ref],[word for word,_ in hyp])
+            seams = [15,30,45,60,75]
+            def near(seconds, left, right):
+                anchors = [table[index][1] for table,index in ((ref,left),(hyp,right)) if index is not None]
+                return any(abs(at-seam)<=seconds for at in anchors for seam in seams)
+            return dict(seams=seams, comparison=ev.error_rate(operations,len(ref)),
+                        bands=[dict(seconds=seconds, operations=sum(near(seconds,a,b) for _,a,b in operations),
+                                    disagreements=sum(near(seconds,a,b) for kind,a,b in operations if kind!="match"))
+                               for seconds in (.5,1,2)],
+                        provenance="Sherpa token-derived word anchors in both hypotheses. No reference alignment.")
         return dict(wholeSeconds=native["seconds"], wholePeakMiB=native["peakMiB"], wholeWords=len(whole),
                     chunkSeconds=elapsed, chunkPeakMiB=part["peakMiB"], chunkCount=len(chunks),
                     audioSeconds=len(pcm)/(RATE*2), chunkWords=len(words), joins=joins, parentPeakMiB=peak_mib(),
@@ -209,6 +223,9 @@ def run(long_only=False, boundary_only=False):
                     inSource=all(0 <= w["anchor"] < len(pcm)/(RATE*2) for w in words),
                     wholeVersusChunk=ev.score(whole_text, first_half)["words"], sample=pcm[:90*RATE*2])
 
+    if join_diagnostic:
+        (OUT/"join-diagnostic.json").write_text(json.dumps(long_probe(),indent=2),encoding="utf-8")
+        return
     if long_only:
         long = long_probe()
         sample = long.pop("sample")
@@ -251,10 +268,11 @@ if __name__ == "__main__":
     parser.add_argument("--worker", action="store_true")
     parser.add_argument("--long", action="store_true")
     parser.add_argument("--boundary-study", action="store_true")
+    parser.add_argument("--join-diagnostic", action="store_true")
     args = parser.parse_args()
     if args.worker:
         worker()
     else:
         # Direct launch also works with the embedded worker's restricted module path.
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-        run(args.long, args.boundary_study)
+        run(args.long, args.boundary_study, args.join_diagnostic)
