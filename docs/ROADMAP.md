@@ -19,7 +19,9 @@ Updated December 8, 2026. This file is the single list of Clipr's work: what is 
 
 ## Active sprint
 
-**Provider resilience and offline feasibility, December 8 (PRV-010 / EDT-013, M0, owner requested).** Separate discovery/configuration from provider availability, inspect cache/cooldowns/routes read-only, block unnecessary repeated reservations and keep local Studio workflows available. No Gemini requests, metadata refresh, model downloads, production model/recognition/render default changes or service restart. Offline verified: persistent backoff, no automatic outage retry/fallback, separate readiness/errors and manual clip creation; 321 backend tests, 149 browser checks, TypeScript and isolated builds pass. Read-only live table/source hashes and ledger (13 calls / 7,664 s, token usage unreported) unchanged. [Audit](PROVIDER_RESILIENCE.md) and [offline feasibility](../reports/Offline%20Clipr%20feasibility.md). Activation waits for a separately approved restart. Next highest-priority unblocked task: EDT-013, an opt-in no-model candidate baseline and bounded local-caller contract using supplied transcripts; no model acquisition or quality/adoption claim.
+**Approved Mac activation, December 8 (PRV-010).** Owner authorised an idle Mac-only restart onto `cfd2627`. Queue checked under a write lock, SQLite backup saved, launcher and children stopped gracefully, then native launcher rebuilt/started Studio. API 8010, frontend 3011, worker heartbeat, current manual-clip frontend bundle and no-write manual-route validation pass. Every original table/source hash matches; integrity/foreign keys pass. Restart ledger **14→14 calls / 8,622→8,622 reserved YouTube seconds**, token usage unreported; no provider or discovery request. PRV-010 complete at offline-failure-regression and local-activation level; Gemini recovery remains unverified. Next highest-priority unblocked task: EDT-013 no-model baseline and bounded local-caller contract using supplied transcripts. Stop for review.
+
+**Provider resilience and offline feasibility, December 8 (PRV-010 / EDT-013, M0, owner requested).** Separate discovery/configuration from provider availability, inspect cache/cooldowns/routes read-only, block unnecessary repeated reservations and keep local Studio workflows available. No Gemini requests, metadata refresh, model downloads, production model/recognition/render default changes or service restart. Offline verified: persistent backoff, no automatic outage retry/fallback, separate readiness/errors and manual clip creation; 321 backend tests, 149 browser checks, TypeScript and isolated builds pass. Read-only live table/source hashes and ledger (13 calls / 7,664 s, token usage unreported) unchanged. [Audit](PROVIDER_RESILIENCE.md) and [offline feasibility](../reports/Offline%20Clipr%20feasibility.md). The subsequent owner-approved restart activated the verified build (see activation checkpoint above). Next highest-priority unblocked task: EDT-013, an opt-in no-model candidate baseline and bounded local-caller contract using supplied transcripts; no model acquisition or quality/adoption claim.
 
 **Persistent native analysis failures, December 8 (PRV-003, owner-requested diagnostic).** Saved Mac failures confirm repeated JSON HTTP 503 responses from the configured Flash Lite Interactions endpoint. Six user-initiated provider attempts are now recorded, with token usage unreported and 5,748 YouTube seconds reserved; no successful analysis. Downloaded media remains local, but the native analysis route submits the YouTube URL. Prepared two text-only transport controls (Interactions versus generateContent, same existing model) in dry-run mode: at most 2 generation calls, 1,024 reserved input tokens / 256 output token caps total, 0 YouTube seconds, no source media or automatic retry. Owner approved the two controls; both returned 503, including a provider high-demand response on generateContent. A separately approved one-request 2.5 Flash Lite fallback check returned 404. All three were text-only: no added YouTube seconds or production/default changes. Owner subsequently approved those two configured-model text checks: both returned 503/high demand, with no media, retries or default changes. Ledger 11→13, token usage unreported, YouTube reservations unchanged at 7,664 s; two intervening user Studio attempts account for the prior increase. All diagnostic budgets are used. PRV-009 diagnostic body parsing is corrected and passes 310 backend tests. [Results](GEMINI_RELIABILITY.md#mac-analysis-failure-investigation--december-8-2026). Next: pause video retries pending provider recovery; further live controls require a new approval. Next highest-priority unblocked local migration task remains PLT-005 offline packaging audit.
 
@@ -80,15 +82,15 @@ Decisions that need the owner:
 
 ## Task counts
 
-153 tasks. 100 are open: 2 at P0, 37 at P1, 37 at P2 and 24 at P3. By MVP milestone: 32 in M0, 15 in M1, 33 in M2 and 20 in M3.
+153 tasks. 99 are open: 2 at P0, 36 at P1, 37 at P2 and 24 at P3. By MVP milestone: 31 in M0, 15 in M1, 33 in M2 and 20 in M3.
 
 | Priority | Completed | In progress | Pending | Blocked | Deferred | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | P0 | 17 | 0 | 1 | 0 | 1 | 19 |
-| P1 | 11 | 18 | 18 | 1 | 0 | 48 |
+| P1 | 12 | 17 | 18 | 1 | 0 | 48 |
 | P2 | 24 | 8 | 24 | 4 | 1 | 61 |
 | P3 | 1 | 0 | 12 | 0 | 12 | 25 |
-| Total | 53 | 26 | 55 | 5 | 14 | 153 |
+| Total | 54 | 25 | 55 | 5 | 14 | 153 |
 
 ## Completion rules
 
@@ -198,7 +200,7 @@ The Verification column records how far the evidence goes. These states are not 
 | PRV-002 | Live provider cache verification through Studio under request fingerprints. | P2 | Pending | Offline verified; CLI repeats live verified | — | After an approved Studio analysis, an identical one reports a cache hit with zero provider calls and zero reservation. A changed setting misses and lists the differing fields. | `6f5b1f2` offline. CLI repeats made zero calls in `ea5e076`. |
 | PRV-003 | Advanced Gemini modes: agentic analysis, batched windows and other models. | P2 | Blocked | HTTP 503 on every attempt | — | A capability probe passes, then a comparison against low mode on the same source with measured tokens. Needs approval. | Blocked on provider availability and approval. December 8 Mac: two approved 3.1 Flash Lite text controls returned 503 via both API paths; separately approved 2.5 Flash Lite text control returned 404. Subsequently approved 3.8 Flash and 4 Hydrogen text controls also returned 503/high demand. No working replacement; all approved controls used. No media requests or default changes. [Diagnosis](GEMINI_RELIABILITY.md#mac-analysis-failure-investigation--december-8-2026). [BENCHMARKS.md](BENCHMARKS.md). |
 | PRV-009 | Interactions SDK errors store structured diagnostics in `body`, which Clipr ignores (M2). | P2 | Completed | Offline regression verified; actual cause of remote failures remains separate | — | Capture allowlisted status/reasons from both SDK error shapes without retaining raw responses, prompts or credentials; offline regression passes. | `provider_error` now supports `body` and `details` while discarding raw/echoed content. New private-text/key redaction regression; 310 backend tests pass. [December 8 diagnosis](GEMINI_RELIABILITY.md#mac-analysis-failure-investigation--december-8-2026). |
-| PRV-010 | Provider resilience: distinguish missing discovery/configuration from outage; suppress repeated failed analysis reservations; retain local work (M0). | P1 | In progress | Offline verified; running-build activation pending approved restart | PRV-009 | Configuration and outage messages differ; mocked failures cannot trigger repeated provider requests or quota reservations during cooldown; local transcript/manual/edit/export regression passes; existing project/source preserved. | 321 backend tests, 149 browser checks, TypeScript and isolated production builds pass. Read-only source/table hashes and ledger unchanged. [Audit](PROVIDER_RESILIENCE.md). No live provider check or restart. |
+| PRV-010 | Provider resilience: distinguish missing discovery/configuration from outage; suppress repeated failed analysis reservations; retain local work (M0). | P1 | Completed | Offline failure handling and live local activation verified; remote recovery untested | PRV-009 | Configuration and outage messages differ; mocked failures cannot trigger repeated provider requests or quota reservations during cooldown; local transcript/manual/edit/export regression passes; existing project/source preserved. | 321 backend tests, 149 browser checks, TypeScript and isolated production builds pass. Read-only source/table hashes and ledger unchanged. [Audit](PROVIDER_RESILIENCE.md). Owner-approved idle activation onto `cfd2627` passes service/bundle/route and preserved-source/database checks; no live provider request. |
 | PRV-011 | Discovery cache has no refresh timestamp, so local readiness cannot report catalogue age (M2). | P2 | Pending | Read-only audit confirmed schema limitation | PRV-010 | Record metadata refresh time/schema version without secrets, expose age separately from capability and provider health, and preserve offline operation without automatic refresh/probes. | PRV-010 labels readiness as configured/unverified; no freshness claim or metadata request. |
 | PRV-004 | Local classification leaves some sources unknown (the gaming trailer title, the Chinese-titled food video). | P2 | Pending | Known limitation | — | Offline fixtures for both titles classify without a provider call, or the report shows the route as unknown with the fallback used. | [REAL_WORLD_VALIDATION.md](REAL_WORLD_VALIDATION.md). |
 | UIX-006 | The draft monitor does not show final reframing, tracking, caption styling or audio treatment. | P2 | Pending | Known limitation | — | Either the preview matches the export for layout and caption style on the smoke fixture, or the monitor states what it omits. | [STUDIO.md](STUDIO.md). |
@@ -224,11 +226,11 @@ The first release targets podcasts and conversational videos, then lifestyle and
 
 | Milestone | Meaning | Open tasks |
 | --- | --- | ---: |
-| M0 | Podcast MVP release blockers | 32 |
+| M0 | Podcast MVP release blockers | 31 |
 | M1 | Lifestyle vlog MVP release blockers | 15 |
 | M2 | Shared improvements after the MVP | 33 |
 | M3 | Other genres and infrastructure | 20 |
-| Total | | 100 |
+| Total | | 99 |
 
 M1 also depends on the shared M0 work on framing, captions, dialogue boundaries, audio and quota. M2 and M3 tasks are deferred until the MVP ships. Their status column still says what state the work is in. Completed tasks are history and are not classified.
 
@@ -238,7 +240,6 @@ M1 also depends on the shared M0 work on framing, captions, dialogue boundaries,
 | --- | --- | --- | --- | --- |
 | SRC-001 | P1 | In progress | Download an authorised YouTube source into Studio. | Source acquisition for local editing and podcast transcripts |
 | EDT-013 | P1 | In progress | Provider-independent highlight discovery. | Podcast MVP (M0) |
-| PRV-010 | P1 | In progress | Provider resilience and local workflow continuity. | Podcast MVP (M0) |
 | EDT-006 | P1 | In progress | Semantic deduplication and recommendation diversity, including the candidate shortfall (one or two… | Shortfall and repeats affect every recommendation |
 | EDT-007 | P1 | In progress | Transcript-grounded podcast highlights: self-contained conversational moments chosen from a timed… | Core of the podcast product |
 | EDT-008 | P1 | Pending | Transcript-grounded multi-cut podcast stories: question, answer and payoff with tangents removed. | Multi-cut stories are in scope |

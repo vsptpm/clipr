@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Review PRV-010 resilience and EDT-013 offline feasibility. Code is offline verified; current Studio remains running and needs a separately approved idle restart to activate the API/worker/frontend together. No provider calls or model downloads are authorised. Next unblocked M0 implementation: EDT-013 no-model candidate baseline and bounded local-caller contract using supplied transcripts. Transfer only the existing approved recognition artifacts before local ASR comparisons. [Audit](PROVIDER_RESILIENCE.md) · [Feasibility](../reports/Offline%20Clipr%20feasibility.md).
+- **Next checkpoint:** Mac activation of `cfd2627` is verified (PRV-010). Refresh Studio and review the manual/local workflow. No provider request or model download is authorised. Next unblocked M0 implementation is EDT-013 no-model candidate baseline and bounded local-caller contract using supplied transcripts. [Activation and audit](PROVIDER_RESILIENCE.md) · [Feasibility](../reports/Offline%20Clipr%20feasibility.md).
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,6 +12,14 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 8, 2026 · Approved Mac activation of provider resilience (PRV-010)
+
+- Owner explicitly requested “restart mac studio”. Clean baseline `cfd2627`; this authorises only the local restart, not another Gemini experiment or source analysis. Queue was idle under `BEGIN IMMEDIATE`; saved table hashes, both attached-source hashes, quota counters and an online SQLite backup before stopping the exact Mac launcher and all its children gracefully. Windows Studio untouched.
+- Restarted native `start.sh --no-open` using existing `.env`, without test-only process overrides or credential changes. API 8010, frontend 3011/proxy, worker heartbeat and new status fields pass. Fetched served JavaScript contains **Create manual clip**; its invalid-body API check returns 422 before any database write. No manual candidate or test project was added to the live database.
+- After activation: every original saved table and both source hashes match; quick check ok, no foreign-key errors. Provider ledger **14→14 generation calls / 8,622→8,622 reserved YouTube seconds**, input/output usage unreported. The baseline had one more request/source reservation than the previous checkpoint before this restart began; this activation adds none. No generation, discovery refresh, video retry, new model or Oracle action.
+- Verification is service/data/build activation, not another regression-suite run: prior **321 backend /149 browser**, TypeScript and isolated builds remain the code regression evidence. Running-build startup builds the current frontend as needed. No application code changed in this follow-up. Evidence and backup: `storage/validation/provider-resilience/activation/` outside Git.
+- PRV-010 completed at offline failure-handling and live local activation level; actual Gemini recovery remains unknown. EDT-013 feasibility remains complete with implementation pending. Next highest-priority unblocked work: opt-in no-model candidate baseline and bounded local-caller contract on supplied transcripts. Commit/push this activation record and stop for review. User can refresh the project and create a manual clip without uploading the already-attached source again.
 
 ### December 8, 2026 · Provider resilience and offline feasibility (PRV-010 / EDT-013)
 

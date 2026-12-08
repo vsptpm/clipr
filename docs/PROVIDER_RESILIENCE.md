@@ -1,6 +1,6 @@
 # Provider resilience and local work
 
-December 8, 2026 · PRV-010 · Offline regression and local-state audit. No new Gemini request, model metadata refresh, model download or service restart was authorised or performed for this work. Current remote recovery is unknown.
+December 8, 2026 · PRV-010 · Offline regression and local-state audit. No new Gemini request, model metadata refresh or model download was performed. The initial implementation left Studio running; the later separately approved Mac restart is recorded below. Current remote recovery is unknown.
 
 ## Two distinct failures
 
@@ -44,4 +44,4 @@ Local transcription and editing are existing capabilities; the new manual-range 
 
 Tests use temporary state, generated footage, supplied subtitles and mocked provider failures. They exercise missing discovery reports, durable backoff across Router instances, 404 reservation suppression, no second native request/video reservation, transcript window stopping, worker failure without automatic scheduling, API admission/retry refusal, and local manual/transcript/edit/export behavior. Browser checks use separate ports, blank provider credentials and saved-answer fixtures.
 
-The already-running Mac Studio and worker were not restarted. API/worker/frontend changes require a separately approved idle restart to activate together; live outage recovery and new-build activation are not claimed. Existing failed jobs remain historical; their old messages are not rewritten. See [current status and exact regression totals](PROJECT_STATUS.md).
+The owner subsequently approved an idle Mac-only restart onto `cfd2627`. API 8010, frontend 3011, worker heartbeat, served manual-clip JavaScript and no-write route validation pass. Original table/source hashes, SQLite integrity/foreign keys and quota ledger remain unchanged across restart: 14 calls and 8,622 reserved YouTube seconds, tokens unreported. The larger baseline versus the earlier audit predates this activation. No analysis was queued or retried and no provider was contacted. Existing failed jobs remain historical; their old messages are not rewritten. Refresh the browser to load the activated controls. This verifies local activation, not Gemini recovery. See [current status and exact regression totals](PROJECT_STATUS.md).
