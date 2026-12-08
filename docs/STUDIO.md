@@ -186,3 +186,7 @@ A missing discovery catalogue is a setup error before generation; HTTP 503 means
 Provider failures require an explicit later retry; do not repeatedly retry a full video. In **Source assets**, **Build local transcript** accepts supplied subtitles or approved locally installed recognition artifacts. **Create manual clip** takes a title and a 1–180 second source range without AI or an AI score. Edit, caption, approve and export it through the usual local controls. The downloaded source stays attached. Missing local recognition models require transfer of existing approved artifacts, not an automatic download.
 
 A provider-independent automatic editorial route is proposed separately in the [offline feasibility study](../reports/Offline%20Clipr%20feasibility.md); it has no adopted runtime/model or measured local editorial quality yet.
+
+## Play the full attached video (UIX-015)
+
+Open the project → **Source assets → Full video**. The in-app player uses the entire attached local source, including videos downloaded through Studio. Native controls provide play/pause, seeking, volume and full screen; the player does not autoplay. Leaving Source assets or changing projects stops playback and releases the media connection. No source is fetched from YouTube and no analysis or Gemini request is started by playback. Attach a local source first if none is present. Browser codec support still applies.

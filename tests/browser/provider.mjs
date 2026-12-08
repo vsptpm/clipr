@@ -19,6 +19,30 @@ await suite('provider',async t=>{
     await t.click('Source assets','.projectTabs button');
     t.assert(await t.evaluate("![...document.querySelectorAll('button')].find(b=>b.textContent==='Build local transcript').disabled"),'local transcript enabled');
   });
+  await t.test('the full local source plays, pauses and seeks near its end during an outage',async()=>{
+    await t.waitFor("document.querySelector('video[aria-label=\"Full source video\"]')?.readyState>=1",15,'full source metadata');
+    const state=await t.evaluate(`(async()=>{
+      const video=document.querySelector('video[aria-label="Full source video"]');
+      window.__fullSourcePlayer=video;
+      const initial={paused:video.paused,controls:video.controls,preload:video.preload,duration:video.duration};
+      video.volume=.4;video.currentTime=55;await video.play();return initial;
+    })()`);
+    t.assert(state.paused && state.controls && state.preload==='metadata','user-controlled playback without autoplay');
+    t.near(state.duration,60,.2,'whole fixture duration');
+    await t.waitFor("window.__fullSourcePlayer.currentTime>55 && !window.__fullSourcePlayer.seeking",10,'late playback');
+    await t.evaluate('window.__fullSourcePlayer.pause()');
+    t.assert(await t.evaluate('window.__fullSourcePlayer.paused'),'pause works');
+    t.near(await t.evaluate('window.__fullSourcePlayer.volume'),.4,.01,'volume control');
+    t.assert(await t.evaluate('window.__fullSourcePlayer.videoWidth>0'),'decoded video');
+    t.equal((await api.get('projects/'+project.id)).jobs.length,0,'playback queued no analysis');
+  });
+  await t.test('leaving Source assets stops playback and releases the source',async()=>{
+    await t.evaluate('window.__fullSourcePlayer.play()');
+    await t.clickSelector('.projectTabs button:first-child');
+    await t.waitFor("window.__fullSourcePlayer.paused && !window.__fullSourcePlayer.getAttribute('src')",10,'player cleanup');
+    t.assert(await t.evaluate('!document.querySelector(\'video[aria-label="Full source video"]\')'),'player removed');
+    await t.click('Source assets','.projectTabs button');
+  });
   await t.test('a user creates a manual range with no generated score or analysis job',async()=>{
     const form='form[aria-label="Create manual clip"]';
     await t.setValue(form+' input[name=title]','My offline range');

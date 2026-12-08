@@ -212,6 +212,8 @@ textarea { min-height: 59px; resize: vertical; }
 .asset label { width: min(100%,510px); }
 .assets { max-width: 760px; }
 .assets > details { margin-top: 12px; }
+.sourcePlayback { display: grid; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.sourcePlayback video { display: block; width: 100%; max-height: 65dvh; object-fit: contain; background: var(--canvas); border-radius: 8px; }
 
 .workHead { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 21px; }
 .projectIdentity { display: flex; min-width: 0; align-items: center; gap: 15px; }

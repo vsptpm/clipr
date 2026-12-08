@@ -428,6 +428,7 @@ export default function Studio() {
           </div>
           {projectTab==="source" ? <section className="panel assets">
             <h2>Source assets</h2>
+            {source ? <SourcePlayback key={source} source={source}/> : null}
             {!detail.hasSource && !detail.video.startsWith("local-") ? <YouTubeDownload working={working}
               pending={detail.jobs.some(job => job.kind==="source-download" && isActive(job))}
               onDownload={(height,rights) => act(() => request(`projects/${detail.id}/download`,"POST",{height,rights}),"Source download queued")}/> : null}
@@ -767,6 +768,23 @@ function ProjectForm({ starterUrl, working, canAnalyse, limits, onCreate, onCanc
       <button className="primary" disabled={working || !canAnalyse || !url.trim() || !limits || parseDuration(duration)>limits.nativeSeconds} value="generate">Create &amp; analyse <ArrowRight size={16}/></button>
       <button type="button" className="button" onClick={onCancel}>Cancel</button></div>
   </form>;
+}
+
+function SourcePlayback({source}: {source: string}) {
+  const player = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const video = player.current;
+    if (video && !video.getAttribute("src")) video.setAttribute("src",source);
+    return () => {
+      // Leaving the tab or project releases playback and the local media connection.
+      if (video) { video.pause(); video.removeAttribute("src"); video.load(); }
+    };
+  },[source]);
+  return <section className="sourcePlayback" aria-label="Full video playback">
+    <h3>Full video</h3>
+    <video ref={player} src={source} controls playsInline preload="metadata" aria-label="Full source video"/>
+    <p className="hint">Play and seek through the entire attached video, adjust the volume or enter full screen. Playback stays local.</p>
+  </section>;
 }
 
 function YouTubeDownload({working,pending,onDownload}: {working: boolean; pending: boolean;
