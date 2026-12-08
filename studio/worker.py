@@ -63,12 +63,17 @@ def explain(failure):
     if not isinstance(failure,dict):
         return str(failure or "Analysis could not complete")
     code, kind = failure.get("code"), failure.get("type","")
+    from engine.provider_health import LOCAL_WORK, missing_models
+    if failure.get("category")=="configuration":
+        return missing_models()
     if failure.get("validation"):
         return f"Gemini answered, but no suggestion passed Clipr's checks ({failure['validation']}). Retry, or adjust the clip length limits."
     if code==429:
-        return "Gemini reported that the free-tier quota is exhausted (HTTP 429). Retry later."
+        return "Gemini rate or quota limit reached (HTTP 429). Requests are paused; retry explicitly after the cooldown. "+LOCAL_WORK
     if code in (500,502,503,504) or "Timeout" in kind or kind.startswith("Connect"):
-        return f"Gemini was temporarily unavailable ({'HTTP '+str(code) if code else kind}). Nothing was changed. Retry in a minute."
+        return f"Gemini was temporarily unavailable ({'HTTP '+str(code) if code else kind}). Analysis did not complete; your source and edits are kept. No automatic retry. Recovery is not yet verified. "+LOCAL_WORK
+    if code==404:
+        return "Gemini could not find the configured model (HTTP 404). Check the model ID and refresh discovery metadata; repeating this job will not repair configuration. "+LOCAL_WORK
     if code in (401,403):
         return f"Gemini refused the API key (HTTP {code}). Check GEMINI_API_KEY in .env."
     if code==400:
@@ -241,7 +246,7 @@ def run_job(job, pending=None):
             transition(db,key,"cancelled","cancelled")
             return
         if process.returncode:
-            if analysis and analysis.get("retryAt"):
+            if analysis and analysis.get("retryAt") and analysis.get("automaticRetry",True):
                 defer(db,key,max(time.time()+1,float(analysis["retryAt"])),
                       analysis.get("retryReason") or analysis.get("reason") or "Waiting for Gemini quota")
                 return
@@ -491,7 +496,7 @@ def run_transcript_highlights(job):
     if found is None:
         return finish("failed",log_reason(folder/f"highlights-{execution}.log") or "Highlights could not be chosen. See the job log.")
     requests = found["requests"]
-    if not found["complete"] and requests["waiting"]:
+    if not found["complete"] and requests["waiting"] and found.get("automaticRetry",True):
         with database() as db:
             if db.execute("SELECT state FROM jobs WHERE id=?",(key,)).fetchone()[0]=="cancelling":
                 return finish("cancelled")
@@ -502,8 +507,12 @@ def run_transcript_highlights(job):
     causes = "; ".join((found.get("shortfall") or {}).get("causes",[]))
     clock = lambda value: f"{int(value)//3600}:{int(value)%3600//60:02d}:{int(value)%60:02d}"
     warning = ""
+    if found.get("providerFailure"):
+        warning = explain(found["providerFailure"])+" "
+    elif found.get("automaticRetry") is False:
+        warning = "Gemini requests are paused. Retry explicitly after the cooldown; the local transcript is kept. "
     if unread_audio:
-        warning = ("Unrecognised source intervals: "+", ".join(f"{clock(a)} to {clock(b)}" for a,b in unread_audio[:4])
+        warning += ("Unrecognised source intervals: "+", ".join(f"{clock(a)} to {clock(b)}" for a,b in unread_audio[:4])
                    + (f" and {len(unread_audio)-4} more" if len(unread_audio)>4 else "")+" · ")
     if not recommendations:
         return finish("failed",warning+"No highlight passed the checks"+(f": {causes}" if causes else ""))

@@ -52,14 +52,15 @@ def run(args, router, track, warnings):
         try:
             report = youtube.analyse(options,router,mode,track,warnings,**kwargs)
         except Deferred as exc:
-            report = dict(status="deferred",mode=mode,retryAt=exc.until,reason=str(exc))
+            report = dict(status="deferred",mode=mode,retryAt=exc.until,reason=str(exc),
+                          automaticRetry=getattr(exc,"automatic",True))
         except ValueError as exc:
             report = dict(status="failed",mode=mode,reason=str(exc))
         stages.append(report)
         return report
 
     base = stage("transcript",flag_visual=True) if track else None
-    if base is None or (base.get("status")=="failed" and not any(
+    if base is None or (base.get("status")=="failed" and base.get("automaticRetry",True) and not any(
         attempt.get("failure",{}).get("code")==429 for attempt in base.get("attempts",[])
     )):
         # Established native capability is required for this automatic fallback.
@@ -100,7 +101,7 @@ def run(args, router, track, warnings):
             windows = [window for _,window in group]
             candidates = [clips[index] for index,_ in group]
             visual = stage("segment",windows=windows,original=candidates)
-            if visual.get("status")=="deferred" or any(
+            if visual.get("status")=="deferred" or visual.get("automaticRetry") is False or any(
                 a.get("failure",{}).get("code")==429 for a in visual.get("attempts",[])
             ):
                 break

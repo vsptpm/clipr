@@ -34,7 +34,7 @@ class RoutingTests(unittest.TestCase):
         self.assertGreater(row["due"],time.time())
 
     @patch("engine.selection.client")
-    def test_503_uses_verified_fallback_and_429_defers_project(self, client):
+    def test_503_pauses_without_automatic_fallback_and_429_pauses_project(self, client):
         model = client.return_value.__enter__.return_value.models
         class ProviderError(Exception):
             def __init__(self, code):
@@ -45,9 +45,13 @@ class RoutingTests(unittest.TestCase):
         source = self.root/"video.mp4"
         source.touch()
         stats = {}
+        with self.assertRaisesRegex(Deferred,"Gemini is unavailable"):
+            select(source,3,"transcript",[[0,2,"sample"]],1,3,None,stats)
+        self.assertEqual(model.generate_content.call_count,1)
+        # A later explicit action may use the healthy verified alternative.
         select(source,3,"transcript",[[0,2,"sample"]],1,3,None,stats)
         self.assertEqual(stats["aiModel"],"models/fallback")
-        self.assertEqual(stats["aiAttempts"],2)
-        with self.assertRaisesRegex(Deferred,"Provider quota"):
+        self.assertEqual(stats["aiAttempts"],1)
+        with self.assertRaisesRegex(Deferred,"rate limited"):
             select(source,3,"transcript",[[0,2,"new sample"]],1,3,None,{})
         self.assertTrue(self.router.db.execute("SELECT 1 FROM cooldown WHERE scope='project'").fetchone())

@@ -20,6 +20,9 @@ def describe_request(inputs, schema, timeout, output_tokens, reserved):
 
 
 def provider_error(exc):
+    from .provider_health import ConfigurationError
+    if isinstance(exc,ConfigurationError):
+        return dict(code=None,type="ConfigurationError",category="configuration")
     code = getattr(exc,"code",None) or getattr(exc,"status_code",None)
     envelope = getattr(exc,"details",None)
     if envelope is None:
@@ -71,14 +74,19 @@ def probe(router, model, kind):
     report = dict(model=model,probe=kind,requests=0,retryAttempt=0,youtubeSecondsReserved=0,
                   config=describe_request(inputs,schema,30,128,reserved),tokens=counts(None))
     try:
-        receipt = router.reserve(model,reserved)
+        connection = client()
+        try:
+            receipt = router.reserve(model,reserved)
+        except BaseException:
+            connection.close()
+            raise
     except Deferred as exc:
         return dict(report,status="deferred",reason=str(exc),retryAt=exc.until)
     report.update(requests=1,status="failed")
     started = time.monotonic()
     try:
         response_format = {"response_format":{"type":"text","mime_type":"application/json","schema":schema}} if schema else {}
-        with client() as api:
+        with connection as api:
             result = api.interactions.create(model=model.removeprefix("models/"),input=inputs,store=False,
                 timeout=30,generation_config={"max_output_tokens":128},**response_format)
         report["tokens"] = counts(result.usage)
@@ -94,8 +102,7 @@ def probe(router, model, kind):
     except Exception as exc:
         report["failure"] = provider_error(exc)
         code = report["failure"]["code"]
-        if code in (429,503):
-            router.cool("project" if code==429 else model,time.time()+60)
+        router.provider_failed(model,report["failure"])
     finally:
         report["latencySeconds"] = round(time.monotonic()-started,3)
         router.finish(receipt,report["status"],report["tokens"])

@@ -167,7 +167,7 @@ class StudioRoutingTests(unittest.TestCase):
         self.assertEqual(decide_route("auto",classify(103.48,None,title=RENAMED),False)["strategy"],"audio-visual")
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ,{
             "CLIPR_STUDIO_DIR":str(Path(temp)/"studio"),"CLIPR_STATE_DIR":str(Path(temp)/"ai"),
-            "GEMINI_API_KEY":"","CLIPR_YOUTUBE_TOKEN":"",
+            "GEMINI_API_KEY":"fixture","CLIPR_GEMINI_FREE_PROJECT":"1","CLIPR_YOUTUBE_TOKEN":"",
         }), patch("engine.youtube.client") as provider, redirect_stdout(StringIO()), TestClient(app) as api:
             router = Router()
             router.catalogue([SimpleNamespace(name=MODEL,display_name="Gemini 3.1 Flash Lite",supported_actions=[])])

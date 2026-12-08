@@ -55,7 +55,7 @@ def gemini_status():
     if importlib.util.find_spec("google.genai") is None:
         return False,"google-genai is missing. Run: python -m pip install -r requirements-app.txt"
     if not os.getenv("GEMINI_API_KEY"):
-        return False,"GEMINI_API_KEY is not set in .env. Analysis is unavailable; editing and export still work."
+        return False,"GEMINI_API_KEY is not set in .env. Gemini analysis is unavailable; local transcription, manual clips, editing and export still work."
     if os.getenv("CLIPR_GEMINI_FREE_PROJECT")!="1":
         return False,"Set CLIPR_GEMINI_FREE_PROJECT=1 in .env after confirming the project has billing disabled."
     return True,"API key present and free-tier project confirmed"

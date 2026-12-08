@@ -42,7 +42,7 @@ class PhaseTwoTests(unittest.TestCase):
             self.assertEqual(call.call_args.kwargs["windows"],[(8,26)])
             self.assertEqual([c["visualStatus"] for c in result["clips"]],["segment-reviewed","not-requested"])
 
-    def test_transient_failure_retries_and_meters_both_requests(self):
+    def test_transient_failure_pauses_without_a_second_video_reservation(self):
         with tempfile.TemporaryDirectory() as root,patch.dict("os.environ",{"CLIPR_STATE_DIR":root}):
             router = Router()
             try:
@@ -57,10 +57,30 @@ class PhaseTwoTests(unittest.TestCase):
                     api = setup.return_value.__enter__.return_value
                     api.interactions.create.side_effect = [Unavailable(),result]
                     report = analyse(options(),router,"low",None,[])
-                self.assertEqual(report["requests"],2)
-                self.assertEqual(report["youtubeSecondsReserved"],360)
+                self.assertEqual(report["requests"],1)
+                self.assertEqual(report["youtubeSecondsReserved"],180)
                 self.assertEqual(report["attempts"][0]["failure"]["providerStatus"],"UNAVAILABLE")
-                sleep.assert_called_once()
+                sleep.assert_not_called()
+                self.assertFalse(report["automaticRetry"])
+                self.assertEqual(api.interactions.create.call_count,1)
+                again = analyse(options(),router,"low",None,[])
+                self.assertEqual(again["requests"],0)
+                self.assertFalse(again["automaticRetry"])
+                self.assertEqual(router.db.execute("SELECT sum(seconds) FROM youtube_usage").fetchone()[0],180)
+            finally:
+                router.db.close()
+
+    def test_hybrid_does_not_start_native_fallback_after_provider_outage(self):
+        with tempfile.TemporaryDirectory() as root,patch.dict("os.environ",{"CLIPR_STATE_DIR":root}):
+            router = Router()
+            try:
+                router.catalogue([SimpleNamespace(name="models/test",display_name="Gemini 3.1 Flash Lite",supported_actions=[])])
+                router.record("models/test","youtube-low",True,{})
+                outage = dict(status="failed",mode="transcript",automaticRetry=False,attempts=[],clips=[])
+                with patch("engine.youtube.analyse",return_value=outage) as call:
+                    result = hybrid.run(options(),router,object(),[])
+                self.assertEqual(call.call_count,1)
+                self.assertFalse(result['automaticRetry'])
             finally:
                 router.db.close()
 

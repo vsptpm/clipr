@@ -1,5 +1,9 @@
 # Gemini reliability and the compact planning experiment
 
+## Resilience follow-up · December 8, 2026
+
+The subsequent owner-requested PRV-010 audit makes no provider requests. It separates configuration and outage messages, adds persistent backoff and suppresses automatic outage retries while preserving local work. The model/recognition/render defaults stay unchanged; the outage retry policy is deliberately tightened. [Audit and behavior](PROVIDER_RESILIENCE.md) · [Offline highlight feasibility](../reports/Offline%20Clipr%20feasibility.md). The investigation below is the earlier live evidence, not a fresh availability claim.
+
 ## Mac analysis failure investigation · December 8, 2026
 
 PRV-003 diagnostic, with a separate PRV-009 logging correction. The owner-initiated download completed, but three normal Studio analysis jobs each exhausted two Flash Lite attempts with JSON HTTP 503 responses. Their six requests reserved 5,748 YouTube seconds in total; token usage was unreported. Saved route diagnostics show `low` / `visual-first` because no qualifying caption track exists. This route sends the canonical YouTube URL to Gemini; downloading a local copy does not change that input. Source media was not reprocessed during investigation.
@@ -20,7 +24,7 @@ The three diagnostic requests add 1,536 reserved input tokens and a combined out
 
 The installed SDK's Interactions exception stores its structured envelope in `body`, while the earlier helper inspected `details` only. PRV-009 now accepts both shapes and retains only allowlisted status/reasons, known message class and message byte count. A regression checks that echoed private text and keys are absent. All 310 backend tests passed in 48.796 s. This improves diagnostics; it cannot fix remote capacity. The configured API hostname is `generativelanguage.googleapis.com`; no key value was printed.
 
-Local redacted evidence and dry-run/live control scripts: `storage/validation/provider-failures/`, outside Git. No additional request is authorised beyond each approved budget. Google recommends backoff for retryable 503 errors; our investigation does not change retry defaults. [Google troubleshooting](https://aistudio.google.com/docs/troubleshooting) · [Interactions and supported legacy API](https://aistudio.google.com/docs/interactions-overview).
+Local redacted evidence and dry-run/live control scripts: `storage/validation/provider-failures/`, outside Git. No additional request is authorised beyond each approved budget. Google recommends backoff for retryable 503 errors; that earlier investigation did not change retry defaults (the subsequent PRV-010 safety change is described above). [Google troubleshooting](https://aistudio.google.com/docs/troubleshooting) · [Interactions and supported legacy API](https://aistudio.google.com/docs/interactions-overview).
 
 
 ## Real-world schema pairs · December 4, 2026

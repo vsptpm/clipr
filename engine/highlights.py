@@ -513,7 +513,7 @@ def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unname
     own = store is None
     store = store or Store()
     run_id = run_id or uuid4().hex
-    started, made, deferred = time.monotonic(), 0, None
+    started, made, deferred, provider_failure = time.monotonic(), 0, None, None
     common = dict(version=VERSION, prompt=prompt_version(), model=model_id, minimum=minimum, maximum=maximum, perWindow=rules["perWindow"],
                   guidance=guidance, **(dict(excluded=excluded) if excluded else {}))
     try:
@@ -527,19 +527,24 @@ def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unname
             entry = dict(index=index, key=key, firstRow=row_list[first]["id"], lastRow=row_list[last]["id"],
                          startSeconds=row_list[first]["start"], endSeconds=row_list[last]["end"], rows=last-first+1)
             record = store.get(key)
-            if record["state"] != "completed" and (deferred or max_requests is not None and made >= max_requests):
-                report.append(dict(entry, state="waiting", detail=str(deferred) if deferred else "request budget for this run reached"))
+            if record["state"] != "completed" and (deferred or provider_failure or max_requests is not None and made >= max_requests):
+                report.append(dict(entry, state="waiting", detail=str(deferred) if deferred else
+                                   "provider unavailable; explicit retry required" if provider_failure else "request budget for this run reached"))
                 continue
 
             def work(progress, first=first, last=last, index=index, key=key):
-                nonlocal made, deferred
+                nonlocal made, deferred, provider_failure
                 made += 1
                 request = dict(prompt(row_list, (first, last), minimum, maximum, rules["perWindow"], guidance, excluded), window=index)
                 clock_started = time.monotonic()
                 try:
                     answer = call(request)
                 except Exception as exc:
-                    if type(exc).__name__ != "Deferred":
+                    from .routing import Deferred
+                    if isinstance(exc,ProviderFailure):
+                        provider_failure = exc.failure
+                        raise
+                    if not isinstance(exc,Deferred):
                         raise
                     # The quota ledger refused the request before it was sent: wait, and do not count a failure.
                     deferred, made = exc, made-1
@@ -604,7 +609,9 @@ def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unname
             requests=dict(made=made, reused=sum(entry["state"] == "reused" for entry in report), waiting=sum(entry["state"] == "waiting" for entry in report),
                           failed=sum(entry["state"] == "failed" for entry in report), abandoned=sum(entry["state"] == "abandoned" for entry in report),
                           retried=len(retried)),
-            deferredUntil=getattr(deferred, "until", None), run=run_id, elapsedSeconds=round(time.monotonic()-started, 3))
+            deferredUntil=getattr(deferred, "until", None),
+            automaticRetry=not provider_failure and getattr(deferred,"automatic",True),
+            providerFailure=provider_failure, run=run_id, elapsedSeconds=round(time.monotonic()-started, 3))
     finally:
         if own:
             store.close()
@@ -672,6 +679,12 @@ def reserve_estimate(text, version=PROMPT_VERSION):
     return math.ceil(plain/RESERVE_BYTES.get(version, min(RESERVE_BYTES.values())))+(len(data)-plain)+512
 
 
+class ProviderFailure(ValueError):
+    def __init__(self, failure):
+        self.failure = failure
+        super().__init__(f"Gemini unavailable (HTTP {failure.get('code') or failure.get('type')}); explicit retry required")
+
+
 def provider(models=None):
     """A caller that sends one window to the configured text route through the quota ledger.
 
@@ -687,20 +700,32 @@ def provider(models=None):
         with closing(router.db):
             candidates = models or router.candidates("transcript")
             if not candidates:
-                raise ValueError("No available model has passed the transcript probe. Run engine.discovery.")
+                from .provider_health import ConfigurationError
+                raise ConfigurationError("Gemini transcript routing has no model with a passed structured-output check. "
+                                         "Discovery metadata alone does not verify generation. Build a local transcript instead.")
             model = state.setdefault("model", candidates[0])
             estimate = reserve_estimate(request["system"]+request["text"], request.get("version", PROMPT_VERSION))
-            receipt = router.reserve(model, estimate)
+            connection = client()
             try:
-                with client() as api:
+                receipt = router.reserve(model, estimate)
+            except BaseException:
+                connection.close()
+                raise
+            try:
+                with connection as api:
                     result = api.models.generate_content(model=model, contents=request["text"], config={
                         "system_instruction": request["system"], "response_mime_type": "application/json",
                         "response_json_schema": request["schema"]})
                 usage = usage_counts(result)
                 router.finish(receipt, "response", usage)
+                router.provider_succeeded(model)
             except Exception as exc:
-                code = getattr(exc, "code", None)
+                from .gemini_diagnostics import provider_error
+                failure = provider_error(exc)
+                code = failure.get("code")
                 router.finish(receipt, f"error:{code or type(exc).__name__}")
+                if router.provider_failed(model,failure):
+                    raise ProviderFailure(failure) from None
                 raise ValueError(f"Provider request failed ({code or type(exc).__name__})") from None
             answer = json.loads(result.text)
             if isinstance(answer, dict):

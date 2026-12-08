@@ -18,6 +18,18 @@ except ImportError:
 from engine.caption_styles import TEMPLATES, header, settings
 from engine.media import caption_lines
 
+def configured_provider():
+    os.environ.update(GEMINI_API_KEY="fixture",CLIPR_GEMINI_FREE_PROJECT="1")
+    from engine.routing import Router
+    from types import SimpleNamespace
+    router = Router()
+    try:
+        router.catalogue([SimpleNamespace(name="models/fixture",display_name="Gemini 3.1 Flash Lite",supported_actions=[])])
+        router.record("models/fixture","json",True,{})
+    finally:
+        router.db.close()
+
+
 
 class CaptionTemplateTests(unittest.TestCase):
     def test_four_templates_and_alignment(self):
@@ -172,6 +184,7 @@ class TranscriptHighlightJobTests(unittest.TestCase):
             "CLIPR_STUDIO_DIR":str(Path(tmp)/"studio"),"CLIPR_STATE_DIR":str(Path(tmp)/"ai"),
             "CLIPR_STUDIO_HIGHLIGHT_ANSWERS":"","GEMINI_API_KEY":"",
         }), TestClient(app) as client:
+            configured_provider()
             confirmed = {"consent":True,"externalProcessing":True}
             cue = "1\n00:00:01,000 --> 00:00:04,000\nA sample transcript.\n"
             for video in ("OHOpb2fS-cM",LOCAL_ONLY_VIDEO):
@@ -220,6 +233,7 @@ class TranscriptHighlightJobTests(unittest.TestCase):
             cue = "1\n00:00:01,000 --> 00:00:04,000\nA sample transcript.\n"
             self.assertEqual(client.post(route+"/assets",data={"kind":"subtitles","rights":"true"},
                                          files={"file":("test.srt",cue)}).status_code,200)
+            configured_provider()
             job = client.post(route+"/transcript-highlights",json={"consent":True,"externalProcessing":True})
             self.assertEqual(job.status_code,202)
 
@@ -289,6 +303,7 @@ class TranscriptHighlightJobTests(unittest.TestCase):
                 third = client.post(route+"/transcript-highlights",json={"consent":True}).json()["job"]
                 self.assertEqual(client.post("/api/jobs/"+third+"/cancel").status_code,200)
                 self.assertEqual(client.get(route).json()["jobs"][0]["state"],"cancelled")
+                configured_provider()
                 self.assertEqual(client.post(route+"/analysis",json={"consent":True}).status_code,202)
 
     def test_a_failed_part_is_named_left_alone_and_sent_again_only_when_the_owner_asks(self):

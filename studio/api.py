@@ -188,7 +188,15 @@ def status():
             used += info.st_size
     heartbeat = store/"worker.heartbeat"
     seen = heartbeat.stat().st_mtime if heartbeat.is_file() else 0
-    return dict(gemini=dict(ready=ready,detail=detail),
+    from engine.provider_health import snapshot
+    provider = snapshot()
+    gemini = dict(provider,credentialsConfigured=ready)
+    if not ready:
+        gemini.update(ready=False,state="configuration-error",detail=detail)
+    # Saved-answer regression fixtures require no provider; real transcript routing has its own
+    # capability-qualified candidates and cooldowns, independent of native video routing.
+    gemini["transcriptReady"] = bool(os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS")) or ready and snapshot("highlights")["ready"]
+    return dict(gemini=gemini,
                 worker=dict(active=time.time()-seen<15),
                 limits=durations.studio_policy(),
                 storage=dict(path=str(store),usedBytes=used,freeBytes=shutil.disk_usage(store).free))
@@ -585,6 +593,40 @@ def caption_placement(key: str, timeline: dict):
     return dict(cues=result["cues"],approximate=result["approximate"],details=brief(details))
 
 
+def require_provider(route="native"):
+    """Admission reads local state only; it never probes or refreshes a model."""
+    from .__main__ import gemini_status
+    ready, detail = gemini_status()
+    if not ready:
+        raise HTTPException(409,"Gemini configuration: "+detail)
+    from engine.provider_health import snapshot
+    state = snapshot(route)
+    if not state["ready"]:
+        raise HTTPException(503 if state["state"]=="cooldown" else 409,state["detail"])
+
+
+class ManualClip(BaseModel):
+    title: str = Field(min_length=1,max_length=200)
+    startSeconds: float = Field(ge=0,allow_inf_nan=False)
+    endSeconds: float = Field(gt=0,allow_inf_nan=False)
+
+
+@app.post("/api/projects/{key}/manual-clips",status_code=201)
+def manual_clip(key: str, body: ManualClip):
+    """Human-selected range through the same validation/editor/export path, with no AI score."""
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = required(db,"projects",key)
+        if not body.title.strip():
+            raise HTTPException(422,"Enter a clip title")
+        try:
+            record_candidates(db,key,dict(videoId=row["video"],clips=[dict(body.model_dump(),
+                title=body.title.strip(),generationOrigin="manual",rationale="Range selected by the user.")]))
+        except ValueError as exc:
+            raise HTTPException(422,str(exc)) from exc
+    return {"created":True}
+
+
 @app.post("/api/projects/{key}/analysis",status_code=202)
 def analysis(key: str, body: Consent):
     with database() as db:
@@ -593,6 +635,7 @@ def analysis(key: str, body: Consent):
             raise HTTPException(403,LOCAL_ONLY_REASON)
         if row["video"].startswith("local-") or row["duration"]>durations.NATIVE_SECONDS:
             raise HTTPException(422,"Native video analysis needs a YouTube source up to 60 minutes. Use Highlights from transcript.")
+        require_provider(json.loads(row["config"])["mode"])
         try:
             return {"job":enqueue(db,key,"analysis",dict(video=row["video"],duration=row["duration"],
                                       source_title=source_title(db,row["video"]),
@@ -618,6 +661,7 @@ def transcript_highlights(key: str, body: TranscriptRequest):
                 raise HTTPException(403,LOCAL_ONLY_REASON)
             if not body.externalProcessing:
                 raise HTTPException(403,"Confirm permission to send the transcript to Gemini, or build it locally")
+            require_provider("highlights")
         try:
             return {"job":enqueue(db,key,"transcript-highlights",dict(video=row["video"],duration=row["duration"],
                                       source=row["source"],subtitles=row["subtitles"],config=config,
@@ -669,6 +713,8 @@ def retry(key: str, body: RetryInput | None = None):
         if row["state"] not in ("failed","cancelled") and not unread:
             raise HTTPException(409,"Only failed or cancelled jobs, or highlights with unread parts, can be retried")
         payload = json.loads(row["payload"])
+        if row["kind"]=="analysis":
+            require_provider(payload["config"]["mode"])
         if row["kind"]=="source-download":
             payload = download_payload(required(db,"projects",row["project"]),payload["height"],payload.get("rights"))
         if row["kind"]=="transcript-highlights":
@@ -679,6 +725,7 @@ def retry(key: str, body: RetryInput | None = None):
                 if (payload.get("externalProcessing") is not True or
                     (payload.get("source"),payload.get("subtitles"))!=(project["source"],project["subtitles"])):
                     raise HTTPException(409,"Start a new highlights run to confirm permission for the current assets")
+                require_provider("highlights")
             # Asking for a retry is the owner's decision to try failed parts again. It holds for this one job and is
             # used once: a continuation after a deferral or a worker restart does not repeat it.
             payload["failedParts"] = (body.failedParts if body else None) or "retry"

@@ -38,6 +38,11 @@ class Deferred(ValueError):
         self.until = until
 
 
+class ProviderPaused(Deferred):
+    """An outage cooldown requires an explicit later retry, never a scheduled generation."""
+    automatic = False
+
+
 class Router:
     def __init__(self):
         config = Path(os.getenv("CLIPR_ROUTER_CONFIG", Path(__file__).with_name("router.json")))
@@ -55,6 +60,7 @@ class Router:
                                          output INTEGER,total INTEGER, status TEXT);
         CREATE INDEX IF NOT EXISTS calls_time ON calls(at);
         CREATE TABLE IF NOT EXISTS cooldown(scope TEXT PRIMARY KEY, until REAL);
+        CREATE TABLE IF NOT EXISTS provider_failures(id TEXT PRIMARY KEY, failures INTEGER, code INTEGER, at REAL);
         CREATE TABLE IF NOT EXISTS jobs(key TEXT PRIMARY KEY, payload TEXT, due REAL, state TEXT, detail TEXT);
         CREATE TABLE IF NOT EXISTS results(key TEXT PRIMARY KEY, value TEXT);
         CREATE TABLE IF NOT EXISTS youtube_usage(at REAL, seconds REAL);
@@ -70,6 +76,8 @@ class Router:
                 self.db.execute("INSERT OR REPLACE INTO models VALUES(?,?,1,?)",
                                 (m.name,label,json.dumps(m.supported_actions or [])))
             self.db.execute("DELETE FROM evidence WHERE id IN (SELECT id FROM models WHERE available=0)")
+            # A deliberate metadata refresh permits one new attempt after a model-not-found response.
+            self.db.execute("DELETE FROM provider_failures WHERE code=404")
 
     def record(self, model, feature, passed, detail):
         with self.db:
@@ -98,7 +106,12 @@ class Router:
         day = midnight.timestamp()
         row = self.db.execute("SELECT label FROM models WHERE id=? AND available",(model,)).fetchone()
         if not row or row["label"] not in self.policy["profiles"]:
-            raise ValueError("Discovery and an account quota profile are required for this identifier")
+            from .provider_health import ConfigurationError
+            raise ConfigurationError("Gemini model configuration needs a discovered identifier and a matching quota profile. No request was sent.")
+        missing = self.db.execute("SELECT 1 FROM provider_failures WHERE id=? AND code=404",(model,)).fetchone()
+        if missing:
+            from .provider_health import ConfigurationError
+            raise ConfigurationError("Gemini previously returned HTTP 404 for this model. Refresh discovery metadata and check its ID before another request. No request was sent.")
         limits = self.policy["profiles"][row["label"]]
         pool = limits[3] if len(limits)>3 else ""
         scopes = [("project","1",(),self.policy["project"]), (model,"id=?",(model,),limits)]
@@ -116,7 +129,7 @@ class Router:
             for scope, where, params, caps in scopes:
                 cool = self.db.execute("SELECT until FROM cooldown WHERE scope=?",(scope,)).fetchone()
                 if cool and cool[0]>now:
-                    raise Deferred("Provider cooldown",cool[0])
+                    raise ProviderPaused("Gemini requests are paused by provider cooldown; retry explicitly after it ends",cool[0])
                 rpm,tpm,rpd = [max(1,math.floor(c*self.policy["margin"])) if c is not None else None for c in caps[:3]]
                 if scope=="project" and os.getenv("CLIPR_GEMINI_DAILY_REQUESTS"):
                     rpd=min(rpd,int(os.environ["CLIPR_GEMINI_DAILY_REQUESTS"]))
@@ -133,6 +146,31 @@ class Router:
                 self.db.execute("INSERT INTO youtube_usage VALUES(?,?)",(now,youtube_seconds))
             return self.db.execute("INSERT INTO calls VALUES(?,?,?,?,NULL,NULL,NULL,'reserved')",
                                    (model,pool,now,estimate)).lastrowid
+
+    def provider_failed(self, model, failure):
+        """Back off persistently after remote availability/quota errors; never refund unknown usage."""
+        from .gemini_diagnostics import transient
+        code = failure.get("code")
+        if code==404:
+            with self.db:
+                self.db.execute("INSERT OR REPLACE INTO provider_failures VALUES(?,1,404,?)",(model,time.time()))
+            return None
+        if code!=429 and not transient(failure):
+            return None
+        now = time.time()
+        with self.db:
+            previous = self.db.execute("SELECT failures,at FROM provider_failures WHERE id=?",(model,)).fetchone()
+            streak = previous[0]+1 if previous and now-previous[1]<86400 else 1
+            until = now+min(900,60*2**min(streak-1,4))
+            self.db.execute("INSERT OR REPLACE INTO provider_failures VALUES(?,?,?,?)",(model,streak,code,now))
+            scope = "project" if code==429 else model
+            self.db.execute("INSERT INTO cooldown VALUES(?,?) ON CONFLICT(scope) DO UPDATE SET until=max(until,excluded.until)",
+                            (scope,until))
+        return until
+
+    def provider_succeeded(self, model):
+        with self.db:
+            self.db.execute("DELETE FROM provider_failures WHERE id=?",(model,))
 
     def finish(self, receipt, status, usage=None):
         usage = usage or {}
@@ -152,15 +190,16 @@ class Router:
 
 
 def client():
+    from .provider_health import ConfigurationError
     try:
         from google import genai
     except ImportError as exc:
-        raise ValueError("Install the optional requirements-ai.txt dependencies") from exc
+        raise ConfigurationError("Gemini configuration needs the optional requirements-ai.txt dependencies. No request was sent.") from exc
     load_settings()
     if not os.getenv("GEMINI_API_KEY"):
-        raise ValueError("GEMINI_API_KEY unavailable to Clipr")
+        raise ConfigurationError("Gemini configuration needs GEMINI_API_KEY in .env. No request was sent.")
     if os.getenv("CLIPR_GEMINI_FREE_PROJECT") != "1":
-        raise ValueError("Set CLIPR_GEMINI_FREE_PROJECT=1 for the confirmed billing-disabled project")
+        raise ConfigurationError("Set CLIPR_GEMINI_FREE_PROJECT=1 only for a confirmed billing-disabled project. No request was sent.")
     return genai.Client(api_key=os.environ["GEMINI_API_KEY"],enterprise=False,
                         http_options={"retry_options":{"attempts":1},"timeout":120000})
 

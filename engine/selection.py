@@ -1,6 +1,5 @@
 """Caption-first highlight selection through capability-tested account routes."""
 import json
-import random
 import time
 from contextlib import closing, contextmanager
 from .captions import normalize
@@ -99,31 +98,21 @@ def select(source,duration,mode,transcript,minimum,maximum,cache,stats,count=5):
                                 **({"media_resolution":"MEDIA_RESOLUTION_LOW"} if mode=="video" else {})})
                             usage = usage_counts(result)
                             router.finish(receipt,"response",usage)
+                            router.provider_succeeded(model)
                     except Exception as exc:
                         code = getattr(exc,"code",None)
                         router.finish(receipt,f"error:{code or type(exc).__name__}")
+                        from .gemini_diagnostics import provider_error
+                        until = router.provider_failed(model,provider_error(exc))
+                        if until:
+                            from .routing import ProviderPaused
+                            raise ProviderPaused("Gemini is unavailable or rate limited; retry explicitly after cooldown",until) from None
                         if code not in (404,429,503):
                             raise ValueError(f"Gemini request failed ({code or type(exc).__name__})") from None
                         if code==404:
                             with router.db:
                                 router.db.execute("UPDATE models SET available=0 WHERE id=?",(model,))
                             break
-                        delay = 2**attempts + random.uniform(0,1)
-                        headers = getattr(getattr(exc,"response",None),"headers",{}) or {}
-                        retry = headers.get("retry-after","")
-                        if str(retry).isdigit():
-                            delay = max(delay,float(retry))
-                        if code==429:
-                            until = time.time()+max(60,delay)
-                            router.cool("project",until)
-                            raise Deferred("Provider quota reached",until) from None
-                        until = time.time()+delay
-                        router.cool(model,until)
-                        wake.append(Deferred("Model temporarily unavailable",until))
-                        if len(models)==1 and attempts<3 and delay<=10:
-                            time.sleep(delay)
-                            continue
-                        break
                     stats.update(geminiTokens=usage,aiModel=model,aiAttempts=attempts)
                     data = json.loads(result.text)
                     if isinstance(data,dict) and data.get("clips")==[]:

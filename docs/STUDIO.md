@@ -178,3 +178,11 @@ python -m engine download 'https://www.youtube.com/watch?v=VIDEO_ID' --confirm-r
 The destination must be new. A validated `.mp4` and adjacent metadata `.json` are published. The CLI never imports a downloaded source into Studio by itself; attach the resulting MP4 manually or use the Studio action. MP4 publication refuses an existing destination, including concurrent creation. The Studio job owns cancellation, timeout supervision and final attachment.
 
 Verification uses generated media and a fake downloader; a running subprocess cancellation/retry is exercised without contacting YouTube. No real YouTube source was acquired during implementation. Live acquisition and platform-specific YouTube restrictions remain unverified until a particular source is authorised. The pinned extraction runtime may need a future deliberate update if YouTube changes; no automatic update is enabled. [yt-dlp upstream options and format selection](https://github.com/yt-dlp/yt-dlp#usage-and-options).
+
+## Work during a Gemini outage
+
+A missing discovery catalogue is a setup error before generation; HTTP 503 means a request reached the provider and failed. **Configured · availability unverified** describes local routing only. Cooldown expiry does not prove Gemini has recovered. [Diagnosis, backoff and activation limits](PROVIDER_RESILIENCE.md).
+
+Provider failures require an explicit later retry; do not repeatedly retry a full video. In **Source assets**, **Build local transcript** accepts supplied subtitles or approved locally installed recognition artifacts. **Create manual clip** takes a title and a 1–180 second source range without AI or an AI score. Edit, caption, approve and export it through the usual local controls. The downloaded source stays attached. Missing local recognition models require transfer of existing approved artifacts, not an automatic download.
+
+A provider-independent automatic editorial route is proposed separately in the [offline feasibility study](../reports/Offline%20Clipr%20feasibility.md); it has no adopted runtime/model or measured local editorial quality yet.

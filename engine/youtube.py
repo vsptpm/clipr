@@ -1,8 +1,8 @@
 """Analyse public YouTube URLs without transferring source media through Clipr."""
+from .provider_health import ConfigurationError
 import argparse
 import json
 import math
-import random
 import re
 import time
 from contextlib import closing, nullcontext
@@ -166,7 +166,7 @@ def models_for(router, mode, explicit):
     if explicit:
         model = router.db.execute("SELECT id FROM models WHERE id=? AND available",(explicit,)).fetchone()
         if not model:
-            raise ValueError("Supply an exact model ID from engine.discovery list")
+            raise ConfigurationError("The configured Gemini model ID is absent from discovery. Refresh metadata with python -m engine.discovery list; no analysis request was sent.")
         return [explicit]
     return [row["id"] for label in labels for row in router.db.execute(
         "SELECT id FROM models WHERE available AND label=? ORDER BY id",(label,))]
@@ -233,7 +233,8 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
         prefs.append(evidence_plans.VERSION)
     model_list = models_for(router, mode, args.model)
     if not model_list:
-        raise ValueError("No configured IDs discovered. Run engine.discovery list.")
+        from .provider_health import missing_models
+        raise ConfigurationError(missing_models())
     if director and mode in ("transcript","evidence") and not args.model and getattr(args,"retry_transient",False):
         verified = {row[0] for row in router.db.execute(
             "SELECT id FROM evidence WHERE feature IN ('youtube-transcript','youtube-evidence') AND passed"
@@ -362,11 +363,17 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
                 evidence_plans.restore_provenance(cached_result,cached)
             return dict(cached_result,cacheHit=True,cacheChecks=cache_checks,requests=len(attempts),attempts=attempts,requestConfig=config,
                         youtubeSecondsReserved=quota_seconds*len(attempts),warnings=warnings)
-        retries = 2 if getattr(args,"retry_transient",False) and not (director and len(model_list)>1) else 1
-        for retry in range(retries):
+        # Retain retryAttempt in reports and the legacy CLI flag, but an outage must never
+        # send the same input again automatically. Each selected model gets at most one attempt.
+        for retry in range(1):
             started = time.monotonic()
             try:
-                receipt = router.reserve(model,estimate,quota_seconds)
+                connection = client()  # Local SDK/key/free-project checks precede all quota reservation.
+                try:
+                    receipt = router.reserve(model,estimate,quota_seconds)
+                except BaseException:
+                    connection.close()
+                    raise
             except Deferred as exc:
                 deferred.append(exc)
                 break
@@ -377,7 +384,7 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
                           retryAttempt=retry,requestConfig=config,
                           planSchema=evidence_plans.VERSION if compact else "full")
             try:
-                with client() as api:
+                with connection as api:
                     result = api.interactions.create(
                         model=model.removeprefix("models/"),store=False,input=inputs,timeout=90,
                         response_format={"type":"text","mime_type":"application/json","schema":schema},
@@ -470,6 +477,7 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
                                "transient":transient(report.get("failure",{}))})
             attempts.append(report)
             if report["status"]=="ok":
+                router.provider_succeeded(model)
                 value = dict(videoId=identifier,sourceDurationSeconds=args.duration,sourceVersion=args.version,
                              promptVersion=PROMPT_VERSION,mode=mode,model=model,clips=clips,
                              validation="source bounds checked; editorial and timing review pending")
@@ -513,28 +521,27 @@ def analyse(args, router, mode, track, warnings, *, windows=(), original=(), fla
                 return dict(value, cacheHit=False, cacheChecks=cache_checks, requests=len(attempts), attempts=attempts,
                             youtubeSecondsReserved=quota_seconds*len(attempts),warnings=warnings)
             code = report["failure"]["code"]
-            if code==429:
-                router.cool("project",time.time()+60+random.random())
-                return dict(videoId=identifier,mode=mode,status="failed",cacheChecks=cache_checks,requests=len(attempts),attempts=attempts,
+            retry_at = router.provider_failed(model,report["failure"])
+            if retry_at:
+                # A failed request already reserved full source time. Never repeat it automatically,
+                # even when --retry-transient was supplied; the owner must retry after backoff.
+                return dict(videoId=identifier,mode=mode,status="failed",cacheChecks=cache_checks,
+                            requests=len(attempts),attempts=attempts,retryAfter=retry_at,automaticRetry=False,
                             youtubeSecondsReserved=quota_seconds*len(attempts),warnings=warnings)
-            if not transient(report["failure"]):
-                terminal_error = bool(director)
-                break
-            if retry+1==retries:
-                router.cool(model,time.time()+60+random.random())
-                break
-            time.sleep(2**(retry+1)+random.random())
+            terminal_error = bool(director)
+            break
         if terminal_error:
             break
     if deferred and not attempts:
         earliest = min(deferred,key=lambda exc:exc.until)
         return dict(videoId=identifier,mode=mode,status="deferred",cacheChecks=cache_checks,requests=0,attempts=[],
-                    retryAt=earliest.until,reason=str(earliest),requestConfig=config,warnings=warnings)
+                    retryAt=earliest.until,reason=str(earliest),automaticRetry=getattr(earliest,"automatic",True),requestConfig=config,warnings=warnings)
     report = dict(videoId=identifier,mode=mode,status="failed",cacheChecks=cache_checks,requests=len(attempts),attempts=attempts,
                   youtubeSecondsReserved=quota_seconds*len(attempts),warnings=warnings)
     if deferred:
         next_slot = min(deferred,key=lambda exc:exc.until)
-        report.update(retryAt=next_slot.until,retryReason=str(next_slot))
+        report.update(retryAt=next_slot.until,retryReason=str(next_slot),
+                      automaticRetry=False if attempts else getattr(next_slot,"automatic",True))
     return report
 
 
@@ -577,7 +584,8 @@ def arguments(parser):
     parser.add_argument("--visual-budget",type=int,choices=range(3),default=1)
     parser.add_argument("--force-visual",action="store_true",help="Verify top candidates within the hybrid budget")
     parser.add_argument("--probe-batch",action="store_true",help="Trial multiple offsets in one hybrid request")
-    parser.add_argument("--retry-transient",action=argparse.BooleanOptionalAction,default=True)
+    parser.add_argument("--retry-transient",action=argparse.BooleanOptionalAction,default=True,
+                        help="Compatibility flag; provider outages now pause immediately and require an explicit retry")
 
 
 def execute(args):
@@ -653,8 +661,11 @@ def execute(args):
                 data = run(args,router,track,warnings)
             else:
                 data = analyse(args,router,mode,available_track if mode not in ("transcript","hybrid") else track,warnings)
+        except ConfigurationError as exc:
+            data = dict(status="failed",mode=mode,videoId=identifier,requests=0,attempts=[],
+                        reason=str(exc),failure=dict(category="configuration",type="ConfigurationError",code=None))
         except Deferred as exc:
-            data = dict(status="deferred",mode=mode,videoId=identifier,retryAt=exc.until,reason=str(exc))
+            data = dict(status="deferred",mode=mode,videoId=identifier,retryAt=exc.until,reason=str(exc),automaticRetry=getattr(exc,"automatic",True))
         if mode=="evidence" and (getattr(args,"local_only",False) or getattr(args,"local_fallback",False)):
             unavailable = data.get("status")=="deferred" or (
                 data.get("status")=="failed" and any(transient(a.get("failure",{})) or a.get("failure",{}).get("code")==429

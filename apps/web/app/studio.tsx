@@ -28,7 +28,7 @@ type Project = {
   status: { state: string; stage: string } | null;
 };
 type Status = {
-  gemini: { ready: boolean; detail: string }; worker: { active: boolean };
+  gemini: { ready: boolean; transcriptReady?: boolean; detail: string; state?: string; retryAt?: number }; worker: { active: boolean };
   storage: { path: string; usedBytes: number; freeBytes: number };
   limits: {nativeSeconds: number; englishSeconds: number; otherSeconds: number; mediaSeconds: number};
 };
@@ -330,7 +330,7 @@ export default function Studio() {
           <div className="settingsGrid">
             <div className="panel"><h2>Local services</h2>{status ? <dl className="metrics">
               <div><dt>Processing worker</dt><dd>{status.worker.active ? "Online" : "Offline"}</dd></div>
-              <div><dt>Gemini connection</dt><dd>{status.gemini.ready ? "Ready" : "Needs setup"}</dd></div>
+              <div><dt>Gemini routing</dt><dd>{status.gemini.state==="cooldown" ? "Requests paused" : status.gemini.ready ? "Configured · availability unverified" : "Needs setup"}</dd></div>
               <div><dt>Local storage</dt><dd>{size(status.storage.usedBytes)} used · {size(status.storage.freeBytes)} free</dd></div>
             </dl> : <LoadingState label="Loading services"/>}{status && !status.gemini.ready ? <p className="hint">{status.gemini.detail}</p> : null}</div>
             <div className="panel"><h2>Analysis usage</h2>{usage ? <dl className="metrics">
@@ -403,7 +403,7 @@ export default function Studio() {
                 <button className="primary" disabled={working || !!analysisPending || status?.gemini.ready===false}
                   onClick={() => askAnalysis(detail)}><CirclePlay size={17}/>{analysisLabel}</button>}
               <details className="menu"><summary className="iconButton" aria-label="Project actions" title="Project actions">···</summary>
-                <div>{!transcriptOnly && detail.externalAnalysisAllowed!==false ? <button className="button" disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles)}
+                <div>{!transcriptOnly && detail.externalAnalysisAllowed!==false ? <button className="button" disabled={working || !!transcriptPending || (status?.gemini.transcriptReady ?? status?.gemini.ready)===false || !(detail.hasSource || detail.hasSubtitles)}
                   title={detail.hasSource || detail.hasSubtitles ? "Opt-in: whole-source transcript, then highlights chosen from it" :
                     "Attach the local video or a subtitle file first"}
                   onClick={() => askTranscriptHighlights(detail)}><Scissors size={15}/> {transcriptPending ? "Transcript highlights in progress" : "Highlights from transcript"}</button> : null}
@@ -418,6 +418,9 @@ export default function Studio() {
             {detail.hasSubtitles ? "Long-form transcript analysis will try the attached subtitles first." : localRecognitionEstimate(detail.duration)}
           </p> : null}
           {status && !status.gemini.ready ? <p className="notice">{status.gemini.detail}</p> : null}
+          {status?.gemini.state==="cooldown" && status.gemini.retryAt ? <p className="hint">
+            Cooldown until {new Date(status.gemini.retryAt*1000).toLocaleTimeString()}. This is a retry limit, not a recovery estimate.
+          </p> : null}
           <div className="projectTabs" role="group" aria-label="Project view">
             <button aria-pressed={projectTab==="clips"} onClick={() => setProjectTab("clips")}>Clips <span>{detail.clipCount}</span></button>
             <button aria-pressed={projectTab==="source"} onClick={() => setProjectTab("source")}>Source assets</button>
@@ -438,6 +441,21 @@ export default function Studio() {
                 }}>Build local transcript</button>
               {detail.hasTranscript ? <a className="button" href={`/api/projects/${detail.id}/transcript`} download="transcript.json">Download transcript</a> : null}
             </div>
+            <form className="asset" aria-label="Create manual clip" onSubmit={event => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              void act(async () => {
+                await request(`projects/${detail.id}/manual-clips`,"POST",{title:String(form.get("title")),
+                  startSeconds:Number(form.get("start")),endSeconds:Number(form.get("end"))});
+                setProjectTab("clips");
+              },"Manual clip created");
+            }}>
+              <label>Manual clip title<input name="title" required maxLength={200} placeholder="My clip"/></label>
+              <label>Start in seconds<input name="start" type="number" min="0" max={detail.duration} step="0.001" required/></label>
+              <label>End in seconds<input name="end" type="number" min="0.001" max={detail.duration} step="0.001" required/></label>
+              <p className="hint">Choose a 1–180 second range. No AI request or AI score. Attach the source to preview and export.</p>
+              <button className="button" disabled={working}>Create manual clip</button>
+            </form>
             <details><summary>Import an existing analysis</summary>
               <form className="asset" onSubmit={event => {
                 event.preventDefault();
@@ -473,9 +491,11 @@ export default function Studio() {
               <StatusPill state={job.state} stage={job.stage}/>
               {isActive(job) && job.state!=="cancelling" ? <button className="button" disabled={working}
                 onClick={() => void act(() => request("jobs/"+job.id+"/cancel","POST"),"Cancellation requested")}>Cancel</button> : null}
-              {["cancelled","failed"].includes(job.state) ? <button className="button" disabled={working}
+              {["cancelled","failed"].includes(job.state) ? <button className="button" disabled={working ||
+                (job.kind==="analysis" && status?.gemini.ready===false || job.kind==="transcript-highlights" && !job.localOnly &&
+                  (status?.gemini.transcriptReady ?? status?.gemini.ready)===false)}
                 onClick={() => void act(() => request("jobs/"+job.id+"/retry","POST"),"Retry queued")}>Retry</button> : null}
-              {job.kind==="transcript-highlights" && job.state==="completed" && job.detail.includes("could not be read") ? <button className="button" disabled={working}
+              {job.kind==="transcript-highlights" && job.state==="completed" && job.detail.includes("could not be read") ? <button className="button" disabled={working || !job.localOnly && (status?.gemini.transcriptReady ?? status?.gemini.ready)===false}
                 onClick={() => void act(() => request("jobs/"+job.id+"/retry","POST",{failedParts:"retry"}),"Unread parts queued")}>Retry unread parts</button> : null}
               {job.kind==="transcript-highlights" && job.state==="failed" && job.detail.includes("Recognition failed") ? <button className="button" disabled={working}
                 onClick={() => void act(() => request("jobs/"+job.id+"/retry","POST",{failedParts:"skip"}),"Continuing without the failed parts")}>Continue without failed parts</button> : null}
@@ -526,7 +546,7 @@ export default function Studio() {
                   </div>
                 </article>;
               }) : <EmptyState title="No clips yet">{analysisPending ? "Clip suggestions will appear after analysis." :
-                "Analyse the video or import a saved report under Source assets."}</EmptyState>}
+                "Create a manual clip or import a saved report under Source assets. Local work is available without Gemini."}</EmptyState>}
             </section>
             {preview ? <ExportPreview clip={preview} project={detail} source={source} rendering={!!renderPending} wasExported={exportedIds.has(preview.id)}
               busy={working} close={() => setPreview(null)} onExport={() => {
