@@ -664,3 +664,19 @@ On 2026-12-03 the Windows Intel x64 host reported 12 logical processors. Python 
 The test probes H.264 and AAC streams at 1080 × 1920, checks both durations within 50 ms, decodes the captioned frame and compares the source hash before and after rendering. Reproduce with `python -m unittest discover -s tests -v`.
 
 For speech evaluation, record permitted footage, language mix, expected word timings and editor-selected moments. Compare WER, cue offset, speaker framing, visible cuts, perceived A/V sync, peak RSS, render speed and editorial usefulness. No ASR, face tracking or long-form performance measurements are available yet.
+
+## Sprint 9 diagnostics on the owner's Malayalam vlog — local, December 8, 2026
+
+Development diagnostic only (`Hd0DQzywopU`, 854×480 by owner choice, 957.498 s file, 958.0 s on YouTube). Not holdback or independent evidence. No provider request. Details: [SPRINT_9.md](SPRINT_9.md).
+
+| Measurement | Result |
+| --- | --- |
+| Exported clip 595–653 s | 1080×1920, 30 fps, 58.000 s video and audio; −16.0 LUFS integrated, −2.9 dBFS peak, LRA 7.2 LU; no black, freeze or silence (−40 dB, 0.7 s) |
+| Native analysis (saved report) | 1 request, 40,349 input / 803 output tokens, 958 YouTube s reserved; 2 nominated of 5 requested, 1 rejected at 1016–1076 s (source 958 s), 0 deduplicated, 1 shown |
+| Shot index | 284 shots (227 cuts, 56 gradual) in 9.2 s on 2 threads; the boil-over window ranks 29th of 940 by boundary density |
+| Coverage map | Refused by `duration-mismatch` at 0.5 s tolerance; with 0.75 s: 0 observations, 897.6 s without evidence, all three thirds insufficient; no local target covers 862–880 s |
+| Audio transients | Clapping at 878 s ranks 1,630th of 1,916 |
+| Motion activity | 0.291 at 862–880 s against 0.222 for the source |
+| Framing in `fit` | Picture fills 31.6% of output height; median face 7.5% of output height against 23.8% in a 9:16 crop |
+| Haar faces (diagnosis only), 2 samples/s | Faces in 47 of 116 samples, ≥2 faces in 16; all faces within one 9:16 window in 35 of 47; per-shot median-face crop keeps all faces in 18 of 47, 0 of 16 multi-face |
+| Malayalam caption rendering | libass burn-in with the default Arial style shapes conjuncts correctly via macOS fallback fonts (visual check, one frame) |

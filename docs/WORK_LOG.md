@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Mac activation of `cfd2627` is verified (PRV-010). Refresh Studio and review the manual/local workflow. No provider request or model download is authorised. Next unblocked M0 implementation is EDT-013 no-model candidate baseline and bounded local-caller contract using supplied transcripts. [Activation and audit](PROVIDER_RESILIENCE.md) · [Feasibility](../reports/Offline%20Clipr%20feasibility.md).
+- **Next checkpoint:** Sprint 9 (December 8) awaits owner review: approve a Studio restart to make LNG-001 and the new notices live, approve or transfer the Sherpa artifacts for CAP-012, and choose a face detector for RFM-006. See the Active sprint section of [ROADMAP.md](ROADMAP.md).
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,6 +12,14 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 8, 2026 · Sprint 9: fixes from real-world use (LNG-001, CAP-012, EDT-006, BUG-003, EVD-026, CAP-015, RFM-006)
+
+- Trigger: the owner's export of a Malayalam vlog (`Hd0DQzywopU`, 480p by choice) had no captions, one clip of five, a description that did not match the footage, a missed milk boil-over and small subjects. Clean baseline `0a41ff4`. The vlog is used as a development diagnostic only; the boil-over time is not a discovery input.
+- Measured causes: the provider nominated 2 of 5 and placed the boil-over at 1016–1076 s on a 958 s source (rejected correctly, EVD-024); the candidate had no timestamped observations; no speech model exists on the Mac and the edit held `captions: []`; the language stayed English because the selector was in advanced settings; framing honoured the provider's `fit` with no detector (YuNet absent).
+- Built: spoken-language choice and evidence with correction endpoint and language-keyed transcript retirement; download records yt-dlp language metadata (no new request, no URLs); opt-in `sherpa-int8` backend for transcripts and export captions (pinned artifacts, isolated worker, Silero gating, speech-region timing, token points as provenance, no word highlighting); shortfall summary; description grounding label; coverage tolerance 0.75 s; empty-caption reset in the editor. Malayalam caption rendering verified through libass on macOS fallback fonts.
+- Not done: Sherpa recognition on the Mac (model, tokens and runtime absent; about 220 MB, needs approval), framing implementation (needs a detector decision), deterministic local recommender (no transcript on the Mac; shot, loudness and motion signals did not rank the boil-over highly), Studio restart (needs approval).
+- Verification: 341 backend tests OK in 49.4 s; TypeScript clean; isolated production build; 155 browser checks (language suite failed once on a test selector for the "Clips 1" tab, passed after the fix). Provider usage: live ledger 16 calls / 40,349 input tokens / 10,538 reserved YouTube seconds before and after; sandbox usage none. Local LLM proposal in [LOCAL_LLM_FEASIBILITY.md](LOCAL_LLM_FEASIBILITY.md). [SPRINT_9.md](SPRINT_9.md)
 
 ### December 8, 2026 · In-app full-source playback (UIX-015)
 
