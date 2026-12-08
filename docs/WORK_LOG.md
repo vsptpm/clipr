@@ -13,6 +13,13 @@
 
 ## Checkpoints
 
+### December 8, 2026 · Remaining configured-model controls (PRV-003)
+
+- Owner approved two text-only generateContent requests: one each on configured 3.8 Flash and 4 Hydrogen, 1,024 reserved input tokens total, at most 256 output tokens, 0 YouTube seconds, no media or automatic retries. Clean baseline `94eac5f`; no production model, transport, source or service changes.
+- Both returned HTTP 503 / UNAVAILABLE with the provider high-demand message: 1.517 s for 3.8 Flash, 0.728 s for 4 Hydrogen. No working replacement is verified. Redacted reports remain outside Git under `storage/validation/provider-failures/`. All five approved diagnostic requests are used; no further request is authorised.
+- Ledger before/after this pair: 11→13 generation requests, input/output usage unreported, YouTube reservations unchanged at 7,664 seconds. Two additional failed user Studio attempts preceded the pair and explain the increase from the last checkpoint's 9 calls / 5,748 seconds. Do not describe unknown usage as zero.
+- Verification is the two bounded live controls and ledger inspection; documentation-only follow-up, no application changes, so the prior 310 backend tests remain the latest regression result and browser/TypeScript were not repeated. PRV-003 remains blocked on provider availability; further experiments require new approval. Pause video retries pending provider recovery. Next unblocked local migration task: PLT-005 offline packaging audit. Commit/push this evidence and stop for review.
+
 ### December 8, 2026 · Native analysis failure controls (PRV-003 / PRV-009)
 
 - Clean baseline `b24004f`. Inspected saved failure reports and installed SDK; no source media analysis, service restart or automatic job retry. Native Studio still submits the YouTube URL after local download. Three user jobs each exhausted two attempts: 6 failed requests, unreported tokens and 5,748 reserved YouTube seconds.
