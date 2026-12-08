@@ -1,5 +1,26 @@
 # Gemini reliability and the compact planning experiment
 
+## Mac analysis failure investigation · December 8, 2026
+
+PRV-003 diagnostic, with a separate PRV-009 logging correction. The owner-initiated download completed, but three normal Studio analysis jobs each exhausted two Flash Lite attempts with JSON HTTP 503 responses. Their six requests reserved 5,748 YouTube seconds in total; token usage was unreported. Saved route diagnostics show `low` / `visual-first` because no qualifying caption track exists. This route sends the canonical YouTube URL to Gemini; downloading a local copy does not change that input. Source media was not reprocessed during investigation.
+
+The owner approved exactly two text-only controls on the existing `models/gemini-3.1-flash-lite`: one Interactions request and one generateContent request. Both asked only `Reply exactly OK.` Each reserved 512 input tokens and capped output at 128, with no retries, source media or YouTube seconds. The existing model cooldown was respected between calls.
+
+| Approved control | Result | Wall time | Token usage | YouTube seconds |
+| --- | --- | ---: | --- | ---: |
+| Flash Lite 3.1, Interactions | HTTP 503, `InternalServerError` | 0.654 s | Unreported | 0 |
+| Flash Lite 3.1, generateContent | HTTP 503, `UNAVAILABLE`; provider high-demand message | 0.646 s | Unreported | 0 |
+| Flash Lite 2.5, generateContent (separately approved one-request fallback check) | HTTP 404, `NOT_FOUND` | 0.344 s | Unreported | 0 |
+
+These results rule out the particular source and the Interactions API alone as sufficient explanations for the 503: a minimal text request also fails through generateContent on the same model. They establish provider failure for these requests, not a global outage or the availability of other models. The older fallback is listed locally but was not callable in its approved generation check. No production model or transport default was changed, no video analysis retried, and no service restarted.
+
+The three diagnostic requests add 1,536 reserved input tokens and a combined output cap of 384, but returned no token meters; do not report actual token consumption as zero. The generation ledger increased from 6 to 9 requests, with YouTube reservation unchanged at 5,748 seconds. A further proposed pair of text-only checks on the already-configured 3.8 Flash and 4 Hydrogen models requires its own approval (1,024 reserved input / 256 output caps, 0 YouTube seconds). They have only been dry-run so far.
+
+The installed SDK's Interactions exception stores its structured envelope in `body`, while the earlier helper inspected `details` only. PRV-009 now accepts both shapes and retains only allowlisted status/reasons, known message class and message byte count. A regression checks that echoed private text and keys are absent. All 310 backend tests passed in 48.796 s. This improves diagnostics; it cannot fix remote capacity. The configured API hostname is `generativelanguage.googleapis.com`; no key value was printed.
+
+Local redacted evidence and dry-run/live control scripts: `storage/validation/provider-failures/`, outside Git. No additional request is authorised beyond each approved budget. Google recommends backoff for retryable 503 errors; our investigation does not change retry defaults. [Google troubleshooting](https://aistudio.google.com/docs/troubleshooting) · [Interactions and supported legacy API](https://aistudio.google.com/docs/interactions-overview).
+
+
 ## Real-world schema pairs · December 4, 2026
 
 The saved-evidence pairs used the same source candidate evidence per video and reserved zero YouTube seconds. Each row made one successful request and returned zero rejected cuts or stories.

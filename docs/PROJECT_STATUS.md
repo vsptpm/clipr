@@ -1,8 +1,10 @@
 # Clipr project status
 
-Updated December 7, 2026.
+Updated December 8, 2026.
 
 ## Current checkpoint
+
+- **Analysis remains provider-blocked, December 8 (PRV-003).** Download completed; six user analysis attempts returned 503. Approved minimal text controls on 3.1 Flash Lite also returned 503 via both Interactions and generateContent; the latter reports high demand. Separately approved 2.5 Flash Lite control returned 404. This is not specific to the video; no working replacement is verified. Diagnostic generation ledger 6→9, tokens unreported, YouTube reservations unchanged at 5,748 s. No defaults, source media or running services changed. PRV-009 now preserves redacted error metadata from both SDK shapes; 310 backend tests pass. Further configured-model controls await separate approval. [Evidence](GEMINI_RELIABILITY.md#mac-analysis-failure-investigation--december-8-2026).
 
 - **Model catalogue repaired, December 7 (PLT-009).** Fresh Mac model discovery had not been run. Metadata-only API listing populated 28 available IDs; the existing video route now resolves to Gemini Flash Lite. No prompt/media/generation request, no restart and no failed-job retry. Generation ledger remains 0 calls / 0 reserved video seconds. The user may retry one normal Studio analysis; generation remains unverified here. One user-initiated, rights-confirmed YouTube download is observed completed with its file attached.
 

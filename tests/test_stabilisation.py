@@ -48,6 +48,19 @@ class StabilisationTests(unittest.TestCase):
             with self.subTest(cuts=cuts), self.assertRaises(ValueError):
                 evidence_plans.compile_plan(dict(payload,cuts=cuts),args,director,SOURCE,pool)
 
+    def test_interactions_error_body_preserves_only_allowlisted_diagnostics(self):
+        class InteractionsUnavailable(Exception):
+            status_code = 503
+            message = "Wrapped error with secret-key and private source text"
+            body = {"error":{"status":"UNAVAILABLE","message":"The model is overloaded. private source text secret-key",
+                             "details":[{"reason":"CAPACITY"},{"reason":"echo private source text"}],
+                             "request":{"api_key":"secret-key"}}}
+        result = provider_error(InteractionsUnavailable())
+        self.assertEqual((result["code"],result["providerStatus"],result["providerReasons"]),(503,"UNAVAILABLE",["CAPACITY"]))
+        self.assertEqual(result["providerMessageClass"],"the model is overloaded")
+        self.assertNotIn("secret-key",json.dumps(result))
+        self.assertNotIn("private source text",json.dumps(result))
+
     def test_provider_failure_retains_attempt_and_uses_labelled_fallback(self):
         class Unavailable(Exception):
             code = 503

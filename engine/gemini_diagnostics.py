@@ -22,6 +22,8 @@ def describe_request(inputs, schema, timeout, output_tokens, reserved):
 def provider_error(exc):
     code = getattr(exc,"code",None) or getattr(exc,"status_code",None)
     envelope = getattr(exc,"details",None)
+    if envelope is None:
+        envelope = getattr(exc,"body",None)
     if isinstance(envelope,list) and len(envelope)==1:
         envelope = envelope[0]
     inner = envelope.get("error",envelope) if isinstance(envelope,dict) else {}
@@ -42,7 +44,7 @@ def provider_error(exc):
                           and isinstance(value.get("reason"),str) and re.fullmatch(r"[A-Z_]{1,80}",value["reason"])})
         if reasons:
             result["providerReasons"] = reasons
-    message = getattr(exc,"message",None) or inner.get("message")
+    message = inner.get("message") or getattr(exc,"message",None)
     # Error bodies can echo inputs. Only retain recognised provider availability messages.
     if isinstance(message,str):
         for phrase in ("model is currently experiencing high demand","service is currently unavailable",

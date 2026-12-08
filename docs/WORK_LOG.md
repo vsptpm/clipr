@@ -13,6 +13,14 @@
 
 ## Checkpoints
 
+### December 8, 2026 · Native analysis failure controls (PRV-003 / PRV-009)
+
+- Clean baseline `b24004f`. Inspected saved failure reports and installed SDK; no source media analysis, service restart or automatic job retry. Native Studio still submits the YouTube URL after local download. Three user jobs each exhausted two attempts: 6 failed requests, unreported tokens and 5,748 reserved YouTube seconds.
+- Owner explicitly approved two text-only controls on 3.1 Flash Lite (1,024 input tokens reserved / at most 256 output tokens total / 0 YouTube seconds, no retries). Interactions returned 503 in 0.654 s; after the normal cooldown, generateContent returned 503 / UNAVAILABLE / high-demand class in 0.646 s. Owner separately approved one fallback text control on already-configured 2.5 Flash Lite (512 reserved / 128 output cap / 0 YouTube seconds); it returned 404 / NOT_FOUND in 0.344 s. No source, transcript or private media was submitted. No production defaults changed.
+- Ledger moved 6→9 generation requests, all failed; token meters unreported, not zero consumption. YouTube reservations remain 5,748 seconds. Official documentation treats 503 as retryable and continues to support generateContent; these observations do not establish a global outage. API hostname checked locally as generativelanguage.googleapis.com, without exposing keys.
+- Found PRV-009: current Interactions exceptions use `body`, while the diagnostics helper only read `details`. Added both-shape support and preferred structured message extraction, retaining only safe status/reason/message-class/length fields. Regression rejects echoed private source text and keys. `python -m unittest discover -s tests -v` with native FFmpeg PATH: **310 passed in 48.796 s**. No frontend/editor changes, so browser/TypeScript were not repeated. Existing Studio stays running; analysis child processes will import the corrected helper on their next explicit job.
+- Recorded [diagnosis and exact results](GEMINI_RELIABILITY.md#mac-analysis-failure-investigation--december-8-2026); redacted artifacts and dry-run/live control scripts stay under `storage/validation/provider-failures/`. PRV-009 completed offline; PRV-003 remains provider/approval blocked. A proposed pair of text-only controls on configured 3.8 Flash and 4 Hydrogen (2 requests / 1,024 reserved input / 256 output caps / 0 YouTube seconds) is awaiting separate owner approval. It has only been dry-run. No additional request is authorised by the preceding budgets.
+
 ### December 7, 2026 · Fresh Mac model discovery repaired (PLT-009)
 
 - Owner screenshot showed completed source download and failed normal Studio analyses: `No configured IDs discovered`. Clean baseline `c5c7efa`; local router had 0 model rows, 0 evidence rows and 0 generation-call rows. The key/configuration was present; the fresh Mac catalogue had never been initialised. Added PLT-009 (M3 owner-requested setup repair) before mutation.
