@@ -235,7 +235,11 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
       <button className="button" type="button" disabled={lastCueEnd>=span} onClick={() =>
         change({captions:[...(draft.captions || []),{start:lastCueEnd,end:Math.min(lastCueEnd+2,span),text:""}]})}>
         <Plus size={15}/> Add cue</button>
+      {draft.captions && draft.captions.length===0 ? <button className="button" type="button" data-caption-automatic
+        onClick={() => change({captions:undefined})}>Generate captions on export</button> : null}
     </div>
+    {draft.captions && draft.captions.length===0 ? <p className="hint" data-caption-empty>This clip is saved with no captions, so
+      export will not add any. Choose Generate captions on export to let Clipr caption it from a subtitle file or local speech.</p> : null}
   </>;
 
   return <form className="editorWorkspace editor highlightEditor" noValidate onSubmit={event => {event.preventDefault(); submit(onSave);}}>

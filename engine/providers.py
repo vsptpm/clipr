@@ -151,6 +151,36 @@ class WhisperCaptionProvider:
             yield Track("whisper", lang, True, [cue(*row) for row in rows])
 
 
+class SherpaCaptionProvider:
+    """Experimental Malayalam captions from the opt-in Sherpa INT8 backend (CAP-012). Speech-gated; each cue spans one
+    detected speech region, carries no word times, and is labelled with the `sherpa-int8` provider."""
+    def __init__(self, source, model, work, cache, stats, session=None):
+        self.source, self.model, self.work, self.cache, self.stats = source, Path(model), work, cache, stats
+        self.session = session
+
+    def tracks(self, start, end):
+        from .sherpa_backend import Session, identity, read_pcm, recognise_pcm
+
+        def transcribe():
+            clock = time.monotonic()
+            audio = self.work / "selected-sherpa.wav"
+            extract_audio(self.source, start, end, audio)
+            raw = read_pcm(audio)
+            if self.session is not None:
+                rows = recognise_pcm(self.session, raw)
+            else:
+                with Session(self.model) as session:
+                    rows = recognise_pcm(session, raw)
+            self.stats["localTranscribedSeconds"] += end-start
+            self.stats["transcriptionWallSeconds"] += time.monotonic()-clock
+            return [[float(start+row["start"]), float(min(end, start+row["end"])), row["text"]] for row in rows]
+
+        key = ["sherpa-v1", identity(self.model), file_id(self.source), start, end]
+        rows = self.cache.get(key, transcribe)
+        if rows:
+            yield Track("sherpa-int8", "ml", True, [cue(*row) for row in rows])
+
+
 def file_id(path):
     stat = path.stat()
     return [str(path.resolve()), stat.st_size, stat.st_mtime_ns]

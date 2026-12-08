@@ -12,7 +12,7 @@ from .captions import CaptionProvider, choose, language_tag, project
 from .media import probe, render, rendered_streams
 from .reframe import track_faces
 from .metrics import evaluate, peak_memory, ResourceSampler
-from .providers import Cache, SubtitleFileProvider, WhisperCaptionProvider, WordAlignmentProvider, YouTubeCaptionProvider
+from .providers import Cache, SherpaCaptionProvider, SubtitleFileProvider, WhisperCaptionProvider, WordAlignmentProvider, YouTubeCaptionProvider
 from .selection import analysis_input, select
 from .timeline import END_SLACK, seconds, validate
 from .story import source_annotations, timecode
@@ -31,6 +31,8 @@ def arguments(cmd):
         cmd.add_argument(option,nargs=2,metavar=("LANG","FILE"),action="append",default=[])
     cmd.add_argument("--youtube-id")
     cmd.add_argument("--whisper-model",type=Path)
+    cmd.add_argument("--speech-backend",choices=("faster-whisper","sherpa-int8"),default="faster-whisper",
+                     help="sherpa-int8 is the opt-in experimental Malayalam backend; --whisper-model then names its folder")
     cmd.add_argument("--align-model",type=Path)
     cmd.add_argument("--framing",choices=("center","fit","track","split","auto","full-frame"),default=None)
     cmd.add_argument("--tracking-fallback",choices=("center","fit"),default="center")
@@ -119,7 +121,11 @@ def _process(args,resources):
                     router.enqueue(key,payload,exc)
                 raise Deferred(f"Project queued ({key[:12]}): {exc}",exc.until) from None
         clips = planned if planned is not None else validate(plan,duration,args.min_duration,args.max_duration,END_SLACK)
-        whisper = WhisperCaptionProvider(source,args.whisper_model,args.language,work,cache,stats)
+        if getattr(args,"speech_backend","faster-whisper")=="sherpa-int8" and args.whisper_model:
+            whisper = SherpaCaptionProvider(source,args.whisper_model,work,cache,stats)
+            stats["speechBackend"] = "sherpa-int8 (experimental, segment timing, no word times)"
+        else:
+            whisper = WhisperCaptionProvider(source,args.whisper_model,args.language,work,cache,stats)
         aligner = WordAlignmentProvider(source,args.align_model,work,cache)
         reused = eligible = 0
 

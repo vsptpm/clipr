@@ -18,7 +18,7 @@ from engine.transcript import caption_track
 from engine.routing import Router, load_settings, slot
 from engine.workspace import ResourceLimit, check_disk, check_memory, sweep
 from .external_processing import LOCAL_ONLY_REASON, LOCAL_ONLY_VIDEO, restricted_transcript
-from .store import database, defer, root, record_candidates, source_title, speech_model, transition
+from .store import database, defer, root, record_candidates, selection_summary, source_title, speech_arguments, transition
 
 
 def heartbeat():
@@ -206,8 +206,7 @@ def run_job(job, pending=None):
             command.extend(["--subtitles",config["language"],str(source_caption)])
         elif not local:
             command.extend(["--youtube-id",payload["video"]])
-        if model := speech_model(config["language"]):
-            command.extend(["--whisper-model",model])
+        command.extend(speech_arguments(config,"--speech-backend"))
         if model := os.getenv("CLIPR_STUDIO_ALIGN_MODEL"):
             command.extend(["--align-model",model])
     job_log = folder/f"worker-{execution}.log"
@@ -264,6 +263,9 @@ def run_job(job, pending=None):
             route = analysis.get("analysisRoute",{})
             if route.get("strategy") and route.get("reason"):
                 completion_detail = f"{route['strategy'].replace('-', ' ').capitalize()} · {route['reason']}"
+            shortfall = selection_summary(analysis,int(payload.get("config",{}).get("count",5)))
+            if shortfall and shortfall["shortfall"]:
+                completion_detail += (" · " if completion_detail else "")+shortfall["sentence"]
             chosen = analysis.get("director",{}).get("selectedOutput")
             if chosen in ("highlight","story"):
                 completion_detail += f" · Recommended {chosen}"
@@ -383,6 +385,14 @@ def run_download(job):
                 return
             from engine.media import probe
             meta = probe(target)
+            report = target.with_suffix(".json")
+            if report.is_file():
+                try:
+                    evidence = json.loads(report.read_text(encoding="utf-8")).get("languageEvidence")
+                except (ValueError,AttributeError):
+                    evidence = None
+                if isinstance(evidence,dict):
+                    meta["languageEvidence"] = evidence
             if abs(meta["duration"]-row["duration"])>2 or target.stat().st_size>byte_limit():
                 raise ResourceLimit("Downloaded media does not match this project or its size limit")
             assets = root()/"assets"/job["project"]
@@ -449,8 +459,7 @@ def run_transcript_highlights(job):
         command.append("--allow-partial")
     if payload.get("source"):
         command.extend(["--input",str(assets/payload["source"])])
-        if model := speech_model(config["language"]):
-            command.extend(["--whisper-model",model])
+        command.extend(speech_arguments(config,"--backend"))
     else:
         command.extend(["--duration",str(payload["duration"])])
     if payload.get("subtitles"):

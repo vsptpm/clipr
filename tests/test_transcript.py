@@ -261,7 +261,7 @@ class RecognitionTests(Base):
             self.check_times(result)
             with self.assertRaisesRegex(ValueError, "Unknown speech backend"):
                 transcript.build(self.source, language="auto", model=self.media, backend="missing", store=self.store)
-        self.assertEqual(sorted(transcript.BACKENDS), ["faster-whisper"])
+        self.assertEqual(sorted(transcript.BACKENDS), ["faster-whisper", "sherpa-int8"])   # sherpa-int8: opt-in experimental Malayalam
 
     def test_segment_only_recognition_reports_no_word_timing(self):
         result = self.build(tone_recogniser(words=False))

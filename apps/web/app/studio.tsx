@@ -18,13 +18,22 @@ type Clip = {
   captionFidelity?: CaptionReview | null;
   editorialCompleteness?: { status: string; reason: string };
   editorialRefinement?: { strategy: string; timeline: Timeline | StoryTimeline } | null;
+  descriptionGrounding?: { status: string; verified: boolean; label: string } | null;
+  exportLanguageStale?: boolean;
+};
+type LanguageState = {
+  choice: string; selected: string; applied: string; detected: string | null; status: string; evidenceStatus?: string;
+  mixed: boolean; conflict?: boolean; legacy: boolean; reasons: string[]; names: Record<string,string>;
+  recognition: { backend: string | null; experimental: boolean; available: boolean; reason: string };
 };
 type Job = { id: string; kind: string; state: string; stage: string; detail: string; retryAt?: number; localOnly?: boolean };
 type Project = {
   id: string; title: string; video: string; duration: number; clipCount: number; created: number;
   hasSource: boolean; hasSubtitles: boolean; clips: Clip[]; jobs: Job[];
   hasTranscript?: boolean; externalAnalysisAllowed?: boolean;
-  captions?: { source: string; note: string };
+  captions?: { source: string; note: string; backend?: string; experimental?: boolean };
+  language?: LanguageState;
+  selectionSummary?: { requested: number; nominated: number; rejected: number; shown: number; shortfall: number; sentence: string } | null;
   status: { state: string; stage: string } | null;
 };
 type Status = {
@@ -55,6 +64,33 @@ async function request<T>(path: string, method = "GET", body?: object, signal?: 
     throw new Error(typeof result.detail === "string" ? result.detail : "Check the submitted fields and try again.");
   }
   return response.json() as Promise<T>;
+}
+
+function LanguagePanel({state,working,onChange}: {state: LanguageState; working: boolean; onChange: (choice: string) => void}) {
+  const name = (tag: string | null) => tag ? state.names[tag] ?? tag : "None";
+  const evidence = state.evidenceStatus ?? state.status;
+  return <section className="asset" aria-label="Spoken language" data-language-panel>
+    <h3>Spoken language</h3>
+    <dl className="facts">
+      <div><dt>Choice</dt><dd>{name(state.choice)}{state.legacy ? " (set when the project was created)" : ""}</dd></div>
+      <div><dt>Used for recognition and analysis</dt><dd data-language-applied>{name(state.applied)}</dd></div>
+      <div><dt>Detected</dt><dd data-language-detected>{state.detected ? `${name(state.detected)} (${evidence})` :
+        evidence==="uncertain" ? "Uncertain" : "No evidence yet"}</dd></div>
+      <div><dt>Recogniser</dt><dd data-language-backend>{state.recognition.available ?
+        `${state.recognition.backend}${state.recognition.experimental ? " (experimental)" : ""}` : "None available"}</dd></div>
+    </dl>
+    {state.conflict ? <p className="editorialWarning" data-language-conflict>The evidence points to {name(state.detected)}, but
+      the project uses {name(state.applied)}. Change the language if the speech is not {name(state.applied)}.</p> : null}
+    {state.applied==="und" ? <p className="editorialWarning" data-language-undetermined>Auto could not establish the spoken
+      language. Choose it before building a transcript or analysing.</p> : null}
+    {state.reasons.length ? <p className="hint">Evidence: {state.reasons.join("; ")}.</p> :
+      <p className="hint">No language evidence on file. Downloading the source records YouTube's caption metadata; a local transcript adds speech detection. The title is never used.</p>}
+    <p className="hint" data-language-recognition>{state.recognition.reason}</p>
+    <label>Change language<select value={state.choice} disabled={working} data-language-change
+      onChange={event => onChange(event.target.value)}>
+      {["auto","en","ml","hi","mixed"].map(choice => <option key={choice} value={choice}>{name(choice)}</option>)}</select>
+      <small className="hint">Keeps the downloaded source and your clips. Transcripts and analysis made in another language are no longer used.</small></label>
+  </section>;
 }
 
 function parseDuration(text: string) {
@@ -206,7 +242,10 @@ export default function Studio() {
         url: form.get("url"), title: form.get("title"), duration,
         config: {
           count: Number(form.get("count")), minimum: Number(form.get("minimum")), maximum: Number(form.get("maximum")),
-          mode: form.get("mode"), language: form.get("language"), caption: form.get("caption"), audio: form.get("audio"),
+          mode: form.get("mode"), caption: form.get("caption"), audio: form.get("audio"),
+          // The server fills `language` from the choice: the chosen tag, Malayalam for Mixed, or undetermined for Auto.
+          language: ["en","ml","hi"].includes(String(form.get("language"))) ? form.get("language") : "en",
+          language_choice: form.get("language"),
           instructions: form.get("instructions"), content_category: form.get("content_category") || null,
           output_mode: form.get("output_mode"), pacing: form.get("pacing"),
           target_duration: form.get("target_duration") ? Number(form.get("target_duration")) : null,
@@ -426,8 +465,13 @@ export default function Studio() {
             <button aria-pressed={projectTab==="source"} onClick={() => setProjectTab("source")}>Source assets</button>
             <button aria-pressed={projectTab==="activity"} onClick={() => setProjectTab("activity")}><Activity size={15}/> Processing</button>
           </div>
+          {projectTab==="clips" && detail.selectionSummary && detail.selectionSummary.shortfall>0 ?
+            <p className="hint" data-selection-summary>{detail.selectionSummary.sentence}. Clipr does not fill the gap with
+              moments it cannot establish; create manual clips for anything missing.</p> : null}
           {projectTab==="source" ? <section className="panel assets">
             <h2>Source assets</h2>
+            {detail.language ? <LanguagePanel state={detail.language} working={working || detail.jobs.some(isActive)}
+              onChange={choice => act(() => request(`projects/${detail.id}/language`,"PUT",{choice}),"Language updated")}/> : null}
             {source ? <SourcePlayback key={source} source={source}/> : null}
             {!detail.hasSource && !detail.video.startsWith("local-") ? <YouTubeDownload working={working}
               pending={detail.jobs.some(job => job.kind==="source-download" && isActive(job))}
@@ -524,6 +568,10 @@ export default function Studio() {
                     <h3>{clip.timeline.title}</h3>
                     {clip.editorialCompleteness && clip.editorialCompleteness.status!=="payoff-included" ?
                       <p className="editorialWarning">{clip.editorialCompleteness.reason}</p> : null}
+                    {clip.descriptionGrounding && !clip.descriptionGrounding.verified ?
+                      <p className="hint" data-description-grounding={clip.descriptionGrounding.status}>{clip.descriptionGrounding.label}</p> : null}
+                    {clip.exportLanguageStale ? <p className="hint" data-export-language-stale>Exported before the language was changed.
+                      Re-export to refresh its captions.</p> : null}
                     <CaptionReviewNotice review={clip.captionFidelity}/>
                     {clip.candidate.rationale || clip.candidate.multimodalEvidence ? <details><summary>Selection evidence</summary>
                       {clip.candidate.rationale ? <p>{clip.candidate.rationale}</p> : null}
@@ -731,6 +779,12 @@ function ProjectForm({ starterUrl, working, canAnalyse, limits, onCreate, onCanc
         {durationOrigin ? <small className="hint">{durationOrigin}</small> : null}</label>
       {limits && language==="en" && parseDuration(duration)>limits.nativeSeconds && parseDuration(duration)<=limits.englishSeconds
         ? <p className="hint wide">{localRecognitionEstimate(parseDuration(duration))}</p> : null}
+      <label>Spoken language<select name="language" value={language} onChange={event=>setLanguage(event.target.value)} data-language-choice>
+        <option value="en">English</option><option value="ml">Malayalam</option><option value="hi">Hindi</option>
+        <option value="mixed">Mixed (Malayalam and English)</option><option value="auto">Auto (from YouTube metadata and speech)</option></select>
+        <small className="hint">{language==="auto" ? "Studio decides from caption metadata and local speech detection, never the title, and asks you when unsure."
+          : language==="mixed" ? "Recognised with the experimental Malayalam backend when installed. English words are often missed."
+          : "You can correct it later without downloading the source again."}</small></label>
       <fieldset className="wide outputOptions"><legend>Output</legend>
         {[["auto","Auto","Let Clipr choose"],["highlight","Highlight","One continuous cut"],["story","Story","A sequence of cuts"]].map(
           ([id,name,description]) => <label key={id}><input type="radio" name="output_mode" value={id} defaultChecked={id==="auto"}/>
@@ -756,7 +810,6 @@ function ProjectForm({ starterUrl, working, canAnalyse, limits, onCreate, onCanc
       {source ? <label className="check wide"><input type="checkbox" required/> I have permission to use this file</label> : null}</details>
       <details className="wide formDisclosure"><summary>Advanced analysis settings</summary><div className="formGrid">
         <label>Analysis mode<select name="mode"><option value="auto">Automatic</option><option value="transcript">Transcript-first</option><option value="hybrid">Hybrid</option><option value="visual-first">Visual-first</option><option value="audio-visual">Audio and visual</option></select></label>
-      <label>Language<select name="language" value={language} onChange={event=>setLanguage(event.target.value)}><option value="en">English</option><option value="ml">Malayalam</option><option value="hi">Hindi</option></select></label>
       <label>Story budget<select name="story_budget"><option value="60">60 seconds</option><option value="90">90 seconds (opt-in)</option></select></label>
       <label>Requested clips<input name="count" type="number" min="1" max="10" defaultValue="5"/></label>
       <label>Minimum clip duration<input name="minimum" type="number" min="1" max="180" defaultValue="15"/></label>

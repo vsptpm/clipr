@@ -30,6 +30,7 @@ FIXTURE_SECONDS = 60
 SUITES = {
     "provider":"browser/provider.mjs",
     "download":"browser/download.mjs",
+    "language":"browser/language.mjs",
     "smoke":"browser_story_smoke.mjs",
     "timeline":"browser/timeline.mjs",
     "history":"browser/history.mjs",

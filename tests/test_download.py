@@ -55,6 +55,7 @@ class DownloadTests(unittest.TestCase):
             result=download.acquire('https://youtu.be/'+VIDEO+'?list=ignored',target,3,rights=True,factory=self.factory())
             self.assertEqual(target.read_bytes(),self.source.read_bytes())
             self.assertEqual(result['videoId'],VIDEO)
+            self.assertEqual(result['languageEvidence'],dict(source='youtube-metadata',declared=None,manualSubtitles=[],automaticOriginal=[]))
             self.assertEqual([p.name for p in Path(tmp).iterdir()],['copy.mp4'])
             self.assertEqual(self.calls,[('https://www.youtube.com/watch?v='+VIDEO,False),('https://www.youtube.com/watch?v='+VIDEO,True)])
             self.assertTrue(self.options['noplaylist'])

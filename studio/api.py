@@ -17,10 +17,11 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from engine.captions import Track, language_tag, parse, project as project_captions, trim_cue
 from engine.caption_fidelity import inspect as caption_fidelity
 from engine.caption_placement import plan as place_captions
-from engine.editorial_quality import assess, evidence_windows, refine
+from engine.editorial_quality import assess, description_grounding, evidence_windows, refine
 from engine.content import CATEGORIES
 from engine.director import PACING
 from engine import duration as durations, highlights, narrative
+from engine import language as languages
 from engine.story import source_annotations
 from engine.transcript import caption_track
 from engine.media import INPUT, probe, run
@@ -28,7 +29,7 @@ from engine.routing import Router, load_settings
 from engine.timeline import migrate_highlight, story_mapping, validate
 from engine.youtube import video_id
 from .external_processing import LOCAL_ONLY_REASON, LOCAL_ONLY_VIDEO
-from .store import caption_source, database, root, enqueue, transition, record_candidates, source_title
+from .store import caption_source, database, root, enqueue, transition, record_candidates, selection_summary, source_title, speech_backend
 
 load_settings()
 app = FastAPI(title="Clipr Studio")
@@ -59,6 +60,9 @@ class Config(BaseModel):
     pacing: str = "auto"
     target_duration: float | None = Field(None,gt=0,le=180)
     language: str = Field("en",max_length=16)
+    # The owner's spoken-language choice (LNG-001). `language` above stays the concrete tag every route receives:
+    # the chosen language, Malayalam for Mixed, or `und` while Auto has no confident evidence.
+    language_choice: Literal["auto","en","ml","hi","mixed"] | None = None
     caption: Literal["minimal","karaoke","bold","dynamic"] = "karaoke"
     # Export loudness for clips this project creates. Projects saved before this setting have no value and keep the
     # source level, as they always did (AUD-003).
@@ -210,6 +214,54 @@ def required(db, table, identifier):
     return value
 
 
+def language_evidence(db, row):
+    """Spoken-language evidence on file for this project: download metadata and local speech detection. Never the title."""
+    evidence = []
+    if row["source"]:
+        saved = db.execute("SELECT metadata FROM asset_metadata WHERE project=? AND name=?",(row["id"],row["source"])).fetchone()
+        if saved:
+            evidence.append(json.loads(saved["metadata"]).get("languageEvidence"))
+    for job in db.execute("SELECT id,payload FROM jobs WHERE project=? AND kind='transcript-highlights' AND state='completed' "
+                          "ORDER BY created DESC LIMIT 5",(row["id"],)):
+        payload = json.loads(job["payload"])
+        file = root()/"jobs"/job["id"]/"transcript.json"
+        if payload.get("source")==row["source"] and row["source"] and file.is_file():
+            try:
+                found = languages.speech_evidence(json.loads(file.read_text(encoding="utf-8")))
+            except ValueError:
+                found = None
+            if found:
+                evidence.append(found)
+                break
+    return [item for item in evidence if item]
+
+
+def language_state(db, row):
+    config = json.loads(row["config"])
+    choice = languages.legacy_choice(config)
+    resolved = languages.resolve(choice,language_evidence(db,row))
+    resolved["applied"] = config["language"]
+    resolved["legacy"] = "language_choice" not in config
+    resolved["names"] = {key:languages.NAMES[key] for key in (*languages.CHOICES,"und")}
+    backend = speech_backend(config)
+    resolved["recognition"] = {key:backend.get(key) for key in ("backend","experimental","available","reason")}
+    return resolved
+
+
+def configured_language(config, evidence=()):
+    """Fill `language` from `language_choice`. Projects saved without a choice keep their tag exactly as before."""
+    choice = config.get("language_choice")
+    if choice is None:
+        return {name:value for name,value in config.items() if name!="language_choice"}
+    return dict(config,language=languages.resolve(choice,evidence)["selected"])
+
+
+def require_language(config, action):
+    if languages.base(config.get("language"))==languages.UNDETERMINED:
+        raise HTTPException(409,f"Choose the spoken language before {action}. Auto could not establish it from the "
+                                "evidence on file; the video title is not used.")
+
+
 def summary(db,row):
     value = {k:row[k] for k in ("id","title","video","duration","created")}
     value["config"] = json.loads(row["config"])
@@ -249,8 +301,9 @@ def create(body: ProjectInput):
     key = uuid4().hex
     try:
         identifier = video_id(body.url) if body.url.strip() else "local-"+key
-        language_tag(body.config.language)
-        durations.project(body.duration,body.config.language)
+        config = configured_language(body.config.model_dump())
+        language_tag(config["language"])
+        durations.project(body.duration,config["language"])
         if body.config.minimum>body.config.maximum:
             raise ValueError("Minimum length exceeds maximum")
         if body.config.target_duration is not None and not body.config.minimum<=body.config.target_duration<=body.config.maximum:
@@ -260,8 +313,39 @@ def create(body: ProjectInput):
     with database() as db:
         db.execute("INSERT INTO projects VALUES(?,?,?,?,?,NULL,NULL,?)",
                    (key,body.title.strip() or ("Local podcast" if identifier.startswith("local-") else "YouTube project"),
-                    identifier,body.duration,body.config.model_dump_json(),time.time()))
+                    identifier,body.duration,json.dumps(config),time.time()))
         return summary(db,required(db,"projects",key))
+
+
+class LanguageInput(BaseModel):
+    choice: Literal["auto","en","ml","hi","mixed"]
+
+
+@app.put("/api/projects/{key}/language")
+def change_language(key: str, body: LanguageInput):
+    """Correct the spoken language without downloading the source again.
+
+    Transcripts, YouTube caption lookups and analysis results are keyed by language, so results made under the old
+    language are no longer used: they are kept on disk, not deleted, and a new transcript or analysis is needed.
+    Clips and the owner's caption edits are kept. Exports made under the old language are marked for re-export.
+    """
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = required(db,"projects",key)
+        if db.execute("SELECT 1 FROM jobs WHERE project=? AND state IN ('queued','running','cancelling')",(key,)).fetchone():
+            raise HTTPException(409,"Wait for this project's active jobs to finish, or cancel them, before changing the language")
+        config = json.loads(row["config"])
+        updated = configured_language(dict(config,language_choice=body.choice),language_evidence(db,row))
+        try:
+            language_tag(updated["language"])
+            durations.project(row["duration"],updated["language"])
+        except ValueError as exc:
+            raise HTTPException(422,str(exc)) from exc
+        changed = updated["language"]!=config["language"]
+        db.execute("UPDATE projects SET config=? WHERE id=?",(json.dumps(updated),key))
+        state = language_state(db,required(db,"projects",key))
+    return dict(language=state,changed=changed,
+                invalidated=["transcript","analysis cache","exported captions"] if changed else [])
 
 
 @app.get("/api/projects/{key}")
@@ -273,6 +357,18 @@ def project(key: str):
                                      (key,row["source"])).fetchone()
         info["sourceMetadata"] = json.loads(source_metadata["metadata"]) if source_metadata else None
         info["captions"] = caption_source(row)
+        info["language"] = language_state(db,row)
+        info["selectionSummary"] = None
+        latest = db.execute("SELECT id,payload FROM jobs WHERE project=? AND kind='analysis' AND state='completed' "
+                            "ORDER BY created DESC LIMIT 1",(key,)).fetchone()
+        if latest:
+            reports = sorted((root()/"jobs"/latest["id"]).glob("analysis-*.json"),key=lambda path: path.stat().st_mtime)
+            if reports:
+                try:
+                    info["selectionSummary"] = selection_summary(json.loads(reports[-1].read_text(encoding="utf-8")),
+                                                                 int(json.loads(latest["payload"])["config"].get("count",5)))
+                except (ValueError,KeyError):
+                    pass
         info["clips"] = []
         reference = reference_for(row)
         for clip in db.execute("SELECT * FROM clips WHERE project=? ORDER BY rowid",(key,)):
@@ -292,7 +388,15 @@ def project(key: str):
             quality = assess(reviewed_edit,category,records)
             refinement = refine(reviewed_edit,category,records,video_id=row["video"],duration=row["duration"],
                                 minimum=info["config"]["minimum"],maximum=info["config"]["maximum"]) if records else None
+            exported_language = None
+            if clip["media"]:
+                job = db.execute("SELECT payload FROM jobs WHERE id=?",(clip["media"].split("/")[0],)).fetchone()
+                exported_language = (json.loads(job["payload"]).get("config") or {}).get("language") if job else None
             info["clips"].append(dict(id=clip["id"],candidate=candidate,timeline=edit_plan,
+                                      exportLanguage=exported_language,
+                                      descriptionGrounding=description_grounding(candidate)
+                                      if candidate.get("generationOrigin")!="manual" else None,
+                                      exportLanguageStale=bool(exported_language and exported_language!=info["config"]["language"]),
                                       decision=clip["decision"],revision=clip["revision"],hasMedia=bool(clip["media"]),
                                       # Changes with every export so browsers never replay an earlier render.
                                       mediaVersion=clip["media"].split("/")[0] if clip["media"] else None,
@@ -423,11 +527,15 @@ def import_candidates(key: str, report: dict):
 
 
 def transcript_file(db, row):
+    current = json.loads(row["config"])["language"]
     jobs = db.execute("SELECT id,payload FROM jobs WHERE project=? AND kind='transcript-highlights' "
                       "AND state='completed' ORDER BY created DESC LIMIT 20",(row["id"],))
     for job in jobs:
         payload = json.loads(job["payload"])
         if (payload.get("source"),payload.get("subtitles")) != (row["source"],row["subtitles"]):
+            continue
+        # A transcript recognised under another language is not this project's transcript any more (LNG-001).
+        if (payload.get("config") or {}).get("language",current)!=current:
             continue
         file = root()/"jobs"/job["id"]/"transcript.json"
         if file.is_file():
@@ -635,6 +743,7 @@ def analysis(key: str, body: Consent):
             raise HTTPException(403,LOCAL_ONLY_REASON)
         if row["video"].startswith("local-") or row["duration"]>durations.NATIVE_SECONDS:
             raise HTTPException(422,"Native video analysis needs a YouTube source up to 60 minutes. Use Highlights from transcript.")
+        require_language(json.loads(row["config"]),"analysing the source")
         require_provider(json.loads(row["config"])["mode"])
         try:
             return {"job":enqueue(db,key,"analysis",dict(video=row["video"],duration=row["duration"],
@@ -654,6 +763,7 @@ def transcript_highlights(key: str, body: TranscriptRequest):
             durations.project(row["duration"],config["language"])
         except ValueError as exc:
             raise HTTPException(422,str(exc)) from exc
+        require_language(config,"building a transcript")
         if not row["source"] and not row["subtitles"]:
             raise HTTPException(409,"Attach the matching local video or a subtitle file first")
         if not body.localOnly and not os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS"):
@@ -713,6 +823,10 @@ def retry(key: str, body: RetryInput | None = None):
         if row["state"] not in ("failed","cancelled") and not unread:
             raise HTTPException(409,"Only failed or cancelled jobs, or highlights with unread parts, can be retried")
         payload = json.loads(row["payload"])
+        if row["kind"] in ("analysis","transcript-highlights","render"):
+            current = json.loads(required(db,"projects",row["project"])["config"])["language"]
+            if (payload.get("config") or {}).get("language",current)!=current:
+                raise HTTPException(409,"The project's language changed after this job was queued. Start a new run instead of retrying.")
         if row["kind"]=="analysis":
             require_provider(payload["config"]["mode"])
         if row["kind"]=="source-download":

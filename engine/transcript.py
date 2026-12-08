@@ -251,7 +251,18 @@ def whisper_recogniser(model):
 # chunk, and `identify(model)` returns the text that names the model in cache keys and in the transcript's origin.
 # Another recogniser is added here, or passed to `build(recogniser=..., model_id=...)`. Chunking, time mapping,
 # joining, caching and recovery are the same for all of them.
-BACKENDS = {"faster-whisper": (whisper_recogniser, model_identity)}
+def sherpa_recogniser(model):
+    from .sherpa_backend import recogniser
+    return recogniser(model)
+
+
+def sherpa_identity(model):
+    from .sherpa_backend import identity
+    return identity(model)
+
+
+# `sherpa-int8` is the opt-in experimental Malayalam backend (CAP-012): speech-gated, segment-level times, no word times.
+BACKENDS = {"faster-whisper": (whisper_recogniser, model_identity), "sherpa-int8": (sherpa_recogniser, sherpa_identity)}
 
 
 # ---- routes -------------------------------------------------------------------------------------------

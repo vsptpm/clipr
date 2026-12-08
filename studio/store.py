@@ -74,15 +74,91 @@ def speech_model(language):
     return str(default) if language.split("-")[0].lower()=="en" and (default/"model.bin").is_file() else None
 
 
+def speech_backend(config):
+    """The local recogniser Studio uses for this project's language, or why there is none (LNG-001, CAP-012).
+
+    English uses Whisper Small as before. Malayalam and Mixed use the experimental Sherpa INT8 backend only when the
+    owner has opted in by setting CLIPR_STUDIO_SHERPA_MODEL to the pinned artifacts; it is never a default.
+    CLIPR_STUDIO_WHISPER_MODEL, when set, still names one Whisper model for every language, as it always has.
+    """
+    from engine.language import NAMES, UNDETERMINED, base, legacy_choice
+    from engine import sherpa_backend
+    language, choice = config.get("language","en"), legacy_choice(config)
+    if base(language)==UNDETERMINED:
+        return dict(backend=None,model=None,experimental=False,available=False,
+                    reason="The spoken language is undetermined. Choose it under Language before recognising speech.")
+    whisper = speech_model(language)
+    malayalam = base(language)=="ml" or choice=="mixed"
+    if malayalam and not os.getenv("CLIPR_STUDIO_WHISPER_MODEL"):
+        state = sherpa_backend.status()
+        if state["available"]:
+            note = ("Experimental Malayalam recognition: captions are timed per speech region, without word highlighting, "
+                    "and are not independently validated on conversational speech.")
+            if choice=="mixed":
+                note += " English words in mixed speech are usually missed or written in Malayalam script."
+            return dict(backend="sherpa-int8",model=str(sherpa_backend.configured_model()),experimental=True,
+                        available=True,reason=note)
+        return dict(backend=None,model=None,experimental=True,available=False,missing=state["missing"],
+                    reason="No Malayalam recogniser is available here: "+"; ".join(state["missing"])+". "+state["requirements"])
+    if whisper:
+        return dict(backend="faster-whisper",model=whisper,experimental=False,available=True,
+                    reason=f"Local Whisper recognition for {NAMES.get(base(language),language)}.")
+    return dict(backend=None,model=None,experimental=False,available=False,
+                reason=f"No local speech model is installed for {NAMES.get(base(language),language)}.")
+
+
+def speech_arguments(config, backend_flag):
+    """Command-line options that hand the chosen recogniser to an engine command."""
+    chosen = speech_backend(config)
+    if not chosen["available"]:
+        return []
+    arguments = ["--whisper-model",chosen["model"]]
+    if chosen["backend"]=="sherpa-int8":
+        arguments += [backend_flag,"sherpa-int8"]
+    return arguments
+
+
+def selection_summary(analysis, requested):
+    """Where requested recommendations went: nominated by the provider, rejected by local validation, or shown (EDT-006).
+
+    Built from the saved report's last successful attempt, so it separates a provider that nominated too few from
+    local rejection. Nothing is invented: counts the report does not hold are left out.
+    """
+    if not isinstance(analysis, dict):
+        return None
+    attempt = next((item for item in reversed(analysis.get("attempts") or []) if item.get("status")=="ok"), None)
+    if attempt is None:
+        return None
+    shown, stories = len(analysis.get("clips") or []), len(analysis.get("stories") or [])
+    rejected = int(attempt.get("rejectedClips") or 0)
+    rejected_stories = int(attempt.get("rejectedStories") or 0)
+    nominated = shown+rejected
+    reasons = [str(reason)[:160] for reason in attempt.get("rejectionReasons") or []][:3]
+    parts = [f"Provider nominated {nominated} of {requested} clips requested"]
+    if rejected:
+        parts.append(f"{rejected} rejected by local validation ({'; '.join(reasons) or 'reason not recorded'})")
+    if rejected_stories:
+        parts.append(f"{rejected_stories} stories rejected")
+    parts.append(f"{shown} shown")
+    return dict(requested=requested, nominated=nominated, rejected=rejected, shown=shown, stories=stories,
+                rejectedStories=rejected_stories, reasons=reasons, shortfall=max(0, requested-shown),
+                sentence=" · ".join(parts))
+
+
 def caption_source(row):
     """Where an export of this project gets its captions when the clip has none of its own, in words a user can act on."""
-    language = json.loads(row["config"])["language"]
+    config = json.loads(row["config"])
     if row["subtitles"]:
         return dict(source="subtitle-file",note="")
-    if speech_model(language):
-        return dict(source="local-speech",note="Captions will be recognised from the clip's sound on this computer.")
-    return dict(source="none",note="No subtitle file is attached and no local speech model is available for this language, "
-                                   "so the export will have no captions unless you add them in the editor. Attach subtitles under Source assets.")
+    chosen = speech_backend(config)
+    if chosen["available"]:
+        note = "Captions will be recognised from the clip's sound on this computer."
+        if chosen["experimental"]:
+            note += " "+chosen["reason"]
+        return dict(source="local-speech",note=note,backend=chosen["backend"],experimental=chosen["experimental"])
+    return dict(source="none",note="No subtitle file is attached and no local speech recogniser is available for this "
+                                   "language, so the export will have no captions unless you add them in the editor. "
+                                   "Attach subtitles under Source assets. "+chosen["reason"])
 
 
 def event(db, job, stage, detail=""):

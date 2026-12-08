@@ -96,3 +96,26 @@ def refine(clip, category, records, *, video_id, duration, minimum, maximum):
             continue
         return dict(strategy=strategy,version=version,timeline=candidate,review=assess(candidate,category,records))
     return None
+
+
+def description_grounding(candidate):
+    """Whether the AI title and description are backed by anything Clipr can point at (BUG-002, EVD-009).
+
+    Only timestamped observations inside the selected range locate a visual claim. A transcript excerpt supports
+    what was said, not what is shown. Without either, the description is model text that nothing local has checked.
+    """
+    grounding = (candidate or {}).get("editorialGrounding") or {}
+    status = grounding.get("status")
+    if status == "located-observations":
+        origins = grounding.get("observationOrigins") or []
+        return dict(status="located", verified=bool(origins) and "model" not in origins,
+                    label="" if origins and "model" not in origins else
+                    "Supported by timestamped observations the model reported. Check them against the footage.")
+    if status in ("model-observations", "missing-evidence"):
+        return dict(status=status, verified=False,
+                    label="The description claims more than the located observations show. Review the cut in context.")
+    if str((candidate or {}).get("transcriptExcerpt") or "").strip():
+        return dict(status="transcript", verified=False,
+                    label="Wording is supported by the transcript excerpt. Visual claims are not checked.")
+    return dict(status="unverified", verified=False,
+                label="AI description, not checked against the footage: no timestamped observation supports it.")

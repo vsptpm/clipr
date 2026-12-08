@@ -6,6 +6,7 @@ from pathlib import Path
 import time
 
 from . import duration
+from .language import metadata_evidence
 from .media import probe
 from .workspace import ResourceLimit, check_disk, check_memory, folder_bytes, limits, workspace
 from .youtube import video_id
@@ -129,7 +130,9 @@ def acquire(url, target, expected_seconds, language='en', height=720, *, rights=
         # destination, even if another process creates it after our first check.
         os.link(source,target)
         source.unlink()
-    return dict(videoId=key,metadata=meta,heightLimit=height,bytes=target.stat().st_size)
+    # Spoken-language evidence from the metadata already fetched (LNG-001): no extra request, no URLs kept.
+    return dict(videoId=key,metadata=meta,heightLimit=height,bytes=target.stat().st_size,
+                languageEvidence=metadata_evidence(downloaded))
 
 
 def execute(args):
