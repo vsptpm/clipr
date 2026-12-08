@@ -1,0 +1,49 @@
+#!/bin/sh
+# Instabox activity probe for Clipr (INF-010). Installed into /usr/local/lib/instabox/activity.d, which the Instabox
+# guest agent reads to decide whether the box is in use. It reports activity only while real Clipr work runs or
+# while the owner holds the box with `clipr-keepalive hold`, and never beyond the run budget, so the box still
+# auto-pauses when idle and stops asserting activity before the provider's 8-hour cooldown.
+#
+# Assumed contract (inferred from the agent binary, not documented): exit 0 with a short reason on stdout means
+# "active"; any other exit means "no activity from this probe". Fast, local, no network, no writes outside STATE.
+STATE=${CLIPR_KEEPALIVE_STATE:-/var/lib/clipr-keepalive}
+BUDGET=${CLIPR_KEEPALIVE_MAX_SECONDS:-27900}      # 7 h 45 min of continuous asserted activity
+RESET=${CLIPR_KEEPALIVE_RESET_SECONDS:-900}       # this long without activity starts a new budget
+# Processes that count as Clipr work: the engine, its FFmpeg children, and an opt-in local model server.
+PATTERN=${CLIPR_KEEPALIVE_PATTERN:-'python[0-9.]* -m engine|engine/sherpa_worker.py|ffmpeg|ollama serve|llama-server'}
+
+now=$(date +%s)
+mkdir -p "$STATE" 2>/dev/null || exit 1
+reason=""
+if pgrep -f -- "$PATTERN" >/dev/null 2>&1; then
+    reason="clipr job running"
+elif [ -r "$STATE/hold-until" ]; then
+    until=$(cat "$STATE/hold-until" 2>/dev/null)
+    case "$until" in ''|*[!0-9]*) until=0 ;; esac
+    [ "$until" -gt "$now" ] && reason="owner hold until $(date -d "@$until" '+%H:%M' 2>/dev/null || echo "$until")"
+fi
+
+last=$(cat "$STATE/last-active" 2>/dev/null); case "$last" in ''|*[!0-9]*) last=0 ;; esac
+since=$(cat "$STATE/active-since" 2>/dev/null); case "$since" in ''|*[!0-9]*) since=0 ;; esac
+
+if [ -z "$reason" ]; then
+    # Idle: after RESET seconds the next active stretch gets a fresh budget.
+    if [ $((now - last)) -ge "$RESET" ]; then rm -f "$STATE/active-since" "$STATE/budget-exhausted"; fi
+    exit 1
+fi
+
+if [ "$since" -eq 0 ] || [ $((now - last)) -ge "$RESET" ]; then
+    since=$now
+    echo "$since" > "$STATE/active-since"
+    rm -f "$STATE/budget-exhausted"
+fi
+echo "$now" > "$STATE/last-active"
+
+if [ $((now - since)) -ge "$BUDGET" ]; then
+    # Out of budget: stop asserting activity so the box can pause before the provider's cooldown. Clipr's remote
+    # runner must not start new work while this marker exists; running jobs are resumable from the stage store.
+    echo "$now" > "$STATE/budget-exhausted"
+    exit 1
+fi
+echo "$reason; $(( (BUDGET - (now - since)) / 60 )) min of run budget left"
+exit 0

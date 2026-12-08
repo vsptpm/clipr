@@ -13,6 +13,13 @@
 
 ## Checkpoints
 
+### December 8, 2026 · Remote Instabox server audit and keep-alive (INF-010)
+
+- Owner-provided remote settings already in the Git-ignored `.env` (remote disabled); left unchanged. `.env.example` gained empty `CLIPR_REMOTE_*` placeholders. The server authenticates by username alone (SSH method `none`), so the username is a credential; host key verified from `known_hosts`. Oracle was not contacted.
+- Read-only audit: Debian 13 KVM guest, 4 vCPU AMD EPYC with AVX-512 VNNI, 7.8 GiB RAM, no GPU, 16 GB free on `/data`, Docker 29.8.2, Python 3.13.5, no FFmpeg, no AI runtimes, no Malayalam fonts, idle. Suitable for CPU transcription, Sherpa, face tracking and rendering after setup; not for visual models; local LLM CPU-only and slow. [REMOTE_SERVER_AUDIT.md](REMOTE_SERVER_AUDIT.md)
+- At the owner's request, installed a job-aware keep-alive probe into the agent's `activity.d` (`deploy/instabox`): active only while Clipr processes run or during an owner hold, and never past a 7 h 45 min budget, ahead of the provider's 8-hour cooldown. Dry run on the server passed for idle, hold, job, budget and reset. Provider-side effect not yet verified.
+- Mistake recorded: one command piped a tar stream into the server's shell instead of `tar -x`. Every line failed; the stray script stopped at its first privileged `mkdir`; no file or setting changed (checked). A temporary test folder was removed.
+
 ### December 8, 2026 · Sprint 9: fixes from real-world use (LNG-001, CAP-012, EDT-006, BUG-003, EVD-026, CAP-015, RFM-006)
 
 - Trigger: the owner's export of a Malayalam vlog (`Hd0DQzywopU`, 480p by choice) had no captions, one clip of five, a description that did not match the footage, a missed milk boil-over and small subjects. Clean baseline `0a41ff4`. The vlog is used as a development diagnostic only; the boil-over time is not a discovery input.

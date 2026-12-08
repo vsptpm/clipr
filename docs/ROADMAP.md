@@ -88,15 +88,15 @@ Decisions that need the owner:
 
 ## Task counts
 
-160 tasks. 104 are open: 2 at P0, 40 at P1, 38 at P2 and 24 at P3. By MVP milestone: 38 in M0, 12 in M1, 34 in M2 and 20 in M3. Recounted from the canonical tables in sprint 9 (December 8).
+161 tasks. 105 are open: 2 at P0, 40 at P1, 39 at P2 and 24 at P3. By MVP milestone: 38 in M0, 12 in M1, 34 in M2 and 21 in M3. Recounted from the canonical tables in sprint 9 (December 8).
 
 | Priority | Completed | In progress | Pending | Blocked | Deferred | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | P0 | 17 | 0 | 1 | 0 | 1 | 19 |
 | P1 | 12 | 20 | 19 | 1 | 0 | 52 |
-| P2 | 26 | 8 | 24 | 4 | 2 | 64 |
+| P2 | 26 | 9 | 24 | 4 | 2 | 65 |
 | P3 | 1 | 0 | 12 | 0 | 12 | 25 |
-| Total | 56 | 28 | 56 | 5 | 15 | 160 |
+| Total | 56 | 29 | 56 | 5 | 15 | 161 |
 
 ## Completion rules
 
@@ -239,8 +239,8 @@ The first release targets podcasts and conversational videos, then lifestyle and
 | M0 | Podcast MVP release blockers | 38 |
 | M1 | Lifestyle vlog MVP release blockers | 12 |
 | M2 | Shared improvements after the MVP | 34 |
-| M3 | Other genres and infrastructure | 20 |
-| Total | | 104 |
+| M3 | Other genres and infrastructure | 21 |
+| Total | | 105 |
 
 M1 also depends on the shared M0 work on framing, captions, dialogue boundaries, audio and quota. M2 and M3 tasks are deferred until the MVP ships. Their status column still says what state the work is in. Completed tasks are history and are not classified.
 
@@ -350,6 +350,7 @@ Order of work: LFA-001 and LFA-003 first, since long sources block everything me
 
 | ID | Priority | Status | Task | Why this milestone |
 | --- | --- | --- | --- | --- |
+| INF-010 | P2 | In progress | Optional remote processing worker on the separate Instabox server. | Offloads CPU work from the Mac; not needed for the MVP |
 | RFM-003 | P1 | Pending | Preservation of important objects, diagrams, slides, on-screen text and gameplay HUD. | Diagrams, slides and HUD: genre-specific |
 | CAP-007 | P2 | Blocked | Mandarin caption and narration review by a fluent listener, and handling of source-baked subtitles. | Mandarin and food |
 | CAP-010 | P2 | Pending | Caption placement does not recognise burnt-in text, titles or HUDs. | Burnt-in titles and HUD: genre-specific |
@@ -457,6 +458,7 @@ Nothing is production ready. Clipr runs as a single-user loopback service on Win
 | INF-007 | Production deployment. | P3 | Deferred | Not started | INF-001, INF-002, INF-003, INF-004, INF-005, INF-006, PLT-001 | Explicit approval, then services verified on the host with an authorised export. Existing applications and proxy configuration are untouched. | Oracle changes require explicit approval. |
 | INF-008 | Additional scalability: more than one worker, object storage. | P3 | Deferred | Not started | INF-007 | Proposed only after single-worker production data exists. | — |
 | INF-009 | Licence checks before bundling: YuNet weights and the FFmpeg build. | P3 | Deferred | Not checked | — | Licences are recorded for every bundled model and binary. | [VIDEO_PROCESSING.md](VIDEO_PROCESSING.md). |
+| INF-010 | Optional remote processing worker on the separate Instabox server while Studio stays on the Mac (M3, owner requested). | P2 | In progress | Read-only audit done; job-aware keep-alive probe installed and dry-run verified; provider behaviour and remote executor not verified or built | SRC-001, LFA-003 | Settings in the Git-ignored `.env` with remote disabled by default; consent gate before media leaves the Mac; remote runs through SSH with list arguments, checksummed staging and cancellation; a measured hour-long transcription against the Mac decides adoption; no new work after the keep-alive budget is exhausted. | [REMOTE_SERVER_AUDIT.md](REMOTE_SERVER_AUDIT.md): 4 vCPU AMD EPYC (AVX-512 VNNI), 7.8 GiB RAM, no GPU, 16 GB free on `/data`, Debian 13, Docker, no FFmpeg or AI runtimes. Username-only authentication: treat it as a secret. |
 
 ## Completed milestones
 

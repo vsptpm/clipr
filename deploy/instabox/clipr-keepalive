@@ -1,0 +1,40 @@
+#!/bin/sh
+# Owner control for the Clipr Instabox activity probe (INF-010).
+#   clipr-keepalive hold 2h     keep the box awake for up to 2 hours (also capped by the run budget)
+#   clipr-keepalive release     end a hold now; the box may auto-pause when idle
+#   clipr-keepalive status      show hold, budget and whether work is running
+STATE=${CLIPR_KEEPALIVE_STATE:-/var/lib/clipr-keepalive}
+BUDGET=${CLIPR_KEEPALIVE_MAX_SECONDS:-27900}
+PROBE=/usr/local/lib/instabox/activity.d/clipr-activity-probe
+now=$(date +%s)
+
+seconds() {
+    case "$1" in
+        *h) echo $(( ${1%h} * 3600 )) ;;
+        *m) echo $(( ${1%m} * 60 )) ;;
+        ''|*[!0-9]*) echo "Use a duration such as 90m or 2h" >&2; exit 2 ;;
+        *) echo "$1" ;;
+    esac
+}
+
+case "$1" in
+    hold)
+        length=$(seconds "${2:-2h}") || exit 2
+        [ "$length" -gt "$BUDGET" ] && length=$BUDGET
+        echo $((now + length)) > "$STATE/hold-until"
+        echo "Holding until $(date -d "@$((now + length))" '+%Y-%m-%d %H:%M'). The run budget still applies." ;;
+    release)
+        rm -f "$STATE/hold-until"; echo "Hold released." ;;
+    status|"")
+        until=$(cat "$STATE/hold-until" 2>/dev/null || echo 0)
+        since=$(cat "$STATE/active-since" 2>/dev/null || echo 0)
+        [ "$until" -gt "$now" ] 2>/dev/null && echo "Hold: until $(date -d "@$until" '+%H:%M')" || echo "Hold: none"
+        [ "$since" -gt 0 ] 2>/dev/null && echo "Active stretch: $(( (now - since) / 60 )) of $(( BUDGET / 60 )) min" || echo "Active stretch: none"
+        [ -e "$STATE/budget-exhausted" ] && echo "Run budget exhausted: start no new work until the box has paused or idled"
+        if [ -x "$PROBE" ]; then
+            if out=$("$PROBE"); then echo "Probe: active ($out)"; else echo "Probe: idle"; fi
+        else
+            echo "Probe: not installed"
+        fi ;;
+    *) echo "Usage: clipr-keepalive hold [90m|2h] | release | status" >&2; exit 2 ;;
+esac
