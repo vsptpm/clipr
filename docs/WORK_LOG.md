@@ -36,7 +36,12 @@
   - **Fix:** boxes are clamped to the picture and kept when at least half inside. 2 tests, 354 of 354 backend tests.
   - **Clip re-measured:** 6 of 19 shots cropped, 145 of 147 face samples contained. The export was re-made and replaced the copy in Downloads.
   - **Still open:** people seen from behind.
-- **Next:** owner review of the export, then the rest of RFM-007 and EDT-013 Stage 0. [SPRINT_10.md](SPRINT_10.md)
+- **EDT-013 stage 0 (covered by the owner's approval to continue until 21:00):**
+  - Three pinned `tokenizer.json` files (63,581,623 B, SHA-256 verified, outside Git). No weights or inference.
+  - Measured with `tests/tokenizer_fertility_study.py`. Malayalam tokens per word: Qwen3 9.90, Qwen3.5 3.92, Gemma 4 2.43. English: 1.2 for all three.
+  - Malayalam minutes per 4k window: 3.1, 6.9 and 9.8 respectively. Qwen3 is ruled out for Malayalam.
+  - The Malayalam input is Sherpa output from the owner's vlog, not EVL-006.
+- **Next:** owner review of the export, then the rest of RFM-007. EDT-013 stage 1 needs its own download approval (about 2.69 GB). [SPRINT_10.md](SPRINT_10.md)
 
 ### December 8, 2026 · Remote Instabox server audit and keep-alive (INF-010)
 

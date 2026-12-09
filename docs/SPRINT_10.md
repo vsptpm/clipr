@@ -111,6 +111,23 @@ Most people shots in this clip are two-shots wider than a portrait crop, so they
 
 **Still open:** people seen from behind or turned fully away, whom YuNet cannot detect (22.5 s shows one man's back). No annotated check has been done.
 
+## EDT-013 stage 0: tokenizer fertility
+
+**What was done.** Three pinned tokenizer files (63.6 MB, verified) were measured on the NASA 418 English transcript and the vlog's Sherpa transcript. No weights and no inference.
+
+**Results.**
+
+| Tokenizer | Tokens per word, English | Tokens per word, Malayalam | Minutes of Malayalam per 4k window |
+| --- | ---: | ---: | ---: |
+| Qwen3 | 1.2 | 9.90 | 3.1 |
+| Qwen3.5 | 1.2 | 3.92 | 6.9 |
+| Gemma 4 | 1.2 | 2.43 | 9.8 |
+
+**What it means.**
+- Qwen3 stays the English candidate and is ruled out for Malayalam.
+- The Malayalam text is recogniser output from one vlog.
+- Details: [LOCAL_LLM_FEASIBILITY.md](LOCAL_LLM_FEASIBILITY.md#8a-stage-0-result-run-december-9-owner-approved).
+
 ## Studio restart (approved)
 
 **An incident first.** The first pre-flight script called SQLite's backup while its own connection held `BEGIN IMMEDIATE`, and it waited on itself.

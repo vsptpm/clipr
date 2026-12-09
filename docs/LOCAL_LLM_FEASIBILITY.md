@@ -141,6 +141,35 @@ Acceptance criteria:
 
 Provider usage: none in any stage.
 
+## 8a. Stage 0 result (run December 9, owner-approved)
+
+Tokenizers only: no weights and no inference. Three pinned `tokenizer.json` files (63,581,623 B in total) are kept outside Git in `storage/models/tokenizers/`. Each is SHA-256 verified against its Git LFS object ID.
+
+| Tokenizer | Revision | SHA-256 |
+| --- | --- | --- |
+| Qwen3 | `Qwen/Qwen3-4B-Instruct-2507@cdbee75f` | `aeb13307…dae4` |
+| Qwen3.5 | `mlx-community/Qwen3.5-4B-4bit@0e7ffd5c` | `87a7830d…2de4` |
+| Gemma 4 | `mlx-community/gemma-4-e4b-it-4bit@475b9088` | `cc8d3a0c…bfe0f` |
+
+**How it was measured.** Script: `tests/tokenizer_fertility_study.py`, which runs in 0.7 s with a 0.5 GB peak. Rows are rendered as in the v3 request (`id|h:mm:ss|-|text`). The minutes-per-window column assumes that three quarters of a 4,096-token window carry rows.
+
+**Inputs.**
+- **English:** NASA HWHAP 418, 499 rows, 8,747 words, 65.4 min.
+- **Malayalam:** the owner's vlog as transcribed by Sherpa, 110 segments, 1,445 words, 15.9 min. This is a development diagnostic. It is recogniser output with errors, not a reference, and it is not EVL-006.
+
+| Tokenizer (vocabulary) | English tokens/word | English request tokens/min | Malayalam tokens/word | Malayalam tokens/character | Malayalam request tokens/min | Malayalam minutes per 4k window |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Qwen3 (151,669) | 1.20 | 259 | 9.90 | 1.56 | 977 | 3.1 |
+| Qwen3.5 (248,077) | 1.20 | 266 | 3.92 | 0.62 | 444 | 6.9 |
+| Gemma 4 (262,144) | 1.21 | 267 | 2.43 | 0.38 | 312 | 9.8 |
+
+**Reading.**
+- English costs the same on all three, about 11.5–11.9 minutes of speech per 4k window, so `qwen3:4b-instruct-2507` remains the English candidate.
+- For Malayalam, Qwen3 is about 4× less compact than Gemma 4. It agrees with the published 13–16 tokens per word for old-Qwen-family tokenizers, and with about 3.45 for Gemma 3.
+- **Qwen3 is therefore not a Malayalam candidate.** Gemma 4 is the most compact; Qwen3.5 sits between the two.
+- **Licences:** Gemma ships under Google's Gemma terms and Qwen3.5 under Apache-2.0. Either needs its own approval.
+- **Not measured:** editorial ability in any language, and code-mixed speech.
+
 ## 9. Risks
 
 - **Editorial quality is unknown.** No 3–9B model has evidence of choosing good podcast moments. Gemini itself cut five of eight arm A clips short (developer reading). A 4B model may be worse. Positional bias, such as always picking "+4" or the first window, is plausible.

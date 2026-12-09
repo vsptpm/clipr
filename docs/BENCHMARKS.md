@@ -12,6 +12,7 @@ Development diagnostic on the owner's vlog. This is not a benchmark set, and not
 | Group framing plan (58 s clip, YuNet at 4 fps) | 1.0–2.3 s; 5 of 19 shots cropped; 135 of 136 face samples contained; median face 8.5% → 9.2% of output height; maximum crop speed 0.058 source widths/s |
 | Render, 58 s, 1080×1920, no captions | `fit` 13.2 s / 256 MiB child peak; group framing 14.8 s / 289 MiB (bare FFmpeg graph 12.8 s / 326 MiB) |
 | End-to-end export with Sherpa captions and group framing | 19.4 s total, 17 cues, no warnings |
+| Tokenizer fertility (EDT-013 stage 0), Malayalam vlog transcript | tokens/word: Qwen3 9.90, Qwen3.5 3.92, Gemma 4 2.43 (English NASA 418: 1.20–1.21); minutes per 4k window 3.1 / 6.9 / 9.8 |
 
 ## YouTube source acquisition · December 7, 2026
 
