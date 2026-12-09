@@ -98,8 +98,8 @@ Decisions that need the owner:
 | P0 | 17 | 0 | 1 | 0 | 1 | 19 |
 | P1 | 12 | 21 | 18 | 1 | 0 | 52 |
 | P2 | 27 | 10 | 24 | 4 | 2 | 67 |
-| P3 | 1 | 0 | 12 | 0 | 12 | 25 |
-| Total | 57 | 31 | 55 | 5 | 15 | 163 |
+| P3 | 1 | 1 | 12 | 0 | 11 | 25 |
+| Total | 57 | 32 | 55 | 5 | 14 | 163 |
 
 ## Completion rules
 
@@ -274,7 +274,7 @@ M1 also depends on the shared M0 work on framing, captions, dialogue boundaries,
 | CAP-012 | P1 | In progress | Malayalam recognition: stock Whisper fails; opt-in experimental Sherpa INT8 backend live on the Mac, accuracy not validated | Malayalam podcasts have no usable local transcript |
 | CAP-006 | P2 | Pending | Verify authorised YouTube caption retrieval. | Transcript source for grounding |
 | CAP-011 | P2 | Pending | Face-aware caption placement without manual setup, and in split layouts. | Faces and split layouts are the podcast picture |
-| INF-009 | P3 | Deferred | Licence checks before bundling: YuNet weights and the FFmpeg build. | Needed before a face model is on by default (CAP-011) |
+| INF-009 | P3 | In progress | Licence checks before bundling: YuNet and FFmpeg recorded; Sherpa model rights open. | Needed before a face model is on by default (CAP-011) |
 | AUD-002 | P2 | In progress | Dialogue preservation: cut boundaries on sentence or silence boundaries. | Dialogue boundary gate |
 | AUD-003 | P2 | In progress | Audio join quality and clipping at cuts. | Audio gate at joins |
 | EVL-007 | P2 | Pending | Long-form sources of 30 to 60 minutes. | Podcasts are long |
@@ -462,7 +462,7 @@ Nothing is production ready. Clipr runs as a single-user loopback service on Win
 | INF-006 | Operational monitoring, backup and recovery. | P3 | Deferred | Procedure drafted | INF-001 | Health checks, an online SQLite backup and a restore are each exercised once on the target. | [ORACLE_READINESS.md](ORACLE_READINESS.md). |
 | INF-007 | Production deployment. | P3 | Deferred | Not started | INF-001, INF-002, INF-003, INF-004, INF-005, INF-006, PLT-001 | Explicit approval, then services verified on the host with an authorised export. Existing applications and proxy configuration are untouched. | Oracle changes require explicit approval. |
 | INF-008 | Additional scalability: more than one worker, object storage. | P3 | Deferred | Not started | INF-007 | Proposed only after single-worker production data exists. | — |
-| INF-009 | Licence checks before bundling: YuNet weights and the FFmpeg build. | P3 | Deferred | Not checked | — | Licences are recorded for every bundled model and binary. | [VIDEO_PROCESSING.md](VIDEO_PROCESSING.md). |
+| INF-009 | Licence checks before bundling: YuNet weights and the FFmpeg build. | P3 | In progress | Recorded December 9 from upstream files and the build configuration: YuNet 2026may is MIT (Copyright (c) 2020 Shiqi Yu, `opencv_zoo/models/face_detection_yunet/LICENSE` at `26cc381e`); Homebrew `ffmpeg-full` 9.1 is built with `--enable-gpl --enable-version3` and no `--enable-nonfree` (GPL v3, with libx264, libx265 and libass), and Clipr runs it as a separate process and does not ship it. Not yet recorded: redistribution rights of the Sherpa IndicConformer artifacts, and the tokenizers (Gemma terms, Apache-2.0). Not legal advice | — | Licences are recorded for every bundled model and binary. | [VIDEO_PROCESSING.md](VIDEO_PROCESSING.md). [SPRINT_10.md](SPRINT_10.md) |
 | INF-010 | Optional remote processing worker on the separate Instabox server while Studio stays on the Mac (M3, owner requested). | P2 | In progress | Read-only audit done; job-aware keep-alive probe installed and dry-run verified; provider behaviour and remote executor not verified or built | SRC-001, LFA-003 | Settings in the Git-ignored `.env` with remote disabled by default; consent gate before media leaves the Mac; remote runs through SSH with list arguments, checksummed staging and cancellation; a measured hour-long transcription against the Mac decides adoption; no new work after the keep-alive budget is exhausted. | [REMOTE_SERVER_AUDIT.md](REMOTE_SERVER_AUDIT.md): 4 vCPU AMD EPYC (AVX-512 VNNI), 7.8 GiB RAM, no GPU, 16 GB free on `/data`, Debian 13, Docker, no FFmpeg or AI runtimes. Username-only authentication: treat it as a secret. |
 
 ## Completed milestones

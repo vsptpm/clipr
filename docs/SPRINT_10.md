@@ -128,6 +128,19 @@ Most people shots in this clip are two-shots wider than a portrait crop, so they
 - The Malayalam text is recogniser output from one vlog.
 - Details: [LOCAL_LLM_FEASIBILITY.md](LOCAL_LLM_FEASIBILITY.md#8a-stage-0-result-run-december-9-owner-approved).
 
+## Licences recorded (INF-009)
+
+This is a factual record, not legal advice.
+
+| Component | Licence and terms | Source of the record |
+| --- | --- | --- |
+| YuNet 2026may | MIT (Copyright (c) 2020 Shiqi Yu) | Upstream `LICENSE` at the pinned commit |
+| Homebrew `ffmpeg-full` 9.1 | GPL v3, from `--enable-gpl --enable-version3`, with libx264, libx265 and libass. No `--enable-nonfree` | Build configuration |
+| `sherpa-onnx` wheels | Apache-2.0 | Wheel metadata |
+| Tokenizers | Qwen3 Apache-2.0; Gemma 4 under Google's Gemma terms | Model cards |
+
+Clipr runs FFmpeg as a separate process and does not ship it. The redistribution rights of the Sherpa IndicConformer artifacts are not yet reviewed.
+
 ## Studio restart (approved)
 
 **An incident first.** The first pre-flight script called SQLite's backup while its own connection held `BEGIN IMMEDIATE`, and it waited on itself.
