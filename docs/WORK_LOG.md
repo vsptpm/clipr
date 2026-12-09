@@ -3,13 +3,33 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Sprint 10 (December 9) awaits owner review of the group-framed Malayalam test export and a decision on `CLIPR_PEOPLE_AUTO_FRAMING`. See the Active sprint section of [ROADMAP.md](ROADMAP.md).
+- **Next checkpoint:** Sprint 11 (December 9, paused for the night). Resume with the browser export suite on this tree, then EDT-014; owner decisions are listed in the roadmap's Next actionable task. Earlier: Sprint 10 (December 9) awaits owner review of the group-framed Malayalam test export and a decision on `CLIPR_PEOPLE_AUTO_FRAMING`. See the Active sprint section of [ROADMAP.md](ROADMAP.md).
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
 - **Last verification:** The live Travel request, offline replay and cache-only repeat passed on December 4, 2026. All 68 Windows backend tests passed again. The preceding code checkpoint passed 129 isolated browser checks, TypeScript and the isolated Next.js production build. [How to run the browser suite](STUDIO.md#browser-regression-suite)
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
+
+
+## December 9, 2026 (evening) · Sprint 11 · Provider-independent intelligence (paused)
+
+- **Approvals used:** the 2.69 GB English selector, Whisper Small on the Mac, and the remote switched to SSH. No Gemini, Oracle or Instabox action; no Studio restart.
+- **Downloads (outside Git, all hash-verified):** Ollama 0.40.21 tarball (`f6eb3742…`, notarised), `qwen3:4b-instruct-2507-q4_K_M` (5 layers, 2,497,293,803 B), and faster-whisper-small at `536b0662`. GitHub assets and PyPI timed out for about 20 min; the model was fetched in parallel ranges because R2 stalled single connections.
+- **Built:**
+  - `engine/local_selector.py` and `--local`/`--deterministic` options on the highlights command;
+  - `narrativeFlags` and an origin kind in `highlights.build`;
+  - `tests/local_selector_benchmark.py`, `resource_probe.py`, `concurrency_probe.py`, `sherpa_recognition_profile.py`, `malayalam_code_switch_probe.py` and `reference_transcript.py`;
+  - `studio/backup.py` and the worker `queued()` idle check.
+- **Found and fixed:**
+  - llama-server's prompt cache (4.9–5.7 GB footprint): now `LLAMA_ARG_CACHE_RAM=0`.
+  - The token window undercount: 7 of 8 windows were refused before sending; windows now count rendered lines.
+  - The idle worker's 110 KB/s of writes (INF-011).
+- **Measured:** see [BENCHMARKS.md](BENCHMARKS.md) and [SPRINT_11.md](SPRINT_11.md).
+- **Research (agents, reviewed):** [MALAYALAM_EDITORIAL_MODELS.md](MALAYALAM_EDITORIAL_MODELS.md) and [LOCAL_VISUAL_EVIDENCE.md](LOCAL_VISUAL_EVIDENCE.md). EVD-028 was confirmed in code.
+- **New tasks:** EDT-014, EVD-027, EVD-028, LNG-002, INF-011, INF-012 and INF-013.
+- **Tests:** 382 of 382 backend tests pass. The browser export suite was not run (pending).
+- **Provider usage:** none before or after.
 
 ## Checkpoints
 

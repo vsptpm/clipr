@@ -1,6 +1,69 @@
 # Benchmark record
 
 
+## Sprint 11 · Malayalam recognition, idle writes and concurrent memory · December 9, 2026
+
+Development diagnostics on the owner's authorised vlog (`730ee996…`, 957.5 s); not the held-out EVL-006 source. No provider was called. [SPRINT_11.md](SPRINT_11.md)
+
+<a id="local-editorial-selector"></a>**Local editorial selector** (EDT-013 stage 1, `tests/local_selector_benchmark.py`). NASA HWHAP 418: 499 rows, 65.6 min, both music intervals excluded. Settings: Ollama 0.40.21, `qwen3:4b-instruct-2507-q4_K_M`, context 4,096, temperature 0, seed 7, four picks per window, candidate wording with an ID `enum`. The Gemini figures are the saved December 6 answers; no request was made. Full table and developer reading: [SPRINT_11.md](SPRINT_11.md#phase-1--local-editorial-selector).
+
+| Measure | Local, 60 s budget | Local, 90 s budget |
+| --- | --- | --- |
+| Windows, read first time | 9 of 9 | 11 of 11 |
+| Valid candidates | 36 of 36 (0 refused) | 44 of 44 |
+| Wall time, run 1 / run 2 (cache off) | 266 s / 327 s | 352 s / 366 s |
+| Median per window, run 1 / run 2 | 29.4 s / 40.6 s | 32.4 s / 30.9 s |
+| Cold model load | 0.52 s | 0.52 s |
+| Prompt tokens per window (Ollama count; Clipr's estimate within 27) | 2,733–3,316 | 2,554–3,335 |
+| Peak memory, Ollama defaults (prompt cache on) | footprint 4.9 GB, swap +3.1 GB, pressure warning | footprint 5.7 GB, swap +1.2 GB, pressure warning |
+| Peak memory, `LLAMA_ARG_CACHE_RAM=0` | resident 3.18 GB, footprint 0.75 GB, swap +0, pressure normal | same |
+| Cancellation 20 s into a run | stopped in 0.51 s / 0.97 s, runtime gone | — |
+| Resume on the same store | 0 requests, 9 reused, same picks | 0 requests, 11 reused |
+| Non-loopback sockets opened | none | none |
+| Narrative-rule flags on recommendations | 3 of 5 | 2 of 5 |
+| Agreement with a Gemini pick | 2 of 5 | 3 of 5 |
+| Model's own scores | all 98 | 98 ×4, 97 |
+
+**Uncached Sherpa recognition** (`tests/sherpa_recognition_profile.py`). Run on a new, empty stage store, so no transcript was reused. The OS file cache was warm, because the model had been read earlier in the evening. The model download was running in the background over the network.
+
+| Measure | Result |
+| --- | --- |
+| End to end (`transcript.build`: probe, hash, decode, gate, recognise), cache miss | **17.6 s** for 957.5 s of audio, **0.018× real time**; 110 segments, 826.8 s of segment time, 10,487 characters |
+| Cache hit on the same store | 0.086 s, identical segments (most of it is hashing the source) |
+| Part by part | audio decode to 16 kHz PCM 0.48 s · speech gate 1.43 s · worker start (model load, warm cache) 0.30 s · recognition 13.1 s (0.0137× real time) |
+| Speech coverage | 112 gated regions, 828.2 s of speech, 86.5% of the audio; all 112 regions produced text |
+| Peak memory, end to end | 1.55 GB physical footprint (worker 1.21 GB, parent 0.35 GB), 1.48 GB resident; no swap growth; pressure normal |
+| Silence and noise controls, 60 s each, through the gate | 0 characters for digital silence, pink noise, white noise and a 440 Hz tone |
+| Same controls with the gate bypassed | 9–17 characters per minute, the same short fragment repeated in every window (for example `അി` on silence): the gate is what prevents silence hallucinations |
+
+The 15.9 s figure from sprint 10 holds: 13.1 s of recognition, plus probing, hashing and decoding, gives 17.6 s end to end.
+
+**Code switching** (`tests/malayalam_code_switch_probe.py`). Whisper Small language ID per speech region, using the December 6 router rule (probability ≥0.65 and margin ≥0.20). There is no reference, so this measures detection, not accuracy.
+
+| Measure | Result |
+| --- | --- |
+| Routed Malayalam / English / uncertain | 85 regions, 777.2 s / **3 regions, 4.9 s** / 24 regions, 46.1 s |
+| English regions | short exclamations ("Oh, thank you", "Bye guys"); Sherpa wrote them in Malayalam script or as a broken fragment |
+| Uncertain regions | mostly under 1.5 s with guesses such as Korean, Japanese or Javanese, or Malayalam sentences carrying English loanwords (floor, apartment, washing machine, bathroom, gift) |
+| Latin characters in Sherpa output | 0: every English word is written in Malayalam script |
+| Cost | language ID 97.8 s on CPU for 112 regions (about 5× the Sherpa recognition time) |
+
+**Idle Studio worker writes** (INF-011). Logical writes from `proc_pid_rusage`, read without touching the process.
+
+| Measure | Result |
+| --- | --- |
+| Live idle worker, 20 s | 110 KB/s of logical writes (about 9.5 GB a day; macOS's advisory limit is 99 KB/s, and a disk-writes diagnostic was raised at 22:37) |
+| Per poll, simulated on a copy | new connection + schema + `BEGIN IMMEDIATE`: 49,377 B; new connection + schema only: 49,213 B; heartbeat touch: 0 B; one kept read connection: 246 B |
+
+**Memory, workloads alone** (`tests/concurrency_probe.py`). Footprint is sampled every 2 s, so short peaks can be missed.
+
+| Workload | Wall | Peak footprint | Peak resident | Lowest available | Swap growth |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Sherpa transcript of the vlog | 17.5 s | 1,485 MB | 1,413 MB | 4,467 MB | 0 |
+| 58 s group-framed render | 14.0 s | 282 MB | 312 MB | 4,997 MB | 0 |
+| Local selector, NASA 418 (prompt cache off) | 233.1 s | 828 MB | 3,343 MB | 4,888 MB | 0 |
+| **All three at once** (each on its own store) | 266.4 s (Sherpa 39.2 s, render 28.7 s) | 2,616 MB | 4,904 MB | 4,717 MB | 0 |
+
 ## Sprint 10 · Sherpa on the M4 and group framing · December 9, 2026
 
 Development diagnostic on the owner's vlog. This is not a benchmark set, and nothing here was independently rated. [SPRINT_10.md](SPRINT_10.md)
