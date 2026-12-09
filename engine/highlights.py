@@ -133,24 +133,26 @@ def fingerprint(row_list):
 
 # ---- windows ------------------------------------------------------------------------------------------
 
-def windows(row_list, seconds=None, overlap=None, characters=None):
+def windows(row_list, seconds=None, overlap=None, characters=None, cost=None):
     """Overlapping windows over the rows as (first index, last index). Every row is in at least one window.
 
     A window holds at most `seconds` of source time and `characters` of text, and the next one starts about
     `overlap` seconds before the previous one ends, so a moment that crosses an edge is seen whole once.
+    `cost(row)` measures a row against `characters` instead of its length, such as its tokens for a local model.
     """
     rules = settings()
     seconds, overlap = seconds or rules["windowSeconds"], rules["overlapSeconds"] if overlap is None else overlap
     characters = characters or rules["windowCharacters"]
     if not (seconds > 0 and 0 <= overlap < seconds and characters > 0):
         raise ValueError("Window size must be positive and larger than the overlap")
+    cost = cost or (lambda row: len(row["text"]))
     result, first = [], 0
     while first < len(row_list):
-        last, size = first, len(row_list[first]["text"])
+        last, size = first, cost(row_list[first])
         while (last+1 < len(row_list) and row_list[last+1]["end"]-row_list[first]["start"] <= seconds
-               and size+len(row_list[last+1]["text"]) <= characters):
+               and size+cost(row_list[last+1]) <= characters):
             last += 1
-            size += len(row_list[last]["text"])
+            size += cost(row_list[last])
         result.append((first, last))
         if last+1 >= len(row_list):
             break
@@ -384,6 +386,31 @@ def read_answer(row_list, window, answer, minimum, maximum, count, excluded=()):
     return accepted, refused
 
 
+CONNECTIVES = frozenset("and but so because which then or also plus anyway".split())
+REFERENCES = frozenset("he she they it this that these those him her them his its their there".split())
+
+
+def narrative_flags(row_list, start, end, answered=1.0):
+    """Signs, read from the text alone, that a clip starts or stops in the middle of a thought. A rule, not a judgement.
+
+    English word lists; for other scripts only punctuation and timing are read. An empty list is not proof of completeness.
+    """
+    first, last = row_list[start]["text"].split(), row_list[end]["text"].rstrip()
+    flags = []
+    if last and not ends_sentence(last.split()[-1]):
+        flags.append("ends without closing punctuation")
+    if last.rstrip("\"'”’)]").endswith("?") and end+1 < len(row_list) and row_list[end+1]["start"]-row_list[end]["end"] < answered:
+        flags.append("ends on a question answered right after")
+    if last.rstrip().endswith((":", ",", "—", "-")):
+        flags.append("ends announcing more")
+    word = first[0].strip("\"'“‘(").lower().rstrip(",") if first else ""
+    if word in CONNECTIVES:
+        flags.append("starts on a connective")
+    elif word in REFERENCES and start > 0:
+        flags.append("starts on a reference to something earlier")
+    return flags
+
+
 # ---- global ranking -----------------------------------------------------------------------------------
 
 SUFFIXES = ("ifications", "ification", "ations", "ation", "ments", "ment", "ness", "ings", "ing", "ies", "ied", "ed", "es", "s")
@@ -486,7 +513,7 @@ def thirds(items, duration):
 # ---- the stage ----------------------------------------------------------------------------------------
 
 def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unnamed", guidance="", store=None, run_id=None,
-          max_requests=None, attempts=2, refresh=False, excluded=(), retry_failed=False):
+          max_requests=None, attempts=2, refresh=False, excluded=(), retry_failed=False, window_rules=None, kind=None):
     """Recommend highlights for a whole transcript. `call(request)` returns the model's answer for one window.
 
     `request` is {system, text, schema, version, window}. The answer is JSON text or a dict. A window whose
@@ -497,6 +524,9 @@ def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unname
     A window that has failed `attempts` times is left unread by every later run, and reported as abandoned, until a
     run is started with `retry_failed`: an explicit decision to send those windows again. Finished windows are reused.
     A call may raise engine.routing.Deferred, which stops the run with the finished windows kept.
+    `window_rules` overrides how windows are cut ({seconds, overlap, characters, cost, costName}), for a model with a small
+    context. `request["report"](progress, detail)` reports progress and raises Cancelled when the run is cancelled.
+    `kind` says who made the recommendations: gemini, local-ai, deterministic or saved-answers (from `model_id` if not given).
     """
     if not 1 <= count <= 10 or not 0 < minimum <= maximum:
         raise ValueError("Check the number of highlights (1-10) and the duration limits")
@@ -509,13 +539,17 @@ def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unname
                     shortfall=dict(requested=count, returned=0, causes=["The transcript has no speech"]))
     rules, revision = settings(), fingerprint(row_list)
     excluded = sorted([round(float(start), 3), round(float(end), 3)] for start, end in excluded or ())
-    spans = windows(row_list)
+    window_rules = dict(window_rules or {})
+    cost_name = window_rules.pop("costName", None)
+    spans = windows(row_list, **window_rules)
+    kind = kind or origin_kind(model_id)
     own = store is None
     store = store or Store()
     run_id = run_id or uuid4().hex
     started, made, deferred, provider_failure = time.monotonic(), 0, None, None
     common = dict(version=VERSION, prompt=prompt_version(), model=model_id, minimum=minimum, maximum=maximum, perWindow=rules["perWindow"],
-                  guidance=guidance, **(dict(excluded=excluded) if excluded else {}))
+                  guidance=guidance, **(dict(excluded=excluded) if excluded else {}),
+                  **({"windows": dict({k: v for k, v in window_rules.items() if k != "cost"}, cost=cost_name)} if window_rules else {}))
     try:
         keys = store.declare(run_id, [dict(source=revision, kind="highlight-window", settings=common,
                                            span=[row_list[first]["id"], row_list[last]["id"]]) for first, last in spans])
@@ -535,7 +569,8 @@ def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unname
             def work(progress, first=first, last=last, index=index, key=key):
                 nonlocal made, deferred, provider_failure
                 made += 1
-                request = dict(prompt(row_list, (first, last), minimum, maximum, rules["perWindow"], guidance, excluded), window=index)
+                request = dict(prompt(row_list, (first, last), minimum, maximum, rules["perWindow"], guidance, excluded), window=index,
+                               report=progress)
                 clock_started = time.monotonic()
                 try:
                     answer = call(request)
@@ -593,7 +628,7 @@ def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unname
                 causes.append(f"the model nominated {len(nominations)} moments in {len(report)} parts")
         store.finish(run_id, "completed" if complete else "partial")
         return dict(
-            version=VERSION, complete=complete, origin=dict(model=model_id, prompt=prompt_version(), rows=revision),
+            version=VERSION, complete=complete, origin=dict(kind=kind, model=model_id, prompt=prompt_version(), rows=revision),
             source=dict(transcript.get("source", {}), transcriptOrigin=(transcript.get("origin") or {}).get("kind")),
             limits=dict(count=count, minimumSeconds=minimum, maximumSeconds=maximum, excluded=excluded, **rules),
             rows=len(row_list), measuredRows=sum(row["measured"] for row in row_list), windows=report,
@@ -603,6 +638,7 @@ def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unname
                           nominatedByThird=thirds(nominations, duration), recommendedByThird=thirds(chosen, duration)),
             recommendations=[{key: item[key] for key in ("rank", "title", "reason", "topic", "score", "startSeconds", "endSeconds",
                                                          "durationSeconds", "startRow", "endRow", "third", "reportedBy", "measuredEdges", "text")}
+                             | dict(source=kind, narrativeFlags=narrative_flags(row_list, int(item["startRow"][1:]), int(item["endRow"][1:])))
                              for item in chosen],
             nominations=len(nominations), duplicates=duplicates,
             shortfall=dict(requested=count, returned=len(chosen), causes=causes) if len(chosen) < count else None,
@@ -615,6 +651,15 @@ def build(transcript, call, *, count=5, minimum=15, maximum=60, model_id="unname
     finally:
         if own:
             store.close()
+
+
+def origin_kind(model_id):
+    """Who made a set of recommendations, from the caller's name: kept apart in every report."""
+    text = str(model_id)
+    for prefix, kind in (("provider:", "gemini"), ("local-ai:", "local-ai"), ("deterministic:", "deterministic"), ("saved-answers:", "saved-answers")):
+        if text.startswith(prefix):
+            return kind
+    return "unnamed"
 
 
 def merge_spans(spans):
@@ -740,6 +785,8 @@ def arguments(cmd):
     cmd.add_argument("--transcript", type=Path, required=True, help="A transcript-v1 JSON file from `engine transcript`")
     cmd.add_argument("--answers", type=Path, help="Saved answers by window number, for offline checks. Not a model")
     cmd.add_argument("--live", action="store_true", help="Send each window to the configured provider")
+    cmd.add_argument("--local", action="store_true", help="Ask the local model configured by CLIPR_LOCAL_SELECTOR_MODEL (experimental, no network)")
+    cmd.add_argument("--deterministic", action="store_true", help="A no-model rule over the same candidates, for comparison")
     cmd.add_argument("--confirm-provider-requests", type=int, default=0, help="With --live: the most requests this run may make")
     cmd.add_argument("--clips", type=int, default=5)
     cmd.add_argument("--min-duration", type=float, default=15)
@@ -765,6 +812,8 @@ def execute(args):
         print(json.dumps(dict(rows=len(row_list), windows=len(spans), requests=len(spans), bytesPerRequest=sizes, bytesTotal=sum(sizes),
                               spans=[[row_list[a]["start"], row_list[b]["end"]] for a, b in spans])))
         return 0
+    if args.local or args.deterministic:
+        return execute_local(args, transcript, excluded)
     if args.live:
         if args.confirm_provider_requests < 1:
             raise ValueError("--live needs --confirm-provider-requests with the number of requests approved for this run")
@@ -783,4 +832,33 @@ def execute(args):
     print(json.dumps(dict(complete=result["complete"], recommendations=[[item["rank"], item["startSeconds"], item["endSeconds"], item["title"]]
                                                                          for item in result["recommendations"]],
                           coverage=result["coverage"], requests=result["requests"], shortfall=result["shortfall"]), ensure_ascii=False))
+    return 0 if result["complete"] else 3
+
+
+def execute_local(args, transcript, excluded):
+    """The local selector or the no-model rule, with token-sized windows and the candidate wording. Never contacts a provider."""
+    from . import local_selector
+    os.environ["CLIPR_HIGHLIGHT_PROMPT"] = "v3"
+    rules = local_selector.settings()
+    window = local_selector.window_rules(rules, row_list=rows(transcript), minimum=args.min_duration, maximum=args.max_duration,
+                                         excluded=excluded)
+    with Store(args.store) as store:
+        common = dict(count=args.clips, minimum=args.min_duration, maximum=args.max_duration, guidance=args.preferences, store=store,
+                      run_id=args.run, excluded=excluded, retry_failed=args.retry_failed, window_rules=window)
+        if args.deterministic:
+            result = build(transcript, local_selector.baseline(transcript), model_id="deterministic:density-v1", **common)
+        else:
+            if not rules["model"]:
+                raise ValueError("Set CLIPR_LOCAL_SELECTOR_MODEL to an approved local model (docs/LOCAL_SELECTOR.md)")
+            verified = local_selector.verify(rules["models"], rules["model"])
+            with local_selector.runtime(rules, cancelled=lambda: bool(args.run) and store.cancelled(args.run)) as server:
+                result = build(transcript, local_selector.caller(server, rules["model"], rules),
+                               model_id=local_selector.model_id(rules, server, verified), **common)
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(json.dumps(dict(source=result["origin"]["kind"], complete=result["complete"],
+                          recommendations=[[item["rank"], item["startSeconds"], item["endSeconds"], item["title"], item["narrativeFlags"]]
+                                           for item in result["recommendations"]],
+                          requests=result["requests"], shortfall=result["shortfall"]), ensure_ascii=False))
     return 0 if result["complete"] else 3
