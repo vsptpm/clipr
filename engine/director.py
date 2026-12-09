@@ -1,5 +1,6 @@
 """Single-pass editorial direction and compilation into the existing timeline."""
 import json
+import os
 from dataclasses import dataclass
 
 from .editorial import clean_fields
@@ -122,6 +123,11 @@ def compile_segment(segment, evidence, has_cues):
     if layout not in ("fit","center","track","split"):
         # The whole picture is kept either way. Automatic plans fill the surround instead of padding it black.
         layout = "fit"
+    if (layout=="fit" and subject in ("presenter","two-people") and evidence.get("visual")
+            and os.getenv("CLIPR_PEOPLE_AUTO_FRAMING")=="1"):
+        # RFM-006, opt-in: people get Automatic layout, which crops shots where everyone fits a portrait window
+        # and keeps the whole picture elsewhere. Off by default until the framing has been reviewed.
+        layout = "auto"
     caption = metadata.get("captionTreatment")
     speech = bool(has_cues or evidence.get("speech")) or segment.get("speechState")=="dialogue"
     enable = not (caption=="none" and not speech and evidence.get("visual") and segment.get("speechState")=="none")

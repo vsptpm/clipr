@@ -6,7 +6,7 @@ from contextlib import closing
 from pathlib import Path
 from uuid import uuid4
 
-from . import caption_screens
+from . import caption_screens, group_framing
 from .caption_styles import settings as caption_settings
 from .captions import CaptionProvider, choose, language_tag, project
 from .media import probe, render, rendered_streams
@@ -156,7 +156,7 @@ def _process(args,resources):
                 # Captions the user wrote or corrected are left exactly as saved. Generated cues are cut to two-line screens.
                 c["captions"] = caption_screens.hold(caption_screens.shape(caption_screens.join(c["captions"]),caption_settings(c.get("captionAppearance"))["size"]))
 
-        def frame_clip(c, label):
+        def frame_clip(c, label, story=False):
             if getattr(args,"normalise_audio",False):
                 c["normaliseAudio"] = True
             framing = getattr(args,"framing",None)
@@ -168,10 +168,17 @@ def _process(args,resources):
             if framing in ("track","auto"):
                 split = {} if framing=="auto" else None
                 points,warning = track_faces(source,meta,c,two_subjects=split)
+                grouped = None
+                if not points and not split and framing=="auto" and not story:
+                    # RFM-006: crop shots whose people fit one portrait window; keep the whole picture elsewhere.
+                    grouped,report = group_framing.frame(source,meta,c)
+                    stats.setdefault("groupFraming",[]).append(dict(report,clip=label,applied=bool(grouped)))
                 if points:
                     c["framing"] = dict(mode="track",keyframes=points)
                 elif split:
                     c["framing"] = split
+                elif grouped:
+                    c["framing"] = grouped
                 else:
                     c["framing"] = dict(mode="full-frame" if "sourceVideoId" in c else args.tracking_fallback)
                     stats["warnings"].append(f"{label}: {warning}")
@@ -191,7 +198,7 @@ def _process(args,resources):
                         caption_clip(temporary,label)
                         segment["captions"] = source_annotations(temporary["captions"],segment["startSeconds"])
                     original_keys = segment.get("framing",{}).get("keyframes")
-                    tracking_seconds += frame_clip(segment,label)
+                    tracking_seconds += frame_clip(segment,label,story=True)
                     if not original_keys and (points := segment.get("framing",{}).get("keyframes")):
                         segment["framing"]["keyframes"] = [
                             [float(timecode(segment["startSeconds"])+timecode(at)),centre] for at,centre in points
@@ -219,7 +226,8 @@ def _process(args,resources):
             if story:
                 c["mapping"] = details["mapping"]
             points = (c.get("framing") or {}).get("keyframes",[])
-            speed = [abs(y-x)/(b-a) for (a,x),(b,y) in zip(points,points[1:])]
+            # Steps under 0.05 s are deliberate jumps at picture cuts (group framing), not camera movement.
+            speed = [abs(y-x)/(b-a) for (a,x),(b,y) in zip(points,points[1:]) if b-a>=0.05]
             stats["renders"].append(dict(item,**details,framing="per-segment" if story else (c.get("framing") or {}).get("mode","center"),
                                          renderSeconds=render_seconds,trackingSeconds=tracking_seconds,
                                          preparationSeconds=preparation_seconds,

@@ -149,3 +149,14 @@ def options(clip):
         if not 0<=at<=clip["endSeconds"]-clip["startSeconds"] or at<=previous or not 0<=centre<=1:
             raise ValueError("Crop keyframes must be ordered and clip-relative")
         previous = at
+    ranges = framing.get("fitRanges",[])
+    if not isinstance(ranges,list) or len(ranges)>120 or ranges and not points:
+        raise ValueError("Invalid whole-picture ranges")
+    previous = -1
+    for item in ranges:
+        if not isinstance(item,(list,tuple)) or len(item)!=2:
+            raise ValueError("Invalid whole-picture range")
+        a,b = map(seconds,item)
+        if not previous<=a<b<=clip["endSeconds"]-clip["startSeconds"]:
+            raise ValueError("Whole-picture ranges must be ordered and clip-relative")
+        previous = b

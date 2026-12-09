@@ -194,6 +194,16 @@ def video_filters(clip, work, prefix=""):
         from .reframe import crop_expression
         offset = crop_expression(framing["keyframes"])
         filters = filters.replace("crop=1080:1920",f"crop=1080:1920:x='{offset}'")
+        if ranges := framing.get("fitRanges"):
+            # Per-shot group framing (RFM-006): shots that cannot be cropped show the whole picture over a blurred
+            # surround. Both layouts come from the same frames; the overlay switches at the planned shot boundaries.
+            shown = "+".join(f"between(t,{a:.3f},{b-0.001:.3f})" for a,b in ranges)
+            filters = (f"split[cropin][fitin];[cropin]{filters.replace(',fps=30','')}[crop];"
+                       "[fitin]split[bg][fg];[bg]scale=270:480:force_original_aspect_ratio=increase:reset_sar=1,"
+                       "crop=270:480,boxblur=12:2,scale=1080:1920[back];"
+                       "[fg]scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1[front];"
+                       f"[back][front]overlay=(W-w)/2:(H-h)/2,setsar=1[whole];[crop][whole]overlay=0:0:enable='{shown}',"
+                       "setsar=1,fps=30")
     elif framing.get("mode")=="split":
         left,right = framing.get("left",0.25),framing.get("right",0.75)
         def panel(centre):

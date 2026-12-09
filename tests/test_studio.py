@@ -384,6 +384,8 @@ class TranscriptHighlightJobTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"CLIPR_STUDIO_DIR":str(Path(tmp)/"studio"),
                                                                              "CLIPR_STATE_DIR":str(Path(tmp)/"ai")}), TestClient(app) as client:
             os.environ.pop("CLIPR_STUDIO_WHISPER_MODEL",None)
+            # The machine's .env may opt in to Sherpa; this test is about the Whisper default only.
+            os.environ.pop("CLIPR_STUDIO_SHERPA_MODEL",None)
             english = client.post("/api/projects",json=dict(url="https://youtu.be/OHOpb2fS-cM",duration=200)).json()
             route = "/api/projects/"+english["id"]
             found = client.get(route).json()["captions"]
