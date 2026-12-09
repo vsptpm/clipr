@@ -81,6 +81,33 @@ def explain(failure):
     return f"Analysis failed ({'HTTP '+str(code) if code else kind or 'unknown error'}). See the job report for details."
 
 
+_reader = {}
+
+
+def queued():
+    """Whether a job may be ready to claim, read through one long-lived connection without taking the write lock.
+
+    Opening a connection on every poll made SQLite create and delete its WAL files twice a second: about 100 KB/s of
+    writes while idle, over the macOS daily disk-write advisory (INF-011). A read through a connection kept open costs
+    a few hundred bytes. Any error answers True, so `claim` runs as before and reports it.
+    """
+    path = root()/"studio.sqlite3"
+    try:
+        db = _reader.get(path)
+        if db is None:
+            for old in _reader.values():
+                old.close()
+            _reader.clear()
+            db = _reader[path] = sqlite3.connect(path, timeout=15, isolation_level=None)
+        return bool(db.execute("""SELECT EXISTS(SELECT 1 FROM jobs LEFT JOIN job_schedule ON job_schedule.job=jobs.id
+                                  WHERE state='queued' AND (due IS NULL OR due<=?))""", (time.time(),)).fetchall()[0][0])
+    except sqlite3.Error:
+        stale = _reader.pop(path, None)
+        if stale is not None:
+            stale.close()
+        return True
+
+
 def claim():
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
@@ -574,7 +601,7 @@ def work(once=False):
                 transition(db,row["id"],state,state,"Previous worker exited before completing the job")
         while True:
             heartbeat()
-            job = claim()
+            job = claim() if queued() else None
             if job:
                 try:
                     execute(job)
