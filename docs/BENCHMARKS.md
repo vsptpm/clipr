@@ -1,5 +1,18 @@
 # Benchmark record
 
+
+## Sprint 10 · Sherpa on the M4 and group framing · December 9, 2026
+
+Development diagnostic on the owner's vlog. This is not a benchmark set, and nothing here was independently rated. [SPRINT_10.md](SPRINT_10.md)
+
+| Measure | Result |
+| --- | --- |
+| Sherpa INT8 Malayalam, whole vlog (957.5 s) | 15.9 s wall (0.017× real time), 1.1 GiB worker peak, 112 speech-region segments, 828 s of speech gated in |
+| Shot index, whole 480p vlog | 9.3 s, cached; 18 cuts in 595–653 s |
+| Group framing plan (58 s clip, YuNet at 4 fps) | 1.0–2.3 s; 5 of 19 shots cropped; 135 of 136 face samples contained; median face 8.5% → 9.2% of output height; maximum crop speed 0.058 source widths/s |
+| Render, 58 s, 1080×1920, no captions | `fit` 13.2 s / 256 MiB child peak; group framing 14.8 s / 289 MiB (bare FFmpeg graph 12.8 s / 326 MiB) |
+| End-to-end export with Sherpa captions and group framing | 19.4 s total, 17 cues, no warnings |
+
 ## YouTube source acquisition · December 7, 2026
 
 SRC-001: 309 backend tests passed in 48.293 s; 145 browser checks passed across the full existing-suite run and the corrected three-check downloader rerun. TypeScript, production build and dependency check passed. Acquisition mechanics use generated H.264/AAC footage and a fake downloader, plus a real sleeping subprocess for cancellation/retry; no YouTube media transfer was measured. Provider calls/reserved YouTube seconds stayed 0/0. Real throughput, format availability and platform-specific YouTube restrictions remain unverified until a particular source is authorised. [Behavior and limits](STUDIO.md#download-an-authorised-youtube-source-src-001).

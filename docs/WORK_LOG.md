@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Sprint 9 (December 8) awaits owner review: approve a Studio restart to make LNG-001 and the new notices live, approve or transfer the Sherpa artifacts for CAP-012, and choose a face detector for RFM-006. See the Active sprint section of [ROADMAP.md](ROADMAP.md).
+- **Next checkpoint:** Sprint 10 (December 9) awaits owner review of the group-framed Malayalam test export and a decision on `CLIPR_PEOPLE_AUTO_FRAMING`. See the Active sprint section of [ROADMAP.md](ROADMAP.md).
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,6 +12,26 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 ## Checkpoints
+
+### December 9, 2026 · Sprint 10: approved activation, Malayalam captions, group framing (CAP-012, LNG-001, RFM-006)
+
+- **Approvals:** the owner approved the idle Studio restart, the Sherpa artifacts and YuNet, then the continuation until 21:00. Clean baseline `6e4433a`, with three commits still unpushed (GitHub credentials missing).
+- **Downloads:** pinned and hash-verified, staged as `.part` files.
+  - Sherpa `ml/model.int8.onnx`, plus the root `tokens.txt` (`ml/tokens.txt` does not exist), at revision `9721eb71`.
+  - The arm64 wheels, installed offline into an isolated runtime with no `.pth` hooks.
+  - YuNet 2026may at opencv_zoo `26cc381e`.
+- **Configuration:** three keys appended to the Git-ignored `.env`.
+- **Sherpa on the vlog:** 0.017× real time and 1.1 GiB peak. Source hash unchanged.
+- **Group framing:** `engine/group_framing.py`, with a switch in the renderer driven by `fitRanges` and validated in the timeline.
+  - It is the fallback for Automatic layout. The `CLIPR_PEOPLE_AUTO_FRAMING` opt-in for new analyses is off by default.
+  - The crop-speed statistic now ignores the deliberate jumps at cuts.
+  - On 595–653 s: 5 of 19 shots cropped, 135 of 136 face samples contained, median face 8.5% → 9.2%, maximum crop speed 0.058.
+- **Restart incident:** the pre-flight backup ran inside its own write lock and waited on itself. The worker hit "database is locked" and the launcher stopped all services. The queue was idle and no job was lost.
+- **Restart:** backup taken after the stop, then a clean start. API, web and worker healthy; 8 of 8 tables and 3 of 3 sources identical; integrity OK.
+- **Live checks:** language switched to Malayalam, recogniser `sherpa-int8`, a local transcript job completed. An end-to-end export produced 17 Malayalam cues, copied to `~/Downloads/clipr-vlog-auto-malayalam-test.mp4`.
+- **Tests:** 352 of 352 backend tests (11 new) and the browser export suite 13 of 13. One existing test read the machine `.env` and was fixed (TST-008). One render was killed with exit 137, did not reproduce, and remains unexplained.
+- **Usage:** Studio usage for the day `[]` before and after, 0 YouTube seconds. Sandbox `[]`. No Gemini, Oracle or remote-server action.
+- **New pending work:** RFM-007, YuNet misses profile faces (M1, P2). Next: owner review of the export, then RFM-007 and EDT-013 Stage 0. [SPRINT_10.md](SPRINT_10.md)
 
 ### December 8, 2026 · Remote Instabox server audit and keep-alive (INF-010)
 

@@ -1,8 +1,10 @@
 # Clipr project status
 
-Updated December 8, 2026.
+Updated December 9, 2026.
 
 ## Current checkpoint
+
+- **Sprint 10, December 9 — Malayalam captions and group framing live.** With owner approval, the pinned Sherpa Malayalam model and arm64 runtime and the pinned YuNet weights were downloaded, hash-verified and configured outside Git. Sherpa decodes the 16-minute vlog in 15.9 s. Studio was restarted onto the sprint 9 and 10 build with every table and source unchanged. The owner's vlog is now Malayalam, and a local transcript job completed live (LNG-001, CAP-012). Automatic layout now crops shots where everyone fits a portrait window and keeps the whole picture elsewhere (RFM-006). On the vlog clip that is 5 of 19 shots, with 135 of 136 face samples contained; one profile face missed (RFM-007). A test export with 17 Malayalam cues is in `~/Downloads`. 352 backend tests and the browser export suite pass. No Gemini request. [Sprint 10](SPRINT_10.md)
 
 - **Remote server audit, December 8 (INF-010).** The separate Instabox server (not Oracle) has 4 AMD EPYC vCPUs, 7.8 GiB RAM, no GPU and 16 GB free storage, with no FFmpeg or AI runtimes installed. It could run CPU work (transcription, Sherpa, face tracking, rendering) as a remote worker after setup; a remote executor does not exist yet. A job-aware keep-alive probe is installed for its idle auto-pause and stops before the 8-hour cooldown; the provider-side effect is unverified. [Audit](REMOTE_SERVER_AUDIT.md)
 
