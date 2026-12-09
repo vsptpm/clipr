@@ -84,8 +84,32 @@ Most people shots in this clip are two-shots wider than a portrait crop, so they
 
 **Frame strips** are in `storage/validation/sprint10/compare.png` and `e2e-strip.png`. Developer observations, not ratings:
 - In cropped shots the people fill the frame.
-- At 31 s a man in profile was not detected and is half cut off at the left edge (new RFM-007).
+- At 31 s a man at the left edge was half cut off (new RFM-007). Fixed the same evening; see below.
 - At 24.5 s the crop sits tight on the top of a dark shot.
+
+## Follow-up: edge faces (RFM-007)
+
+**Cause.** Lowering YuNet's score threshold to 0.5 or 0.3 changed nothing: the man at 626.0 s was already detected, at 0.81. His box started 2 px outside the picture, and the sampler discarded any box not wholly inside the picture, so the crop centred on the woman alone.
+
+**Fix.** Boxes are now clamped to the picture and kept when at least half of the box is inside. A face cut by the frame edge therefore still holds the crop open.
+
+**Re-measured on the clip.**
+
+| Measure | Result |
+| --- | --- |
+| Shots cropped | 6 of 19 (18.3 s) |
+| Face samples counted | 147 (up from 136, because edge faces now count) |
+| Face samples contained | 145 |
+| Median face height | 9.3% |
+| Maximum crop movement | 0.127 source widths/s, within the 0.25 limit |
+
+**The two samples still not contained:**
+- 11.25 s, a sample right at a cut.
+- 48.75 s, where smoothing lags a face at the frame edge.
+
+**Export.** The re-export (17 cues, no warnings) replaced the copy in `~/Downloads`. The strip is `e2e-strip-v2.png`.
+
+**Still open:** people seen from behind or turned fully away, whom YuNet cannot detect (22.5 s shows one man's back). No annotated check has been done.
 
 ## Studio restart (approved)
 
@@ -108,7 +132,7 @@ Most people shots in this clip are two-shots wider than a portrait crop, so they
 
 ## Verification
 
-- 352 of 352 backend tests: 341 before, plus 11 new in `tests/test_group_framing.py`.
+- 354 of 354 backend tests: 341 before, plus 13 new in `tests/test_group_framing.py` (11 for group framing, 2 for edge faces).
   - One existing test (`test_a_project_says_where_export_captions_will_come_from`) failed at first because the app loads the machine's `.env`, which now opts in to Sherpa. The test now clears that key, as it already did for Whisper (TST-008).
 - Browser `export` suite: 13 of 13, with sandbox usage `[]`. The frontend is unchanged, so TypeScript was not rerun.
 - One Python render process was killed (exit 137) during an early comparison render and left an incomplete file. Rerunning the same render alone completed at 289 MiB peak; the bare FFmpeg graph peaks at 326 MiB. The kill did not reproduce and is unexplained. Memory pressure from other processes is the likely cause.

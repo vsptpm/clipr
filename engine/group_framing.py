@@ -132,7 +132,7 @@ def measure(frames, framing, meta, duration):
             heights_auto += [h*picture for *_, h in boxes]
             continue
         c = min(1-width/2, max(width/2, centre(t)))
-        if all(c-width/2 <= x and x+w <= c+width/2 for x, _, w, _ in boxes):
+        if all(c-width/2-0.002 <= x and x+w <= c+width/2+0.002 for x, _, w, _ in boxes):   # rounding at picture edges
             contained += 1
         heights_auto += [h for *_, h in boxes]
     speeds = [abs(y-x)/(b-a) for (a, x), (b, y) in zip(points, points[1:]) if b-a > 0.05]
@@ -186,8 +186,21 @@ def sample(source, meta, clip, model=None, fps=None):
         boxes = [] if faces is None else [
             (float((x-left)/picture_width), float((y-top)/picture_height),
              float(w/picture_width), float(h/picture_height)) for x, y, w, h, *_ in faces]
-        frames.append((i/fps, [box for box in boxes if 0 <= box[0] < box[0]+box[2] <= 1 and 0 <= box[1] < box[1]+box[3] <= 1]))
+        frames.append((i/fps, [kept for box in boxes if (kept := inside(box))]))
     return frames, cuts, None
+
+
+def inside(box):
+    """Clamp a face box to the picture. A face cut by the frame edge still marks a person who must stay in view
+    (RFM-007: dropping such boxes centred a crop on one person and cut off a second at the edge). Boxes mostly
+    outside the picture are discarded."""
+    x, y, w, h = box
+    if w <= 0 or h <= 0:
+        return None
+    left, top, right, bottom = max(0.0, x), max(0.0, y), min(1.0, x+w), min(1.0, y+h)
+    if (right-left) < 0.5*w or (bottom-top) < 0.5*h:
+        return None
+    return (left, top, right-left, bottom-top)
 
 
 def frame(source, meta, clip, model=None):

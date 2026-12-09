@@ -64,6 +64,22 @@ class GroupFramingPlanTests(unittest.TestCase):
         self.assertEqual(result["croppedSeconds"], 4)
 
 
+class EdgeFaceTests(unittest.TestCase):
+    def test_a_face_cut_by_the_picture_edge_is_kept_and_clamped(self):
+        # RFM-007: the vlog's second person at 31 s had a box starting 2 px outside the picture and was dropped.
+        for box, expected in (((-0.006, 0.4, 0.069, 0.12), (0.0, 0.4, 0.063, 0.12)),
+                              ((0.2, 0.3, 0.1, 0.1), (0.2, 0.3, 0.1, 0.1))):
+            for value, wanted in zip(group_framing.inside(box), expected):
+                self.assertAlmostEqual(value, wanted)
+        self.assertIsNone(group_framing.inside((-0.05, 0.4, 0.06, 0.12)))
+
+    def test_an_edge_face_pulls_the_crop_to_include_both_people(self):
+        pair = [(0.0, 0.3, 0.06, 0.1), (0.09, 0.3, 0.08, 0.1)]
+        framing = group_framing.plan(frames(0, 4, pair), [], 4, WIDTH)["framing"]
+        meta = dict(width=1920, height=1080)
+        self.assertEqual(group_framing.measure(frames(0, 4, pair), framing, meta, 4)["containedSamples"], 16)
+
+
 class GroupFramingRenderTests(unittest.TestCase):
     def test_filter_switches_between_crop_and_whole_picture(self):
         clip = dict(startSeconds=0, endSeconds=12, framing=dict(mode="track", keyframes=[[0, 0.4], [4, 0.4]],

@@ -31,7 +31,12 @@
 - **Live checks:** language switched to Malayalam, recogniser `sherpa-int8`, a local transcript job completed. An end-to-end export produced 17 Malayalam cues, copied to `~/Downloads/clipr-vlog-auto-malayalam-test.mp4`.
 - **Tests:** 352 of 352 backend tests (11 new) and the browser export suite 13 of 13. One existing test read the machine `.env` and was fixed (TST-008). One render was killed with exit 137, did not reproduce, and remains unexplained.
 - **Usage:** Studio usage for the day `[]` before and after, 0 YouTube seconds. Sandbox `[]`. No Gemini, Oracle or remote-server action.
-- **New pending work:** RFM-007, YuNet misses profile faces (M1, P2). Next: owner review of the export, then RFM-007 and EDT-013 Stage 0. [SPRINT_10.md](SPRINT_10.md)
+- **New pending work:** RFM-007, where a group crop cut off a person at the frame edge (M1, P2).
+  - **Cause:** the sampler dropped boxes that were not wholly inside the picture. YuNet had detected him at 0.81, and lower thresholds changed nothing.
+  - **Fix:** boxes are clamped to the picture and kept when at least half inside. 2 tests, 354 of 354 backend tests.
+  - **Clip re-measured:** 6 of 19 shots cropped, 145 of 147 face samples contained. The export was re-made and replaced the copy in Downloads.
+  - **Still open:** people seen from behind.
+- **Next:** owner review of the export, then the rest of RFM-007 and EDT-013 Stage 0. [SPRINT_10.md](SPRINT_10.md)
 
 ### December 8, 2026 · Remote Instabox server audit and keep-alive (INF-010)
 
