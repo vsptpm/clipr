@@ -12,8 +12,12 @@ Four separate stages, so that no single request has to find a moment, fit it to 
 3. Editorial verification. A second request sees only the constructed clip and the sentence before it, and answers
    named properties (standalone opening, missing reference, hook, continuity, payoff, topic drift, unnecessary
    content), each from a closed list. Rule checks run beside it and can veto.
-4. Ranking. Deterministic, from the properties: no model number is used. Only clips that pass the completeness gate are
-   recommended, so fewer than the requested count is a normal answer. Near-duplicates are dropped.
+4. Ranking. Deterministic, from the properties: no model number is used. Three outcomes (sprint 13, EDT-018):
+   *rejected* for a hard validation failure (a row outside the transcript, impossible or overlapping times, no source
+   evidence, an unread source interval, a duration outside the limits); *recommended* when valid and every editorial
+   property passes; *review* when valid but editorially uncertain (standalone context, opening, payoff, drift,
+   continuity, a noisy transcript), shown apart with its concerns and never marked verified. Fewer recommendations than
+   requested is a normal answer. Near-duplicates are dropped.
 
 Every model call is a stage in the persistent stage store, so a run reports progress, can be cancelled, and resumes
 without repeating finished calls. Times always come from transcript rows; a row id the model did not see is refused by
@@ -112,6 +116,41 @@ POLICIES = dict(
               assemble={**{name: "insight" for name in VLOG_POINTS}, "visual-payoff": "payoff", "reveal": "payoff"}))
 
 
+PODCAST_CATEGORIES = frozenset({"podcast", "interview", "education", "tech", "product-review"})
+VLOG_CATEGORIES = frozenset({"daily-vlog", "lifestyle", "travel", "food", "beauty", "behind-the-scenes", "reaction", "comedy"})
+
+
+def policy_for(category=None, language="en"):
+    """The editorial policy for a project: from its content category, else vlog for non-English speech (the owner's
+    Malayalam vlogs) and podcast otherwise."""
+    if category in PODCAST_CATEGORIES:
+        return "podcast"
+    if category in VLOG_CATEGORIES:
+        return "vlog"
+    return "podcast" if (language or "en") == "en" else "vlog"
+
+
+def studio_candidates(result, video_id):
+    """Recommended and review clips as Studio candidates: (clips, stories). Review items carry `editorialStatus` "review"
+    and their concerns, and are never marked verified; titles and reasons stay model text, labelled as such."""
+    clips, stories = [], []
+    origin = (result.get("origin") or {}).get("kind")
+    for item in result.get("recommendations", [])+result.get("review", []):
+        status = item.get("status", "recommended")
+        common = dict(title=item.get("title") or "Highlight", rationale=item.get("modelReason") or item["properties"].get("why", ""),
+                      selectionSource=origin, generationOrigin="local-construction", editorialPolicy=result.get("policy"),
+                      editorialStatus=status, editorialConcerns=item.get("concerns", []),
+                      transcriptGrounding=dict(startRow=item["startRow"], endRow=item["endRow"], rows=len(item["rows"])))
+        if status == "recommended":
+            common["rank"] = item["rank"]
+        if item["kind"] == "story":
+            stories.append(dict(common, segments=[dict(id=f"s{n+1}", sourceVideoId=video_id, startSeconds=c["startSeconds"], endSeconds=c["endSeconds"])
+                                                  for n, c in enumerate(item["cuts"])]))
+        else:
+            clips.append(dict(common, startSeconds=item["startSeconds"], endSeconds=item["endSeconds"]))
+    return clips, stories
+
+
 def policy_of(policy):
     if isinstance(policy, dict):
         return policy
@@ -205,9 +244,12 @@ def construct_request(row_list, region, policy="podcast", aid=None):
     return dict(system=policy["construct"], text=text, schema=schema, version=policy["constructPrompt"], ids=ids)
 
 
-def guessed_construction(row_list, region):
-    """The no-model stand-in for stage 2: the mechanical roles of `narrative.guess_roles` over the passage."""
+def guessed_construction(row_list, region, policy="podcast"):
+    """The no-model stand-in for stage 2: the mechanical roles of `narrative.guess_roles` over the passage. Under the vlog
+    policy the mechanical "insight" (a long sentence past the middle) is read as an action."""
     moment = narrative.guess_roles(row_list, dict(startRow=region["startRow"], endRow=region["endRow"]))
+    if policy_of(policy)["name"] == "vlog":
+        moment["roles"] = {row: ("action" if role == "insight" else role) for row, role in moment["roles"].items()}
     start = narrative.index_of(moment["startRow"])
     opening = next((index for index in range(start, region["last"]+1)
                     if not narrative.LEANS_BACK.match(row_list[index]["text"]) and (not index or narrative.ends_unit(row_list, index-1))), start)
@@ -369,6 +411,55 @@ def failures(properties):
     return out
 
 
+# ---- 3b. hard validation and editorial concerns --------------------------------------------------------------------
+
+def hard_checks(row_list, clip, *, duration=None, minimum=0.0, maximum=None, unread=()):
+    """What makes a clip invalid, as opposed to uncertain: an empty list means technically valid."""
+    out = []
+    rows = clip.get("rows") or []
+    if not rows:
+        out.append("no source evidence: the clip holds no transcript rows")
+    if any(not 0 <= index < len(row_list) for index in rows):
+        out.append("refers to a row outside the transcript")
+    spans = [(cut["startSeconds"], cut["endSeconds"]) for cut in clip.get("cuts") or []] or [(clip.get("startSeconds"), clip.get("endSeconds"))]
+    limit = (duration if duration is not None else (row_list[-1]["end"] if row_list else 0.0))+0.05
+    if any(a is None or b is None or not 0 <= a < b <= limit for a, b in spans):
+        out.append("impossible timestamps: a cut starts after it ends or lies outside the source")
+    elif any(spans[i][1] > spans[i+1][0]+0.001 for i in range(len(spans)-1)):
+        out.append("invalid timeline: cuts overlap or run out of order")
+    else:
+        total = sum(b-a for a, b in spans)
+        if total < minimum-0.05 or (maximum is not None and total > maximum+0.05):
+            out.append(f"invalid duration: {total:.1f} s is outside {minimum:g}–{maximum:g} s")
+    for a, b in unread:
+        if any(x < b and a < y for x, y in spans):
+            out.append(f"covers a source interval that was not read ({a:.0f}–{b:.0f} s)")
+            break
+    return out
+
+
+def concerns(properties, noisy=False):
+    """Editorial uncertainty, in words a reviewer can act on. None of these makes a clip invalid."""
+    out = []
+    if not properties.get("assessed", True):
+        out.append("not checked by a language model")
+    if not properties["standaloneOpening"]:
+        out.append("uncertain standalone context: the opening may need earlier context")
+    if properties["missingReference"] != "none":
+        out.append("leans on something it never introduces"+(f" ({properties['missingReferenceText']})" if properties.get("missingReferenceText") else ""))
+    if properties["hook"] == "weak":
+        out.append("weak opening")
+    if properties["payoff"] != "complete":
+        out.append(f"questionable payoff ({properties['payoff']})")
+    if properties["topicDrift"] != "none":
+        out.append("possible topic drift")
+    if properties["continuity"] != "smooth":
+        out.append("uncertain narrative completeness: may not read as one thread")
+    if noisy:
+        out.append("noisy transcript: judged from automatic recognition without punctuation")
+    return out
+
+
 # ---- 4. ranking -------------------------------------------------------------------------------------------------
 
 def order_key(item):
@@ -378,37 +469,64 @@ def order_key(item):
             level("continuity"), level("unnecessaryContent"), not p["modelKeep"], item["startSeconds"])
 
 
-def rank(row_list, verified, count, distinct=0.45, overlap=0.5):
-    """Complete clips in property order, without near-duplicates. Returns (recommended, held back with reasons)."""
+def rank(row_list, verified, count, distinct=0.45, overlap=0.5, review_limit=None):
+    """Valid clips in property order, without near-duplicates. Returns (recommended, held back with reasons, review):
+    complete clips up to `count` are recommended; valid but uncertain ones go to review (up to `review_limit`, default
+    twice `count`) with their concerns. Hard failures never reach this function."""
     weight = highlights.weigher(row_list)
-    chosen, held = [], []
+    chosen, held, review = [], [], []
+    review_limit = 2*count if review_limit is None else review_limit
     for item in sorted(verified, key=order_key):
-        if not complete(item["properties"]):
-            held.append(dict(item, heldBack="; ".join(failures(item["properties"]))))
-            continue
         text = " ".join(row_list[i]["text"] for i in item["rows"])
         vector = highlights.vector(text, weight)
         span = (item["startSeconds"], item["endSeconds"])
         twin = next((other for other in chosen if
                      sum(v*other["_vector"].get(w, 0.0) for w, v in vector.items()) >= distinct or
                      max(0.0, min(span[1], other["endSeconds"])-max(span[0], other["startSeconds"]))/min(span[1]-span[0], other["endSeconds"]-other["startSeconds"]) >= overlap), None)
+        if not twin:
+            twin = next((other for other in review if
+                         max(0.0, min(span[1], other["endSeconds"])-max(span[0], other["startSeconds"]))/min(span[1]-span[0], other["endSeconds"]-other["startSeconds"]) >= overlap), None)
         if twin:
             held.append(dict(item, heldBack=f"repeats {twin['region']}"))
+            continue
+        if not complete(item["properties"]):
+            reason = "; ".join(failures(item["properties"]))
+            if len(review) < review_limit:
+                review.append(dict(item, status="review", heldBack=reason))
+            else:
+                held.append(dict(item, heldBack=reason+"; beyond the review list"))
             continue
         if len(chosen) >= count:
             held.append(dict(item, heldBack="complete, below the requested count"))
             continue
-        chosen.append(dict(item, _vector=vector))
+        chosen.append(dict(item, _vector=vector, status="recommended"))
     for number, item in enumerate(chosen):
         item.pop("_vector")
         item["rank"] = number+1
-    return chosen, held
+    return chosen, held, review
 
 
 # ---- the run ------------------------------------------------------------------------------------------------------
 
+def unchecked_answer(row_list, clip, rules, seeds):
+    """The no-model stand-in for stage 3. It never invents a verdict: a clip that keeps a whole moment nominated by a
+    language model (Gemini or the local selector) with no rule flag inherits that nomination's judgement; anything else
+    is left uncertain, so it goes to review instead of being recommended."""
+    starts = not any(f.startswith("starts on") for f in rules["flags"])
+    kept = set(clip["rows"])
+    nominated = [seed for seed in seeds if seed.get("origin") not in (None, "deterministic", "no-model")]
+    whole = any(set(range(narrative.index_of(seed["startRow"]), narrative.index_of(seed["endRow"])+1)) <= kept for seed in nominated)
+    if whole and starts and not rules["flags"] and not rules["assemblyReview"]:
+        return dict(standaloneOpening="yes", missingReference="none", hook="adequate", continuity="smooth", payoff="complete",
+                    topicDrift="none", unnecessaryContent="some", keep="yes", judgedBy="nomination",
+                    why="keeps a whole moment nominated by a language model; not re-checked")
+    return dict(standaloneOpening="yes" if starts else "no", missingReference="none" if starts else "major", hook="adequate",
+                continuity="smooth" if not rules["assemblyReview"] else "jumps", payoff="partial", topicDrift="none",
+                unnecessaryContent="some", keep="no", judgedBy="none", why="not checked by a language model")
+
+
 def run(transcript, seeds, ask=None, *, count=5, minimum=15, maximum=60, model_id="no-model", store=None, run_id=None,
-        excluded=(), report=None, policy="podcast"):
+        excluded=(), report=None, policy="podcast", review_limit=None):
     """The four stages over one transcript. `ask(request, report)` returns (answer, usage) for a request dict, or is None for
     the no-model baseline (mechanical roles, rule checks only). Returns the result document."""
     policy = policy_of(policy)
@@ -418,7 +536,11 @@ def run(transcript, seeds, ask=None, *, count=5, minimum=15, maximum=60, model_i
     own_store = store is None
     store = store or Store(":memory:" if run_id is None else None)
     run_id = run_id or f"moments-{revision[:12]}"
-    usage, constructed, verified, stages = [], [], [], dict(made=0, reused=0)
+    usage, constructed, verified, rejected, stages = [], [], [], [], dict(made=0, reused=0)
+    duration = (transcript.get("source") or {}).get("durationSeconds") or (row_list[-1]["end"] if row_list else 0.0)
+    unread = [tuple(span) for span in (transcript.get("coverage") or {}).get("unread", [])]
+    noisy = not narrative.punctuated(row_list)
+    by_region = {region["id"]: region for region in regions}
     settings = dict(version=CACHE_VERSION, model=model_id, minimum=minimum, maximum=maximum, construct=policy["constructPrompt"],
                     verify=policy["verifyPrompt"])
     total = len(regions)
@@ -443,36 +565,45 @@ def run(transcript, seeds, ask=None, *, count=5, minimum=15, maximum=60, model_i
             if report:
                 report(number/max(1, total)*0.5, f"Reading passage {number+1} of {total}")
             if ask is None:
-                answer = guessed_construction(row_list, region)
+                answer = guessed_construction(row_list, region, policy)
             else:
                 answer = step("moment-construct", construct_request(row_list, region, policy), [region["first"], region["last"]])
             constructed.append(construct(row_list, region, answer, minimum, maximum, policy))
         for number, clip in enumerate(c for c in constructed if c["kind"] != "refused"):
             if report:
                 report(0.5+number/max(1, total)*0.5, f"Checking clip {number+1}")
+            invalid = hard_checks(row_list, clip, duration=duration, minimum=minimum, maximum=maximum, unread=unread)
+            if invalid:
+                rejected.append(dict(clip, status="rejected", reasons=invalid))
+                continue
             rules = rule_checks(row_list, clip, policy)
             if ask is None:
-                starts = not any(f.startswith("starts on") for f in rules["flags"])
-                answer = dict(standaloneOpening="yes" if starts else "no", missingReference="none" if starts else "major",
-                              hook="adequate", continuity="smooth", payoff="complete", topicDrift="none", unnecessaryContent="some", keep="yes")
+                answer = unchecked_answer(row_list, clip, rules, by_region.get(clip["region"], {}).get("seeds", []))
             else:
                 answer = step("moment-verify", verify_request(row_list, clip, policy), [clip["rows"][0], clip["rows"][-1]])
-            verified.append(dict(clip, properties=judged(answer, rules), rules=rules))
+            properties = judged(answer, rules)
+            properties["assessed"] = ask is not None or answer.get("judgedBy") == "nomination"
+            item = dict(clip, properties=properties, rules=rules)
+            item["concerns"] = concerns(properties, noisy)
+            verified.append(item)
     except Cancelled:
         store.finish(run_id, "cancelled")
         raise
     finally:
         if own_store:
             store.close()
-    chosen, held = rank(row_list, verified, count)
+    chosen, held, review = rank(row_list, verified, count, review_limit=review_limit)
     refused = [c for c in constructed if c["kind"] == "refused"]
     return dict(version=VERSION, policy=policy["name"],
                 origin=dict(kind="local-ai" if ask else "deterministic", model=model_id, prompts=[policy["constructPrompt"], policy["verifyPrompt"]],
                             rows=revision),
                 limits=dict(count=count, minimum=minimum, maximum=maximum), regions=[{k: r[k] for k in ("id", "startRow", "endRow", "seconds")}
                                                                                    | dict(seeds=len(r["seeds"])) for r in regions],
-                recommendations=chosen, heldBack=held, refused=refused, requests=stages, usage=usage,
-                shortfall=None if len(chosen) >= count else f"{len(chosen)} of {count}: only clips that pass the completeness check are recommended")
+                recommendations=chosen, review=review, rejected=rejected, heldBack=held, refused=refused, requests=stages, usage=usage,
+                noisyTranscript=noisy,
+                shortfall=None if len(chosen) >= count else
+                (f"{len(chosen)} of {count}: only clips that pass every editorial check are recommended; "
+                 f"{len(review)} valid but uncertain for review, {len(rejected)} rejected as invalid, {len(refused)} could not be built"))
 
 
 def main(argv=None):

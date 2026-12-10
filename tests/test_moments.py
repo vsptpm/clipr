@@ -49,7 +49,8 @@ class MomentsTests(unittest.TestCase):
         self.assertEqual((clip["startRow"], clip["endRow"]), ("r00002", "r00007"))
         self.assertNotIn("score", clip)
         self.assertTrue(clip["properties"]["standaloneOpening"])
-        self.assertEqual(result["shortfall"], "1 of 5: only clips that pass the completeness check are recommended")
+        self.assertTrue(result["shortfall"].startswith("1 of 5: only clips that pass every editorial check are recommended"))
+        self.assertEqual(clip["status"], "recommended")
 
     def test_rules_veto_a_kind_verifier(self):
         def opening_on_connective(request, beat):
@@ -59,7 +60,13 @@ class MomentsTests(unittest.TestCase):
             return answer, used
         result = moments.run(transcript(STORY), SEEDS, opening_on_connective, minimum=1, maximum=60)
         self.assertEqual(result["recommendations"], [])
-        self.assertIn("opening needs earlier context", " ".join(item["heldBack"] for item in result["heldBack"]))
+        # Valid but uncertain: shown for review with its concerns, never recommended or marked verified (EDT-018).
+        self.assertEqual(len(result["review"]), 1)
+        item = result["review"][0]
+        self.assertEqual(item["status"], "review")
+        self.assertIn("opening needs earlier context", item["heldBack"])
+        self.assertIn("uncertain standalone context: the opening may need earlier context", item["concerns"])
+        self.assertNotIn("score", item)
 
     def test_the_model_may_say_there_is_no_story(self):
         def none(request, beat):
@@ -192,3 +199,61 @@ class UnpunctuatedTranscriptTests(unittest.TestCase):
         rows = moments.highlights.rows(transcript(["We went to the", "market today.", "It was busy."]))
         self.assertTrue(moments.narrative.punctuated(rows))
         self.assertEqual(moments.narrative.whole_sentences(rows, 1, 1), (0, 1))
+
+
+class CalibrationTests(unittest.TestCase):
+    """EDT-018: hard validation failures are rejected; editorial uncertainty goes to review."""
+
+    def test_hard_checks_catch_invalid_clips_only(self):
+        rows = moments.highlights.rows(transcript(STORY))
+        good = dict(rows=[2, 3, 4], cuts=None, startSeconds=12.0, endSeconds=29.5)
+        self.assertEqual(moments.hard_checks(rows, good, duration=72, minimum=15, maximum=60), [])
+        self.assertIn("refers to a row outside the transcript", moments.hard_checks(rows, dict(good, rows=[2, 99]), duration=72))
+        self.assertTrue(moments.hard_checks(rows, dict(good, startSeconds=30.0, endSeconds=20.0), duration=72)[0].startswith("impossible"))
+        self.assertTrue(moments.hard_checks(rows, dict(good, endSeconds=90.0), duration=72)[0].startswith("impossible"))
+        self.assertTrue(moments.hard_checks(rows, good, duration=72, minimum=20, maximum=60)[0].startswith("invalid duration"))
+        story = dict(rows=[1, 4], cuts=[dict(startSeconds=20.0, endSeconds=30.0), dict(startSeconds=25.0, endSeconds=35.0)])
+        self.assertTrue(moments.hard_checks(rows, story, duration=72)[0].startswith("invalid timeline"))
+        self.assertTrue(moments.hard_checks(rows, good, duration=72, unread=[(20.0, 22.0)])[0].startswith("covers a source interval"))
+        self.assertIn("no source evidence: the clip holds no transcript rows", moments.hard_checks(rows, dict(good, rows=[]), duration=72))
+
+    def test_a_clip_over_an_unread_interval_is_rejected_not_reviewed(self):
+        document = transcript(STORY)
+        document["coverage"] = dict(unread=[[20.0, 24.0]])
+        result = moments.run(document, SEEDS, answer_story, count=5, minimum=15, maximum=60)
+        self.assertEqual(result["recommendations"], [])
+        self.assertEqual(result["review"], [])
+        self.assertEqual(len(result["rejected"]), 1)
+        self.assertIn("covers a source interval that was not read", result["rejected"][0]["reasons"][0])
+
+    def test_no_model_never_invents_a_verdict(self):
+        seeds = [dict(startRow="r00002", endRow="r00007", origin="gemini")]
+        nominated = moments.run(transcript(STORY), seeds, None, minimum=15, maximum=60)
+        rule_only = moments.run(transcript(STORY), [dict(seeds[0], origin="deterministic")], None, minimum=15, maximum=60)
+        for result in (nominated, rule_only):
+            for item in result["recommendations"]+result["review"]:
+                self.assertNotIn("score", item)
+        self.assertEqual(rule_only["recommendations"], [])
+        self.assertTrue(rule_only["review"])
+        self.assertIn("not checked by a language model", rule_only["review"][0]["concerns"])
+        for item in nominated["recommendations"]:
+            self.assertEqual(item["properties"]["why"], "keeps a whole moment nominated by a language model; not re-checked")
+
+    def test_a_noisy_transcript_is_a_concern_not_a_rejection(self):
+        rows_text = UnpunctuatedTranscriptTests.TEXTS
+        roles = {"r00000": "hook", "r00001": "action", "r00002": "action", "r00003": "state-change",
+                 "r00004": "action", "r00005": "visual-payoff", "r00006": "reaction", "r00007": "outside"}
+
+        def unsure(request, beat):
+            if "roles" in request["schema"]["properties"]:
+                return dict(verdict="story", reason="milk", title="Milk", opening="r00000", payoff="r00005", roles=roles), {}
+            ids = request["schema"]["properties"]["hookRow"]["enum"]
+            return dict(standaloneOpening="yes", missingReference="none", missingReferenceText="", hook="adequate", continuity="jumps",
+                        payoff="partial", topicDrift="none", unnecessaryContent="some", keep="no", why="noisy", hookRow=ids[0],
+                        payoffRow=ids[-1]), {}
+        result = moments.run(transcript(rows_text, step=8.0), [dict(startRow="r00001", endRow="r00006")], unsure,
+                             minimum=15, maximum=45, policy="vlog")
+        self.assertTrue(result["noisyTranscript"])
+        self.assertEqual(result["rejected"], [])
+        self.assertEqual(len(result["review"]), 1)
+        self.assertIn("noisy transcript: judged from automatic recognition without punctuation", result["review"][0]["concerns"])
