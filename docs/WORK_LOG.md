@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Sprint 13 MVP integration done offline (December 10); next: owner review, the three approvals in [RELEASE_CRITICAL_PLAN.md](RELEASE_CRITICAL_PLAN.md#next-gemini-approval-needed), then owner ratings (EDT-018). Sprint 12 closed broad benchmarking. Earlier: EDT-014 live verified on December 10 (NASA 418 internal evaluation project). Next: owner review; decisions on a restart (EDT-015 API/editor), Gemma 3 4B, and the EVD-027 models; without them, EDT-013's score saturation and incomplete picks. Earlier: Sprint 11 (December 9, paused for the night). Resume with the browser export suite on this tree, then EDT-014; owner decisions are listed in the roadmap's Next actionable task. Earlier: Sprint 10 (December 9) awaits owner review of the group-framed Malayalam test export and a decision on `CLIPR_PEOPLE_AUTO_FRAMING`. See the Active sprint section of [ROADMAP.md](ROADMAP.md).
+- **Next checkpoint:** Sprint 14 live integration (December 10); next: owner review, ratings on the two blind pages (EDT-018), and the PRV-012 approvals in [RELEASE_CRITICAL_PLAN.md](RELEASE_CRITICAL_PLAN.md#next-gemini-approval-needed). Sprint 13 MVP integration done offline. Sprint 12 closed broad benchmarking. Earlier: EDT-014 live verified on December 10 (NASA 418 internal evaluation project). Next: owner review; decisions on a restart (EDT-015 API/editor), Gemma 3 4B, and the EVD-027 models; without them, EDT-013's score saturation and incomplete picks. Earlier: Sprint 11 (December 9, paused for the night). Resume with the browser export suite on this tree, then EDT-014; owner decisions are listed in the roadmap's Next actionable task. Earlier: Sprint 10 (December 9) awaits owner review of the group-framed Malayalam test export and a decision on `CLIPR_PEOPLE_AUTO_FRAMING`. See the Active sprint section of [ROADMAP.md](ROADMAP.md).
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,20 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 10, 2026 · Sprint 14 · Live integration and MVP validation (EVD-029, EDT-018, EDT-019, EVL-016, CAP-016, RFM-008, PRV-012)
+
+- **Approvals used:** NASA 418 audio download (after a rights re-check of the episode page and the NASA guidelines, including the new SI section); idle restart. **Not used:** the Gemini run. [SPRINT_14.md](SPRINT_14.md)
+- **Restart:** queue idle; SIGTERM to the launcher, stopped in about 1 s; snapshot `storage/validation/sprint14/activation/studio-before.sqlite3` (integrity ok); `./start.sh --no-open` on `d897ba4`; API, web 200, worker, local selector ready; `studio.backup compare`: same, 8 tables.
+- **Audio:** `storage/validation/transcription/raw/nasa-hwhap-418.mp3`, 47,235,340 bytes, SHA-256 identical to December 6, read-only, ignored by Git.
+- **Gemini stopped (PRV-012):** reservation of the 3 Studio requests built offline with the worker's code: 11,103 + 10,975 + 4,484 = 26,562 > 25,000 approved; and no passed `json` capability check in this Mac's router, so Studio and the engine refuse to send (the check is another live request). Ledger `calls: []` before and after.
+- **Hybrid offline (EDT-019):** `tests/moments_hybrid.py` on the 16 saved Gemini nominations: 60 s 1/7/0/5 (recommended/review/rejected/refused), 364 s, 25 local calls; 90 s 2/10/0/0, 608 s, 30 calls; peak RSS 3.25 GB.
+- **Blind pages (EVL-016 unblocked):** `storage/validation/sprint14/blind-review/` (22 excerpts) and `blind-review-hybrid/` (15); headless Chrome click-through passed.
+- **EVD-029:** `POST /visual-clips`, "Mark a visual moment", captionless one-cut stories for manual and automatic visual candidates (origins kept apart); unit render test; new browser suite `visual` 3/3.
+- **Malayalam live (Paalukachal):** rules route with local clip building: 8 review, 2 refused. Two review stories approved and exported (50.0 s and 56.5 s, 1080 × 1920, −16 LUFS, 0 s recognition, 0 Gemini tokens). Found CAP-016 (7-line caption wall; fixed offline with `caption_screens_for`) and RFM-008 (framing fallback). Owner clip hash unchanged. Reference page checked headlessly.
+- **Verification:** 438/438 backend tests; TypeScript clean; browser 159/159 in 12 suites (TST-010 did not recur).
+- **Provider usage:** none; 0 YouTube seconds. No model download. EVL-006 untouched.
+- **Next:** owner review; approvals in [RELEASE_CRITICAL_PLAN.md](RELEASE_CRITICAL_PLAN.md#next-gemini-approval-needed).
 
 ## December 10, 2026 · Sprint 13 · MVP integration (EDT-018, EDT-019, EDT-020, EVD-031, EVL-016, CAP-012)
 

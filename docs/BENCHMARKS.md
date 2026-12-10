@@ -26,6 +26,18 @@ Reduced vision budgets (cached replay of the Paalukachal surveys, event recall a
 | 10% | 6 / 6 / 7 | 20 / 13 / 11 |
 
 
+## Hybrid construction from saved Gemini nominations, NASA HWHAP 418 — December 10, 2026 (sprint 14)
+
+`python tests/moments_hybrid.py --studio-job storage/validation/sprint12/editorial --output storage/validation/sprint14/hybrid/nasa-hybrid.json`. The 16 distinct Gemini nominations of December 6 (arm A and arm B), built by `engine.moments` under the podcast policy and checked by Qwen3-4B-2507 on the private Ollama 0.40.21. Music excluded. **No provider request.** Developer annotations are one developer's reading; no human rating.
+
+| Limit | Recommended | Review | Rejected | Refused | Local calls | Prompt / output tokens | Time | Peak RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: |
+| 60 s | 1 | 7 | 0 | 5 | 25 | 15,227 / 5,832 | 364 s | 3.25 GB |
+| 90 s stories | 2 | 10 | 0 | 0 | 30 | 18,325 / 6,591 | 608 s | 3.24 GB |
+
+Saved Gemini arms for comparison: arm A 8 clips of 31–55 s (annotated payoff kept in 1 of 3), arm B 8 moments of 80–150 s (7 of 8). [SPRINT_14.md](SPRINT_14.md)
+
+
 ## Local selector in live Studio, NASA HWHAP 418 — December 10, 2026
 
 MacBook Air M4, 16 GB; Studio worker on Python 3.13.18; Ollama 0.40.21 private child; `qwen3:4b-instruct-2507-q4_K_M` (`85e4a5b7…`), context 4096, output 640, temperature 0, seed 7. Internal evaluation project `34b750b5…` from the public-domain transcript fixture (499 rows, 3,936 s). Evidence: `storage/validation/sprint11/studio-local/` (outside Git). Tools: `tests/studio_local_run.py`, `tests/studio_local_compare.py`.

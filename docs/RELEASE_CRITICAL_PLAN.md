@@ -30,15 +30,30 @@ Sprint 13 built the integration, offline only. No provider request was made and 
 | 5 · Hybrid analysis | Local first; Gemini only through the existing consent gate; construction adds no request | Live check of the request count against the ledger |
 | 6 · Studio usability | Workflow controls present; offline rules action; review badges and concerns; review clips listed last | Approved idle restart; owner end-to-end session |
 
+## Status after sprint 14 (December 10)
+
+Live Studio was restarted with approval onto the sprint 13 build, and its data is unchanged. No Gemini request was made. [SPRINT_14.md](SPRINT_14.md)
+
+| Item | State | What remains |
+| --- | --- | --- |
+| 1 · Complete narratives | Offline hybrid from saved Gemini nominations: 90 s stories give 2 recommended and 10 for review, all grounded; 60 s refuses 5 long moments rather than cutting them | Owner ratings on the two blind pages (both play audio now); the live Gemini run (PRV-012) |
+| 2 · Speech-independent highlights | Manual visual moments built: marked in the full video, captionless one-cut stories with the source audio, exported in the browser suite | Live after the next restart; automatic discovery stays out |
+| 4 · Malayalam | Live: 8 review stories on Paalukachal; two 1080 × 1920 samples exported with Malayalam captions | CAP-016 live after restart; RFM-008 framing; owner references |
+| 6 · Studio usability | Browser 159/159 including the new visual suite; TST-010 did not recur | Owner end-to-end session |
+
 ## Next Gemini approval needed
 
-One normal Studio transcript-highlight run with Gemini on the NASA 418 evaluation project (public domain, already imported in the live Studio), with "Build complete clips locally" on.
-- **Requests:** 3 text requests, from the offline plan (`engine highlights --plan-only`: 3 windows, 59,788 bytes of transcript).
-- **Estimated tokens:** about 20,000–25,000 input and up to 2,000 output, scaled from the measured December 6 run (5 requests, 50,438 input, 1,965 output).
-- **YouTube seconds:** 0. Transcript text only; no video is sent.
-- **After it:** local construction and the local English checker run offline with no further request. Usage before and after is recorded from the ledger.
+The sprint 14 approval (3 requests, 25,000 reserved input tokens) could not be used, for two reasons found offline (PRV-012):
+1. **Capability check.** This Mac's router has no passed structured-output check for any transcript model, so neither Studio nor the engine will send a highlight request. One check is needed first: `python -m engine.discovery probe --model models/gemini-3.1-flash-lite --feature json`. It is one text request: a one-line fixture ("Transcript [0,2]: Blue." and an instruction) with a 325-byte schema. It reserves 2,000 tokens; the real input is likely under 300 tokens. No media, 0 YouTube seconds.
+2. **Reservation.** The 3 NASA 418 requests reserve 26,562 input tokens (11,103 + 10,975 + 4,484) at the ledger's 2.5 bytes per token. The charge measured on December 6 suggests about 19,000–21,000 real input tokens.
 
-It needs an approved idle restart first, so that the live Studio serves the sprint 13 code. A Malayalam run on Paalukachal would be a separate approval.
+**Proposed approval:**
+- 1 capability check, then the 3 highlight requests: 4 requests in all;
+- reservations of 2,000 tokens for the check and up to 27,500 input tokens for the highlight run (29,500 in all);
+- up to 2,000 output tokens;
+- 0 YouTube seconds, transcript text only, no retries;
+- Studio's request limit set to 3 for the run (`CLIPR_STUDIO_HIGHLIGHT_REQUESTS=3`, which needs a restart);
+- "Build complete clips locally" on. Construction and local checking then run offline.
 
 ## Priorities and the work for each
 
