@@ -2,7 +2,7 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { PanelLeft, PanelRight, Plus, Redo2, Scissors, Undo2 } from "lucide-react";
-import { commandKey, ShortcutHelp, useEditorShortcuts, useHistory, usePanels } from "./editor-tools";
+import { commandKey, LAYOUT_CHOICES, layoutHint, ShortcutHelp, useEditorShortcuts, useHistory, usePanels } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
   type Cue, type CaptionReview, type PlaceCaptions } from "./caption-review";
@@ -40,6 +40,18 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
   const [playing,setPlaying] = useState(false);
   const [error,setPlaybackError] = useState("");
   const [at,setAt] = useState(0);
+  // Blurred background preview, as in the story editor: a small canvas of the current frame behind the picture.
+  const backdrop = useRef<HTMLCanvasElement>(null);
+  const fitted = timeline.framing?.mode==="fit";
+  useEffect(()=>{
+    const canvas = backdrop.current, video = media.current;
+    if (!fitted || !canvas || !video || video.readyState<2 || !video.videoHeight) return;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    const scale = Math.max(canvas.width/video.videoWidth,canvas.height/video.videoHeight);
+    const width = video.videoWidth*scale, height = video.videoHeight*scale;
+    context.drawImage(video,(canvas.width-width)/2,(canvas.height-height)/2,width,height);
+  },[fitted,at]);
   const shown = useRef(0);
   const {startSeconds,endSeconds} = timeline;
   const span = Math.max(0,endSeconds-startSeconds);
@@ -102,13 +114,14 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
   const overlay = captions?.find(({cue})=>cue.textMode==="overlay");
   return <div className="storyPlayback">
     <div className={`sourceMonitor framing-${timeline.framing?.mode ?? "center"}`}>
+      {fitted ? <canvas ref={backdrop} className="fitBackdrop" width={90} height={160} aria-hidden="true"/> : null}
       <video ref={media} src={source} playsInline preload="metadata" aria-label="Source highlight preview"
         onLoadedMetadata={event => { event.currentTarget.currentTime=startSeconds; }}
         onTimeUpdate={event => position(event.currentTarget)} onSeeked={event => position(event.currentTarget)}
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
         onError={() => setPlaybackError("The source video could not be opened.")}/>
       {spoken ? <p className={`sourceCaption caption-${captionPosition(timeline.captionAppearance,
-        placed?.[spoken.index])}`}>{spoken.cue.text}</p> : null}
+        placed?.[spoken.index],timeline.framing?.mode)}`}>{spoken.cue.text}</p> : null}
       {overlay ? <p className="sourceCaption sourceOverlay">{overlay.cue.text}</p> : null}
     </div>
     <div className="monitorControls"><button className="button" type="button" disabled={span<=0} onClick={() => void toggle()}>
@@ -193,15 +206,15 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
   const lastCueEnd = draft.captions?.at(-1)?.end || 0;
   const layout = <><label>Layout<select value={draft.framing?.mode || "center"}
     onChange={event => change({framing:{mode:event.target.value as NonNullable<Timeline["framing"]>["mode"]}})}>
-    <option value="center">Centre crop</option><option value="full-frame">Full frame</option><option value="fit">Blurred fit</option>
-    <option value="split">Two-person split</option><option value="track">Track one face</option><option value="auto">Automatic layout</option></select></label>
+    {LAYOUT_CHOICES.map(([id,label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+    <p className="hint" data-layout-hint>{layoutHint(draft.framing?.mode || "center")}</p>
     {draft.framing?.mode==="split" ? <><label>Top subject<input type="range" min="0" max="1" step=".01" value={draft.framing.left ?? .25}
       onChange={event => change({framing:{mode:"split",left:event.target.valueAsNumber,right:draft.framing?.right}},"split-top")}/></label>
       <label>Bottom subject<input type="range" min="0" max="1" step=".01" value={draft.framing.right ?? .75}
         onChange={event => change({framing:{mode:"split",left:draft.framing?.left,right:event.target.valueAsNumber}},"split-bottom")}/></label></> :
       !draft.framing || draft.framing.mode==="center" ? <label>Horizontal crop centre<input type="range" min="0" max="1" step=".01"
         value={draft.framing?.centre ?? .5} onChange={event => change({framing:{mode:"center",centre:event.target.valueAsNumber}},"crop-centre")}/></label> : null}
-    <p className="hint">Tracking, split layout and other render treatments are applied during export.</p></>;
+    <p className="hint">Automatic crop, following a face and split screen are worked out during export.</p></>;
   const captions = <>
     <CaptionReviewNotice review={review}/>
     <label>Template<select value={appearance.template} onChange={event => setAppearance({template:event.target.value as Style})}>

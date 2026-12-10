@@ -127,3 +127,14 @@ export function usePanels() {
   });
   return [panels,toggle] as const;
 }
+
+/** Layout choices in the words the owner uses, with what each does to the people in the shot (sprint 16). */
+export const LAYOUT_CHOICES: [string, string, string][] = [
+  ["auto","Automatic crop","Crops only where everyone in the shot fits; otherwise shows the whole picture over a blurred background, or a split for two people far apart."],
+  ["fit","Blurred background","The whole picture, nobody cropped out, over a blurred copy of itself. No black bars."],
+  ["split","Split screen","Two people stacked, one per half. Captions sit on the join so they cover neither face."],
+  ["full-frame","Full picture","The whole picture with black bars above and below."],
+  ["center","Manual crop","A fixed portrait crop at the position you choose. People outside it are cut out."],
+  ["track","Follow one face","The crop follows the main face. Others may be cut out."],
+];
+export const layoutHint = (mode: string) => LAYOUT_CHOICES.find(([id]) => id===mode)?.[2] ?? "";

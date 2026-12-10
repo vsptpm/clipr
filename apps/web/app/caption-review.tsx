@@ -108,7 +108,9 @@ const positionNames: Record<string,string> = {
 };
 
 /** The position the export uses for a cue: a named choice, the template's own, or the automatic one. */
-export function captionPosition(appearance: CaptionAppearance | undefined, placed?: string | null) {
+export function captionPosition(appearance: CaptionAppearance | undefined, placed?: string | null, layout?: string) {
+  // Export puts split-screen captions on the join between the two people unless a position was chosen (RFM-008).
+  if (layout==="split" && !appearance?.position) return "seam";
   const own = appearance?.template==="bold" ? "middle" : "lower";
   if (appearance?.position==="auto") return placed || own;
   return appearance?.position || own;

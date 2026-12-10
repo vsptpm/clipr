@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { ArrowDown, ArrowUp, Copy, PanelLeft, PanelRight, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
-import { commandKey, ShortcutHelp, useEditorShortcuts, useHistory, usePanels } from "./editor-tools";
+import { commandKey, LAYOUT_CHOICES, layoutHint, ShortcutHelp, useEditorShortcuts, useHistory, usePanels } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
   type CaptionReview, type Cue, type PlaceCaptions } from "./caption-review";
@@ -28,10 +28,7 @@ export type StoryTimeline = {
   output?: { width?: number; height?: number; fps?: number; crf?: number };
 };
 
-const layouts: [Layout, string][] = [
-  ["full-frame","Full frame"], ["center","Centre crop"], ["fit","Blurred fit"],
-  ["track","Track one face"], ["split","Two-person split"], ["auto","Automatic layout"],
-];
+const layouts = LAYOUT_CHOICES as [Layout, string, string][];
 const seconds = (value: number) => value.toFixed(2) + " s";
 
 type Seek = {time: number};
@@ -187,7 +184,7 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
   const spoken = visible?.find(({cue})=>cue.textMode!=="overlay");
   const caption = spoken?.cue.text;
   const position = captionPosition(segment?.captionAppearance,
-    segment && spoken ? placed?.[segment.id]?.[spoken.index] : undefined);
+    segment && spoken ? placed?.[segment.id]?.[spoken.index] : undefined,segment?.framing?.mode);
   const overlay = visible?.find(({cue})=>cue.textMode==="overlay")?.cue.text;
   return <div className="storyPlayback">
     <div className={`sourceMonitor framing-${segment?.framing?.mode ?? "full-frame"}`}>
@@ -367,8 +364,7 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
     {segment.framing?.mode==="center" ? <label>Horizontal crop position<input type="range" min="0" max="1" step=".01"
       data-crop-centre value={segment.framing.centre ?? .5}
       onChange={event => edit({framing:{mode:"center",centre:event.target.valueAsNumber}})}/></label> : null}
-    {segment.framing?.mode==="auto" ? <p className="hint">Automatic layout crops only where everyone in the shot fits;
-      otherwise it shows the whole picture over a blurred background.</p> : null}</>;
+    <p className="hint" data-layout-hint>{layoutHint(segment.framing?.mode ?? "full-frame")}</p></>;
   const captions = <>
     <CaptionReviewNotice review={review}/>
     <label className="check"><input type="checkbox" checked={segment.captionsEnabled!==false}

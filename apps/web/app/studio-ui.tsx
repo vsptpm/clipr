@@ -6,9 +6,10 @@ import { useTheme } from "next-themes";
 
 const states: Record<string, string> = {
   "waiting-for-quota": "Waiting for quota", "selecting-clips": "Analysing",
-  "planning": "Planning", "building-transcript": "Building transcript", "finding-highlights": "Finding highlights", "rendering-media": "Rendering", queued: "Queued", running: "Processing",
+  "planning": "Planning", "building-transcript": "Building transcript", "finding-highlights": "Finding highlights", "rendering-media": "Rendering",
+  "downloading-source": "Downloading", "building-clips": "Building clips", queued: "Queued", running: "Processing",
   completed: "Completed", failed: "Failed", cancelled: "Cancelled", cancelling: "Cancelling",
-  approved: "Approved", rejected: "Rejected", pending: "Needs review", draft: "Draft",
+  approved: "Approved", rejected: "Rejected", pending: "Undecided", draft: "Draft",
 };
 
 export function StatusPill({state, stage}: {state?: string; stage?: string}) {
@@ -141,5 +142,66 @@ export function TimeRuler({duration, playhead, seek, children}: {
       <span>{clock(duration,true)}</span>
       <select aria-label="Timeline zoom" value={zoom} onChange={event => setZoom(Number(event.target.value))}>
         {[100,150,200,300,400].map(value => <option value={value} key={value}>{value}%</option>)}</select></div>
+  </div>;
+}
+
+export const stageName = (stage: string) => states[stage] ?? stage.replaceAll("-"," ");
+
+export type Progress = {
+  startedAt: number | null; endedAt: number | null; elapsedSeconds: number | null;
+  stages: {stage: string; startedAt: number; endedAt: number | null}[];
+  units: {label: string; done: number; total: number; unit: string} | null; percent: number | null;
+  stagedBytes: number | null; bytesPerSecond: number | null; remainingSeconds: number | null; reused: number | null;
+};
+
+export function megabytes(bytes: number) {
+  return bytes>=2**30 ? (bytes/2**30).toFixed(2)+" GB" : (bytes/2**20).toFixed(bytes>=100*2**20 ? 0 : 1)+" MB";
+}
+
+/** Spoken length such as "1 h 4 min", "3 min 05 s" or "42 s". */
+export function span(seconds: number) {
+  const s = Math.max(0,Math.round(seconds));
+  if (s>=3600) return `${Math.floor(s/3600)} h ${Math.floor(s%3600/60)} min`;
+  if (s>=60) return `${Math.floor(s/60)} min ${String(s%60).padStart(2,"0")} s`;
+  return `${s} s`;
+}
+
+/** A job's measured progress (UIX-017). Values come from the job's stored events only: a stage without a measure
+ *  shows an indeterminate bar, never an invented percentage. The elapsed time ticks locally while the job runs. */
+export function JobProgress({progress, state, stage, compact = false}: {progress?: Progress; state: string; stage: string; compact?: boolean}) {
+  const running = ["running","cancelling"].includes(state);
+  const [now,setNow] = useState(() => Date.now()/1000);
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => setNow(Date.now()/1000),1000);
+    return () => clearInterval(timer);
+  },[running]);
+  if (!progress) return null;
+  const elapsed = progress.startedAt===null ? null : running ? Math.max(0,now-progress.startedAt) : progress.elapsedSeconds;
+  const determinate = progress.percent!==null && running;
+  const label = state==="queued" ? (stage==="waiting-for-quota" ? "Waiting for quota" : "Queued") : stageName(stage);
+  const facts = [
+    // A finished job may have done its last parts between progress reports: a stale count would mislead.
+    progress.units && running ? `${progress.units.label}: ${progress.units.done} of ${progress.units.total} ${progress.units.unit}` : null,
+    progress.stagedBytes!==null ? (progress.stagedBytes>0 ? `${megabytes(progress.stagedBytes)} downloaded` : running ? "Preparing download" : null) : null,
+    progress.bytesPerSecond && running ? `${megabytes(progress.bytesPerSecond)}/s` : null,
+    elapsed!==null ? `${span(elapsed)} elapsed` : null,
+    progress.remainingSeconds!==null && running ? `about ${span(progress.remainingSeconds)} left (estimate)` : null,
+    progress.reused ? `${progress.reused} cached ${progress.reused===1 ? "part" : "parts"} reused` : null,
+  ].filter(Boolean);
+  return <div className={compact ? "jobProgress compact" : "jobProgress"} data-job-progress={determinate ? "determinate" : running ? "indeterminate" : state}>
+    {running || state==="queued" ? <div className="progressTrack" role="progressbar" aria-label={label}
+      aria-valuemin={determinate ? 0 : undefined} aria-valuemax={determinate ? 100 : undefined}
+      aria-valuenow={determinate ? progress.percent ?? undefined : undefined}
+      aria-valuetext={determinate ? `${progress.percent}%` : state==="queued" ? "Waiting to start" : "In progress, length unknown"}>
+      <i style={determinate ? {width:`${progress.percent}%`} : undefined} data-indeterminate={!determinate && running ? true : undefined}/>
+    </div> : null}
+    <div className="progressFacts">{determinate ? <strong>{progress.percent}%</strong> : null}<span>{facts.join(" · ")}</span></div>
+    {!compact && (progress.stages.length>1 || running && progress.stages.length) ? <ol className="stageList" aria-label="Stages">{progress.stages.map((item,index) => {
+      const done = item.endedAt!==null && (index<progress.stages.length-1 || state==="completed");
+      return <li key={item.stage+index} data-done={done || undefined} data-current={!done && running || undefined}>
+        {done ? <Check size={12}/> : running && index===progress.stages.length-1 ? <LoaderCircle size={12}/> : <CircleAlert size={12}/>}
+        {stageName(item.stage)}{item.endedAt!==null ? <small>{span(item.endedAt-item.startedAt)}</small> : null}</li>;
+    })}</ol> : null}
   </div>;
 }
