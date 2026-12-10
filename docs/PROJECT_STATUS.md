@@ -1,8 +1,10 @@
 # Clipr project status
 
-Updated December 10, 2026 (sprint 18).
+Updated December 10, 2026 (sprint 19).
 
 ## Current checkpoint
+
+- **Sprint 19, December 10 — owner acceptance feedback (EVL-017, CAP-017, EDT-021, EDT-022, UIX-031, RFM-009; M0).** The owner reviewed Paalukachal: 1 approved, 9 rejected (caption placement, endings), recorded as human evidence with decisions untouched. Caption walls come from 6 clips saved before CAP-016: Rebuild old captions (skips edited, exported and exporting clips), two-line burn-in with the shaper's own break (116/116), and a preview at the export's size, margins and break (parity 0/116). Endings settle at speech pauses for recogniser window cuts, drop closing fillers and keep vlog reaction room; the approved clip's cuts are unchanged and 2 endings are flagged mid-sentence (EDT-022). Rejection reasons, counts, Rejected collapsed, approved clips no longer "Needs review". Sandbox and offline verified; **not live** (Studio still `262a032`, restart needs approval). No Gemini request. 482/482 backend, TypeScript clean, browser 181/181. [SPRINT_19.md](SPRINT_19.md)
 
 - **Sprint 18, December 10 — final activation and acceptance testing (UIX-022, UIX-025–030; M0/M1).** Approved idle restart: the live Studio (http://127.0.0.1:3011) runs `262a032` (sprints 17 and 18); 8/8 tables unchanged, owner asset hashes unchanged, worker request limit 3. Live acceptance workflow passed in its own labelled project: download and export percentages with cancel and retry, one marking form, Rebuild captions, split preview, Automatic layout plan, 1080 × 1920 export, no page errors. UIX-029 and UIX-030 completed and live verified; UIX-022 reviewed and kept, still in progress (names await the owner). Two Paalukachal clips were rejected by a browser session before the acceptance run (reported, not reverted). No Gemini request. 460/460 backend, TypeScript clean, browser 172/172. Next: owner acceptance testing with [OWNER_ACCEPTANCE_GUIDE.md](OWNER_ACCEPTANCE_GUIDE.md). [SPRINT_18.md](SPRINT_18.md)
 

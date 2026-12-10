@@ -70,6 +70,14 @@ All three pages are local files. Open them in a browser straight from the projec
 
 The excerpts come from NASA HWHAP 418 and are for internal evaluation only.
 
+## After sprint 19 (needs an approved restart to go live)
+
+- **Old captions.** Six rejected Paalukachal clips still hold captions from before two-line screens. A banner offers **Rebuild old captions**. It never touches edited captions, exported clips or decisions. A single clip can be rebuilt from its editor.
+- **What you see is what you export.** The editor preview draws captions at the export's size, position and line break. A screen on two lines in the preview is two lines in the MP4.
+- **Rejecting.** A rejected clip can carry optional reasons (Poor opening, Poor ending, Missing context, Caption issue, Framing issue, Uninteresting moment, Other). Rejected clips are collapsed under **Rejected** and never deleted. **Undecide** brings one back.
+- **Counts** above the list: recommended, need review, approved, rejected. An approved clip no longer says "Needs review"; the checker's original notes stay under "Checker's notes".
+- **Endings** of newly built clips stop where speech pauses. A clip that still ends mid-sentence says so on its card.
+
 ## Known limitations
 
 - **Gemini analysis is unreliable at the moment.** The free-tier capability check answered 503 twice (PRV-012). Local analysis with "Build complete clips locally" always works, but it finds fewer and plainer clips.

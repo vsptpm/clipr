@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Sprint 18 final activation (December 10): `262a032` live after the approved restart, live acceptance passed; next: owner acceptance testing with [OWNER_ACCEPTANCE_GUIDE.md](OWNER_ACCEPTANCE_GUIDE.md). No further restart without approval.
+- **Next checkpoint:** Sprint 19 owner feedback (December 10): caption walls, endings and rejection feedback built, sandbox and offline verified, not live; next: owner review of [SPRINT_19.md](SPRINT_19.md) and approval of an idle restart.
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,25 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 10, 2026 · Sprint 19 · Owner acceptance feedback (EVL-017, CAP-017, EDT-021, EDT-022, UIX-031, RFM-009)
+
+- **Owner evaluation (human):** Paalukachal, 1 approved (`141de907`, 50 s, 4 cuts, two-line Minimal captions, Automatic layout) and 9 rejected. Reasons reported: caption placement, endings; not per clip. Snapshot `storage/validation/sprint19/owner-eval/studio-at-feedback.sqlite3` (integrity ok); record `owner-review.json`. Decisions not changed.
+- **Captions:**
+  - 6 rejected clips hold pre-CAP-016 cues (152–230 characters); the editor preview of `2b23530f` shows a 9-line block.
+  - 2 of 116 shaped screens drew three lines in the export renderer; now 0 (`{\q2}` with the shaper's break), extent 112–916 px.
+  - Preview in container units with the export's size, margins and break; `caption-lines.ts` parity 0/116.
+  - Sandbox: Rebuild old captions rebuilt 6 clips, skipped 0, decisions kept; sandbox export of `2b23530f` all ≤2 lines.
+- **Endings:**
+  - The offline run reproduced live job `c8c25cb3` exactly, then the rerun after the change compared against it (`storage/validation/sprint19/endings/`).
+  - Approved clip cuts unchanged (+0.07 s tail); filler "ഏ" dropped on one; +0.55 s reaction room on two; two mid-sentence endings flagged.
+  - EDT-022 recorded for sub-row cuts (pauses of 1.76 s and 3.32 s inside those rows).
+  - A first, global version was narrowed because it rebuilt the approved clip differently.
+- **UI:** rejection reasons (`clip_feedback` table, separate from the clip), counts, approved clips in place, Needs review for undecided only, Rejected collapsed, Checker's notes, Undecide. A first version moved approved clips to the end; reverted after it broke 3 browser suites.
+- **Agents:** an independent review subagent found 10 issues; 9 fixed with tests. A test subagent wrote `tests/browser/decisions.mjs` and ran the full regression.
+- **Tests:** 482/482 backend; TypeScript clean; browser 181/181 in 14 suites; sandbox provider usage none, 0 YouTube seconds.
+- **Provider usage:** none before or after. No Gemini request, no model download, approved export untouched, no production default changed.
+- **Live Studio:** not restarted or written to (still `262a032`). Sandbox (8012/3013, copy of live data) stopped after verification.
 
 ## December 10, 2026 · Sprint 18 · Final activation and acceptance testing (UIX-022, UIX-025–030)
 

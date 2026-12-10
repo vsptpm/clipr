@@ -52,6 +52,22 @@ Studio was restarted with approval onto `e642d28` (8/8 tables unchanged, Studio 
 | 4 · Malayalam | Both samples re-exported live: two-line captions rebuilt from the cached transcript (18 and 15 screens, estimated timing), blurred whole picture, faces 100% contained | Owner references (CAP-012); small subjects and split-caption placement (RFM-008) |
 | 6 · Studio usability | Rebuild captions, estimated-timing hint, crop-position slider; UI backlog UIX-016–024 scoped | The UI polish sprint |
 
+## Status after sprint 19 (December 10)
+
+The owner's first acceptance review: Paalukachal, 1 clip approved and 9 rejected, for caption placement and endings (EVL-017). Fixes are built and verified in the sandbox and offline. They are not live: the live Studio is still `262a032` and needs an approved restart. [SPRINT_19.md](SPRINT_19.md)
+
+**Release checklist.** These are the items that stand between this build and the owner's next acceptance pass.
+
+| Check | State |
+| --- | --- |
+| Owner decisions preserved | Yes: 1 approved and 9 rejected, unchanged; the approved export is untouched |
+| Captions at most two lines, in preview and export, for new or rebuilt captions (CAP-017) | Sandbox verified: 116/116 screens; preview parity 0/116 differ |
+| Old caption walls can be fixed without overwriting edits (CAP-017) | Sandbox verified: 6 rebuilt, decisions kept |
+| Endings stop at pauses or say why not (EDT-021) | Offline verified on the cached analysis; 2 flagged mid-sentence (EDT-022 pending) |
+| Rejection reasons and clip list (UIX-031) | Sandbox verified; browser suite `decisions` |
+| Live | **Not yet:** needs an approved idle restart |
+| Gemini | Unchanged, no request (PRV-012) |
+
 ## Status after sprint 18 (December 10)
 
 The approved restart put `262a032` live (8/8 tables unchanged, owner asset hashes unchanged). The live acceptance workflow passed. The Studio is ready for owner acceptance testing. [SPRINT_18.md](SPRINT_18.md) · [Acceptance guide](OWNER_ACCEPTANCE_GUIDE.md)
@@ -175,5 +191,6 @@ Order is by release value. Each item names its roadmap task, its acceptance chec
 2. **Verifier calibration (item 1).** The blind review of the 22 held-back English clips.
 3. **Malayalam references (item 4).** The three reference excerpts, and whether the local Gemma vlog route is worth pursuing after the release.
 4. **Production defaults.** Any change to a production default, such as enabling the moments pipeline or EVD-029 candidates. None has been changed: `buildClips` is off by default.
-5. **Sprint 18 (added December 10).** UIX-022 tab names; approval for any further restart after acceptance testing.
-6. **Sprint 13 (added December 10).** The NASA 418 audio for the blind page (EVL-016); an idle restart to bring sprint 13 into the live Studio; the Gemini run above.
+5. **Sprint 19 (added December 10).** A restart to put sprint 19 live; whether to run Rebuild old captions on Paalukachal; the default layout for new local clips (RFM-009); per-clip rejection reasons.
+6. **Sprint 18 (added December 10).** UIX-022 tab names; approval for any further restart after acceptance testing.
+7. **Sprint 13 (added December 10).** The NASA 418 audio for the blind page (EVL-016); an idle restart to bring sprint 13 into the live Studio; the Gemini run above.
