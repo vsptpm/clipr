@@ -303,5 +303,18 @@ class NarrativeFlagTests(unittest.TestCase):
         self.assertEqual(highlights.origin_kind("stand-in"), "unnamed")
 
 
+class LanguageRefusalTests(unittest.TestCase):
+    """EDT-015: the local selector runs on English projects and transcripts only."""
+    def test_english_passes_and_other_languages_are_refused(self):
+        from engine.local_selector import language_refusal
+        self.assertIsNone(language_refusal("en"))
+        self.assertIsNone(language_refusal("en-US", {"language": {"requested": "en", "scripts": {"LATIN": 0.99}}}))
+        self.assertIsNone(language_refusal(document={"segments": []}))
+        self.assertIn("Malayalam", language_refusal("ml"))
+        self.assertIn("Malayalam", language_refusal(document={"language": {"requested": "ml"}}))
+        self.assertIn("Hindi", language_refusal("en", {"language": {"requested": "en", "detected": "hi"}}))
+        self.assertIn("Latin script", language_refusal(document={"language": {"scripts": {"MALAYALAM": 0.9, "LATIN": 0.1}}}))
+
+
 if __name__ == "__main__":
     unittest.main()

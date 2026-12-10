@@ -110,6 +110,11 @@ class TranscriptRequest(Consent):
     selector: Literal["gemini","local","deterministic"] = "gemini"
 
 
+def local_language_refusal(config):
+    from engine import local_selector
+    return local_selector.language_refusal(config.get("language"))
+
+
 def local_selector_status():
     """Whether the experimental local selector can run: configured, runtime present and the model on disk. Reads files only."""
     from engine import local_selector
@@ -788,6 +793,9 @@ def transcript_highlights(key: str, body: TranscriptRequest):
             local = local_selector_status()
             if not local["ready"]:
                 raise HTTPException(409,"The local highlight model is not available: "+local["detail"])
+            refusal = local_language_refusal(config)
+            if refusal:
+                raise HTTPException(409,refusal)
         if not body.localOnly and body.selector=="gemini" and not os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS"):
             if row["video"]==LOCAL_ONLY_VIDEO:
                 raise HTTPException(403,LOCAL_ONLY_REASON)
@@ -855,8 +863,12 @@ def retry(key: str, body: RetryInput | None = None):
         if row["kind"]=="source-download":
             payload = download_payload(required(db,"projects",row["project"]),payload["height"],payload.get("rights"))
         if row["kind"]=="transcript-highlights":
-            if payload.get("selector")=="local" and not payload.get("localOnly") and not local_selector_status()["ready"]:
-                raise HTTPException(409,"The local highlight model is not available: "+local_selector_status()["detail"])
+            if payload.get("selector")=="local" and not payload.get("localOnly"):
+                if not local_selector_status()["ready"]:
+                    raise HTTPException(409,"The local highlight model is not available: "+local_selector_status()["detail"])
+                refusal = local_language_refusal(json.loads(required(db,"projects",row["project"])["config"]))
+                if refusal:
+                    raise HTTPException(409,refusal)
             if (not payload.get("localOnly") and payload.get("selector","gemini")=="gemini"
                     and not os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS")):
                 project = required(db,"projects",row["project"])

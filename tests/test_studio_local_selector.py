@@ -40,6 +40,21 @@ class StudioLocalSelectorTests(unittest.TestCase):
         self.assertEqual(reply.status_code, 409)
         self.assertIn("not available", reply.json()["detail"])
 
+    def test_the_local_model_is_refused_for_a_project_not_in_english(self):
+        # EDT-015: the approved model is the English selector.
+        project = self.client.post("/api/projects", json=dict(url="https://youtu.be/OHOpb2fS-cM", duration=300,
+                                                              config={"count": 3, "language_choice": "ml"})).json()
+        route = "/api/projects/"+project["id"]
+        self.client.post(route+"/assets", data={"kind": "subtitles", "rights": "true"}, files={"file": ("talk.srt", CUES)})
+        with patch("studio.api.local_selector_status", return_value=dict(configured=True, ready=True, detail="ok")):
+            reply = self.client.post(route+"/transcript-highlights", json={"consent": True, "selector": "local"})
+            self.assertEqual(reply.status_code, 409, reply.text)
+            self.assertIn("English transcripts only", reply.json()["detail"])
+            self.assertIn("Malayalam", reply.json()["detail"])
+            self.assertEqual(self.client.post(self.route+"/transcript-highlights", json={"consent": True, "selector": "local"}).status_code, 202)
+        # The no-model rule does not read the language, so it stays available.
+        self.assertEqual(self.client.post(route+"/transcript-highlights", json={"consent": True, "selector": "deterministic"}).status_code, 202)
+
     def test_the_no_model_rule_runs_without_provider_permission_and_labels_its_picks(self):
         with patch("engine.routing.client", side_effect=AssertionError("provider reached")):
             job = self.client.post(self.route+"/transcript-highlights", json={"consent": True, "selector": "deterministic"})

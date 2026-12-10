@@ -39,6 +39,29 @@ class LocalModelError(ValueError):
     """The local model is not configured, not on disk, or did not answer."""
 
 
+# The approved model was chosen and measured for English (EDT-013 stage 0 and 1); other languages need their own approval.
+LANGUAGES = ("en",)
+LANGUAGE_NAMES = dict(en="English", ml="Malayalam", hi="Hindi", mixed="mixed Malayalam and English")
+
+
+def language_refusal(language=None, document=None):
+    """Why the local selector must not run on this project language or transcript document, or None when it may (EDT-015)."""
+    from .language import base
+    def named(tag):
+        return LANGUAGE_NAMES.get(base(tag), tag)
+    allowed = " or ".join(LANGUAGE_NAMES.get(tag, tag) for tag in LANGUAGES)
+    if language is not None and base(language) not in LANGUAGES:
+        return f"The local highlight model is approved for {allowed} transcripts only; this project is set to {named(language)}."
+    found = (document or {}).get("language") or {}
+    for key in ("requested", "declared", "detected"):
+        if found.get(key) and base(found[key]) not in LANGUAGES:
+            return f"The local highlight model is approved for {allowed} transcripts only; this transcript is {named(found[key])}."
+    shares = found.get("scripts") or {}
+    if shares and shares.get("LATIN", 0) < 0.5:
+        return f"The local highlight model is approved for {allowed} transcripts only; most of this transcript is not in Latin script."
+    return None
+
+
 def settings():
     """Configuration from the environment. `model` is None when the selector is off."""
     def number(name, default):

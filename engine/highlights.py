@@ -850,6 +850,9 @@ def execute_local(args, transcript, excluded):
         else:
             if not rules["model"]:
                 raise ValueError("Set CLIPR_LOCAL_SELECTOR_MODEL to an approved local model (docs/LOCAL_SELECTOR.md)")
+            refusal = local_selector.language_refusal(document=transcript)
+            if refusal:
+                raise ValueError(refusal)
             verified = local_selector.verify(rules["models"], rules["model"])
             with local_selector.runtime(rules, cancelled=lambda: bool(args.run) and store.cancelled(args.run)) as server:
                 result = build(transcript, local_selector.caller(server, rules["model"], rules),

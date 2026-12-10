@@ -131,6 +131,12 @@ function ProjectPoster({project}: {project: Project}) {
       `https://i.ytimg.com/vi/${project.video}/mqdefault.jpg`} alt="" width={480} height={270} loading="lazy" onError={() => setFailed(true)}/>;
 }
 
+// EDT-015: the approved local selector model is English-only; the API refuses other languages too.
+function localLanguageOk(project: { language?: LanguageState }) {
+  const applied = project.language?.applied;
+  return !applied || applied.toLowerCase().split(/[-_]/)[0]==="en";
+}
+
 export default function Studio() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -459,8 +465,10 @@ export default function Studio() {
                   title={detail.hasSource || detail.hasSubtitles ? "Opt-in: whole-source transcript, then highlights chosen from it" :
                     "Attach the local video or a subtitle file first"}
                   onClick={() => askTranscriptHighlights(detail)}><Scissors size={15}/> {transcriptPending ? "Transcript highlights in progress" : "Highlights from transcript"}</button> : null}
-                  {status?.localSelector?.ready ? <button className="button" disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles)}
-                    title="Experimental: a language model on this computer chooses highlights from the local transcript. Nothing is sent anywhere."
+                  {status?.localSelector?.ready ? <button className="button" data-local-highlights
+                    disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles) || !localLanguageOk(detail)}
+                    title={localLanguageOk(detail) ? "Experimental: a language model on this computer chooses highlights from the local transcript. Nothing is sent anywhere." :
+                      "The local highlight model is approved for English transcripts only. Change the spoken language if this video is in English."}
                     onClick={() => askLocalHighlights(detail)}><Scissors size={15}/> Highlights with local AI (experimental)</button> : null}
                   <button className="button danger" disabled={working} onClick={() => setConfirmation({
                   title:"Delete project?",description:"This permanently deletes the project and its local uploads and exports.",
