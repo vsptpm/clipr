@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** EDT-014 offline verified (December 10). Next: owner review and an approved idle restart with `CLIPR_LOCAL_SELECTOR_MODEL` set; without approvals, INF-013 (Sherpa and renders in the heavy slot). Earlier: Sprint 11 (December 9, paused for the night). Resume with the browser export suite on this tree, then EDT-014; owner decisions are listed in the roadmap's Next actionable task. Earlier: Sprint 10 (December 9) awaits owner review of the group-framed Malayalam test export and a decision on `CLIPR_PEOPLE_AUTO_FRAMING`. See the Active sprint section of [ROADMAP.md](ROADMAP.md).
+- **Next checkpoint:** EDT-014 live in Studio after the approved December 10 restart; INF-011 completed. Next: EDT-015 (English-only guard), then a real-model Studio run once an English project exists, then INF-013. Earlier: Sprint 11 (December 9, paused for the night). Resume with the browser export suite on this tree, then EDT-014; owner decisions are listed in the roadmap's Next actionable task. Earlier: Sprint 10 (December 9) awaits owner review of the group-framed Malayalam test export and a decision on `CLIPR_PEOPLE_AUTO_FRAMING`. See the Active sprint section of [ROADMAP.md](ROADMAP.md).
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,7 +12,14 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 
-## December 10, 2026 · Sprint 11 resumed · Local selector in Studio jobs (EDT-014)
+## December 10, 2026 · Approved activation (EDT-014, INF-011)
+
+- **Approved by the owner:** set `CLIPR_LOCAL_SELECTOR_MODEL=qwen3:4b-instruct-2507-q4_K_M` in `.env` and restart Studio.
+- **Procedure:** queue idle (`studio.backup check`), launcher stopped with SIGTERM (all children gone in 2 s), snapshot taken while stopped, `./start.sh --no-open` detached.
+- **Results:** API and web 200, worker active, `localSelector.ready=true`, `studio.backup compare`: 8 of 8 tables the same. Idle worker 956 B/s logical, 0 B/s disk over 60 s (was about 110 KB/s): INF-011 completed.
+- **Not run:** a local highlight job. Studio's projects are two Malayalam vlogs and an 8 s clip; the approved model is English-only. Recorded EDT-015.
+- **Provider usage:** none. Evidence in `storage/validation/sprint11/activation/` (outside Git).
+ · Local selector in Studio jobs (EDT-014)
 
 - **Browser export suite** on the sprint 11 tree: 13/13.
 - **Built:** `selector` on the transcript-highlight job, `localSelector` status, 409 when not ready, worker `--local`/`--deterministic` routing without provider gates, `selectionSource` labels in the editor.

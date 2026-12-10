@@ -200,3 +200,7 @@ Next unblocked engineering task: EDT-014 (the selector in Studio jobs), behind t
 - **Tests:** 386 of 386 backend tests (4 new in `test_studio_local_selector`: status, refusal when unavailable, a real rule-based job end to end with labels, and the local route using `--local` and never `--live`). Browser transcript 11 of 11, including a new check that locally chosen highlights are labelled; export 13 of 13. `npx tsc --noEmit` clean.
 - **Not done:** a Studio run with the real model. Progress, cancel within 5 s and resume are measured from the CLI only (cancel 0.51–0.97 s, resume 0 requests). It needs the approved restart and `CLIPR_LOCAL_SELECTOR_MODEL` in `.env`.
 - **Provider usage:** none before or after. Studio was not restarted.
+
+### Approved activation, December 10
+
+Approved restart, December 10: queue idle, graceful stop, snapshot, restart; API, web and worker healthy, `localSelector.ready=true`, 8 of 8 tables unchanged. INF-011 live: idle worker 956 B/s logical writes, from about 110 KB/s. No local job run: Studio has no English project, and the selector does not yet refuse other languages (EDT-015). Evidence: `storage/validation/sprint11/activation/`.

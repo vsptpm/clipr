@@ -53,6 +53,7 @@ The 15.9 s figure from sprint 10 holds: 13.1 s of recognition, plus probing, has
 | Measure | Result |
 | --- | --- |
 | Live idle worker, 20 s | 110 KB/s of logical writes (about 9.5 GB a day; macOS's advisory limit is 99 KB/s, and a disk-writes diagnostic was raised at 22:37) |
+| Live idle worker after the fix, 60 s (December 10, after the approved restart) | 956 B/s logical writes, 0 B/s to disk (about 83 MB a day) |
 | Per poll, simulated on a copy | new connection + schema + `BEGIN IMMEDIATE`: 49,377 B; new connection + schema only: 49,213 B; heartbeat touch: 0 B; one kept read connection: 246 B |
 
 **Memory, workloads alone** (`tests/concurrency_probe.py`). Footprint is sampled every 2 s, so short peaks can be missed.
