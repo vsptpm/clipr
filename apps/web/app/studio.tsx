@@ -11,6 +11,7 @@ import { HighlightEditor, HighlightPlayback, styles, type Timeline } from "./hig
 type Clip = {
   id: string; candidate: Timeline & {
     editorialScore?: number; rationale?: string; selectionSource?: string;
+    generationOrigin?: string; editorialStatus?: "recommended" | "review"; editorialConcerns?: string[];
     multimodalEvidence?: Partial<Record<"speech" | "visual" | "audioEvent", string>>;
   };
   timeline: Timeline | StoryTimeline; decision: string; revision: number; hasMedia: boolean; mediaVersion: string | null;
@@ -143,6 +144,7 @@ export default function Studio() {
   const [detail, setDetail] = useState<Project | null>(null);
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
+  const [buildClips, setBuildClips] = useState(false);
   const [starterUrl, setStarterUrl] = useState("");
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Clip | null>(null);
@@ -322,7 +324,7 @@ export default function Studio() {
       description:"Clipr builds a timed transcript of the whole source on this computer, or reads the attached subtitles, and sends the transcript text to the configured Gemini project. No video or audio is sent."+estimate,
       acknowledgment:"I have permission to send this transcript to Gemini, including all speakers and third-party material.",
       action:"Find highlights",run:() => {
-        void act(() => request("projects/"+project.id+"/transcript-highlights","POST",{consent:true,externalProcessing:true}),"Transcript highlights queued");
+        void act(() => request("projects/"+project.id+"/transcript-highlights","POST",{consent:true,externalProcessing:true,buildClips}),"Transcript highlights queued");
         setProjectTab("activity");
       }});
   }
@@ -334,7 +336,18 @@ export default function Studio() {
       description:"Experimental. Clipr builds a timed transcript on this computer and a language model on this computer chooses the highlights. "+
         "Nothing is sent to Gemini or anywhere else. It can take several minutes and uses about 3 GB of memory; its choices have not been independently rated."+estimate,
       action:"Find highlights locally",run:() => {
-        void act(() => request("projects/"+project.id+"/transcript-highlights","POST",{consent:true,selector:"local"}),"Local AI highlights queued");
+        void act(() => request("projects/"+project.id+"/transcript-highlights","POST",{consent:true,selector:"local",buildClips}),"Local AI highlights queued");
+        setProjectTab("activity");
+      }});
+  }
+
+  // Sprint 13 local fallback: works for every language and needs no provider; its picks are never marked verified.
+  function askRuleHighlights(project: Project) {
+    setConfirmation({title:"Find highlights without AI?",
+      description:"Clipr builds a timed transcript on this computer and picks passages by rule. Nothing is sent anywhere. "+
+        "No language model checks these picks, so with clip building on they appear under Needs review.",
+      action:"Find highlights locally",run:() => {
+        void act(() => request("projects/"+project.id+"/transcript-highlights","POST",{consent:true,selector:"deterministic",buildClips}),"Rule-based highlights queued");
         setProjectTab("activity");
       }});
   }
@@ -460,6 +473,8 @@ export default function Studio() {
                 onClick={()=>askTranscriptHighlights(detail)}><Scissors size={15}/>{transcriptPending ? "Transcript highlights in progress" : "Highlights from transcript"}</button> :
                 <button className="primary" disabled={working || !!analysisPending || status?.gemini.ready===false}
                   onClick={() => askAnalysis(detail)}><CirclePlay size={17}/>{analysisLabel}</button>}
+              <label className="check" data-build-clips title="The chosen moments are built into complete clips or stories on this computer. Moments that cannot become valid clips are left out; uncertain ones are listed for your review.">
+                <input type="checkbox" checked={buildClips} onChange={event => setBuildClips(event.target.checked)}/> Build complete clips locally</label>
               <details className="menu"><summary className="iconButton" aria-label="Project actions" title="Project actions">···</summary>
                 <div>{!transcriptOnly && detail.externalAnalysisAllowed!==false ? <button className="button" disabled={working || !!transcriptPending || (status?.gemini.transcriptReady ?? status?.gemini.ready)===false || !(detail.hasSource || detail.hasSubtitles)}
                   title={detail.hasSource || detail.hasSubtitles ? "Opt-in: whole-source transcript, then highlights chosen from it" :
@@ -470,6 +485,9 @@ export default function Studio() {
                     title={localLanguageOk(detail) ? "Experimental: a language model on this computer chooses highlights from the local transcript. Nothing is sent anywhere." :
                       "The local highlight model is approved for English transcripts only. Change the spoken language if this video is in English."}
                     onClick={() => askLocalHighlights(detail)}><Scissors size={15}/> Highlights with local AI (experimental)</button> : null}
+                  <button className="button" data-rule-highlights disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles)}
+                    title="Works offline in every language: rule-based picks from the local transcript, checked by no model"
+                    onClick={() => askRuleHighlights(detail)}><Scissors size={15}/> Highlights without AI (offline)</button>
                   <button className="button danger" disabled={working} onClick={() => setConfirmation({
                   title:"Delete project?",description:"This permanently deletes the project and its local uploads and exports.",
                   action:"Delete project",danger:true,run:() => void act(async () => {
@@ -577,7 +595,7 @@ export default function Studio() {
             <section className="clipsList">
               <div className="sectionHead"><h2>Generated clips</h2>{analysisPending ? <button className="button"
                 onClick={() => setProjectTab("activity")}>View processing <ChevronRight size={15}/></button> : null}</div>
-              {detail.clips.length ? detail.clips.map(clip => {
+              {detail.clips.length ? [...detail.clips].sort((a,b) => Number(a.candidate.editorialStatus==="review")-Number(b.candidate.editorialStatus==="review")).map(clip => {
                 const story = "segments" in clip.timeline;
                 const length = clipDuration(clip.timeline);
                 return <article className={`panel candidate ${previewId===clip.id ? "candidateSelected" : ""}`} key={clip.id}>
@@ -591,8 +609,12 @@ export default function Studio() {
                     <div className="candidateMeta"><span>{story ? "Story" : "Highlight"}</span><StatusPill state={clip.decision}/>
                       {clip.candidate.selectionSource ? <span className="score" title="Who chose this highlight">{
                         {"local-ai":"Local AI","deterministic":"Rule, no model","gemini":"Gemini","saved-answers":"Saved answers"}[clip.candidate.selectionSource] ?? clip.candidate.selectionSource}</span> : null}
-                      {typeof clip.candidate.editorialScore==="number" ? <span className="score">AI score {clip.candidate.editorialScore}/100</span> : null}</div>
+                      {typeof clip.candidate.editorialScore==="number" ? <span className="score">AI score {clip.candidate.editorialScore}/100</span> : null}
+                      {clip.candidate.editorialStatus==="review" ? <span className="score" data-editorial-status="review" title="Technically valid, editorially uncertain. Not verified.">Needs review</span> :
+                        clip.candidate.generationOrigin==="local-construction" ? <span className="score" data-editorial-status="recommended" title="Built on this computer from the chosen moment">Built locally</span> : null}</div>
                     <h3>{clip.timeline.title}</h3>
+                    {clip.candidate.editorialStatus==="review" && clip.candidate.editorialConcerns?.length ?
+                      <p className="editorialWarning" data-editorial-concerns>Uncertain: {clip.candidate.editorialConcerns.join("; ")}</p> : null}
                     {clip.editorialCompleteness && clip.editorialCompleteness.status!=="payoff-included" ?
                       <p className="editorialWarning">{clip.editorialCompleteness.reason}</p> : null}
                     {clip.descriptionGrounding && !clip.descriptionGrounding.verified ?

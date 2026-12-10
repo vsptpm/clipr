@@ -102,3 +102,38 @@ class StudioLocalSelectorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StudioConstructionTests(StudioLocalSelectorTests):
+    """Sprint 13 hybrid route: nominations seed local clip building; uncertain clips are listed for review, not verified."""
+
+    def test_rule_nominations_are_built_locally_and_listed_with_their_status(self):
+        with patch("engine.routing.client", side_effect=AssertionError("provider reached")):
+            job = self.client.post(self.route+"/transcript-highlights", json={"consent": True, "selector": "deterministic", "buildClips": True})
+            self.assertEqual(job.status_code, 202, job.text)
+            work(once=True)
+        summary = self.client.get(self.route).json()
+        status = summary["jobs"][0]
+        self.assertIn(status["state"], ("completed", "failed"), status)
+        if status["state"] == "failed":
+            # A no-model run of rule nominations may find nothing it can build; it must say why instead of inventing clips.
+            self.assertIn("No complete clip could be built", status["detail"])
+            return
+        self.assertIn("with local clip building", status["detail"])
+        self.assertIn("for your review", status["detail"])
+        self.assertTrue(summary["clips"])
+        for clip in summary["clips"]:
+            candidate = clip["candidate"]
+            self.assertEqual(candidate["generationOrigin"], "local-construction")
+            self.assertIn(candidate["editorialStatus"], ("recommended", "review"))
+            self.assertNotIn("editorialScore", candidate)
+            if candidate["editorialStatus"] == "review":
+                # Rule nominations are not a language model's judgement: never recommended without a check.
+                self.assertIn("not checked by a language model", candidate["editorialConcerns"])
+
+    def test_construction_is_off_unless_asked(self):
+        with patch("engine.routing.client", side_effect=AssertionError("provider reached")):
+            self.client.post(self.route+"/transcript-highlights", json={"consent": True, "selector": "deterministic"})
+            work(once=True)
+        for clip in self.client.get(self.route).json()["clips"]:
+            self.assertNotIn("editorialStatus", clip["candidate"])

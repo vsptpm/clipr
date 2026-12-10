@@ -108,6 +108,8 @@ class TranscriptRequest(Consent):
     # Who chooses the highlights (EDT-014): Gemini (needs permission to send the transcript), the experimental local
     # model on this computer, or the no-model rule. Local choices send nothing anywhere.
     selector: Literal["gemini","local","deterministic"] = "gemini"
+    # Sprint 13 hybrid route: build complete clips locally from the chosen nominations (off unless asked for).
+    buildClips: StrictBool = False
 
 
 def local_language_refusal(config):
@@ -808,7 +810,7 @@ def transcript_highlights(key: str, body: TranscriptRequest):
             return {"job":enqueue(db,key,"transcript-highlights",dict(video=row["video"],duration=row["duration"],
                                       source=row["source"],subtitles=row["subtitles"],config=config,
                                       localOnly=body.localOnly,externalProcessing=body.externalProcessing,
-                                      selector=body.selector))}
+                                      selector=body.selector,buildClips=body.buildClips))}
         except sqlite3.IntegrityError as exc:
             raise HTTPException(409,"Transcript highlights are already being prepared") from exc
 

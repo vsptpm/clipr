@@ -14,6 +14,7 @@ import psutil
 
 from engine import analysis_cache, duration as durations
 from engine.captions import project as project_captions
+from engine.story import source_annotations
 from engine.transcript import caption_track
 from engine.routing import Router, load_settings, slot
 from engine.workspace import ResourceLimit, check_disk, check_memory, sweep
@@ -556,6 +557,17 @@ def run_transcript_highlights(job):
                    + (f" and {len(unread_audio)-4} more" if len(unread_audio)>4 else "")+" · ")
     if not recommendations:
         return finish("failed",warning+"No highlight passed the checks"+(f": {causes}" if causes else ""))
+    built = None
+    if payload.get("buildClips"):
+        # Sprint 13 hybrid route: the nominations (Gemini's or the local selector's) seed local narrative construction,
+        # which builds valid clips or stories, rejects invalid ones and lists uncertain ones for review.
+        built = construct_clips(key,folder,execution,transcript,result,config,payload)
+        if built is None:
+            return finish("cancelled")
+        if isinstance(built,str):
+            return finish("failed",warning+built)
+        if not built["recommendations"] and not built["review"]:
+            return finish("failed",warning+"No complete clip could be built from the nominations: "+(built.get("shortfall") or ""))
     clips = [dict(title=item["title"],startSeconds=item["startSeconds"],endSeconds=item["endSeconds"],
                   editorialScore=item["score"],rationale=item["reason"],
                   selectionSource=item.get("source") or found["origin"].get("kind"),
@@ -563,18 +575,31 @@ def run_transcript_highlights(job):
                                            topic=item["topic"],rank=item["rank"],text=item["text"],
                                            narrativeFlags=item.get("narrativeFlags",[])))
              for item in sorted(recommendations,key=lambda item: item["rank"])]
+    stories = []
+    if built is not None:
+        from engine import moments
+        clips, stories = moments.studio_candidates(built,payload["video"])
     track = caption_track(info,config["language"])
     for clip in clips:
         clip["captions"] = project_captions(track,clip["startSeconds"],clip["endSeconds"])
+    for story in stories:
+        for segment in story["segments"]:
+            segment["captions"] = source_annotations(project_captions(track,segment["startSeconds"],segment["endSeconds"]),segment["startSeconds"])
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT state FROM jobs WHERE id=?",(key,)).fetchone()[0]=="cancelling":
             transition(db,key,"cancelled","cancelled")
             return
-        record_candidates(db,project,dict(videoId=payload["video"],clips=clips))
+        record_candidates(db,project,dict(videoId=payload["video"],clips=clips,stories=stories))
         label = {"local":"Local AI highlights (experimental)","deterministic":"Rule-based highlights (no model)"}.get(selector,"Transcript highlights")
-        detail = (f"{warning}{label} · {len(clips)} of {found['limits']['count']} recommended · "
-                  f"{len(found['windows'])} parts read, {requests['reused']} reused")
+        if built is not None:
+            label += " with local clip building"
+            detail = (f"{warning}{label} · {len(built['recommendations'])} of {found['limits']['count']} recommended, "
+                      f"{len(built['review'])} for your review · {len(built['refused'])+len(built['rejected'])} moments could not become valid clips · "
+                      f"{len(found['windows'])} parts read, {requests['reused']} reused")
+        else:
+            detail = (f"{warning}{label} · {len(clips)} of {found['limits']['count']} recommended · "
+                      f"{len(found['windows'])} parts read, {requests['reused']} reused")
         if not found["complete"]:
             missed = [f"{entry['index']+1} ({clock(entry['startSeconds'])} to {clock(entry['endSeconds'])})"
                       for entry in found["windows"] if entry["state"] not in ("read","reused")]
@@ -583,6 +608,47 @@ def run_transcript_highlights(job):
             detail += f" · {causes}"
         transition(db,key,"completed","completed",detail[:600])
     return True
+
+
+def local_model_ready():
+    """The approved local selector is configured, not evaluation-only, and its files verify (reads files only)."""
+    from engine import local_selector
+    rules = local_selector.settings()
+    if not rules["model"] or rules["model"] in local_selector.EVALUATION_ONLY:
+        return False
+    try:
+        local_selector.verify(rules["models"],rules["model"])
+    except (local_selector.LocalModelError,OSError,ValueError):
+        return False
+    return True
+
+
+def construct_clips(key, folder, execution, transcript, highlights_result, config, payload):
+    """Run `engine.moments` on a finished highlights result. Returns the result, None when cancelled, or a failure reason.
+    The local model checks clips only for English with a ready local selector; otherwise construction runs without a
+    model and never invents a verdict (clips that keep a whole nominated moment are recommended, others go to review)."""
+    from engine import moments
+    output = folder/"moments.json"
+    policy = moments.policy_for(config.get("content_category"),config.get("language"))
+    maximum = config["maximum"]
+    if policy=="podcast" and config.get("story_budget")==90:
+        maximum = max(maximum,90)          # the owner's opt-in 90-second podcast stories
+    command = [sys.executable,"-m","engine.moments","--transcript",str(transcript),"--seeds",str(highlights_result),
+               "--policy",policy,"--clips",str(config["count"]),"--min-duration",str(config["minimum"]),
+               "--max-duration",str(maximum),"--run",f"studio-{key}-moments","--output",str(output)]
+    if not (config.get("language")=="en" and local_model_ready()):
+        command.append("--no-model")
+    with database() as db:
+        if db.execute("SELECT state FROM jobs WHERE id=?",(key,)).fetchone()[0]=="cancelling":
+            return None
+        transition(db,key,"running","building-clips","Building complete clips from the nominations")
+    code = supervise(key,command,folder/f"moments-{execution}.log","building-clips",
+                     lambda: stage_progress(f"studio-{key}-moments","Clip building"))
+    if code is None:
+        return None
+    if code or not output.is_file():
+        return log_reason(folder/f"moments-{execution}.log") or "Clips could not be built from the nominations. See the job log."
+    return json.loads(output.read_text(encoding="utf-8"))
 
 
 def work(once=False):
