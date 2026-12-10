@@ -10,7 +10,10 @@ import {join} from "node:path";
 
 const [web, out, url, duration, language = "ml"] = process.argv.slice(2);
 if (!web || !out || !url || !duration) { console.error("usage: node tests/ui_workflow.mjs WEB OUT URL DURATION [LANGUAGE]"); process.exit(2); }
-if (/:(3011|8010)\b/.test(web)) { console.error("Refusing to drive the live Studio"); process.exit(2); }
+// The live Studio only with an explicit owner-approved acceptance run; it then works in its own labelled project.
+const LIVE = /:(3011|8010)\b/.test(web);
+if (LIVE && process.env.CLIPR_LIVE_ACCEPTANCE!=="1") { console.error("Refusing to drive the live Studio"); process.exit(2); }
+const LABEL = process.env.CLIPR_WORKFLOW_LABEL || "[Sprint 17 workflow]";
 mkdirSync(out,{recursive:true});
 const delay = ms => new Promise(r => setTimeout(r,ms));
 const chrome = [process.env.CLIPR_TEST_CHROME,"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -85,7 +88,7 @@ try {
   await delay(2500);
   if (!(await evaluate("document.querySelector('input[name=duration]').value"))) await setValue("input[name=duration]",duration);
   await setValue("select[name=language]",language);
-  await setValue("input[name=title]","[Sprint 17 workflow] "+new Date().toISOString().slice(0,16));
+  await setValue("input[name=title]",LABEL+" "+new Date().toISOString().slice(0,16));
   await shot("project-form");
   await click("Create project");
   step("project created");
@@ -127,6 +130,18 @@ try {
   await evaluate("document.querySelector('[data-visual-moment]').requestSubmit()");
   await waitFor("Boolean(document.querySelector('[data-visual-origin=manual]'))",20,"visual clip");
   step("visual moment created");
+  // The same form makes a clip with captions (UIX-028).
+  await click("Source assets",".projectTabs button");
+  await waitFor("Boolean(document.querySelector('[data-visual-moment]'))",20,"marking form again");
+  await waitFor("(() => { const v = document.querySelector('.sourcePlayback video'); return v && v.readyState>=1; })()",30,"player again");
+  await evaluate("document.querySelector('[data-visual-moment] input[value=captioned]').click()");
+  await seekTo(300); await evaluate("document.querySelector('[data-mark-start]').click()");
+  await seekTo(330); await evaluate("document.querySelector('[data-mark-end]').click()");
+  await setValue('[data-visual-moment] input[placeholder="Milk boils over"]',"Workflow clip with captions");
+  await shot("mark-captioned");
+  await evaluate("document.querySelector('[data-visual-moment]').requestSubmit()");
+  await waitFor("[...document.querySelectorAll('.candidate h3')].some(h => h.textContent==='Workflow clip with captions')",20,"captioned clip");
+  step("clip with captions created");
   // Analyse offline with local clip building.
   await evaluate("document.querySelector('[data-build-clips] input').click()");
   await evaluate("document.querySelector('.workHead details.menu').open = true");
@@ -136,8 +151,9 @@ try {
   await click("Find highlights locally","dialog[open] button");
   step("offline highlights queued");
   // Wait for the job to show as running before watching for it to finish (it can be quick when parts are cached).
-  await waitFor("Boolean(document.querySelector('.activeJobs')) || document.querySelector('.jobs .job')?.dataset.jobState==='completed'",30,"analysis job visible");
-  await watchJob("analysis","!document.querySelector('.activeJobs')",1500);
+  // Done when the analysis's own clips are listed (the two marked clips are already there), or its job has ended.
+  await watchJob("analysis",`document.querySelectorAll('.reviewSection .candidate').length>0 || document.querySelectorAll('.candidate').length>2 ||
+    [...document.querySelectorAll('.jobs .job')].some(j => /highlights/i.test(j.innerText) && ['completed','failed','cancelled'].includes(j.dataset.jobState))`,1500);
   await shot("analysis-finished");
   await click("Clips",".projectTabs button");
   await waitFor("document.querySelectorAll('.candidate').length>1",30,"clips");
@@ -154,10 +170,30 @@ try {
   await evaluate("[...(document.querySelector('.reviewSection .candidate') ?? document.querySelector('.candidate')).querySelectorAll('button')].find(b => b.textContent.trim()==='Edit').click()");
   await waitFor("Boolean(document.querySelector('.editorPanels'))",30,"editor");
   await waitFor("(() => { const v = document.querySelector('.editMonitor video'); return v && v.readyState>=1; })()",30,"editor preview");
-  await click("Layout",".inspector [role=tab]");
-  await evaluate(`(() => { const label = [...document.querySelectorAll('.inspectorPanel:not([hidden]) label')].find(l => l.textContent.trim().startsWith('Layout'));
-    const s = label.querySelector('select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'auto');
+  // Rebuild captions from inside the editor (UIX-022); the editor reopens on the new revision.
+  await click("Captions",".inspector [role=tab]");
+  if (await evaluate("Boolean(document.querySelector('[data-rebuild-captions]'))")) {
+    const revision = await evaluate("document.querySelector('.editorBar span')?.innerText");
+    await evaluate("document.querySelector('[data-rebuild-captions]').click()");
+    await waitFor("/Captions rebuilt/.test(document.body.innerText)",60,"captions rebuilt");
+    await waitFor("Boolean(document.querySelector('.editorPanels'))",30,"editor reopened");
+    step("captions rebuilt in the editor",revision);
+    await shot("editor-captions-rebuilt");
+  } else step("rebuild captions not offered","the clip has no saved captions");
+  const chooseLayout = value => evaluate(`(() => { const label = [...document.querySelectorAll('.inspectorPanel:not([hidden]) label')].find(l => l.textContent.trim().startsWith('Layout'));
+    const s = label.querySelector('select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,${q(value)});
     s.dispatchEvent(new Event('change',{bubbles:true})); })()`);
+  await click("Layout",".inspector [role=tab]");
+  await chooseLayout("split");
+  await waitFor("Boolean(document.querySelector('[data-split-preview]'))",10,"split preview");
+  await delay(800);
+  await shot("editor-split-preview");
+  step("split preview shown",await evaluate("document.querySelector('.sourceCaption')?.className || 'no caption at this moment'"));
+  await chooseLayout("auto");
+  await waitFor("document.querySelector('[data-auto-plan]')?.dataset.autoPlan==='not-planned' && Boolean(document.querySelector('[data-layout-unplanned]'))",10,"automatic not calculated");
+  await evaluate("document.querySelector('[data-plan-layout]').click()");
+  await waitFor("document.querySelector('[data-auto-plan]')?.dataset.autoPlan==='planned'",120,"automatic planned");
+  step("automatic layout planned",await evaluate("document.querySelector('[data-auto-plan]').innerText.replace(/\\s+/g,' ')"));
   await delay(600);
   await shot("editor-layout");
   await click("Save changes",".editorBar button");
