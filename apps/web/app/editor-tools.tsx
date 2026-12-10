@@ -261,7 +261,7 @@ export function AutoLayoutPlan({planned, state, error, available, onPlan}: {plan
 
 /** A label on the preview saying whether an Automatic layout is shown as planned or not calculated. */
 export function LayoutBadge({framing}: {framing?: Framing}) {
-  if (framing?.mode==="auto") return <p className="layoutBadge" data-layout-unplanned>Automatic layout not calculated · whole picture shown</p>;
+  if (framing?.mode==="auto") return <p className="layoutBadge" data-layout-unplanned title="Automatic layout has not been calculated for this cut. The preview shows the whole picture; calculate it under Layout.">Automatic · not calculated</p>;
   if (framing?.planned) return <p className="layoutBadge" data-layout-planned>Automatic · {describePlan(framing).split(":")[0]}</p>;
   return null;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { PanelLeft, PanelRight, Plus, Redo2, RefreshCw, Scissors, Undo2 } from "lucide-react";
+import { PanelLeft, PanelRight, Pause, Play, Plus, Redo2, RefreshCw, Scissors, Undo2 } from "lucide-react";
 import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, layoutHint, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
   useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
@@ -136,7 +136,7 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
       {overlay ? <p className="sourceCaption sourceOverlay">{overlay.cue.text}</p> : null}
     </div>
     <div className="monitorControls"><button className="button" type="button" disabled={span<=0} onClick={() => void toggle()}>
-      {playing ? "Pause" : "Play source highlight"}</button><span>{clock(at,true)} / {clock(span,true)}</span></div>
+      {playing ? <><Pause size={14}/>Pause</> : <><Play size={14}/>Play source highlight</>}</button><span>{clock(at,true)} / {clock(span,true)}</span></div>
     {error ? <p className="error" role="alert">{error}</p> : null}
   </div>;
 }
@@ -235,10 +235,10 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
     <CaptionReviewNotice review={review}/>
     <CaptionLayoutNotice cues={draft.captions} appearance={draft.captionAppearance}/>
     {rebuild ? <div className="rebuildCaptions">
-      <button className="button" type="button" data-rebuild-captions disabled={busy || rebuild.blocked} onClick={rebuild.run}>
+      <button className="button" type="button" data-rebuild-captions disabled={busy || rebuild.blocked} onClick={rebuild.run}
+        title="Cuts the captions into two-line screens again from the saved transcript. Their timing is estimated.">
         <RefreshCw size={14}/> Rebuild captions from transcript</button>
-      <p className="hint">{rebuild.blocked ? "Save your changes first: rebuilding replaces the saved captions with a new revision." :
-        "Cuts the captions into two-line screens again from the saved transcript. Their timing is estimated."}</p></div> : null}
+      {rebuild.blocked ? <p className="hint">Save your changes first: rebuilding replaces the saved captions with a new revision.</p> : null}</div> : null}
     <label>Template<select value={appearance.template} onChange={event => setAppearance({template:event.target.value as Style})}>
       {styles.map(([id,name]) => <option key={id} value={id}>{name}</option>)}</select></label>
     <CaptionPositionSelect value={appearance.position} onChange={position => setAppearance({position})}/>

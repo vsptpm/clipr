@@ -43,7 +43,7 @@ export function CaptionModeSelect({ mode, onChange }: {
 
 export function CaptionReviewNotice({ review }: { review?: CaptionReview | null }) {
   if (!review) return null;
-  if (review.status==="unverified") return <p className="hint">Caption wording is unverified. Attach a reference subtitle track to compare it.</p>;
+  if (review.status==="unverified") return <p className="hint captionStatus" data-caption-wording="unverified">Wording unverified: attach a reference subtitle track to compare it.</p>;
   if (review.status==="matches-reference") return <p className="hint">Dialogue matches the supplied subtitle track. Source accuracy still needs review.</p>;
   return <details className="captionReview">
     <summary>Caption review · {review.findings.length} {review.findings.length===1 ? "finding" : "findings"}</summary>
@@ -188,6 +188,6 @@ export function CaptionLayoutNotice({ cues, appearance }: { cues?: Cue[]; appear
   return <div className="captionLayoutNotice">
     {walls ? <p className="captionWall" data-caption-wall={walls}><strong>{walls} of {spoken.length} captions are too long for one two-line screen.</strong>{" "}
       The preview and export show each as several two-line screens, with times shared by length. Rebuild captions times the screens to the speech; edited text is only replaced if you confirm.</p> : null}
-    {estimated ? <p className="hint" data-caption-timing="estimated">Caption times are estimated from the length of each phrase, not aligned to the words.</p> : null}
+    {estimated ? <p className="hint captionStatus" data-caption-timing="estimated" title="Each caption's time is shared out by the length of its phrase. Check it against the speech before exporting.">Timing estimated from phrase length, not aligned to words.</p> : null}
   </div>;
 }

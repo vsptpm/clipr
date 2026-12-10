@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { ArrowDown, ArrowUp, Copy, PanelLeft, PanelRight, Plus, Redo2, RefreshCw, Trash2, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, PanelLeft, PanelRight, Pause, Play, Plus, Redo2, RefreshCw, Trash2, Undo2 } from "lucide-react";
 import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, layoutHint, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
   useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
@@ -197,7 +197,7 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
       {caption && showCaptions ? <CaptionScreen text={caption} cue={spoken?.cue} at={sourceTime} appearance={segment?.captionAppearance} position={position}/> : null}
       {overlay ? <p className="sourceCaption sourceOverlay">{overlay}</p> : null}</div>
     <div className="monitorControls"><button className="button" type="button" onClick={() => void play()}>
-      {active===null ? "Play source sequence" : "Pause"}</button>
+      {active===null ? <><Play size={14}/>Play source sequence</> : <><Pause size={14}/>Pause</>}</button>
       <span aria-live="polite">{active===null ? "Source preview" : `Playing segment ${active+1} of ${cuts.length}`}</span></div>
     {failure ? <p role="alert">{failure}</p> : null}
   </div>;
@@ -372,10 +372,10 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
     <CaptionReviewNotice review={review}/>
     <CaptionLayoutNotice cues={segment.captions} appearance={segment.captionAppearance}/>
     {rebuild ? <div className="rebuildCaptions">
-      <button className="button" type="button" data-rebuild-captions disabled={busy || rebuild.blocked} onClick={rebuild.run}>
+      <button className="button" type="button" data-rebuild-captions disabled={busy || rebuild.blocked} onClick={rebuild.run}
+        title="Cuts the captions into two-line screens again from the saved transcript. Their timing is estimated.">
         <RefreshCw size={14}/> Rebuild captions from transcript</button>
-      <p className="hint">{rebuild.blocked ? "Save your changes first: rebuilding replaces the saved captions with a new revision." :
-        "Cuts the captions into two-line screens again from the saved transcript. Their timing is estimated."}</p></div> : null}
+      {rebuild.blocked ? <p className="hint">Save your changes first: rebuilding replaces the saved captions with a new revision.</p> : null}</div> : null}
     <label className="check"><input type="checkbox" checked={segment.captionsEnabled!==false}
       onChange={event => edit({captionsEnabled:event.target.checked})}/> Show captions</label>
     {segment.captionsEnabled!==false ? <>
