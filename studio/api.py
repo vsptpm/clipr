@@ -108,7 +108,7 @@ class TranscriptRequest(Consent):
     externalProcessing: StrictBool = False
     # Who chooses the highlights (EDT-014): Gemini (needs permission to send the transcript), the experimental local
     # model on this computer, or the no-model rule. Local choices send nothing anywhere.
-    selector: Literal["gemini","local","deterministic"] = "gemini"
+    selector: Literal["gemini","local","deterministic","editorial"] = "gemini"
     # Sprint 13 hybrid route: build complete clips locally from the chosen nominations (off unless asked for).
     buildClips: StrictBool = False
 
@@ -296,8 +296,21 @@ def summary(db,row):
     value["hasSource"] = bool(row["source"])
     value["hasSubtitles"] = bool(row["subtitles"])
     value["clipCount"] = db.execute("SELECT count(*) FROM clips WHERE project=?",(row["id"],)).fetchone()[0]
-    latest = db.execute("SELECT state,stage FROM jobs WHERE project=? ORDER BY created DESC LIMIT 1",(row["id"],)).fetchone()
-    value["status"] = dict(latest) if latest else None
+    latest = db.execute("SELECT state,stage,kind,json_extract(payload,'$.localOnly') AS localOnly,"
+                        "json_extract(payload,'$.selector') AS selector FROM jobs WHERE project=? ORDER BY created DESC LIMIT 1",
+                        (row["id"],)).fetchone()
+    value["status"] = dict(state=latest["state"],stage=latest["stage"]) if latest else None
+    value["providerIssue"] = None
+    # A failed optional Gemini run does not undo the project's clips. With clips on file the project keeps the
+    # state of its latest completed job and the provider failure is reported apart. Without clips it stays Failed.
+    provider = latest is not None and latest["state"]=="failed" and (latest["kind"]=="analysis" or
+        latest["kind"]=="transcript-highlights" and not latest["localOnly"] and (latest["selector"] or "gemini") not in ("local","deterministic","editorial"))
+    if provider and value["clipCount"]:
+        done = db.execute("SELECT state,stage FROM jobs WHERE project=? AND state='completed' ORDER BY created DESC LIMIT 1",
+                          (row["id"],)).fetchone()
+        if done:
+            value["status"] = dict(done)
+            value["providerIssue"] = dict(kind=latest["kind"],message="Gemini analysis unavailable. Existing clips are unaffected.")
     # Dashboard facts (UIX-019): counts by review state, never a score, and the time of the last recorded change.
     # "To review" counts what the clip list shows under Needs review: undecided clips the checker doubted. A clip that
     # was approved or rejected is decided, whatever the checker said (UIX-035).

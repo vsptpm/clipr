@@ -42,6 +42,8 @@ type Project = {
   language?: LanguageState;
   selectionSummary?: { requested: number; nominated: number; rejected: number; shown: number; shortfall: number; sentence: string } | null;
   status: { state: string; stage: string } | null;
+  /** A failed optional Gemini run on a project that still has its clips. Not the project's status. */
+  providerIssue?: { kind: string; message: string } | null;
   config?: { language?: string; language_choice?: string; content_category?: string | null; output_mode?: string };
   clipCounts?: { review: number; approved: number; exported: number }; updated?: number; activeJob?: boolean;
   sourceFile?: { name: string; bytes: number } | null;
@@ -159,7 +161,7 @@ function sourceSpan(timeline: Clip["timeline"]) {
 }
 const jobName = (job: Job) => job.kind==="source-download" ? "Download YouTube source" : job.kind==="render" ? "Export MP4" :
   job.kind==="transcript-highlights" ? (job.localOnly ? "Build local transcript" : job.selector==="local" ? "Highlights with local AI" :
-    job.selector==="deterministic" ? "Rule-based highlights" : "Highlights from transcript") : "Analyse source";
+    job.selector==="deterministic" ? "Rule-based highlights" : job.selector==="editorial" ? "Local editorial highlights" : "Highlights from transcript") : "Analyse source";
 
 function ClipPoster({clip,fallback}: {clip: Clip; fallback: React.ReactNode}) {
   const [failed,setFailed] = useState(false);
@@ -470,8 +472,11 @@ export default function Studio() {
         {checkerReview && clip.candidate.editorialConcerns?.length ? <details className="concernDetails" data-editorial-concerns>
           <summary>{undecided ? "Why it needs review" : "Checker's notes"} <span>{clip.candidate.editorialConcerns.length}</span></summary>
           <ul className="concerns">{clip.candidate.editorialConcerns.map(concern => <li key={concern}>{concern}</li>)}</ul></details> : null}
-        {!owner && !checkerReview && clip.editorialCompleteness && clip.editorialCompleteness.status!=="payoff-included" ?
-          <p className="editorialWarning">{clip.editorialCompleteness.reason}</p> : null}
+        {/* Once the owner decides, the payoff warning becomes one of the checker's notes, as the concerns above do. */}
+        {!owner && !checkerReview && clip.editorialCompleteness && clip.editorialCompleteness.status!=="payoff-included" ? undecided ?
+          <p className="editorialWarning">{clip.editorialCompleteness.reason}</p> :
+          <details className="concernDetails" data-editorial-completeness><summary>Checker&apos;s notes <span>1</span></summary>
+            <ul className="concerns"><li>{clip.editorialCompleteness.reason}</li></ul></details> : null}
         {clip.exportLanguageStale ? <p className="hint" data-export-language-stale>Exported before the language was changed.
           Re-export to refresh its captions.</p> : null}
         {checkerReview ? null : <CaptionReviewNotice review={clip.captionFidelity}/>}
@@ -599,6 +604,7 @@ export default function Studio() {
                     {project.clipCounts?.review ? ` · ${project.clipCounts.review} to review` : ""}
                     {project.clipCounts?.approved ? ` · ${project.clipCounts.approved} approved` : ""}
                     {project.clipCounts?.exported ? ` · ${project.clipCounts.exported} exported` : ""}</span>
+                  {project.providerIssue ? <span className="projectFacts" data-provider-issue>{project.providerIssue.message}</span> : null}
                   <span className="projectFooter"><StatusPill state={project.status?.state} stage={project.status?.stage}/>
                     <span title={projectDate.format((project.updated ?? project.created)*1000)}>Updated {shortDate.format((project.updated ?? project.created)*1000)}</span></span>
                 </span>
@@ -674,6 +680,8 @@ export default function Studio() {
           {status && !status.gemini.ready ? <p className="notice callout" data-provider-callout><strong>{
             status.gemini.state==="cooldown" ? "Gemini paused" : status.gemini.state==="configuration-error" ? "Gemini not set up" : "Gemini unavailable"}</strong>
             <span>{status.gemini.detail}</span></p> : null}
+          {detail.providerIssue ? <p className="hint" data-provider-issue>{detail.providerIssue.message}
+            {" "}See Processing for details.</p> : null}
           {status?.gemini.state==="cooldown" && status.gemini.retryAt ? <p className="hint">
             Cooldown until {new Date(status.gemini.retryAt*1000).toLocaleTimeString()}. This is a retry limit, not a recovery estimate.
           </p> : null}
@@ -763,10 +771,10 @@ export default function Studio() {
               {isActive(job) && job.state!=="cancelling" ? <button className="button" disabled={working}
                 onClick={() => void act(() => request("jobs/"+job.id+"/cancel","POST"),"Cancellation requested")}>Cancel</button> : null}
               {["cancelled","failed"].includes(job.state) ? <button className="button" disabled={working ||
-                (job.kind==="analysis" && status?.gemini.ready===false || job.kind==="transcript-highlights" && !job.localOnly && !job.selector?.match(/^(local|deterministic)$/) &&
+                (job.kind==="analysis" && status?.gemini.ready===false || job.kind==="transcript-highlights" && !job.localOnly && !job.selector?.match(/^(local|deterministic|editorial)$/) &&
                   (status?.gemini.transcriptReady ?? status?.gemini.ready)===false)}
                 onClick={() => void act(() => request("jobs/"+job.id+"/retry","POST"),"Retry queued")}>Retry</button> : null}
-              {job.kind==="transcript-highlights" && job.state==="completed" && job.detail.includes("could not be read") ? <button className="button" disabled={working || !job.localOnly && !job.selector?.match(/^(local|deterministic)$/) && (status?.gemini.transcriptReady ?? status?.gemini.ready)===false}
+              {job.kind==="transcript-highlights" && job.state==="completed" && job.detail.includes("could not be read") ? <button className="button" disabled={working || !job.localOnly && !job.selector?.match(/^(local|deterministic|editorial)$/) && (status?.gemini.transcriptReady ?? status?.gemini.ready)===false}
                 onClick={() => void act(() => request("jobs/"+job.id+"/retry","POST",{failedParts:"retry"}),"Unread parts queued")}>Retry unread parts</button> : null}
               {job.kind==="transcript-highlights" && job.state==="failed" && job.detail.includes("Recognition failed") ? <button className="button" disabled={working}
                 onClick={() => void act(() => request("jobs/"+job.id+"/retry","POST",{failedParts:"skip"}),"Continuing without the failed parts")}>Continue without failed parts</button> : null}

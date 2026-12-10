@@ -183,6 +183,50 @@ class ProjectFactsTests(unittest.TestCase):
         row = next(p for p in self.client.get("/api/projects").json() if p["id"] == self.project["id"])
         self.assertEqual(row["clipCounts"], {"review": 1, "approved": 1, "exported": 0})
 
+    def _job(self, key, kind, state, created, payload=None):
+        import json
+        with self.database() as db:
+            db.execute("INSERT INTO jobs VALUES(?,?,?,?,?,?,?,1,?)", (key, self.project["id"], kind, json.dumps(payload or {}),
+                                                                      state, state, "detail", created))
+
+    def _clip(self):
+        import json
+        with self.database() as db:
+            db.execute("INSERT INTO clips VALUES('c1',?,?,'{}','pending',1,NULL)",
+                       (self.project["id"], json.dumps(dict(title="t", startSeconds=0, endSeconds=5))))
+
+    def _status(self):
+        listed = next(p for p in self.client.get("/api/projects").json() if p["id"] == self.project["id"])
+        detail = self.client.get(f"/api/projects/{self.project['id']}").json()
+        self.assertEqual((listed["status"], listed["providerIssue"]), (detail["status"], detail["providerIssue"]))
+        return listed
+
+    def test_failed_gemini_analysis_after_rule_based_clips_is_not_a_failed_project(self):
+        # Owner's fitness vlog: rule-based highlights made clips, then optional Gemini analysis failed with a 503.
+        self._job("j1", "transcript-highlights", "completed", 1, dict(localOnly=False, selector="deterministic"))
+        self._clip()
+        self._job("j2", "analysis", "failed", 2)
+        row = self._status()
+        self.assertEqual(row["status"], {"state": "completed", "stage": "completed"})
+        self.assertEqual(row["providerIssue"]["kind"], "analysis")
+        self.assertIn("Gemini", row["providerIssue"]["message"])
+
+    def test_only_failed_job_keeps_the_project_failed(self):
+        self._job("j1", "analysis", "failed", 1)
+        row = self._status()
+        self.assertEqual(row["status"], {"state": "failed", "stage": "failed"})
+        self.assertIsNone(row["providerIssue"])
+
+    def test_failed_local_job_with_clips_still_reports_failed(self):
+        # Only provider failures are set apart; a local failure is the project's own state.
+        self._job("j1", "transcript-highlights", "completed", 1, dict(selector="deterministic"))
+        self._clip()
+        for index, selector in enumerate(("deterministic", "local", "editorial")):
+            self._job(f"f{index}", "transcript-highlights", "failed", 2+index, dict(selector=selector))
+            row = self._status()
+            self.assertEqual(row["status"]["state"], "failed", selector)
+            self.assertIsNone(row["providerIssue"], selector)
+
     def test_source_file_size_and_reveal(self):
         key = self.project["id"]
         self.assertIsNone(self.client.get(f"/api/projects/{key}").json()["sourceFile"])

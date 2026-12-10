@@ -76,6 +76,22 @@ await suite('decisions',async t=>{
     t.assert(pending.tag && /^Why it needs review 1$/.test(pending.summary||''),'the undecided review clip keeps its tag: '+JSON.stringify(pending));
   });
 
+  await t.test('the payoff warning stays prominent on an undecided clip and becomes a collapsed Checker\'s note once decided',async()=>{
+    const warning=(await clipNamed(decisions.id,titles.rec)).editorialCompleteness;
+    t.assert(warning && warning.status!=='payoff-included','seeded clips carry the local payoff warning: '+JSON.stringify(warning));
+    const read=title=>t.evaluate(`(()=>{const c=${card(title)}, d=c.querySelector('details[data-editorial-completeness]');
+      return {warning:c.querySelector('.editorialWarning')?.textContent.trim()??null, open:d?d.open:null,
+        summary:d?.querySelector('summary').textContent.replace(/\\s+/g,' ').trim()??null,
+        items:d?[...d.querySelectorAll('li')].map(l=>l.textContent.trim()):null};})()`);
+    t.equal(await read(titles.rec),{warning:warning.reason,open:null,summary:null,items:null},'undecided clip keeps the prominent warning');
+    t.equal(await read(titles.rejectedA),{warning:null,open:false,summary:"Checker's notes 1",items:[warning.reason]},'rejected clip: collapsed note');
+    await decide(decisions.id,titles.rec,'approved');
+    await t.openProject('Decisions '+stamp);
+    t.equal(await read(titles.rec),{warning:null,open:false,summary:"Checker's notes 1",items:[warning.reason]},'approved clip: collapsed note');
+    await decide(decisions.id,titles.rec,'pending');
+    await t.openProject('Decisions '+stamp);
+  });
+
   await t.test('a rejection reason saves apart from the clip and stays checked after a reload',async()=>{
     await t.clickSelector('details[data-rejected-clips] > summary');
     await t.waitFor("document.querySelector('details[data-rejected-clips]').open",5,'rejected section opens');
@@ -266,5 +282,35 @@ db.execute("UPDATE clips SET candidate=? WHERE id=?",(json.dumps(c),sys.argv[2])
     t.equal(await t.evaluate('window.__writes'),[],'no request writes anything');
     const after=(await api.get('projects/'+(await api.get('projects')).find(p=>p.title==='Caption screens '+stamp).id)).clips;
     t.equal(after.map(c=>[c.revision,c.timeline]),before.map(c=>[c.revision,c.timeline]),'clips unchanged');
+  });
+
+  // Sprint 21: a failed optional Gemini run after rule-based clips is a note, not the project's status.
+  const jobs=async (project, rows)=>execFileSync(process.env.CLIPR_TEST_PYTHON,['-c',`import json,sqlite3,sys,time
+db=sqlite3.connect(sys.argv[1])
+for i,(kind,state,payload) in enumerate(json.loads(sys.argv[3])):
+    db.execute("INSERT INTO jobs VALUES(?,?,?,?,?,?,?,1,?)",(sys.argv[2]+str(i),sys.argv[2],kind,json.dumps(payload),state,state,
+               "Gemini returned 503" if state=="failed" else "done",time.time()+i))
+db.commit()`,process.env.CLIPR_TEST_SANDBOX+'/studio/studio.sqlite3',project,JSON.stringify(rows)],{timeout:20000});
+  const fine=await seedProject('Provider note '+stamp,{clips:[{title:'Rule pick '+stamp,startSeconds:2,endSeconds:12}]});
+  await jobs(fine.id,[['transcript-highlights','completed',{selector:'deterministic'}],['analysis','failed',{}]]);
+  const failed=await seedProject('Provider failed '+stamp);
+  await jobs(failed.id,[['analysis','failed',{}]]);
+
+  await t.test('a failed Gemini run after clips shows as a quiet note; a project with nothing else still reads Failed',async()=>{
+    await t.open('/');
+    const cardOf=title=>`[...document.querySelectorAll('.projectCard')].find(c=>c.textContent.includes(${JSON.stringify(title)}))`;
+    await t.waitFor(`Boolean(${cardOf('Provider failed '+stamp)})`,30,'project cards');
+    const read=title=>t.evaluate(`(()=>{const c=${cardOf(title)}; return {pill:c.querySelector('.statusPill').textContent.trim(),
+      note:c.querySelector('[data-provider-issue]')?.textContent.trim()??null};})()`);
+    const ok=await read('Provider note '+stamp);
+    t.equal(ok.pill,'Completed','project with clips is not Failed');
+    t.assert(/Gemini analysis unavailable/.test(ok.note||''),'provider note on the card: '+ok.note);
+    t.equal(await read('Provider failed '+stamp),{pill:'Failed',note:null},'only a failed job: Failed');
+    await t.openProject('Provider note '+stamp);
+    const page=await t.evaluate(`({pill:document.querySelector('.projectMeta .statusPill').textContent.trim(),
+      note:document.querySelector('.workHead ~ [data-provider-issue]')?.textContent.trim()??null,
+      loud:Boolean(document.querySelector('.notice[data-provider-issue],.error[data-provider-issue]'))})`);
+    t.equal(page.pill,'Completed','project page status');
+    t.assert(/Gemini analysis unavailable/.test(page.note||'') && !page.loud,'quiet note on the project page: '+JSON.stringify(page));
   });
 });
