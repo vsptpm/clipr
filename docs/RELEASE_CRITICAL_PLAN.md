@@ -52,6 +52,23 @@ Studio was restarted with approval onto `e642d28` (8/8 tables unchanged, Studio 
 | 4 · Malayalam | Both samples re-exported live: two-line captions rebuilt from the cached transcript (18 and 15 screens, estimated timing), blurred whole picture, faces 100% contained | Owner references (CAP-012); small subjects and split-caption placement (RFM-008) |
 | 6 · Studio usability | Rebuild captions, estimated-timing hint, crop-position slider; UI backlog UIX-016–024 scoped | The UI polish sprint |
 
+## Status after sprint 20 (December 10)
+
+The approved restart put sprint 19 live (`b0428c1`). The owner-approved rebuild fixed the six legacy Paalukachal caption sequences. The owner's usability requests are committed in `92a1a1d` and verified offline and in the sandbox, but not live. The Paalukachal 1-of-10 result describes clips built before these fixes, not the current engine. [SPRINT_20.md](SPRINT_20.md)
+
+| Check | State |
+| --- | --- |
+| Owner decisions, exports and approved clip `141de907` preserved | **Live verified:** tables, decisions, media links and 14 file hashes unchanged; `141de907` byte-identical |
+| Legacy caption walls (CAP-017) | **Live:** 6 rebuilt, 0 skipped, 0 walls left |
+| Endings (EDT-021), rejection reasons and clip list (UIX-031) | **Live** in `b0428c1`. The list was seen live; no new clip has been built live yet |
+| At most two drawn lines for every cue (CAP-018) | Offline and sandbox verified: exact Python/TS parity; real renders ≤ two lines. Not live |
+| Automatic layout for new clips (UIX-033) | Offline and sandbox verified; existing clips unchanged. Not live |
+| CC switch in the preview (UIX-034) | Sandbox verified: nothing saved. Not live |
+| New / Earlier version / Development check labels (UIX-032) | Sandbox verified. Not live |
+| Readability against the approved clip (CAP-019) | Reviewed: preview matches the export; no change |
+| Gemini, models, benchmarks | None |
+| Next | Fresh owner acceptance testing; an approved restart to put `92a1a1d` live |
+
 ## Status after sprint 19 (December 10)
 
 The owner's first acceptance review: Paalukachal, 1 clip approved and 9 rejected, for caption placement and endings (EVL-017). Fixes are built and verified in the sandbox and offline. They are not live: the live Studio is still `262a032` and needs an approved restart. [SPRINT_19.md](SPRINT_19.md)

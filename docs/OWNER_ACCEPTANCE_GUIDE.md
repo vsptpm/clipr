@@ -1,17 +1,17 @@
 # Owner acceptance guide · December 14 personal MVP
 
-December 10, 2026, after sprint 18. This guide is for the owner. It covers the live Studio, how to use it day to day, what to try during acceptance testing, its known limits and the decisions that are still open. [Sprint 18](SPRINT_18.md) · [Roadmap](ROADMAP.md) · [Release plan](MVP_RELEASE_PLAN.md)
+December 10, 2026, after sprint 20. This guide is for the owner. It covers the live Studio, how to use it day to day, what to try during acceptance testing, its known limits and the decisions that are still open. [Sprint 20](SPRINT_20.md) · [Sprint 18](SPRINT_18.md) · [Roadmap](ROADMAP.md) · [Release plan](MVP_RELEASE_PLAN.md)
 
 ## Where it runs
 
-- **Studio:** http://127.0.0.1:3011 (API on port 8010, plus a background worker). It runs build `262a032`, and its health was checked on December 10.
+- **Studio:** http://127.0.0.1:3011 (API on port 8010, plus a background worker). It runs build `b0428c1` (sprint 19), started in sprint 20, and its health was checked on December 10. Sprint 20's changes (`92a1a1d`) are committed but not live.
 - **Start it after a reboot** from the project folder:
   - macOS: `./start.sh`
   - Windows: `start.cmd`
 
   The first start after an update rebuilds the web interface, which takes about a minute.
 - **Stop it** with Ctrl+C in the launcher window. Wait until the Processing tab shows no running job first.
-- **Data** lives in `storage/studio/`, outside Git: the database, downloaded sources and exports. A backup taken after the sprint 18 shutdown is at `storage/validation/sprint18/activation/studio-before.sqlite3`.
+- **Data** lives in `storage/studio/`, outside Git: the database, downloaded sources and exports. A backup taken after the sprint 20 shutdown is at `storage/validation/sprint20/activation/studio-after-shutdown.sqlite3`, and one taken before the caption rebuild at `storage/validation/sprint20/activation/studio-before-caption-rebuild.sqlite3`.
 
 ## Daily use in brief
 
@@ -70,7 +70,24 @@ All three pages are local files. Open them in a browser straight from the projec
 
 The excerpts come from NASA HWHAP 418 and are for internal evaluation only.
 
-## After sprint 19 (needs an approved restart to go live)
+## Fresh acceptance test (sprint 20)
+
+The live Studio now runs sprint 19 (`b0428c1`). The six old Paalukachal caption sequences were rebuilt with your approval. Your decisions, exports and the approved clip are unchanged.
+
+1. **Paalukachal clip list.** Check the counts (1 approved, 9 rejected) and that **Rejected** is collapsed. Open it, give reasons on a rejected clip if you wish, and use **Undecide** to bring one back.
+2. **Rebuilt captions.** Open a rebuilt clip, such as "വെൽക്കം ടോ…" or "പ്ലാന ഒന്നും…", in the editor. Every caption should be one or two lines, placed as in the approved clip.
+3. **Fresh clips.** Analyse a project with **Build complete clips locally**, or make a manual clip. These are built by the current engine, and they are the clips to judge it by. Look at their endings and captions. Paalukachal's 1-of-10 result describes clips built before the sprint 19 fixes.
+4. **Reject with reasons** where something is wrong. The reasons are kept apart from the clip.
+
+## After sprint 20 (needs an approved restart to go live)
+
+- **Never more than two lines.** A caption too long for two lines is shown as several two-line screens in the preview and the export. The saved text is not changed. Exceptions: a single word wider than two lines, text with its own line breaks, and overlay text.
+- **Automatic layout for new clips.** Newly built clips start on Automatic layout. Change it in the editor's Layout tab. Existing clips keep the layout they have.
+- **CC in the preview.** A **CC** button on the preview monitor hides or shows captions while you watch. It saves nothing and does not change the export. An exported MP4 has its captions burned in.
+- **New and earlier clips.** Cards say **New** for clips built by the current version, **Earlier version** for clips built before it, and **Development check** for test work. A note above the list says when decisions on earlier clips should not be read as how the current engine performs.
+- **Caption readability.** The approved clip was checked against its preview: same size, two lines, same break and same height. No size or padding change was made. Say if captions are hard to read over bright scenes.
+
+## After sprint 19 (live since sprint 20)
 
 - **Old captions.** Six rejected Paalukachal clips still hold captions from before two-line screens. A banner offers **Rebuild old captions**. It never touches edited captions, exported clips or decisions. A single clip can be rebuilt from its editor.
 - **What you see is what you export.** The editor preview draws captions at the export's size, position and line break. A screen on two lines in the preview is two lines in the MP4.
@@ -81,7 +98,8 @@ The excerpts come from NASA HWHAP 418 and are for internal evaluation only.
 ## Known limitations
 
 - **Gemini analysis is unreliable at the moment.** The free-tier capability check answered 503 twice (PRV-012). Local analysis with "Build complete clips locally" always works, but it finds fewer and plainer clips.
-- **Late payoffs are often missed.** Clipr cannot yet reliably find a late reveal, such as the finished dish or the boil-over, without help. Mark those moments by hand.
+- **Late payoffs are often missed.** Clipr cannot yet reliably find a late reveal, such as the finished dish or the boil-over, without help. Mark those moments by hand. Without a model, a clip can stop just before the visual event it leads to (EDT-023).
+- **Topic changes at the end.** A clip can close on the first words of the next topic (EDT-024). A clip can only end at the end of a recogniser row, even where the row has a long pause inside it (EDT-022).
 - **Malayalam accuracy is unmeasured on your speech.** Recognition uses Sherpa locally. Caption timing is estimated per line, not per word, and is marked as estimated.
 - **Automatic layout is previewed only on request.** Automatic is planned when you click Preview, which takes a few seconds per cut. The plan is not saved with the clip. A changed cut is planned again, and the export plans for itself in the same way.
 - **The download total can differ slightly from the final file.** It comes from YouTube's format sizes: 83.9 MB shown against an 84.3 MB file after merging. Sources without exact sizes show "Preparing download" and the MB staged, with no percentage.
@@ -96,4 +114,5 @@ The excerpts come from NASA HWHAP 418 and are for internal evaluation only.
 3. **Blind ratings (EDT-018).** Complete the blind pages above. Without them the verifier's calibration rests only on AI readings.
 4. **Malayalam references (CAP-012).** Complete the transcription page. Without it Malayalam captions stay unmeasured.
 5. **Editor tabs (UIX-022).** Keep the current four tabs (Video, Layout, Captions, Audio), rename them Cut, Picture, Captions and Sound as planned, or name the controls to move.
-6. **Further restarts.** Any fix found during acceptance needs another approved idle restart to go live.
+6. **Sprint 20 restart.** Approve an idle restart to put sprint 20 (`92a1a1d`) live, after this acceptance test or with it.
+7. **Further restarts.** Any fix found during acceptance needs another approved idle restart to go live.

@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Sprint 19 owner feedback (December 10): caption walls, endings and rejection feedback built, sandbox and offline verified, not live; next: owner review of [SPRINT_19.md](SPRINT_19.md) and approval of an idle restart.
+- **Next checkpoint:** Sprint 20 (December 10): sprint 19 is live on `b0428c1` and the Paalukachal legacy captions are rebuilt. The sprint 20 usability changes (`92a1a1d`) are verified but not live. Next: fresh owner acceptance testing ([OWNER_ACCEPTANCE_GUIDE.md](OWNER_ACCEPTANCE_GUIDE.md)), then an approved restart.
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,41 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 10, 2026 · Sprint 20 · Live rollout and owner usability requests (CAP-017, CAP-018, CAP-019, UIX-031–034, RFM-009, EDT-022–024)
+
+- **Restart (owner approved):**
+  - The queue was idle. SIGTERM went to the launcher; its ports closed at 18:42:00.
+  - Backups `studio-before.sqlite3` and `studio-after-shutdown.sqlite3` both have integrity ok and compare identical: 5 projects, 26 clips, revision sum 54, 21 jobs.
+  - Started on `b0428c1` with request limit 3.
+  - Compared with the backup: 8 tables unchanged plus `clip_feedback`; 14 files hash OK.
+  - Evidence: `storage/validation/sprint20/activation/`.
+- **Legacy caption rebuild (owner decision):**
+  - A snapshot was taken first.
+  - `rebuild-old` rebuilt `2b23530f`, `69f904d1`, `53eedc03`, `67a8f169`, `14ff163b` and `df788f72`; skipped none.
+  - Afterwards: 0 walls; only those 6 clips changed; `141de907` byte-identical; decisions and media unchanged.
+  - The read-only live screenshots are in `live/`.
+- **Two-line maximum (CAP-018):**
+  - `display_screens` splits cues that cannot fit two lines at draw time; the TypeScript port has exact parity.
+  - Real renders: 598–1090 px blocks became screens of at most 158 px.
+  - No live Paalukachal cue needs it; 5 pending NASA evaluation clips do.
+  - A subagent built the split and its parity tests.
+- **UIX-033:** Automatic layout for new highlights and story cuts; existing clips untouched; the test render with Automatic passes.
+- **UIX-034:** CC button on the preview monitors, local state only. The first version failed axe (accessible name lacked "CC"); fixed.
+- **UIX-032:**
+  - `recordedAt` and `engineRevision` on new clips. The first version called `git` through `subprocess`, which a test patching `Popen` intercepted; the revision is now read from the Git files.
+  - New / Earlier version / Development check tags and a history note.
+- **CAP-019:**
+  - The approved export (Minimal 60, outline 3, no box) matches its sandbox preview: 15 px on 270 px, same lines and height.
+  - No change made; bright-background legibility not measured.
+- **Recorded:** EDT-023 (visual payoff, M1) and EDT-024 (topic drift). RFM-009 completed by owner decision.
+- **Tests:**
+  - backend 488/488;
+  - TypeScript clean;
+  - browser 183/183 in 14 suites (first run 10 failures from this sprint's changes, all fixed);
+  - sandbox provider usage none, 0 YouTube seconds.
+- **Provider use:** none before or after; no provider could be called.
+- **Commits:** `f24afff`, `92a1a1d`, plus this record. No further restart: sprint 20 code is not live.
 
 ## December 10, 2026 · Sprint 19 · Owner acceptance feedback (EVL-017, CAP-017, EDT-021, EDT-022, UIX-031, RFM-009)
 

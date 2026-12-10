@@ -1,8 +1,22 @@
 # Clipr project status
 
-Updated December 10, 2026 (sprint 19).
+Updated December 10, 2026 (sprint 20).
 
 ## Current checkpoint
+
+- **Sprint 20, December 10 — live rollout of sprint 19 and owner usability requests (CAP-017, CAP-018, CAP-019, UIX-031–034, RFM-009, EDT-022–024; M0).**
+  - **Live:** after an approved idle restart, the Studio (http://127.0.0.1:3011) runs `b0428c1` (sprint 19), worker request limit 3. The backup after graceful shutdown has integrity ok. The 8 original tables are unchanged, `clip_feedback` was added, and 14 owner files are hash-identical.
+  - **Caption rebuild:** owner-approved Rebuild old captions on Paalukachal rebuilt 6 clips, skipped 0, and left 0 walls. Decisions, exports and `141de907` are unchanged.
+  - **Committed in `f24afff` and `92a1a1d`, verified offline and in the sandbox, not live:**
+    - every cue drawn at most two lines, with long cues split into two-line screens for display only (CAP-018);
+    - Automatic layout for new clips (UIX-033);
+    - CC in the preview (UIX-034);
+    - New / Earlier version / Development check labels, with a note that earlier decisions are not current engine performance (UIX-032).
+  - **Readability:** reviewed against the approved clip; the preview matches the export; no change (CAP-019).
+  - **Limitations:** EDT-023 (visual payoff) and EDT-024 (topic drift) recorded.
+  - **Tests:** 488/488 backend, TypeScript clean, browser 183/183 in 14 suites.
+  - **Provider use:** no Gemini request, no model, no benchmark. Provider usage was unchanged: no provider could be called by this work, and sandbox usage was none.
+  - **Next:** fresh owner acceptance testing, then an approved restart for `92a1a1d`. [SPRINT_20.md](SPRINT_20.md)
 
 - **Sprint 19, December 10 — owner acceptance feedback (EVL-017, CAP-017, EDT-021, EDT-022, UIX-031, RFM-009; M0).** The owner reviewed Paalukachal: 1 approved, 9 rejected (caption placement, endings), recorded as human evidence with decisions untouched. Caption walls come from 6 clips saved before CAP-016: Rebuild old captions (skips edited, exported and exporting clips), two-line burn-in with the shaper's own break (116/116), and a preview at the export's size, margins and break (parity 0/116). Endings settle at speech pauses for recogniser window cuts, drop closing fillers and keep vlog reaction room; the approved clip's cuts are unchanged and 2 endings are flagged mid-sentence (EDT-022). Rejection reasons, counts, Rejected collapsed, approved clips no longer "Needs review". Sandbox and offline verified; **not live** (Studio still `262a032`, restart needs approval). No Gemini request. 482/482 backend, TypeScript clean, browser 181/181. [SPRINT_19.md](SPRINT_19.md)
 
