@@ -41,6 +41,7 @@ SUITES = {
     "transcript":"browser/transcript.mjs",
     "visual":"browser/visual.mjs",
     "polish":"browser/polish.mjs",
+    "decisions":"browser/decisions.mjs",
 }
 
 
