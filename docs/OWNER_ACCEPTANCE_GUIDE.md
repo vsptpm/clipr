@@ -72,7 +72,7 @@ The excerpts come from NASA HWHAP 418 and are for internal evaluation only.
 
 ## Fresh acceptance test (sprint 20)
 
-The live Studio now runs sprints 19 and 20 (`a4b32c5`). The six old Paalukachal caption sequences were rebuilt with your approval. Your decisions, exports and the approved clip are unchanged.
+The live Studio now runs sprints 19 and 20 plus the final UI polish (`1c8d833`). The six old Paalukachal caption sequences were rebuilt with your approval. Your decisions, exports and the approved clip are unchanged.
 
 1. **Paalukachal clip list.** Check the counts (1 approved, 9 rejected) and that **Rejected** is collapsed. Open it, give reasons on a rejected clip if you wish, and use **Undecide** to bring one back.
 2. **Rebuilt captions.** Open a rebuilt clip, such as "വെൽക്കം ടോ…" or "പ്ലാന ഒന്നും…", in the editor. Every caption should be one or two lines, placed as in the approved clip.
