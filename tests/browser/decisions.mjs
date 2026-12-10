@@ -1,5 +1,6 @@
-// Sprint 19 owner review: clip counts, decided sections, rejection reasons, Undecide, the old-caption wall with its
+// Sprint 20: CC on the preview monitor and clip origin labels. Sprint 19 owner review: clip counts, decided sections, rejection reasons, Undecide, the old-caption wall with its
 // project rebuild, and editor caption screens drawn at the export's size. Generated footage only; no provider request.
+import {execFileSync} from 'node:child_process';
 import {suite,api,seedProject,API,delay} from './driver.mjs';
 
 async function patchClip(id, body) {
@@ -159,6 +160,10 @@ await suite('decisions',async t=>{
     await t.click('Captions','.inspector [role=tab]');
     await t.waitFor("Boolean([...document.querySelectorAll('.inspectorPanel:not([hidden]) [data-caption-wall]')].find(e=>e.offsetParent!==null))",10,'wall in the Captions tab');
     t.assert(Number(await t.evaluate("document.querySelector('.inspectorPanel:not([hidden]) [data-caption-wall]').dataset.captionWall"))>=1,'wall count in the editor');
+    // CAP-018: the preview draws the over-long cue as the export does, one two-line screen at a time.
+    const drawn=await t.waitFor(`(()=>{const p=document.querySelector('.editMonitor p.sourceCaption:not(.sourceOverlay)');
+      return p && {lines:Number(p.dataset.captionLines),shown:p.innerText.split('\\n').length,chars:p.innerText.length};})()`,10,'preview caption of the wall');
+    t.assert(drawn.lines<=2 && drawn.shown<=2 && drawn.chars<wallText.length,'wall previewed as a two-line screen: '+JSON.stringify(drawn));
     await t.click('Back to clips');
     await t.waitFor("Boolean(document.querySelector('[data-rebuild-old]'))",15,'clip list again');
   });
@@ -208,4 +213,58 @@ await suite('decisions',async t=>{
       await t.viewport(1366,768);
     });
   }
+
+  // Sprint 20 (UIX-032): clips are labelled by where they came from, and decisions on earlier clips are not presented as
+  // the current engine's performance.
+  const originTitles={fresh:'Fresh pick '+stamp,old:'Earlier pick '+stamp};
+  const origins=await seedProject('Origins '+stamp,{clips:[
+    {title:originTitles.fresh,startSeconds:2,endSeconds:12},{title:originTitles.old,startSeconds:14,endSeconds:24}],automaticLayout:true});
+  const earlier=await clipNamed(origins.id,originTitles.old);
+  // Stand in for a clip saved before clips were stamped: remove the stamp in the sandbox database.
+  execFileSync(process.env.CLIPR_TEST_PYTHON,['-c',`import json,sqlite3,sys
+db=sqlite3.connect(sys.argv[1]); row=db.execute("SELECT candidate FROM clips WHERE id=?",(sys.argv[2],)).fetchone()
+c=json.loads(row[0]); c.pop("recordedAt"); c.pop("engineRevision",None)
+db.execute("UPDATE clips SET candidate=? WHERE id=?",(json.dumps(c),sys.argv[2])); db.commit()`,
+    process.env.CLIPR_TEST_SANDBOX+'/studio/studio.sqlite3',earlier.id],{timeout:20000});
+  const development=await seedProject('[Sprint 99 check] Development '+stamp,{clips:[{title:'Check pick '+stamp,startSeconds:2,endSeconds:12}]});
+
+  await t.test('new clips are marked New, earlier ones Earlier version, with a note that their decisions are history',async()=>{
+    const fresh=await clipNamed(origins.id,originTitles.fresh);
+    t.assert(/^\d{4}-\d\d-\d\dT/.test(fresh.candidate.recordedAt||''),'new clip stamped: '+fresh.candidate.recordedAt);
+    t.equal(fresh.timeline.framing,{mode:'auto'},'new clip starts on Automatic layout');
+    await t.openProject('Origins '+stamp);
+    const state=await t.evaluate(`({fresh:${card(originTitles.fresh)}.querySelector('[data-clip-origin]')?.dataset.clipOrigin,
+      freshText:${card(originTitles.fresh)}.querySelector('[data-clip-origin]')?.textContent.trim(),
+      old:${card(originTitles.old)}.querySelector('[data-clip-origin]')?.dataset.clipOrigin,
+      oldText:${card(originTitles.old)}.querySelector('[data-clip-origin]')?.textContent.trim(),
+      note:document.querySelector('[data-earlier-clips]')?.innerText.replace(/\\s+/g,' ') ?? null})`);
+    t.equal([state.fresh,state.freshText],['current','New'],'fresh clip label');
+    t.equal([state.old,state.oldText],['earlier','Earlier version'],'earlier clip label');
+    t.assert(/1 of 2 clips were made by an earlier version/.test(state.note||'') && /not how the current engine performs/.test(state.note),'history note: '+state.note);
+    await t.openProject('[Sprint 99 check] Development '+stamp);
+    const check=await t.evaluate(`({origin:document.querySelector('.candidate [data-clip-origin]')?.dataset.clipOrigin,
+      note:document.querySelector('[data-earlier-clips]')?.innerText.replace(/\\s+/g,' ') ?? null})`);
+    t.equal(check.origin,'development','development check label');
+    t.assert(/^All 1 clips/.test(check.note||''),'note covers development checks: '+check.note);
+  });
+
+  await t.test('CC on the preview hides and shows captions without saving anything',async()=>{
+    await t.openProject('Caption screens '+stamp);
+    const before=(await api.get('projects/'+(await api.get('projects')).find(p=>p.title==='Caption screens '+stamp).id)).clips;
+    const index=await t.evaluate(`[...document.querySelectorAll('.candidate')].indexOf(${card('Karaoke screen '+stamp)})`);
+    await t.openEditor(index);
+    await t.waitFor(measure,15,'preview caption');
+    await t.evaluate(`(()=>{window.__writes=[]; const real=window.fetch; window.fetch=(url,init)=>{
+      if (init?.method && init.method!=='GET') window.__writes.push([String(url),init.method]); return real(url,init);};})()`);
+    const toggle=".editMonitor [data-cc-toggle]";
+    t.equal(await t.evaluate(`document.querySelector('${toggle}')?.getAttribute('aria-pressed')`),'true','CC starts on');
+    await t.clickSelector(toggle);
+    await t.waitFor(`!document.querySelector('.editMonitor p.sourceCaption:not(.sourceOverlay)')`,5,'caption hidden');
+    t.equal(await t.evaluate(`document.querySelector('${toggle}').getAttribute('aria-pressed')`),'false','CC off');
+    await t.clickSelector(toggle);
+    await t.waitFor(measure,5,'caption shown again');
+    t.equal(await t.evaluate('window.__writes'),[],'no request writes anything');
+    const after=(await api.get('projects/'+(await api.get('projects')).find(p=>p.title==='Caption screens '+stamp).id)).clips;
+    t.equal(after.map(c=>[c.revision,c.timeline]),before.map(c=>[c.revision,c.timeline]),'clips unchanged');
+  });
 });

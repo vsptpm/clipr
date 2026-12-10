@@ -1,4 +1,4 @@
-import { captionLines, needsMoreThanTwoLines } from "./caption-lines";
+import { captionLines, needsMoreThanTwoLines, displayLinesAt } from "./caption-lines";
 import { type CSSProperties, useEffect, useState } from "react";
 
 export type CaptionMode = "verbatim" | "condensed" | "overlay";
@@ -111,14 +111,23 @@ const TEMPLATE_STYLE: Record<string,{size:number,stroke:number,bold:boolean}> = 
 
 /** One caption screen drawn as the export burns it in: the template's size and outline scaled to the monitor, the
  * export's margins, and the export's own break into two lines (sprint 19). */
-export function CaptionScreen({ text, appearance, position }: { text: string; appearance?: CaptionAppearance; position: string }) {
+export function CaptionScreen({ text, appearance, position, cue, at }: { text: string; appearance?: CaptionAppearance; position: string;
+  cue?: Cue; at?: number }) {
   const own = TEMPLATE_STYLE[appearance?.template ?? "karaoke"] ?? TEMPLATE_STYLE.karaoke;
   const size = typeof appearance?.size==="number" ? appearance.size : own.size;
   const stroke = typeof appearance?.stroke==="number" ? appearance.stroke : own.stroke;
-  const lines = captionLines(text,size);
+  // A cue too long for two lines is shown as the export shows it: consecutive two-line screens (CAP-018).
+  const lines = (cue && at!==undefined ? displayLinesAt(cue,at,size) : null) ?? captionLines(text,size);
   return <p className={`sourceCaption caption-${position}`} data-caption-lines={lines.length}
     style={{"--caption-size":String(size),"--caption-stroke":String(stroke),fontWeight:own.bold ? 700 : undefined} as CSSProperties}>
     {lines.join("\n")}</p>;
+}
+/** CC on the preview monitor (UIX-034). Hides captions in this preview only: nothing is saved, and the export still
+ * burns in whatever the clip's caption settings say. */
+export function CaptionToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return <button type="button" className="ccToggle" data-cc-toggle aria-pressed={on} onClick={() => onChange(!on)}
+    title={on ? "Hide captions in this preview. The export is not changed." : "Show captions in this preview."}
+    aria-label="CC: captions in this preview">CC</button>;
 }
 const positionNames: Record<string,string> = {
   lower: "lower safe area", "lower-edge": "lower edge", upper: "upper safe area", "upper-edge": "upper edge",
@@ -168,7 +177,7 @@ export function CaptionPlacementNote({ state, positions }: {
       : "Automatic placement applies when the clip has captions."}</p>;
 }
 
-/** In the Captions tab: screens that would cover the picture, and whether the times are estimated (sprint 19). */
+/** In the Captions tab: captions too long for one two-line screen, and whether the times are estimated (sprint 19). */
 export function CaptionLayoutNotice({ cues, appearance }: { cues?: Cue[]; appearance?: CaptionAppearance }) {
   const own = TEMPLATE_STYLE[appearance?.template ?? "karaoke"] ?? TEMPLATE_STYLE.karaoke;
   const size = typeof appearance?.size==="number" ? appearance.size : own.size;
@@ -177,8 +186,8 @@ export function CaptionLayoutNotice({ cues, appearance }: { cues?: Cue[]; appear
   const estimated = spoken.some(cue => (cue as Cue & {timing?: string}).timing==="estimated");
   if (!walls && !estimated) return null;
   return <div className="captionLayoutNotice">
-    {walls ? <p className="captionWall" data-caption-wall={walls}><strong>{walls} of {spoken.length} screens need more than two lines.</strong>{" "}
-      They were saved before captions were cut into two-line screens and would cover the picture. Rebuild captions fixes them; edited text is only replaced if you confirm.</p> : null}
+    {walls ? <p className="captionWall" data-caption-wall={walls}><strong>{walls} of {spoken.length} captions are too long for one two-line screen.</strong>{" "}
+      The preview and export show each as several two-line screens, with times shared by length. Rebuild captions times the screens to the speech; edited text is only replaced if you confirm.</p> : null}
     {estimated ? <p className="hint" data-caption-timing="estimated">Caption times are estimated from the length of each phrase, not aligned to the words.</p> : null}
   </div>;
 }

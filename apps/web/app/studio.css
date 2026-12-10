@@ -300,6 +300,10 @@ textarea { min-height: 59px; resize: vertical; }
 .sourceMonitor .splitPreview { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
 .sourceMonitor .splitPreview+video { opacity: 0; }
 .sourceMonitor .sourceCaption { z-index: 2; }
+/* Preview-only caption switch (UIX-034), in the corner no caption position reaches. */
+.ccToggle { position: absolute; right: 8px; bottom: 8px; z-index: 3; min-height: 24px; padding: 2px 7px; border-radius: 5px;
+  border: 1px solid var(--canvas-ink); background: var(--canvas-chip); color: var(--canvas-ink); font-size: .7rem; font-weight: 700; letter-spacing: .04em; }
+.ccToggle[aria-pressed="false"] { opacity: .65; text-decoration: line-through; }
 .framing-center video { object-fit: cover; }
 /* Captions are drawn as the export burns them in (sprint 19): the monitor is the 1080 px wide portrait canvas, so
    1cqw is 10.8 export pixels. Size, outline, margins (115 left, 170 right) and each position's vertical margin

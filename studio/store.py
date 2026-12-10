@@ -334,6 +334,32 @@ def silent_story(clip, video):
     return dict({k:v for k,v in clip.items() if k!="captions"},segments=[segment],visualMoment=True)
 
 
+_REVISION = []
+
+
+def engine_revision():
+    """The code revision new clips are built with, so the clip list can tell them apart from clips made by earlier
+    versions (UIX-032). CLIPR_ENGINE_REVISION overrides it. Read from the checkout's Git files, without starting a
+    process; outside a Git checkout it is None."""
+    if not _REVISION:
+        value = os.getenv("CLIPR_ENGINE_REVISION")
+        if not value:
+            try:
+                git = Path(__file__).resolve().parent.parent/".git"
+                head = (git/"HEAD").read_text().strip()
+                if head.startswith("ref: "):
+                    ref = head[5:]
+                    loose = git/ref
+                    head = loose.read_text().strip() if loose.exists() else next(
+                        (line.split()[0] for line in (git/"packed-refs").read_text().splitlines()
+                         if line.endswith(" "+ref)),"")
+                value = head[:7] if re.fullmatch(r"[0-9a-f]{40}",head) else None
+            except OSError:
+                value = None
+        _REVISION.append(value)
+    return _REVISION[0]
+
+
 def record_candidates(db, project, report):
     row = db.execute("SELECT * FROM projects WHERE id=?",(project,)).fetchone()
     if report.get("videoId")!=row["video"] or not isinstance(report.get("clips"),list):
@@ -385,10 +411,15 @@ def record_candidates(db, project, report):
                 db.execute("UPDATE clips SET candidate=? WHERE id=?",(json.dumps(earlier),identifier))
             continue
         identifier = uuid4().hex
+        # Stamped so the list can separate clips from this engine from those made before it (UIX-032).
+        candidate = dict(candidate,recordedAt=time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),engineRevision=engine_revision())
         old[key] = (identifier,candidate)
+        # New clips start on Automatic layout (UIX-033). A layout already in the candidate is kept, and the editor's
+        # Layout control overrides it per clip or cut. Clips saved before this are never changed.
         if "segments" in candidate:
             edit = dict(title=candidate["title"],output=candidate.get("output",{}),segments=[
                 dict(segment,captionAppearance={"template":template,**segment.get("captionAppearance",{})},
+                     framing=segment.get("framing") or {"mode":"auto"},
                      **({"normaliseAudio":True} if normalised else {}))
                 for segment in candidate["segments"]])
             edit["mapping"] = story_mapping(edit,row["duration"],row["video"]).describe()
@@ -399,9 +430,7 @@ def record_candidates(db, project, report):
             edit["captionAppearance"] = {"template":template}
             if normalised:
                 edit["normaliseAudio"] = True
-            recommendation = candidate.get("editingRecommendation")
-            if isinstance(recommendation,dict) and recommendation.get("layout") in ("full-frame","fit","center","track","split"):
-                # Saved analyses may still recommend padding. Automatic clips fill the surround instead.
-                edit["framing"] = {"mode":"fit" if recommendation["layout"]=="full-frame" else recommendation["layout"]}
+            # A planner's layout suggestion stays in the candidate for reference; the clip starts on Automatic.
+            edit["framing"] = candidate.get("framing") if isinstance(candidate.get("framing"),dict) else {"mode":"auto"}
         db.execute("INSERT INTO clips VALUES(?,?,?,?,'pending',1,NULL)",
                    (identifier,project,json.dumps(candidate),json.dumps(edit)))

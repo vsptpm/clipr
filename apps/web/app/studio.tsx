@@ -14,6 +14,7 @@ type Clip = {
   id: string; candidate: Timeline & {
     editorialScore?: number; rationale?: string; selectionSource?: string;
     generationOrigin?: string; editorialStatus?: "recommended" | "review"; editorialConcerns?: string[];
+    recordedAt?: string; engineRevision?: string | null;
     multimodalEvidence?: Partial<Record<"speech" | "visual" | "audioEvent", string>>;
   };
   timeline: Timeline | StoryTimeline; decision: string; revision: number; hasMedia: boolean; mediaVersion: string | null;
@@ -144,6 +145,11 @@ const INTERNAL = /^\[Internal evaluation\]\s*/;
 const methodNames: Record<string,string> = {"local-ai":"Local AI","deterministic":"Rule, no model","gemini":"Gemini","saved-answers":"Saved answers",
   "owner":"You","local-visual":"Local vision"};
 const ownerMade = (clip: Clip) => clip.candidate.selectionSource==="owner" || ["manual","manual-visual"].includes(clip.candidate.generationOrigin ?? "");
+/** A clip the engine made before clips were stamped with when and by which revision they were built (UIX-032).
+ * Decisions on these clips describe that earlier version, not the current engine. */
+const earlierVersion = (clip: Clip) => !ownerMade(clip) && !clip.candidate.recordedAt;
+/** Development check projects and clips, named "[Sprint N …]" by the sessions that made them. */
+const DEVELOPMENT = /^\[Sprint \d+/;
 /** Source interval a clip covers, for the card: "Source 1:02–1:40", plus the number of cuts for stories. */
 function sourceSpan(timeline: Clip["timeline"]) {
   if (!("segments" in timeline)) return `Source ${clock(timeline.startSeconds)}–${clock(timeline.endSeconds)}`;
@@ -449,11 +455,16 @@ export default function Studio() {
             clip.candidate.generationOrigin==="local-construction" && !checkerReview ? <span className="tag" data-editorial-status="recommended" title="Built on this computer from the chosen moment">Built locally</span> : null}
           {clip.candidate.generationOrigin==="manual-visual" ? <span className="tag" data-visual-origin="manual" title="Marked by you in the full video. Captions start off.">Visual moment · marked by you</span> :
             clip.candidate.generationOrigin==="local-evidence" ? <span className="tag" data-visual-origin="automatic" title="Found from frames on this computer. Not reviewed by a person.">Visual moment · found locally</span> : null}
+          {DEVELOPMENT.test(detail.title ?? "") || DEVELOPMENT.test(clip.timeline.title) ?
+            <span className="tag origin" data-clip-origin="development" title="Made during a development check, not by you.">Development check</span> :
+            earlierVersion(clip) ? <span className="tag origin" data-clip-origin="earlier" title="Made by an earlier version of Clipr. Its approval or rejection describes that version, not the current engine.">Earlier version</span> :
+            !ownerMade(clip) && clip.candidate.recordedAt ? <span className="tag origin" data-clip-origin="current"
+              title={`Built ${new Date(clip.candidate.recordedAt).toLocaleString()}${clip.candidate.engineRevision ? ` by revision ${clip.candidate.engineRevision}` : ""}.`}>New</span> : null}
           {clip.hasMedia ? <span className="tag done">Exported</span> : null}</div>
         <p className="clipFacts">{sourceSpan(clip.timeline)}{estimated ? <> · <span data-caption-timing="estimated"
           title="Caption times are estimated from the length of each phrase, not aligned to the words. Check them in the editor.">caption timing estimated</span></> : null}</p>
         {layout?.overTwoLines ? <p className="captionWall" data-caption-wall={layout.overTwoLines}>
-          <strong>Old captions:</strong> {layout.overTwoLines} of {layout.screens} caption screens need more than two lines and would cover the picture.
+          <strong>Old captions:</strong> {layout.overTwoLines} of {layout.screens} captions are too long for one two-line screen. They are shown as several two-line screens; rebuilding times them to the speech.
           {layout.edited ? " They were edited, so Clipr will not replace them unless you confirm in the editor." : " Rebuild captions in the editor makes two-line screens from the transcript."}</p> : null}
         <div className="disclosures">
         {checkerReview && clip.candidate.editorialConcerns?.length ? <details className="concernDetails" data-editorial-concerns>
@@ -784,8 +795,16 @@ export default function Studio() {
                   <span data-count="review">{toReview.length} need review</span>
                   <span data-count="approved">{approved.length} approved</span>
                   <span data-count="rejected">{rejected.length} rejected</span></p>
+                {(() => {
+                  const earlier = detail.clips.filter(clip => earlierVersion(clip) || DEVELOPMENT.test(detail.title ?? "") || DEVELOPMENT.test(clip.timeline.title));
+                  // Decisions on earlier clips are history. They are not a measure of the engine now (UIX-032).
+                  return earlier.length ? <p className="hint" data-earlier-clips={earlier.length}>
+                    {earlier.length===detail.clips.length ? `All ${earlier.length} clips` : `${earlier.length} of ${detail.clips.length} clips`} were made
+                    by an earlier version of Clipr or during a development check. Their approvals and rejections describe that work,
+                    not how the current engine performs. Clips you make now are marked New.</p> : null;
+                })()}
                 {walls.length ? <div className="captionWall" data-rebuild-old>
-                  <span>{walls.length} {walls.length===1 ? "clip has" : "clips have"} old captions that need more than two lines on screen.</span>
+                  <span>{walls.length} {walls.length===1 ? "clip has" : "clips have"} old captions too long for one two-line screen.</span>
                   <button className="button" disabled={working} onClick={() => void act(async () => {
                     const result = await request(`projects/${detail.id}/captions/rebuild-old`,"POST") as {rebuilt:unknown[];skipped:unknown[]};
                     return result;

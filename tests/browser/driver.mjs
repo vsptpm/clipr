@@ -26,7 +26,7 @@ export const api = {
 };
 
 /** Create a project on the generated footage with the given candidate highlights and stories. No analysis runs. */
-export async function seedProject(title, {clips = [], stories = [], config = {audio:"original"}} = {}) {
+export async function seedProject(title, {clips = [], stories = [], config = {audio:"original"}, automaticLayout = false} = {}) {
   const video = "iZtwPJCZzws";
   // The suites were written for clips that start at the source level. A project made without `config` gets the
   // default, normalised audio, which the export suite checks on its own project.
@@ -35,9 +35,12 @@ export async function seedProject(title, {clips = [], stories = [], config = {au
   form.set("kind","source"); form.set("rights","true");
   form.set("file",new Blob([readFileSync(FIXTURE)],{type:"video/mp4"}),"source.mp4");
   await json(await fetch(`${API}/api/projects/${project.id}/assets`,{method:"POST",body:form}));
+  // New clips start on Automatic layout (sprint 20). The suites were written for the earlier editor default, a centre
+  // crop for highlights and the whole picture for story cuts, so they seed that unless a suite asks for Automatic.
+  const layout = (item, mode) => automaticLayout || item.framing ? item : {...item,framing:{mode}};
   const filled = stories.map(story => ({...story,segments:story.segments.map((segment,index) =>
-    ({id:"segment-"+(index+1),sourceVideoId:video,...segment}))}));
-  await api.post(`projects/${project.id}/candidates`,{videoId:video,clips,stories:filled});
+    layout({id:"segment-"+(index+1),sourceVideoId:video,...segment},"full-frame"))}));
+  await api.post(`projects/${project.id}/candidates`,{videoId:video,clips:clips.map(clip => layout(clip,"center")),stories:filled});
   return api.get("projects/"+project.id);
 }
 

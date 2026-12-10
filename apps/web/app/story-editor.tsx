@@ -6,7 +6,7 @@ import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, 
   useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
-  type CaptionReview, type Cue, type PlaceCaptions, CaptionScreen, CaptionLayoutNotice } from "./caption-review";
+  type CaptionReview, type Cue, type PlaceCaptions, CaptionScreen, CaptionLayoutNotice, CaptionToggle } from "./caption-review";
 import { clock, EmptyState, InspectorTabs, LoadingState, TimeRuler } from "./studio-ui";
 
 type Layout = "center" | "full-frame" | "fit" | "split" | "track" | "auto";
@@ -63,6 +63,7 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
   const [active, setActive] = useState<number | null>(null);
   const [failure, setFailure] = useState("");
   const [aspect,setAspect] = useState(16/9);
+  const [showCaptions,setShowCaptions] = useState(true);
   const [sourceTime,setSourceTime] = useState(mapping.segments[0].sourceStartSeconds);
   const cuts = mapping.segments;
   const running = active!==null;
@@ -191,7 +192,9 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
           playing.current = false;
           setActive(null);
         }
-      }}/>{caption ? <CaptionScreen text={caption} appearance={segment?.captionAppearance} position={position}/> : null}
+      }}/>{segments.some(item => item.captionsEnabled!==false && item.captions?.some(cue => cue.textMode!=="overlay")) ?
+        <CaptionToggle on={showCaptions} onChange={setShowCaptions}/> : null}
+      {caption && showCaptions ? <CaptionScreen text={caption} cue={spoken?.cue} at={sourceTime} appearance={segment?.captionAppearance} position={position}/> : null}
       {overlay ? <p className="sourceCaption sourceOverlay">{overlay}</p> : null}</div>
     <div className="monitorControls"><button className="button" type="button" onClick={() => void play()}>
       {active===null ? "Play source sequence" : "Pause"}</button>

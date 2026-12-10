@@ -91,7 +91,12 @@ class StudioTests(unittest.TestCase):
                              editingRecommendation={"layout":"full-frame"})
             self.assertEqual(client.post(route+"/candidates",json=dict(videoId=video_id,clips=[candidate])).status_code,200)
             clip = client.get(route).json()["clips"][0]
-            self.assertEqual(clip["timeline"]["framing"],{"mode":"fit"})
+            # UIX-033: new clips start on Automatic layout; the planner's suggestion stays in the candidate only.
+            self.assertEqual(clip["timeline"]["framing"],{"mode":"auto"})
+            self.assertEqual(clip["candidate"]["editingRecommendation"],{"layout":"full-frame"})
+            # UIX-032: new clips carry when and with which revision they were built.
+            self.assertRegex(clip["candidate"]["recordedAt"],r"^\d{4}-\d\d-\d\dT")
+            self.assertIn("engineRevision",clip["candidate"])
             # AUD-003: a new project normalises its clips. One saved before the setting, or set to original, does not.
             self.assertEqual((project["config"]["audio"],clip["timeline"]["normaliseAudio"]),("normalised",True))
             for config in ({"audio":"original"},None):
@@ -106,6 +111,8 @@ class StudioTests(unittest.TestCase):
                                                dict(id="b",sourceVideoId=video_id,startSeconds=1.5,endSeconds=2.5)])]))
                 made = client.get("/api/projects/"+other["id"]).json()["clips"]
                 self.assertEqual(len(made),2)
+                story = next(item for item in made if "segments" in item["timeline"])
+                self.assertEqual([part["framing"] for part in story["timeline"]["segments"]],[{"mode":"auto"}]*2)
                 self.assertFalse(any("normaliseAudio" in part for item in made for part in [item["timeline"],*item["timeline"].get("segments",[])]))
             self.assertEqual(client.post("/api/projects",json=dict(payload,config={"audio":"loud"})).status_code,422)
             clip_route = "/api/clips/"+clip["id"]

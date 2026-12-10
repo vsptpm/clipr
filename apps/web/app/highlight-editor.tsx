@@ -6,7 +6,7 @@ import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, 
   useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
-  type Cue, type CaptionReview, type PlaceCaptions, CaptionScreen, CaptionLayoutNotice } from "./caption-review";
+  type Cue, type CaptionReview, type PlaceCaptions, CaptionScreen, CaptionLayoutNotice, CaptionToggle } from "./caption-review";
 import { clock, InspectorTabs, TimeRuler } from "./studio-ui";
 
 type Style = "minimal" | "karaoke" | "bold" | "dynamic";
@@ -41,6 +41,7 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
   const media = useRef<HTMLVideoElement>(null);
   const [playing,setPlaying] = useState(false);
   const [error,setPlaybackError] = useState("");
+  const [showCaptions,setShowCaptions] = useState(true);
   const [at,setAt] = useState(0);
   // Blurred background preview, as in the story editor: a small canvas of the current frame behind the picture.
   const backdrop = useRef<HTMLCanvasElement>(null);
@@ -129,7 +130,8 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
         onTimeUpdate={event => position(event.currentTarget)} onSeeked={event => position(event.currentTarget)}
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
         onError={() => setPlaybackError("The source video could not be opened.")}/>
-      {spoken ? <CaptionScreen text={spoken.cue.text} appearance={timeline.captionAppearance}
+      {timeline.captions?.some(cue => cue.textMode!=="overlay") ? <CaptionToggle on={showCaptions} onChange={setShowCaptions}/> : null}
+      {spoken && showCaptions ? <CaptionScreen text={spoken.cue.text} cue={spoken.cue} at={at} appearance={timeline.captionAppearance}
         position={captionPosition(timeline.captionAppearance,placed?.[spoken.index],timeline.framing?.mode)}/> : null}
       {overlay ? <p className="sourceCaption sourceOverlay">{overlay.cue.text}</p> : null}
     </div>
