@@ -124,6 +124,9 @@ const mediaUrl = (clip: Clip) => `/api/clips/${clip.id}/media?v=${clip.mediaVers
 const hasOwnCaptions = (timeline: Clip["timeline"]) => "segments" in timeline ?
   timeline.segments.some(segment => (segment.captions?.length ?? 0)>0) : ((timeline as {captions?: unknown[]}).captions?.length ?? 0)>0;
 const isActive = (job: Job) => ["queued","running","cancelling"].includes(job.state);
+/** Whether any caption's time was shared out by length rather than taken from word times (CAP-016). */
+const estimatedCaptions = (timeline: Clip["timeline"]) => ("segments" in timeline ? timeline.segments : [timeline as {captions?: unknown[]}])
+  .some(cut => ((cut as {captions?: {timing?: string}[]}).captions ?? []).some(cue => cue.timing==="estimated"));
 
 function ProjectPoster({project}: {project: Project}) {
   const [failed,setFailed] = useState(false);
@@ -628,6 +631,8 @@ export default function Studio() {
                     {clip.exportLanguageStale ? <p className="hint" data-export-language-stale>Exported before the language was changed.
                       Re-export to refresh its captions.</p> : null}
                     <CaptionReviewNotice review={clip.captionFidelity}/>
+                    {estimatedCaptions(clip.timeline) ? <p className="hint" data-caption-timing="estimated">Caption times are estimated
+                      from the length of each phrase, not aligned to the words. Check them in the editor.</p> : null}
                     {clip.candidate.rationale || clip.candidate.multimodalEvidence ? <details><summary>Selection evidence</summary>
                       {clip.candidate.rationale ? <p>{clip.candidate.rationale}</p> : null}
                       {Object.entries(clip.candidate.multimodalEvidence ?? {}).map(([key,value]) =>
@@ -644,6 +649,15 @@ export default function Studio() {
                         disabled={working || clip.decision===decision} onClick={() => void act(() => request("clips/"+clip.id,"PATCH",
                           {revision:clip.revision,timeline:clip.timeline,decision}),decision==="approved" ? "Clip approved" : "Clip rejected")}>
                         {decision==="approved" ? "Approve" : "Reject"}</button>)}
+                      {detail.hasTranscript && hasOwnCaptions(clip.timeline) ? <button className="button" data-rebuild-captions
+                        disabled={working} onClick={() => void act(async () => {
+                          try { await request(`clips/${clip.id}/captions`,"POST",{}); }
+                          catch (error) {
+                            if (!(error instanceof Error) || !error.message.includes("edited") ||
+                                !window.confirm("These captions were edited. Replace your edits with captions rebuilt from the transcript?")) throw error;
+                            await request(`clips/${clip.id}/captions`,"POST",{replaceEdited:true});
+                          }
+                        },"Captions rebuilt as two-line screens. Export again to use them.")}>Rebuild captions</button> : null}
                       {clip.decision==="approved" && detail.hasSource ? <button className="button" onClick={() => choosePreview(clip)}>
                         <Download size={15}/> Export options</button> : null}
                     </div>

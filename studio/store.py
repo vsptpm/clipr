@@ -189,6 +189,26 @@ def defer(db, job, due, reason):
     transition(db,job,"queued","waiting-for-quota",reason)
 
 
+
+def caption_screens_for(cues, template="karaoke"):
+    """Recognised cues cut into two-line screens before they are saved with a candidate. Saved captions count as the
+    user's and are rendered exactly, so a long recogniser cue (Sherpa rows run to 12 s) would otherwise burn in as a
+    wall of text. Every word is kept in order. Each screen says how its time was found: `estimated` when it is shared
+    out by length (no word times), `recognised` when it comes from the recogniser's word times. Neither is a verified
+    forced alignment."""
+    from engine import caption_screens
+    from engine.caption_styles import settings as caption_settings
+    size = caption_settings({"template":template})["size"]
+    screens = caption_screens.hold(caption_screens.shape(caption_screens.join(cues),size))
+    return [dict(cue,timing=(cue["words"][0].get("timing") or "recognised") if cue.get("words") else "estimated") for cue in screens]
+
+
+def caption_baseline(timeline):
+    """The captions as a comparable value: per cut, the cue text and times. Used to tell edited captions apart."""
+    cuts = timeline.get("segments",[timeline])
+    return [[(cue.get("text"),round(float(cue.get("start",0)),3),round(float(cue.get("end",0)),3))
+             for cue in cut.get("captions",[])] for cut in cuts]
+
 # Visual moments: marked by the user, or found from frames by local evidence. They need no speech.
 VISUAL_ORIGINS = frozenset({"manual-visual","local-evidence"})
 

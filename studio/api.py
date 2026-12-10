@@ -29,7 +29,7 @@ from engine.routing import Router, load_settings
 from engine.timeline import migrate_highlight, story_mapping, validate
 from engine.youtube import video_id
 from .external_processing import LOCAL_ONLY_REASON, LOCAL_ONLY_VIDEO
-from .store import caption_source, database, root, enqueue, transition, record_candidates, selection_summary, source_title, speech_backend
+from .store import caption_baseline, caption_screens_for, caption_source, database, root, enqueue, transition, record_candidates, selection_summary, source_title, speech_backend
 
 load_settings()
 app = FastAPI(title="Clipr Studio")
@@ -668,6 +668,66 @@ def edit(key: str, body: Edit):
         if not written.rowcount:
             raise HTTPException(409,"Clip changed. Reload it before saving.")
     return {"saved":True,"captionFidelity":caption_fidelity(body.timeline,reference_for(project_row))}
+
+
+class RegenerateCaptions(BaseModel):
+    replaceEdited: StrictBool = False
+
+
+@app.post("/api/clips/{key}/captions")
+def regenerate_captions(key: str, body: RegenerateCaptions):
+    """Rebuild a clip's captions from the project's stored transcript, as two-line screens (CAP-016).
+
+    No highlight analysis and no recognition run: the cached transcript is reused. Captions that differ from the ones
+    the clip was created with count as the user's edits and are kept unless `replaceEdited` is true. Cuts with
+    captions turned off are left alone. The clip needs a new export afterwards."""
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        clip = required(db,"clips",key)
+        row = required(db,"projects",clip["project"])
+        file = transcript_file(db,row)
+        if file is None:
+            raise HTTPException(409,"This project has no stored transcript for its current source and language. Build the local transcript first.")
+        config = json.loads(row["config"])
+        track = caption_track(json.loads(file.read_text(encoding="utf-8")),config["language"])
+        timeline, candidate = json.loads(clip["edit"]), json.loads(clip["candidate"])
+        if caption_baseline(timeline)!=caption_baseline(candidate) and not body.replaceEdited:
+            raise HTTPException(409,"These captions were edited. Confirm to replace your edits with regenerated captions.")
+        template = config.get("caption","karaoke")
+        changed = 0
+        if "segments" in timeline:
+            for segment in timeline["segments"]:
+                if segment.get("captionsEnabled",True) is False:
+                    continue
+                style = (segment.get("captionAppearance") or {}).get("template",template)
+                segment["captions"] = source_annotations(caption_screens_for(
+                    project_captions(track,segment["startSeconds"],segment["endSeconds"]),style),segment["startSeconds"])
+                changed += 1
+            version = 3
+        else:
+            style = (timeline.get("captionAppearance") or {}).get("template",template)
+            timeline["captions"] = caption_screens_for(project_captions(track,timeline["startSeconds"],timeline["endSeconds"]),style)
+            changed, version = 1, 2
+        try:
+            validate({"version":version,"youtubeId":row["video"],"clips":[timeline]},row["duration"],1,180)
+            if version==3:
+                timeline["mapping"] = story_mapping(timeline,row["duration"],row["video"]).describe()
+        except (KeyError,TypeError,ValueError) as exc:
+            raise HTTPException(422,str(exc)) from exc
+        # The regenerated captions become the clip's unedited baseline, so a later edit is still recognised as one.
+        if "segments" in candidate and "segments" in timeline:
+            by_id = {segment["id"]:segment for segment in timeline["segments"]}
+            for segment in candidate["segments"]:
+                if segment.get("id") in by_id and "captions" in by_id[segment["id"]]:
+                    segment["captions"] = by_id[segment["id"]]["captions"]
+        elif "segments" not in timeline:
+            candidate["captions"] = timeline["captions"]
+        db.execute("UPDATE clips SET edit=?,candidate=?,revision=revision+1,media=NULL WHERE id=?",
+                   (json.dumps(timeline),json.dumps(candidate),key))
+        screens = [cue for cut in timeline.get("segments",[timeline]) for cue in cut.get("captions",[])]
+    return {"regenerated":changed,"screens":len(screens),
+            "timing":sorted({cue.get("timing","estimated") for cue in screens}),
+            "captionFidelity":caption_fidelity(timeline,reference_for(row))}
 
 
 @app.post("/api/projects/{key}/story-map")

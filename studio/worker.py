@@ -13,15 +13,13 @@ from uuid import uuid4
 import psutil
 
 from engine import analysis_cache, duration as durations
-from engine import caption_screens
-from engine.caption_styles import settings as caption_settings
 from engine.captions import project as project_captions
 from engine.story import source_annotations
 from engine.transcript import caption_track
 from engine.routing import Router, load_settings, slot
 from engine.workspace import ResourceLimit, check_disk, check_memory, sweep
 from .external_processing import LOCAL_ONLY_REASON, LOCAL_ONLY_VIDEO, restricted_transcript
-from .store import database, defer, root, record_candidates, selection_summary, source_title, speech_arguments, transition
+from .store import caption_screens_for, database, defer, root, record_candidates, selection_summary, source_title, speech_arguments, transition
 
 
 def heartbeat():
@@ -625,14 +623,6 @@ def local_model_ready():
     except (local_selector.LocalModelError,OSError,ValueError):
         return False
     return True
-
-
-def caption_screens_for(cues, template="karaoke"):
-    """Recognised cues cut into two-line screens before they are saved with a candidate. Saved captions count as the
-    user's and are rendered exactly, so a long recogniser cue (Sherpa rows run to 12 s) would otherwise burn in as a
-    wall of text. Every word is kept in order; times are shared by length where no word times exist."""
-    size = caption_settings({"template":template})["size"]
-    return caption_screens.hold(caption_screens.shape(caption_screens.join(cues),size))
 
 
 def construct_clips(key, folder, execution, transcript, highlights_result, config, payload):
