@@ -123,6 +123,8 @@ def local_selector_status():
         return dict(configured=False,ready=False,detail="Not configured (CLIPR_LOCAL_SELECTOR_MODEL)")
     if not Path(rules["binary"]).is_file():
         return dict(configured=True,ready=False,model=rules["model"],detail="The local runtime is not installed")
+    if rules["model"] in local_selector.EVALUATION_ONLY:
+        return dict(configured=True,ready=False,model=rules["model"],detail="This model is approved for evaluation only, not as Studio's selector")
     try:
         local_selector.verify(rules["models"],rules["model"])
     except ValueError as exc:

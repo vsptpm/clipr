@@ -850,6 +850,8 @@ def execute_local(args, transcript, excluded):
         else:
             if not rules["model"]:
                 raise ValueError("Set CLIPR_LOCAL_SELECTOR_MODEL to an approved local model (docs/LOCAL_SELECTOR.md)")
+            if rules["model"] in local_selector.EVALUATION_ONLY:
+                raise ValueError(f"{rules['model']} is approved for evaluation only, not as the highlight selector")
             refusal = local_selector.language_refusal(document=transcript)
             if refusal:
                 raise ValueError(refusal)

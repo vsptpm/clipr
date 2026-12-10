@@ -184,7 +184,7 @@ class ArtifactTests(unittest.TestCase):
                 local_selector.verify(models, local_selector.DEFAULT_MODEL)
 
     def test_an_incomplete_layer_is_refused(self):
-        with tempfile.TemporaryDirectory() as folder:
+        with tempfile.TemporaryDirectory() as folder, patch.dict(local_selector.PINNED, {"other:tag": "sha256:"+"1"*64}):
             models = self.write(folder, "other:tag", "sha256:"+"1"*64, size=3)
             with self.assertRaisesRegex(local_selector.LocalModelError, "incomplete"):
                 local_selector.verify(models, "other:tag")
@@ -301,6 +301,16 @@ class NarrativeFlagTests(unittest.TestCase):
         self.assertEqual(highlights.origin_kind("deterministic:x"), "deterministic")
         self.assertEqual(highlights.origin_kind("saved-answers:a.json"), "saved-answers")
         self.assertEqual(highlights.origin_kind("stand-in"), "unnamed")
+
+
+class ApprovedModelTests(unittest.TestCase):
+    def test_only_pinned_models_load_and_evaluation_models_are_not_selectors(self):
+        from engine import local_selector
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(local_selector.LocalModelError, "not an approved model"):
+                local_selector.verify(folder, "llama3:8b")
+        self.assertTrue(local_selector.EVALUATION_ONLY <= set(local_selector.PINNED))
+        self.assertNotIn(local_selector.DEFAULT_MODEL, local_selector.EVALUATION_ONLY)
 
 
 class LanguageRefusalTests(unittest.TestCase):

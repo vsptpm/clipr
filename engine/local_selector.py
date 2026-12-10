@@ -31,7 +31,13 @@ from .workspace import Cancelled, stop_tree
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODEL = "qwen3:4b-instruct-2507-q4_K_M"
 # Model layers of the approved artifacts, read from the registry manifests at approval time.
-PINNED = {"qwen3:4b-instruct-2507-q4_K_M": "sha256:85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9"}
+# Only these may load. Approvals: Qwen3 (December 9, English selector); Gemma 3 4B (Malayalam editorial and vision evaluation)
+# and Qwen3.5 2B (vision evaluation), December 10. Gemma 3 is under the Gemma Terms of Use; the Qwen models are Apache-2.0.
+PINNED = {"qwen3:4b-instruct-2507-q4_K_M": "sha256:85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9",
+          "gemma3:4b-it-q4_K_M": "sha256:f06e91e18fc74295d0c781bf91622508c75655e2c18ed869d52447ffe1e667e1",
+          "qwen3.5:2b-q4_K_M": "sha256:20cb277f0967ace47b0b5d5658e5e494a88937f7378b74b5a266496400938f4c"}
+# Models approved for evaluation only: never offered to Studio as the highlight selector.
+EVALUATION_ONLY = frozenset({"gemma3:4b-it-q4_K_M", "qwen3.5:2b-q4_K_M"})
 LINE = re.compile(r"^(r\d{5})\|[^|]*\|([^|]*)\|", re.M)
 
 
@@ -92,13 +98,15 @@ def verify(models, name, check_hashes=False):
     `check_hashes` recomputes every blob's SHA-256 (seconds for a 2.5 GB model); otherwise sizes are compared.
     """
     import hashlib
+    if name not in PINNED:
+        raise LocalModelError(f"Local model {name} is not an approved model")
     path = manifest_path(models, name)
     if not path.is_file():
         raise LocalModelError(f"Local model {name} is not on disk. Clipr does not download models; see docs/LOCAL_SELECTOR.md")
     manifest = json.loads(path.read_text(encoding="utf-8"))
     layers = [manifest["config"], *manifest["layers"]]
     model = next((layer["digest"] for layer in manifest["layers"] if layer["mediaType"].endswith(".model")), None)
-    if name in PINNED and model != PINNED[name]:
+    if model != PINNED[name]:
         raise LocalModelError(f"Local model {name} is not the approved build")
     for layer in layers:
         blob = Path(models)/"blobs"/layer["digest"].replace(":", "-")
@@ -269,6 +277,76 @@ def schema(request, count):
             "properties": {"highlights": {"type": "array", "items": item, "maxItems": count}}}
 
 
+def chat(server, model, system, user, schema=None, rules=None, images=(), report=None, label="request", think=None, output=None,
+         sampling=None):
+    """One streamed, schema-constrained chat request to a running local server. Returns (answer, usage).
+
+    `images` are base64 strings attached to the user message (vision models only). `sampling` overrides sampling options
+    for research probes only (EDT-013 stage 2: Gemma's repetition aborts). `report(progress, detail)` is called
+    about once a second while tokens arrive and may raise Cancelled. Raises LocalModelError on any failure or a cut answer.
+    """
+    rules = rules or settings()
+    report = report or (lambda progress=None, detail=None: None)
+    message = dict(role="user", content=user)
+    if images:
+        message["images"] = list(images)
+    body = dict(model=model, stream=True, keep_alive="10m",
+                messages=([dict(role="system", content=system)] if system else [])+[message],
+                options=dict(temperature=0, seed=rules["seed"], num_ctx=rules["context"], num_predict=output or rules["output"],
+                             repeat_penalty=1, presence_penalty=0) | dict(sampling or {}))   # packages ship their own sampling defaults
+    if schema is not None:
+        body["format"] = schema
+    if think is not None:
+        body["think"] = think
+    post = urllib.request.Request(server["url"]+"/api/chat", data=json.dumps(body).encode(), method="POST",
+                                  headers={"Content-Type": "application/json"})
+    started, text, final, tokens, beat = time.monotonic(), [], None, 0, 0.0
+    try:
+        with urllib.request.urlopen(post, timeout=rules["timeout"]) as response:
+            for line in response:
+                if not line.strip():
+                    continue
+                chunk = json.loads(line)
+                if "error" in chunk:
+                    tail = "".join(text)[-160:]
+                    raise LocalModelError(f"Local model error: {str(chunk['error'])[:200]}" +
+                                          (f" after {tokens} tokens, ending {tail!r}" if tail else ""))
+                text.append((chunk.get("message") or {}).get("content", ""))
+                tokens += 1
+                if time.monotonic()-beat >= 1:
+                    beat = time.monotonic()
+                    report(None, f"{label}: {tokens} tokens written")    # raises Cancelled on request
+                if chunk.get("done"):
+                    final = chunk
+                    break
+    except urllib.error.HTTPError as exc:
+        raise LocalModelError(f"Local model refused the request (HTTP {exc.code}): {exc.read()[:200]!r}") from None
+    except (urllib.error.URLError, socket.timeout, TimeoutError) as exc:
+        raise LocalModelError(f"Local model did not answer: {exc}") from None
+    if final is None:
+        raise LocalModelError("Local model stopped before finishing its answer")
+    usage = dict(model=model, local=True, promptTokens=final.get("prompt_eval_count"), outputTokens=final.get("eval_count"),
+                 doneReason=final.get("done_reason"), seconds=round(time.monotonic()-started, 3),
+                 **{key: round(final[name]/1e9, 3) for key, name in (("loadSeconds", "load_duration"), ("promptSeconds", "prompt_eval_duration"),
+                                                                   ("outputSeconds", "eval_duration")) if final.get(name)})
+    if final.get("done_reason") == "length":
+        raise LocalModelError(f"Local answer for {label} ran past {output or rules['output']} tokens")
+    # Ollama drops the start of a prompt that does not fit the context, silently, system instructions first.
+    if (usage["promptTokens"] or 0)+(output or rules["output"]) > rules["context"]:
+        raise LocalModelError(f"The prompt for {label} took {usage['promptTokens']} tokens and may have been cut to fit the "
+                              f"{rules['context']}-token context")
+    raw = "".join(text)
+    if schema is None:
+        return raw, usage
+    try:
+        answer = json.loads(raw)
+    except ValueError:
+        raise LocalModelError("Local answer is not JSON") from None
+    if not isinstance(answer, dict):
+        raise LocalModelError("Local answer is not an object")
+    return answer, usage
+
+
 def caller(server, model, rules=None, count_tokens=None, per_window=None):
     """A `highlights.build` caller for one running local server. Streams the answer so progress and cancellation are seen."""
     rules = rules or settings()
@@ -278,55 +356,15 @@ def caller(server, model, rules=None, count_tokens=None, per_window=None):
     def call(request):
         if request.get("version") != highlights.PROMPT_VERSION_3:
             raise LocalModelError("The local selector answers only the candidate wording (CLIPR_HIGHLIGHT_PROMPT=v3)")
-        report = request.get("report") or (lambda progress=None, detail=None: None)
         ids = offered(request)
         if not ids:
             return dict(highlights=[], usage=dict(model=model, local=True, skipped="no candidates in this part"))
         size = count_tokens(request["system"])+count_tokens(request["text"])+40
         if size+rules["output"] > rules["context"]:
             raise LocalModelError(f"Part {request['window']} needs {size} prompt tokens, over the local context")
-        body = dict(model=model, stream=True, format=schema(request, per_window), keep_alive="10m",
-                    messages=[dict(role="system", content=request["system"]), dict(role="user", content=request["text"])],
-                    options=dict(temperature=0, seed=rules["seed"], num_ctx=rules["context"], num_predict=rules["output"],
-                                     repeat_penalty=1, presence_penalty=0))   # packages ship their own sampling defaults
-        post = urllib.request.Request(server["url"]+"/api/chat", data=json.dumps(body).encode(), method="POST",
-                                      headers={"Content-Type": "application/json"})
-        started, text, final, tokens, beat = time.monotonic(), [], None, 0, 0.0
-        try:
-            with urllib.request.urlopen(post, timeout=rules["timeout"]) as response:
-                for line in response:
-                    if not line.strip():
-                        continue
-                    chunk = json.loads(line)
-                    if "error" in chunk:
-                        raise LocalModelError(f"Local model error: {str(chunk['error'])[:200]}")
-                    text.append((chunk.get("message") or {}).get("content", ""))
-                    tokens += 1
-                    if time.monotonic()-beat >= 1:
-                        beat = time.monotonic()
-                        report(None, f"part {request['window']}: {tokens} tokens written")    # raises Cancelled on request
-                    if chunk.get("done"):
-                        final = chunk
-                        break
-        except urllib.error.HTTPError as exc:
-            raise LocalModelError(f"Local model refused the request (HTTP {exc.code}): {exc.read()[:200]!r}") from None
-        except (urllib.error.URLError, socket.timeout, TimeoutError) as exc:
-            raise LocalModelError(f"Local model did not answer: {exc}") from None
-        if final is None:
-            raise LocalModelError("Local model stopped before finishing its answer")
-        usage = dict(model=model, local=True, promptTokens=final.get("prompt_eval_count"), outputTokens=final.get("eval_count"),
-                     doneReason=final.get("done_reason"), estimatedPromptTokens=size, candidatesOffered=len(ids),
-                     seconds=round(time.monotonic()-started, 3),
-                     **{key: round(final[name]/1e9, 3) for key, name in (("loadSeconds", "load_duration"), ("promptSeconds", "prompt_eval_duration"),
-                                                                       ("outputSeconds", "eval_duration")) if final.get(name)})
-        if final.get("done_reason") == "length":
-            raise LocalModelError(f"Local answer for part {request['window']} ran past {rules['output']} tokens")
-        try:
-            answer = json.loads("".join(text))
-        except ValueError:
-            raise LocalModelError("Local answer is not JSON") from None
-        if not isinstance(answer, dict):
-            raise LocalModelError("Local answer is not an object")
+        answer, usage = chat(server, model, request["system"], request["text"], schema(request, per_window), rules,
+                             report=request.get("report"), label=f"part {request['window']}")
+        usage.update(estimatedPromptTokens=size, candidatesOffered=len(ids))
         answer["usage"] = usage
         return answer
     return call
