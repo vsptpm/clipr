@@ -299,8 +299,10 @@ def summary(db,row):
     latest = db.execute("SELECT state,stage FROM jobs WHERE project=? ORDER BY created DESC LIMIT 1",(row["id"],)).fetchone()
     value["status"] = dict(latest) if latest else None
     # Dashboard facts (UIX-019): counts by review state, never a score, and the time of the last recorded change.
+    # "To review" counts what the clip list shows under Needs review: undecided clips the checker doubted. A clip that
+    # was approved or rejected is decided, whatever the checker said (UIX-035).
     counts = db.execute("""SELECT
-        sum(json_extract(candidate,'$.editorialStatus')='review') AS review,
+        sum(json_extract(candidate,'$.editorialStatus')='review' AND coalesce(decision,'pending') NOT IN ('approved','rejected')) AS review,
         sum(decision='approved') AS approved, sum(media IS NOT NULL) AS exported FROM clips WHERE project=?""",
         (row["id"],)).fetchone()
     value["clipCounts"] = {k:int(counts[k] or 0) for k in ("review","approved","exported")}

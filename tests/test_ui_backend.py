@@ -172,6 +172,17 @@ class ProjectFactsTests(unittest.TestCase):
         self.assertFalse(row["activeJob"])
         self.assertNotIn("score", str(row).lower())
 
+    def test_to_review_counts_only_undecided_clips_like_the_clip_list(self):
+        # UIX-035: the dashboard said "8 to review" for a project whose clips were all approved or rejected.
+        import json
+        with self.database() as db:
+            for index, decision in enumerate(("pending", "approved", "rejected", "pending")):
+                status = "review" if index < 3 else "recommended"
+                db.execute("INSERT INTO clips VALUES(?,?,?,?,?,1,NULL)", (f"c{index}", self.project["id"],
+                           json.dumps(dict(title="t", startSeconds=0, endSeconds=5, editorialStatus=status)), "{}", decision))
+        row = next(p for p in self.client.get("/api/projects").json() if p["id"] == self.project["id"])
+        self.assertEqual(row["clipCounts"], {"review": 1, "approved": 1, "exported": 0})
+
     def test_source_file_size_and_reveal(self):
         key = self.project["id"]
         self.assertIsNone(self.client.get(f"/api/projects/{key}").json()["sourceFile"])
