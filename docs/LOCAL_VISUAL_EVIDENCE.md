@@ -2,6 +2,10 @@
 
 December 9, 2026 · EDT-013 (M0, provider independence), EVD-009, EVD-021, LFA-007, AUD-001, BUG-002, BUG-003 · proposed new task **EVD-027** · Research only. No model, runtime or dataset was downloaded, installed or run. No provider was called. The held-out source of EVL-006 was not touched.
 
+## Sprint 12 result (December 10)
+
+Built and measured on the Mac with Qwen 3.5 2B and Gemma 3 4B and YAMNet. Neither vision model found the Paalukachal boil-over: interest is saturated, the change field does not discriminate, nominations fall in the earliest windows, and verification passes trivial poses (EVD-030 to EVD-032). YAMNet labels the vlogs as music. Shot and audio cues do not beat uniform sampling at reduced budgets. Not usable for autonomous discovery yet. Measurements: [SPRINT_12.md](SPRINT_12.md#phase-4--local-vision-evd-027).
+
 **Labels.** **[M]** measured by someone, with a link. Nothing marked [M] was measured on this Mac. **[R]** a registry, API or model-card fact read today. **[E]** my estimate, with the method.
 
 ## 1. Why, and which task

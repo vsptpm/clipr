@@ -1,5 +1,30 @@
 # Benchmark record
 
+## Sprint 12 local multimodal measurements — December 10, 2026
+
+MacBook Air M4, 16 GB; private Ollama 0.40.21 child; one model resident at a time; temperature 0. About 2.7–2.8 GB of swap was already in use before the runs; "swap added" is the change during a run. AI readings are the developer agent's, not human ratings. Details: [SPRINT_12.md](SPRINT_12.md).
+
+| Run | Source | Time | Calls · prompt / output tokens | Peak resident / footprint | Min. available · swap added | Result |
+| --- | --- | ---: | --- | --- | --- | --- |
+| English moments v1, Qwen3-4B | NASA 418, 28 passages | 522 s | 38 · 24,030 / 9,632 | 3.29 / 0.80 GB | 3.78 GB · 0 | 1 clip (AI: complete) |
+| English moments v2, Qwen3-4B | same, construction reused | 103 s | 16 · 7,671 / 2,475 | 3.27 / 0.77 GB | — · 0 | 2 clips (AI: 1 complete, 1 nearly) |
+| Malayalam gloss + construct (invalid construct), Qwen3-4B | Paalukachal, 14 × 75 s | 616 s | 28 · 35,123 / 7,770 | 3.33 / 0.80 GB | 3.88 GB · 0 | glosses valid |
+| Same, Gemma 3 4B | same | 415 s | 26 · 13,200 / 7,213 | 4.10 / 1.61 GB | 3.78 GB · 0 | 2 gloss aborts |
+| Malayalam vlog policy, Gemma 3 4B | same | 427 s | 38 · 21,750 / 9,103 | 4.16 / 1.69 GB | 3.27 GB · 0 | 12 clips, 0 complete |
+| Vision survey + verify, Qwen 3.5 2B | Paalukachal 958 s, 240 windows | 1,281 s (≈80 s per source min) | 360 · 185,730 / 31,678 | 2.38 / 1.11 GB | 4.56 GB · 0 | boil-over missed |
+| Same, Gemma 3 4B | same | 3,474 s (≈218 s per source min) | 360 · 161,075 / 29,524 | 3.80 / 1.47 GB | 2.75 GB · 0 | boil-over missed |
+| Vision survey, Qwen 3.5 2B (cancelled) | Singapore 841 s, 55 of 211 windows | 347 s | 55 answered · 38,225 / 6,965 | — | — | partial |
+| YAMNet fp16 ONNX, CPU | Paalukachal / Singapore | 3.2 s / 3.0 s | — | 1.38 / 1.30 GB · 1.24 / 1.16 GB | — | 87 / 173 events, music only |
+
+Reduced vision budgets (cached replay of the Paalukachal surveys, event recall against the full survey's own flags):
+
+| Budget | Qwen 3.5 uniform / cues / hybrid | Gemma 3 uniform / cues / hybrid |
+| ---: | --- | --- |
+| 100% | 44/44 | 42/42 |
+| 50% | 31 / 27 / 27 | 40 / 33 / 38 |
+| 25% | 17 / 16 / 13 | 24 / 26 / 25 |
+| 10% | 6 / 6 / 7 | 20 / 13 / 11 |
+
 
 ## Local selector in live Studio, NASA HWHAP 418 — December 10, 2026
 

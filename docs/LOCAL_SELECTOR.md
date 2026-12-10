@@ -2,6 +2,10 @@
 
 EDT-013 · December 9, 2026 · Opt-in. Off unless `CLIPR_LOCAL_SELECTOR_MODEL` is set. Gemini stays an optional provider, and nothing here contacts it.
 
+## Sprint 12 (December 10)
+
+An experimental editorial pipeline, `python -m engine.moments` (`--policy podcast|vlog`), builds clips from the local model's sentence roles and checks them with named properties before a deterministic ranking. It is opt-in and CLI only. `gemma3:4b-it-q4_K_M` and `qwen3.5:2b-q4_K_M` are evaluation-only: Studio and the highlight route refuse them. Results: [SPRINT_12.md](SPRINT_12.md).
+
 ## What it does
 
 The local selector reads a transcript in windows and chooses highlight candidates with a language model running on this computer. It uses the same machinery as the Gemini path (`engine.highlights.build`):

@@ -2,6 +2,10 @@
 
 December 9, 2026 · EDT-013 (stage 2) and LNG-001 (M0) · Research only. No model, runtime or dataset was downloaded or run. Only registry manifests, small config, template, params and licence blobs (each under 12 KB) and web pages were read. No provider was called. The held-out EVL-006 source was not fetched or analysed. This follows [LOCAL_LLM_FEASIBILITY.md](LOCAL_LLM_FEASIBILITY.md) (sections 3, 5, 6 and 8a) and does not repeat it.
 
+## Sprint 12 result (December 10)
+
+Gemma 3 4B and the installed Qwen3 were compared on the owner's Paalukachal transcript. Gemma glosses Malayalam more accurately with 60% fewer prompt tokens, but aborted 2 of 14 glosses on a repeat limit (LNG-003). The first editorial result was invalid (EDT-016, EDT-017). Corrected, Gemma builds 12 grounded clips from 14 passages, and its transcript-only verifier passes none. The production English-only guard is unchanged. Measurements: [SPRINT_12.md](SPRINT_12.md#phase-2--malayalam-editorial-models-edt-013-stage-2-lng-002-lng-003).
+
 **Labels.** **[M]** means measured by someone, with a link, and says whether the model's vendor ran it. **[R]** means a registry, API or model-card fact read today. **[E]** means my estimate, with the method. Nothing marked [M] was measured on this Mac. As the owner asked, tokenizer efficiency is one input among several, not the deciding one.
 
 **December 10 follow-up:** see [§7](#7-december-10-follow-up-gemma-and-qwen-compact-candidates-by-criterion). The recommendation and runner-up are unchanged. Gemma 3n is excluded on size, there is new Malayalam-specific evidence, and the evaluation should start with the already-installed Qwen3-4B-2507 as a control.

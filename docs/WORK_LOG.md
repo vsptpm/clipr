@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** EDT-014 live verified on December 10 (NASA 418 internal evaluation project). Next: owner review; decisions on a restart (EDT-015 API/editor), Gemma 3 4B, and the EVD-027 models; without them, EDT-013's score saturation and incomplete picks. Earlier: Sprint 11 (December 9, paused for the night). Resume with the browser export suite on this tree, then EDT-014; owner decisions are listed in the roadmap's Next actionable task. Earlier: Sprint 10 (December 9) awaits owner review of the group-framed Malayalam test export and a decision on `CLIPR_PEOPLE_AUTO_FRAMING`. See the Active sprint section of [ROADMAP.md](ROADMAP.md).
+- **Next checkpoint:** Sprint 12 closed broad benchmarking (December 10); next: owner review of [RELEASE_CRITICAL_PLAN.md](RELEASE_CRITICAL_PLAN.md), then EVD-031 offline. Earlier: EDT-014 live verified on December 10 (NASA 418 internal evaluation project). Next: owner review; decisions on a restart (EDT-015 API/editor), Gemma 3 4B, and the EVD-027 models; without them, EDT-013's score saturation and incomplete picks. Earlier: Sprint 11 (December 9, paused for the night). Resume with the browser export suite on this tree, then EDT-014; owner decisions are listed in the roadmap's Next actionable task. Earlier: Sprint 10 (December 9) awaits owner review of the group-framed Malayalam test export and a decision on `CLIPR_PEOPLE_AUTO_FRAMING`. See the Active sprint section of [ROADMAP.md](ROADMAP.md).
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,19 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 10, 2026 · Sprint 12 · Multimodal editorial intelligence (EDT-013, EDT-015–018, EVD-027–034, LNG-003)
+
+- **Activation:** approved idle restart; snapshot `storage/validation/sprint12/activation/`; 8 of 8 tables unchanged; EDT-015 live (409 on the Malayalam project).
+- **Models:** `gemma3:4b-it-q4_K_M` (3,350,272,403 B, Gemma Terms), `qwen3.5:2b-q4_K_M` (1,945,781,358 B, Apache-2.0), YAMNet fp16 ONNX (Apache-2.0); full SHA-256 verified; Ollama models listed as evaluation-only.
+- **English (NASA 418):** `engine/moments.py` v1 → 1 clip (18 of 28 refused); v2 core change (tuned on NASA, disclosed) → 2 clips, 6 refused, 20 held back. AI reading: 1 complete, 1 nearly complete. v1 522 s / 38 calls; v2 103 s / 16 new calls (construction reused).
+- **Malayalam (Paalukachal):** first run invalid for editorial comparison (EDT-016, EDT-017); glosses and resources kept (Qwen3 616 s, 35,123 prompt tokens; Gemma 415 s, 13,200; Gemma more accurate, 2 repeat aborts). Policies and row units fixed; Gemma vlog-policy rerun 427 s: 12 clips, 0 complete (verifier).
+- **Vision (Paalukachal, 240 windows):** Qwen 3.5 1,281 s, Gemma 3 3,474 s; boil-over missed by both; EVD-030–032 recorded. Singapore Qwen 3.5 survey cancelled at 55 windows (partial file kept, EVD-033).
+- **Audio:** YAMNet 3 s per vlog, 1.3 GB peak (EVD-034); music only.
+- **Budget replay:** cached, no model calls; cues no better than uniform at 50/25/10%; a tie-by-time bug in the first version found and fixed, both outputs kept.
+- **Deferred by the owner:** Gemma repetition probe, Qwen and Singapore Malayalam reruns, summary arm, remaining comparisons.
+- **Tests:** 417 of 417 backend tests (FFmpeg on PATH), 156 of 156 browser checks across 11 suites, frontend unchanged.
+- **Provider usage:** no Gemini request; all inference on the private local Ollama child.
 
 ## December 10, 2026 · Live local selector run (EDT-014, EDT-015, EVD-029)
 
