@@ -3,6 +3,7 @@ import json
 import os
 import sqlite3
 import stat
+import time
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -831,6 +832,49 @@ def shot_frame(key: str, timeline: dict):
         return storyboard(root()/"assets"/key/row["source"],timeline,row["video"])
     except (KeyError,TypeError,ValueError,OSError) as exc:
         raise HTTPException(422,str(exc) or "Shot framing could not be planned") from exc
+
+
+@lru_cache(maxsize=32)
+def planned_layout(path, modified, cuts):
+    """What Automatic resolves to for each cut, decided as the export decides it (UIX-029). Read-only and cached per
+    source file and cut times."""
+    from engine.project import automatic_framing
+    source = Path(path)
+    meta = probe(source)
+    plans = {}
+    for key,start,end,story in json.loads(cuts):
+        framing,warning,_ = automatic_framing(source,meta,{"startSeconds":start,"endSeconds":end},"auto","fit")
+        framing = dict(framing)
+        if story:
+            # Story previews run on source time; the export's keyframes and whole-picture ranges are cut-relative.
+            if framing.get("keyframes"):
+                framing["keyframes"] = [[round(start+at,3),centre] for at,centre in framing["keyframes"]]
+            if framing.get("fitRanges"):
+                framing["fitRanges"] = [[round(start+a,3),round(start+b,3)] for a,b in framing["fitRanges"]]
+        plans[key] = dict(framing=framing,startSeconds=start,endSeconds=end,note=warning)
+    return plans
+
+
+@app.post("/api/projects/{key}/layout-plan")
+def layout_plan(key: str, timeline: dict):
+    """Read-only: the layout Automatic will use for each cut of this draft, so the editor can preview it. Nothing is
+    saved; the export plans again from the saved timeline."""
+    with database() as db:
+        row = required(db,"projects",key)
+    if not row["source"]:
+        raise HTTPException(404,"Attach the matching local video")
+    path = root()/"assets"/key/row["source"]
+    try:
+        story = "segments" in timeline
+        validate({"version":3 if story else 2,"youtubeId":row["video"],"clips":[timeline]},row["duration"],1,180)
+        cuts = [[segment["id"],float(segment["startSeconds"]),float(segment["endSeconds"]),True] for segment in timeline["segments"]
+                if (segment.get("framing") or {}).get("mode")=="auto"] if story else \
+               [["highlight",float(timeline["startSeconds"]),float(timeline["endSeconds"]),False]]
+        started = time.monotonic()
+        plans = planned_layout(str(path),path.stat().st_mtime_ns,json.dumps(cuts))
+    except (KeyError,TypeError,ValueError,OSError) as exc:
+        raise HTTPException(422,str(exc) or "The automatic layout could not be planned") from exc
+    return {"plans":plans,"elapsedSeconds":round(time.monotonic()-started,2)}
 
 
 @lru_cache(maxsize=32)

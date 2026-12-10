@@ -189,6 +189,35 @@ class ProjectFactsTests(unittest.TestCase):
         self.assertIsInstance(command, list, "arguments as a list")
         self.assertTrue(command[-1].endswith("s.mp4") or command[-1].endswith(key))
 
+    def test_layout_plan_previews_only_automatic_cuts_on_source_time(self):
+        """UIX-029: the export's own decision, read-only; story keyframes and whole-picture ranges move to source time."""
+        key = self.project["id"]
+        folder = self.root()/"assets"/key
+        folder.mkdir(parents=True)
+        (folder/"s.mp4").write_bytes(b"x")
+        with self.database() as db:
+            db.execute("UPDATE projects SET source='s.mp4' WHERE id=?", (key,))
+        decisions = {10.0: ({"mode": "track", "keyframes": [[0, .4], [2, .6]], "fitRanges": [[1, 2]]}, None, {}),
+                     30.0: ({"mode": "fit"}, "Insufficient single-face coverage", {})}
+        story = {"title": "s", "segments": [
+            {"id": "a", "sourceVideoId": "local", "startSeconds": 10, "endSeconds": 14, "framing": {"mode": "auto"}},
+            {"id": "b", "sourceVideoId": "local", "startSeconds": 20, "endSeconds": 24, "framing": {"mode": "fit"}},
+            {"id": "c", "sourceVideoId": "local", "startSeconds": 30, "endSeconds": 34, "framing": {"mode": "auto"}}]}
+        with patch("studio.api.probe", return_value={"duration": 60}), \
+             patch("engine.project.automatic_framing", side_effect=lambda src, meta, clip, *a: decisions[clip["startSeconds"]]) as decide, \
+             patch("studio.api.validate"):
+            result = self.client.post(f"/api/projects/{key}/layout-plan", json=story)
+        self.assertEqual(result.status_code, 200, result.text)
+        plans = result.json()["plans"]
+        self.assertEqual(sorted(plans), ["a", "c"], "only Automatic cuts are planned")
+        self.assertEqual(plans["a"]["framing"]["keyframes"], [[10.0, .4], [12.0, .6]])
+        self.assertEqual(plans["a"]["framing"]["fitRanges"], [[11.0, 12.0]])
+        self.assertEqual(plans["c"], {"framing": {"mode": "fit"}, "startSeconds": 30.0, "endSeconds": 34.0,
+                                      "note": "Insufficient single-face coverage"})
+        self.assertEqual(decide.call_count, 2)
+        with self.database() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM clips").fetchone()[0], 0, "nothing is saved")
+
     def test_clip_poster_is_a_cached_frame_of_the_first_cut(self):
         import shutil
         import subprocess

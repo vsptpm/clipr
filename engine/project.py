@@ -22,6 +22,26 @@ from .workspace import workspace
 from .providers import file_id
 
 
+def automatic_framing(source, meta, clip, framing="auto", fallback="fit"):
+    """The layout Automatic (or Follow one face) resolves to for one clip or story segment, decided exactly as the
+    export decides it: a face-following crop, a two-subject split, a per-shot group crop (RFM-006/008), or the whole
+    picture when nothing can be cropped safely. Returns (framing, warning or None, group-framing report or None).
+    Used by the export and, read-only, by the editor's layout preview (UIX-029)."""
+    split = {} if framing=="auto" else None
+    points,warning = track_faces(source,meta,clip,two_subjects=split)
+    if points:
+        return dict(mode="track",keyframes=points),None,None
+    if split:
+        return split,None,None
+    report = None
+    if framing=="auto":
+        grouped,report = group_framing.frame(source,meta,clip)
+        if grouped:
+            return grouped,None,report
+    # Automatic layout uses the blurred surround rather than black bars (RFM-008).
+    return dict(mode=fallback),warning,report
+
+
 def arguments(cmd):
     cmd.add_argument("--input", required=True, type=Path)
     cmd.add_argument("--timeline",type=Path,required=True,help="Reviewed clip timeline. Explicit caption lists preserve manual edits.")
@@ -166,24 +186,12 @@ def _process(args,resources):
                     framing = selected["mode"]
             tracking_started = time.monotonic()
             if framing in ("track","auto"):
-                split = {} if framing=="auto" else None
-                points,warning = track_faces(source,meta,c,two_subjects=split)
-                grouped = None
-                if not points and not split and framing=="auto":
-                    # RFM-006: crop shots whose people fit one portrait window; keep the whole picture elsewhere.
-                    # Story cuts get the same plan (RFM-008); before, they went straight to the whole picture.
-                    grouped,report = group_framing.frame(source,meta,c)
-                    stats.setdefault("groupFraming",[]).append(dict(report,clip=label,applied=bool(grouped)))
-                if points:
-                    c["framing"] = dict(mode="track",keyframes=points)
-                elif split:
-                    c["framing"] = split
-                elif grouped:
-                    c["framing"] = grouped
-                else:
-                    # Nothing can be cropped safely: show the whole picture. Automatic layout uses the blurred surround
-                    # rather than black bars (RFM-008); "Full frame" stays available as an explicit choice.
-                    c["framing"] = dict(mode="fit" if "sourceVideoId" in c else args.tracking_fallback)
+                planned,warning,report = automatic_framing(source,meta,c,framing,
+                                                           "fit" if "sourceVideoId" in c else args.tracking_fallback)
+                if report is not None:
+                    stats.setdefault("groupFraming",[]).append(dict(report,clip=label,applied=planned.get("mode")=="track"))
+                c["framing"] = planned
+                if warning:
                     stats["warnings"].append(f"{label}: {warning}")
             elif framing:
                 c["framing"] = dict(mode=framing)
