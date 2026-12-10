@@ -52,7 +52,19 @@ Studio was restarted with approval onto `e642d28` (8/8 tables unchanged, Studio 
 | 4 · Malayalam | Both samples re-exported live: two-line captions rebuilt from the cached transcript (18 and 15 screens, estimated timing), blurred whole picture, faces 100% contained | Owner references (CAP-012); small subjects and split-caption placement (RFM-008) |
 | 6 · Studio usability | Rebuild captions, estimated-timing hint, crop-position slider; UI backlog UIX-016–024 scoped | The UI polish sprint |
 
+## Status after sprint 16 (December 10)
+
+Frontend polish built and verified in a sandbox Studio; the live Studio still runs `e642d28` until an approved restart. [SPRINT_16.md](SPRINT_16.md)
+
+| Item | State | What remains |
+| --- | --- | --- |
+| 1 · Complete narratives | Unchanged: the re-approved capability check answered 503 again (0 tokens, no retry); NASA requests not sent | A fresh approval when Gemini recovers; owner ratings |
+| 4 · Malayalam | Split-screen captions now sit on the seam between the panels unless a position is chosen (engine and preview) | Re-render the owner's split sample after the restart; references (CAP-012) |
+| 6 · Studio usability | Full-source player with facts, Show file and marking; measured progress for every job; dashboard cards with counts; clip cards with posters and no AI score; a Needs review section; plain layout choices; browser workflow URL → export passed | Restart approval; UIX-022/023/024 remainder, UIX-025–028 |
+
 ## Next Gemini approval needed
+
+**After sprint 16:** the re-approved check (15:23 IST) also answered 503, 0 tokens; the NASA requests were not sent. The same approval is needed again when the provider recovers.
 
 **After sprint 15:** the probe now runs on this Mac (text and JSON probes no longer need FFmpeg's flite). The approved check was sent once and answered 503 (provider unavailable, not a refusal). The same approval is needed again: 1 check and 3 NASA requests, at most 29,500 reserved input and 2,000 output tokens, 0 YouTube seconds, no retries. Studio already runs with the request limit at 3, so no restart is needed.
 
