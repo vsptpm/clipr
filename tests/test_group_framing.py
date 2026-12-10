@@ -31,6 +31,13 @@ class GroupFramingPlanTests(unittest.TestCase):
         times = [t for t, _ in framing["keyframes"]]
         self.assertEqual(times, sorted(set(times)))
 
+    def test_a_shot_too_short_for_a_stable_crop_keeps_the_whole_picture(self):
+        pair_close = [(0.40, 0.3, 0.05, 0.1), (0.50, 0.3, 0.05, 0.1)]
+        samples = frames(0, 2, pair_close)+frames(2, 8, pair_close)
+        result = group_framing.plan(samples, [2], 8, WIDTH)
+        self.assertEqual([row["layout"] for row in result["shots"]], ["fit", "crop"])
+        self.assertEqual(result["shots"][0]["reason"], "shot too short for a stable crop")
+
     def test_no_crop_when_no_shot_qualifies(self):
         result = group_framing.plan(frames(0, 6, []), [], 6, WIDTH)
         self.assertIsNone(result["framing"])

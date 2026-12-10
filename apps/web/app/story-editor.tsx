@@ -360,10 +360,15 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
     remove,undo,redo,save,
   });
 
-  const layoutControls = <label>Layout<select value={segment.framing?.mode ?? "full-frame"}
+  const layoutControls = <><label>Layout<select value={segment.framing?.mode ?? "full-frame"}
     onChange={event => edit({framing:{mode:event.target.value as Layout}})}>
     {layouts.map(([id,label]) => <option key={id} value={id}>{label}</option>)}
-  </select></label>;
+  </select></label>
+    {segment.framing?.mode==="center" ? <label>Horizontal crop position<input type="range" min="0" max="1" step=".01"
+      data-crop-centre value={segment.framing.centre ?? .5}
+      onChange={event => edit({framing:{mode:"center",centre:event.target.valueAsNumber}})}/></label> : null}
+    {segment.framing?.mode==="auto" ? <p className="hint">Automatic layout crops only where everyone in the shot fits;
+      otherwise it shows the whole picture over a blurred background.</p> : null}</>;
   const captions = <>
     <CaptionReviewNotice review={review}/>
     <label className="check"><input type="checkbox" checked={segment.captionsEnabled!==false}

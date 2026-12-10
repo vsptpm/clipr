@@ -113,6 +113,24 @@ class StoryMediaTests(unittest.TestCase):
                         self.assertAlmostEqual(crossings*4,440 if red_segment else 880,delta=12)
             self.assertEqual(source_digest,hashlib.sha256(source.read_bytes()).digest())
 
+    def test_automatic_layout_without_a_safe_crop_uses_the_blurred_whole_picture(self):
+        """RFM-008: a story cut that cannot be cropped safely gets the blurred surround, not black bars."""
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root/"source.mp4"
+            fixture(source)
+            plan = root/"story.json"
+            plan.write_text(json.dumps(dict(version=3,clips=[dict(title="Auto",segments=[
+                scene("green",1.75,2.75,framing={"mode":"auto"},captionsEnabled=False)])])),encoding="utf-8")
+            output = Path(subprocess.check_output([sys.executable,"-m","engine","process","--input",str(source),
+                "--timeline",str(plan),"--language","en","--output",str(root),"--confirm-rights"],text=True).strip())
+            saved = json.loads((output/"timeline.json").read_text(encoding="utf-8"))["clips"][0]["segments"][0]
+            frame = subprocess.check_output(["ffmpeg","-v","error","-ss","0.5","-i",str(output/"clip-01.mp4"),
+                "-frames:v","1","-vf","format=rgb24","-f","rawvideo","-"])
+        self.assertEqual(saved["framing"]["mode"],"fit")
+        top = frame[(100*1080+540)*3:][:3]                      # well above the picture: surround, not a bar
+        self.assertGreater(top[1],60,"the surround is the blurred picture, not black")
+
     def test_no_audio_and_fractional_speed(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

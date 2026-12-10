@@ -169,8 +169,9 @@ def _process(args,resources):
                 split = {} if framing=="auto" else None
                 points,warning = track_faces(source,meta,c,two_subjects=split)
                 grouped = None
-                if not points and not split and framing=="auto" and not story:
+                if not points and not split and framing=="auto":
                     # RFM-006: crop shots whose people fit one portrait window; keep the whole picture elsewhere.
+                    # Story cuts get the same plan (RFM-008); before, they went straight to the whole picture.
                     grouped,report = group_framing.frame(source,meta,c)
                     stats.setdefault("groupFraming",[]).append(dict(report,clip=label,applied=bool(grouped)))
                 if points:
@@ -180,7 +181,9 @@ def _process(args,resources):
                 elif grouped:
                     c["framing"] = grouped
                 else:
-                    c["framing"] = dict(mode="full-frame" if "sourceVideoId" in c else args.tracking_fallback)
+                    # Nothing can be cropped safely: show the whole picture. Automatic layout uses the blurred surround
+                    # rather than black bars (RFM-008); "Full frame" stays available as an explicit choice.
+                    c["framing"] = dict(mode="fit" if "sourceVideoId" in c else args.tracking_fallback)
                     stats["warnings"].append(f"{label}: {warning}")
             elif framing:
                 c["framing"] = dict(mode=framing)

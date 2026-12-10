@@ -26,6 +26,8 @@ FACE_SHARE = 0.5            # a shot needs faces in at least this share of its s
 FIT_SHARE = 0.8             # and all faces inside one crop in at least this share of those samples
 MARGIN = 0.35               # face widths added either side of the group, for hair and shoulders
 MIN_FACE_HEIGHT = 0.04      # smaller detections (share of source height) are ignored as unreliable
+MIN_CROP_SECONDS = 2.5      # shorter shots keep the whole picture: a brief crop flips the layout and can cut off someone
+                            # facing away, whom face detection cannot see (RFM-008, Paalukachal sample)
 
 
 def crop_width(meta):
@@ -60,10 +62,12 @@ def plan(frames, cuts, duration, width):
             left, right = group_span(boxes)
             if right-left <= width:
                 fitting.append((t, min(1-width/2, max(width/2, (left+right)/2))))
-        crop = bool(samples) and len(with_faces) >= max(1, FACE_SHARE*len(samples)) and len(fitting) >= FIT_SHARE*len(with_faces)
+        fits = bool(samples) and len(with_faces) >= max(1, FACE_SHARE*len(samples)) and len(fitting) >= FIT_SHARE*len(with_faces)
+        crop = fits and b-a >= MIN_CROP_SECONDS
         reason = ("no samples" if not samples else "no faces" if not with_faces else
                   "faces in too few samples" if len(with_faces) < FACE_SHARE*len(samples) else
-                  "group wider than a portrait crop" if not crop else "group fits a portrait crop")
+                  "group wider than a portrait crop" if not fits else
+                  "shot too short for a stable crop" if not crop else "group fits a portrait crop")
         rows.append(dict(startSeconds=a, endSeconds=b, samples=len(samples), faceSamples=len(with_faces),
                          fittingSamples=len(fitting), layout="crop" if crop else "fit", reason=reason,
                          centres=smooth(fitting) if crop else []))
