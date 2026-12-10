@@ -46,6 +46,9 @@ await suite('polish',async t=>{
     const facts=await t.evaluate("document.querySelector('[data-source-facts]').innerText.replace(/\\s+/g,' ')");
     t.assert(/Resolution 320 × 180/.test(facts),'resolution: '+facts);
     t.assert(/File size [\d.]+ MB/.test(facts),'file size: '+facts);
+    // Decimal megabytes, as the file manager shows them (UIX-030).
+    const bytes=(await api.get('projects/'+project.id)).sourceFile.bytes;
+    t.assert(facts.includes(`File size ${(bytes/1e6).toFixed(1)} MB`),`decimal size for ${bytes} bytes: `+facts);
     t.assert(/0:42 \/ 1:00/.test(facts),'current and total: '+facts);
     // Never open a file manager from the test: record the request instead.
     await t.evaluate(`(() => { window.__reveal=[]; const real=window.fetch; window.fetch=(url,init)=>{
@@ -81,5 +84,20 @@ await suite('polish',async t=>{
     const row=await t.evaluate("({text:document.querySelector('.jobs .job').innerText.replace(/\\s+/g,' '),chips:[...document.querySelectorAll('.jobs .job:first-of-type .stageList li[data-done]')].length})");
     t.assert(!/\d+ of \d+ parts/.test(row.text),'no stale part count on a finished job: '+row.text);
     t.equal(row.chips,job.progress.stages.length>1 ? job.progress.stages.length : 0,'stage chips only for multi-stage jobs');
+  });
+  await t.test('Automatic layout says when it is not calculated, then previews the plan the export would use (UIX-029)',async()=>{
+    await t.clickSelector('.projectTabs button:first-child');
+    await t.waitFor("document.querySelectorAll('.candidate').length>0",10,'clips');
+    await t.evaluate("[...document.querySelector('.candidate').querySelectorAll('button')].find(b=>b.textContent.trim()==='Edit').click()");
+    await t.waitFor("Boolean(document.querySelector('.editorPanels'))",15,'editor');
+    await t.click('Layout','.inspector [role=tab]');
+    await t.evaluate(`(()=>{const s=document.querySelector('.inspectorPanel:not([hidden]) select');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'auto'); s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    await t.waitFor("Boolean(document.querySelector('[data-layout-unplanned]')) && document.querySelector('[data-auto-plan]')?.dataset.autoPlan==='not-planned'",10,'not calculated is stated on the preview and under the choice');
+    await t.clickSelector('[data-plan-layout]');
+    await t.waitFor("document.querySelector('[data-auto-plan]')?.dataset.autoPlan==='planned'",90,'plan calculated');
+    const text=await t.evaluate("({badge:document.querySelector('[data-layout-planned]')?.innerText, hint:document.querySelector('[data-auto-plan]').innerText, unplanned:Boolean(document.querySelector('[data-layout-unplanned]'))})");
+    t.assert(/^Automatic · /.test(text.badge||'') && !text.unplanned,'preview labelled with the plan: '+JSON.stringify(text));
+    t.assert(/Planned for export: /.test(text.hint),'plan described: '+text.hint);
   });
 });
