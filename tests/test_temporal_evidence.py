@@ -75,6 +75,18 @@ class TemporalEvidenceTests(unittest.TestCase):
         self.assertEqual(len(bounded["payload"]["rows"]),96)
         self.assertEqual(replay(bounded)["counts"]["observation-limit"],24)
 
+    def test_only_reviewed_origins_count_as_reviewed(self):
+        # EVD-028: an origin other than the two a person produces (a local model's, say) stays provisional.
+        clip = lambda: dict(example(100,115),title="Finished dish")       # ground() edits the clip it is given
+        base = dict(id="o1",videoId="source",startSeconds=104,endSeconds=110,description="The dish is plated",kind="result",
+                    modality="picture",timing="approximate")
+        reviewed = temporal_evidence.ground(clip(),[dict(base,origin="local-media-review")])["editorialGrounding"]["status"]
+        local = temporal_evidence.ground(clip(),[dict(base,origin="local-model:qwen3.5:2b-q4_K_M")])["editorialGrounding"]["status"]
+        provider = temporal_evidence.ground(clip(),[dict(base,origin="model")])["editorialGrounding"]["status"]
+        self.assertEqual(reviewed,"located-observations")
+        self.assertEqual(local,"model-observations")
+        self.assertEqual(provider,"model-observations")
+
     def test_revision_uncertainty_and_legacy_rounding(self):
         entry = dict(videoId="source",sourceVersion="v2",startSeconds=104,endSeconds=115.897,description="Scenery",
                      kind="reveal",modality="picture",timing="uncertain",origin="local-media-review")

@@ -27,6 +27,9 @@ SUPPORT = {
 }
 
 
+REVIEWED_ORIGINS = frozenset({"local-media-review", "reviewed-transcript"})
+
+
 def configure(schema):
     properties = {name:{"type":"string"} for name in ("kind","modality","description","timing")}
     properties.update(startSeconds={"type":"number"},endSeconds={"type":"number"})
@@ -50,7 +53,8 @@ def ground(candidate, observations):
         requirements.append("completion")
     credible = [item for item in contained if item["timing"]!="uncertain"]
     available = {item["kind"] for item in credible}
-    reviewed = {item["kind"] for item in credible if item["origin"]!="model"}
+    # Only origins a person produced count as reviewed (EVD-028); any other origin, including a local model's, is provisional.
+    reviewed = {item["kind"] for item in credible if item["origin"] in REVIEWED_ORIGINS}
     missing = [kind for kind in requirements if not available & SUPPORT[kind]]
     provisional = not missing and any(not reviewed & SUPPORT[kind] for kind in requirements)
     report = dict(status="missing-evidence" if missing else "model-observations" if provisional
