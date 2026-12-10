@@ -204,3 +204,66 @@ Next unblocked engineering task: EDT-014 (the selector in Studio jobs), behind t
 ### Approved activation, December 10
 
 Approved restart, December 10: queue idle, graceful stop, snapshot, restart; API, web and worker healthy, `localSelector.ready=true`, 8 of 8 tables unchanged. INF-011 live: idle worker 956 B/s logical writes, from about 110 KB/s. No local job run: Studio has no English project, and the selector does not yet refuse other languages (EDT-015). Evidence: `storage/validation/sprint11/activation/`.
+
+## December 10: live local selector run
+
+Approved by the owner: the EDT-015 fix first, the Singapore vlog's language correction, importing NASA 418 as an internal evaluation project, and one complete local highlight job in the live Studio. No model was downloaded and no Gemini request was made.
+
+**EDT-015.** `engine.local_selector.language_refusal` refuses a project language other than English (API, on start and on retry). It also refuses a transcript whose requested, declared or detected language is not English, or whose text is under half Latin script (engine, before the model starts). The editor disables the menu item and says why. The engine check is live already, because each run is a new process; the API and editor checks need the next restart. Tests: `LanguageRefusalTests` and a Studio refusal test.
+
+**Singapore vlog.** Corrected from the legacy `en` to Malayalam through Studio's own language endpoint. Only that project's `config` changed (row-level diff against a snapshot taken first). The source hash is identical, and it has no clips. Language-keyed transcripts and caches are retired, not deleted.
+
+**Import.** Project `34b750b5…`, titled "[Internal evaluation] NASA HWHAP 418 (public-domain transcript, not an owner project)", created with no URL (local-only, so Gemini is refused for it). The 499 fixture rows went in as an SRT file, and Studio's transcript has the same 499 rows with identical text. Tool: `tests/studio_local_run.py`.
+
+**The run** (`tests/studio_local_run.py`, then `tests/studio_local_compare.py`; evidence in `storage/validation/sprint11/studio-local/`):
+
+| Measure | Result |
+| --- | --- |
+| Total processing | 286 s: first run 77 s (start, transcript, 3 windows), retry 209 s (6 windows, including a model reload); 288 s wall clock |
+| Per window | 22.9–38.7 s, rising through the run (26.3 s for the first, 35–38.7 s for the last four) |
+| Progress | "Highlights: n of 9 parts done", updated after each window |
+| Cancellation | asked at 3 of 9: `cancelled` in 1.02 s, model server gone in 1.03 s |
+| Resume | the retry is a new job (attempt 2) on the same stage run: 3 windows reused, 6 made, 0 failed |
+| Peak memory | 3.53 GB resident (worker tree), 0.92 GB physical footprint (llama-server 0.79 GB); at least 4.24 GB still available; no swap; pressure normal |
+| GPU memory | Ollama `/api/ps`: model 3,181,631,242 B, all of it GPU-resident (unified memory), context 4096 |
+| Tokens | 29,144 prompt (2,858–3,316 a window, under the 4,096 context) and 3,341 output (351–396 a window) |
+| Valid candidates | 36 of 36 (100%); no window refused or failed |
+| Clips | 5 requested, 5 returned; 7 duplicates merged |
+| Coverage | 99.7% of the 3,936 s source inside a window that was read |
+| Grounding | 5 of 5 picks name existing rows; times are the row edges with fixed pads (−0.15 s, +0.25 s); text identical to the fixture |
+| Late source | 3 of 5 picks start in the last third (after 2,624 s) |
+| Duplication | wording likeness max 0.057, mean 0.018 (Gemini arm A 0.196/0.051, arm B 0.178/0.097) |
+| Scores | all 98 (no spread) |
+| Remote connections | none |
+
+**Beside the saved Gemini answers** (December 6, `gemini-3.1-flash-lite`). These are another model's picks, not ground truth. Arm A answered 8 candidate IDs; arm B gave 8 row ranges of 80–150 s, past the 60 s budget.
+
+| | Local (Studio) | Gemini arm A | Gemini arm B |
+| --- | --- | --- | --- |
+| Clips | 5 | 8 | 8 |
+| Lengths | 15–59 s | 31–55 s | 80–150 s |
+| Narrative flags (rule) | 3 of 5 | 1 of 8 | 1 of 8 |
+| Developer-annotated moments touched / payoff held | 2 / 1 | 3 / 1 | 8 / 7 |
+| By third of the source | 2, 0, 3 | 3, 3, 2 | 2, 3, 3 |
+| Overlaps a Gemini pick (≥50%) | 2 of 5 | — | — |
+
+**Developer reading of the 5 picks** (one developer, not an independent rating; hook and payoff judged from the text alone):
+1. "Apollo 11 Alarms & a Bold Call" (488–547 s). The setup sits in the row before, and after one sentence the clip turns into the speaker's job-interview story. The title does not match most of the clip. Incomplete.
+2. "The Columbia Disaster Cause" (1,297–1,313 s). One sentence that opens on "That piece of debris", which refers back. A fact with no hook. Incomplete.
+3. "The Threat of Hubris" (3,690–3,728 s). A self-contained thesis with a clear payoff; it opens on "But", which does not hurt. Complete.
+4. "Searching in the Wilds" (3,246–3,306 s). Vivid, but it never says what is being searched for (Columbia debris). Partial.
+5. "Intuition in Crisis" (2,676–2,733 s). Opens on an unexplained reference ("Rick… the phone") and runs into the interviewer's next question. Incomplete.
+
+So 1 complete, 1 partial and 3 incomplete. The sprint 11 CLI run read 2 of 5 complete. The rule-based flags caught 3 of the 4 weak picks, and the model's 98s caught none. Contract and speed hold; choice quality is the open problem (EDT-013).
+
+## December 10: research (agents, reviewed)
+
+- **Malayalam editorial model** ([MALAYALAM_EDITORIAL_MODELS.md](MALAYALAM_EDITORIAL_MODELS.md) §7). The recommendation is still `gemma3:4b-it-q4_K_M` (model layer `f06e91e1…`, 3,350,272,259 B, Gemma Terms of Use), the only fitting model with independent Malayalam-specific scores. Its lead over Qwen3-4B on natively written Malayalam instructions is only 2.1 points (IndicIFEval). The runner-up is `qwen3.5:4b-q4_K_M` (Apache-2.0; send `think:false`). No compact model has a published result for colloquial or code-mixed Malayalam, or for narrative judgement. Gemma 3n is out on size (7.8 GB and up). Gemma 4 E2B may be stronger but is over budget (about 5 GB loaded, estimated). Suggested first step: an offline evaluation with the installed Qwen3 as control.
+- **Local visual and audio evidence** ([LOCAL_VISUAL_EVIDENCE.md](LOCAL_VISUAL_EVIDENCE.md) §8). Vision: Ollama `qwen3.5:2b-q4_K_M` (1,945,781,181 B, Apache-2.0) on the existing pinned runtime, heavy slot and admission check, so no new runtime. That Ollama 0.40.21 loads its vision part is not verified. Audio: YAMNet fp16 ONNX (7,495,175 B) on the installed onnxruntime; the class map has Boiling, Sizzle, Hiss, Steam, Laughter and Applause, but no "boiling over". The budget is fixed regardless of length (at most 240 survey calls). Small models are near chance at comparing frames, so Clipr derives changes from per-frame state answers. The research added EVD-029 (visual pseudo-rows).
+
+## December 10: verification
+
+- Backend: 388 of 388 tests pass.
+- Browser: export 13 of 13. Transcript 9 of 11 on the first run: two long-source editor checks showed a black preview after a deep seek. An immediate rerun with no change passed 11 of 11. Recorded as TST-009.
+- TypeScript: `npx tsc --noEmit` clean.
+- Provider usage: sandbox `[]`, 0 YouTube seconds; no Gemini request from the live Studio.

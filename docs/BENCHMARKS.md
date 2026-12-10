@@ -1,6 +1,24 @@
 # Benchmark record
 
 
+## Local selector in live Studio, NASA HWHAP 418 — December 10, 2026
+
+MacBook Air M4, 16 GB; Studio worker on Python 3.13.18; Ollama 0.40.21 private child; `qwen3:4b-instruct-2507-q4_K_M` (`85e4a5b7…`), context 4096, output 640, temperature 0, seed 7. Internal evaluation project `34b750b5…` from the public-domain transcript fixture (499 rows, 3,936 s). Evidence: `storage/validation/sprint11/studio-local/` (outside Git). Tools: `tests/studio_local_run.py`, `tests/studio_local_compare.py`.
+
+| Measure | Result |
+| --- | --- |
+| Processing | 286 s in total: 77 s to 3 of 9 windows, then cancel; retry 209 s for the other 6 |
+| Per window | 22.9–38.7 s |
+| Cancel | 1.02 s to `cancelled`; model server gone at 1.03 s |
+| Resume | 3 windows reused, 6 requests made |
+| Memory | peak 3.53 GB resident and 0.92 GB footprint (worker tree); minimum available 4.24 GB; swap +0; pressure normal |
+| GPU | Ollama reports 3,181,631,242 B, all GPU-resident |
+| Tokens | 29,144 prompt, 3,341 output |
+| Candidates | 36 of 36 valid; 5 of 5 clips; 7 duplicates merged; coverage 99.7% |
+| Grounding | 5 of 5 on existing rows, padded −0.15 s/+0.25 s |
+| Late source | 3 of 5 in the last third |
+| Developer reading (not a rating) | 1 complete, 1 partial, 3 incomplete; model scores all 98 |
+
 ## Sprint 11 · Malayalam recognition, idle writes and concurrent memory · December 9, 2026
 
 Development diagnostics on the owner's authorised vlog (`730ee996…`, 957.5 s); not the held-out EVL-006 source. No provider was called. [SPRINT_11.md](SPRINT_11.md)

@@ -4,6 +4,8 @@ December 9, 2026 · EDT-013 (stage 2) and LNG-001 (M0) · Research only. No mode
 
 **Labels.** **[M]** means measured by someone, with a link, and says whether the model's vendor ran it. **[R]** means a registry, API or model-card fact read today. **[E]** means my estimate, with the method. Nothing marked [M] was measured on this Mac. As the owner asked, tokenizer efficiency is one input among several, not the deciding one.
 
+**December 10 follow-up:** see [§7](#7-december-10-follow-up-gemma-and-qwen-compact-candidates-by-criterion). The recommendation and runner-up are unchanged. Gemma 3n is excluded on size, there is new Malayalam-specific evidence, and the evaluation should start with the already-installed Qwen3-4B-2507 as a control.
+
 ## 1. Recommendation (for owner approval)
 
 **Recommended: `gemma3:4b-it-q4_K_M`** (the same artifact as `gemma3:4b`).
@@ -173,5 +175,93 @@ No provider is called and no new runtime is needed beyond the pinned Ollama v0.4
 - Measure the Gemma 3 tokenizer on the same transcript, using `prompt_eval_count` from a dry request, which needs no extra download.
 - Verify whether the projector stays resident.
 - Get a rights-cleared code-mixed Malayalam-English test transcript (shared with CAP-012).
+
+Provider usage: none, before or after.
+
+## 7. December 10 follow-up: Gemma and Qwen compact candidates, by criterion
+
+December 10, 2026 · EDT-013 (stage 2) and LNG-001 (M0) · Research only, as before. No weights or tokenizers were downloaded, nothing was pulled or run, and no provider was called. Only Ollama registry manifests (JSON, each under 2 KB) and public web pages were read. EVL-006 was not looked up. Labels as in the header: [M] measured by someone (vendor or independent stated), [R] registry or card fact read today, [E] my estimate.
+
+**What is new since December 9.**
+- **Gemma 3n E2B/E4B** were checked and are **excluded on size**: the Ollama packages are 7.8 and 9.8 GB (table below), far over the budget, even though Google's card says the per-layer embeddings can live off-accelerator. Ollama's package does not split them out [R].
+- **No newer compact Gemma or Qwen release was found.** Gemma 4 sizes are E2B, E4B, 12B, 26B A4B and 31B ([model card](https://ai.google.dev/gemma/docs/core/model_card_4)); there is no Gemma 4 1B. Qwen3.6 and Qwen3.8 open weights found are 27B or larger ([Qwen3.8 repo](https://github.com/QwenLM/Qwen3.8)). The current compact Qwen line is still Qwen3.5 0.8B/2B/4B/9B (March 2026). I cannot rule out a release my searches missed.
+- **New Malayalam-specific evidence:** IndicIFEval's native, culturally grounded subset; IndicKLAR factual recall in Malayalam; and a small third-party Ollama leaderboard that includes Malayalam and Gemma 4 / Qwen3.5. Details in §7.2.
+- **New structured-output evidence:** an independent study of constrained decoding on 0.6B–4B models, and vendor tool-use scores for Qwen3.5-4B.
+
+### 7.1 Comparison table
+
+Sizes: layer totals from `registry.ollama.ai/v2/library/<name>/manifests/<tag>`, read today [R]. Gemma 3 4B, Qwen3.5-4B and Gemma 4 E2B digests are unchanged from §1–§2. "ml" means a Malayalam-specific figure; "agg" means a multilingual average with no Malayalam breakdown.
+
+| Model · exact tag | Ollama total (model layer) | Malayalam, native script | Colloquial / code-mixed / romanised | Narrative proxy | Structured output / IF | Licence | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **Gemma 3 4B IT** · `gemma3:4b-it-q4_K_M` | 3,350,272,259 (2,499,012,288) | IndicIFEval ml **56.7** translated, **57.3** grounded [M, independent]; IndicKLAR ml factual recall 0.48 / 0.53 (two tables) [M, independent]; Belebele Dravidian avg 64.8 [M, Qwen-run] | None published for this size. IndicKLAR: asking the model to rewrite its Malayalam query as script-preserving code-mix first *raised* recall by about +0.12 [M] | None published. BBEH 11.0 (English) [M, vendor] | English IFEval 90.2 [M, vendor]. No thinking channel. No native tool-call format; BFCL-V4 about 19.6 on a third-party mirror (unverified) | Gemma ToU | **Recommended** |
+| **Qwen3.5-4B** · `qwen3.5:4b-q4_K_M` | 3,324,173,757 (2,648,593,216) | No per-language figure from the vendor or any paper found. Third-party Ollama leaderboard: ml product score **87.1** on 17 scenarios [M, independent, weak] | Same leaderboard: Hinglish 95.9 (not Malayalam) [M, weak] | LongBench v2 50.0, AA-LCR 57.0 (English, long context) [M, vendor] | IFEval 89.8, IFBench 59.2, BFCL-V4 50.3, TAU2 79.9, MAXIFE 78.0 agg [M, vendor]. Thinks by default | Apache-2.0 | **Runner-up** |
+| Qwen3-4B-2507 · `qwen3:4b-instruct-2507-q4_K_M` (already installed, approved Dec 9) | 2,497,293,316 (2,497,280,480) | Qwen3-4B (mode unstated): IndicIFEval ml 48.0 translated, 55.2 grounded [M, independent] | Indi-RomCoM (Hindi/Bengali/Gujarati/Tamil, **no Malayalam**): Qwen3-4B 32–34% across mixing levels [M] | None | Qwen3-4B: 100% schema-valid even without constrained decoding, content accuracy 1.000 on 14 English tasks [M, independent] | Apache-2.0 | Control arm (no download) |
+| Gemma 4 E2B · `gemma4:e2b-it-q4_K_M` | 4,587,156,264 (3,502,493,472) | Third-party leaderboard ml **96.2** on 17 scenarios [M, weak; graded partly by a Gemma 4 judge] | Indi-RomCoM: "Gemma-E2B" register-defection rate 84.8 (no Malayalam; Gemma generation not stated) [M] | MRCR v2 8-needle 128k 19.1 [M, vendor] | Leaderboard tool calling 95.8 [M, weak]. Thinking toggle | Apache-2.0 | Excluded on size (model layer alone ≈ 3.5 GB; about 5 GB loaded [E]) |
+| Gemma 4 E4B · `gemma4:e4b` | 6,583,656,264 | Leaderboard ml **100.0** [M, weak] | — | MRCR 25.4 [M, vendor] | Leaderboard tool calling 100 [M, weak] | Apache-2.0 | Excluded on size |
+| Gemma 3n E2B · `gemma3n:e2b-it-q4_K_M` (= `gemma3n:e2b`) | **7,836,324,401** (5,695,491,872; projector 2,140,823,808) | None. Card: Include 38.6, Global-MMLU-Lite 59.0 agg [M, vendor] | — | — | Card does not cover IF or function calling | Gemma ToU (licence layer `sha256:1adbfec9…1b33e9`, 8,363 B; not read) | Excluded on size |
+| Gemma 3n E4B · `gemma3n:e4b-it-q4_K_M` | **9,768,581,713** (7,627,749,184) | None. Card: Include 57.2, Global-MMLU-Lite 64.5 agg [M, vendor] | — | — | — | Gemma ToU | Excluded on size |
+| Qwen3.5-2B · `qwen3.5:2b-q4_K_M` | 1,945,781,181 (1,274,396,992) | None found | Indi-RomCoM (no Malayalam): Qwen3.5-2B 51–58%, above Qwen3-4B [M] | None | English IFEval 61.2 non-thinking [M, vendor] | Apache-2.0 | Fallback only |
+| Qwen3.5-0.8B · `qwen3.5:0.8b` | 1,322,069,043 (811,843,520, plus a 302,867,776 draft and 207,346,304 projector) | None found | — | — | — | Apache-2.0 | Too small |
+| Qwen3-1.7B · `qwen3:1.7b-q4_K_M` | 1,359,292,957 | IndicIFEval ml 35.5 / 45.6 [M] | — | — | — | Apache-2.0 | Too weak |
+
+New model-layer digests [R]: `gemma3n:e2b` `sha256:d6138de197b83fafa8ced29005f4b12c47cc4adfca8fbcdf3e4e523774d023bc`; `gemma3n:e4b-it-q4_K_M` `sha256:4e3c80c945d2db3ad542bc133e0465cb59332aa9b7e6376e38ab25782559a599`; `qwen3.5:0.8b` `sha256:889ea3b9143cdc32146c7d530ce5f3d452ec18069086f6f4167ce9ae72a9691f`; `qwen3:1.7b-q4_K_M` `sha256:3d0b790534fe4b79525fc3692950408dca41171676ed7e21db57af5c65ef6ab6`.
+
+### 7.2 Evidence by criterion
+
+**1. Colloquial Malayalam understanding.** Nothing measured fits exactly: no benchmark tests spoken, informal Malayalam (or ASR transcripts of it) on any compact model. The nearest evidence:
+- **IndicIFEval-Ground** ([arXiv 2602.22125](https://arxiv.org/html/2602.22125), Table 2) uses natively written, culturally grounded Malayalam prompts rather than translations [M, independent]. Gemma-3-4B-it 57.3, Qwen3-4B 55.2, Qwen3-8B 60.9, Gemma-3-1B 43.8, Llama-3.2-3B 56.8. The gap between Gemma 3 4B and Qwen3-4B is much smaller here (2.1 points) than on the translated set (8.7 points), and the grounded scores of most small models bunch together. So the December 9 claim that Gemma 3 4B "beats Qwen3-4B" on Malayalam holds, but weakly. Neither Qwen3.5 nor Gemma 3n/4 is in the paper.
+- **IndicKLAR** ([arXiv 2605.29637](https://arxiv.org/html/2605.29637v2)), closed-book factual recall in Malayalam [M, independent]. Gemma 3 4B scored 0.480 in one language-wise table and 0.529 in another (I could not read the captions, so which metric each is remains uncertain). Both are above Qwen2.5-7B (0.400 / 0.397) and far below English (0.76–0.87). No Qwen3 or Qwen3.5 model was tested.
+- **VakyArth** ([arXiv 2609.01788](https://arxiv.org/pdf/2609.01788)) tests pragmatics (implicature, speech acts, social cues) in transliterated, code-mixed Malayalam, which is close to "colloquial", but only on models of 8B and up. Gemma-4-31B is near ceiling on its MCQ items, while Qwen3-32B is well below. This hints at a family difference at large size only; it says nothing reliable about 4B [inferred].
+- **Vendors:** Gemma 3 claims 140+ languages, Qwen3.5 201 languages and dialects ([card](https://huggingface.co/Qwen/Qwen3.5-4B)). Both publish only multilingual averages for the instruction-tuned models.
+
+**2. Malayalam–English code switching and Manglish.**
+- **No compact candidate has a published Malayalam code-mixed or romanised result.** This is unchanged from December 9.
+- **Indi-RomCoM** ([arXiv 2606.30790](https://arxiv.org/html/2606.30790v1)) is the only romanised Indic-English instruction benchmark that covers current compact Gemma and Qwen models. It **excludes Malayalam** (Hindi, Bengali, Gujarati, Tamil only). There, Qwen3.5-2B beat Qwen3-4B, and "Gemma-E2B/E4B" (generation not clearly stated in the text I read) had lower register-defection rates (84.8 / 80.1) than the Qwen models (98.8–99.6), meaning they more often answered in the expected register. The paper has table inconsistencies (one row duplicated across models). Treat it as a weak signal by analogy with Tamil, not as Malayalam evidence.
+- **IndicKLAR** uses script-preserving code-mix (Malayalam script with English words in Latin script), which is closer to Clipr's Sherpa output than Manglish is. Having Gemma 3 4B rewrite a Malayalam query into code-mix before answering raised its Malayalam recall by about +0.12 [M]. That suggests mixed English content words do not confuse it. It is not a test of reading native code-mixed speech.
+- **Romanised gap:** a 26B Gemma 4 drops from 63.8 to 56.8 on MILU when Malayalam is romanised ([arXiv 2610.26006](https://arxiv.org/html/2610.26006v1)) [M]. Expect a bigger drop at 4B [E].
+
+**3. Narrative understanding.** No published benchmark measures setup/payoff or self-containedness for any compact model, in any language. Vendor long-context scores (Qwen3.5-4B LongBench v2 50.0, AA-LCR 57.0; Gemma 4 E2B MRCR 19.1) measure retrieval and reasoning over long English documents, which is a different skill from judging whether a 30–90 s passage is complete. Gemma 3 4B publishes no long-context score at instruction-tuned size. **This criterion can only be settled by Clipr's own offline evaluation.**
+
+**4. Structured output.**
+- **Form is guaranteed by the grammar, not the model.** An independent study ([arXiv 2609.23742](https://arxiv.org/html/2609.23742)) found constrained decoding raised schema validity to 100% for every model from 0.6B to 4B. Content accuracy improved but was not perfect for the smallest models. Qwen3-4B was already 100% valid and 1.000 accurate without constraints. Gemma 3 was not tested. The tasks were English extraction and function calling, with no enum or multilingual results.
+- **Choice quality under an enum is the real risk** (positional bias, §3). The constrained-decoding literature found that enum restrictions can bias a model's choice ([arXiv 2510.07248](https://arxiv.org/pdf/2510.07248), as summarised by search, not opened).
+- **Tool-call benchmarks are only loosely relevant.** Clipr uses Ollama's `format` field, not tool calling. Qwen3.5-4B reports BFCL-V4 50.3 and TAU2 79.9 [M, vendor]. A third-party mirror lists Gemma 3 4B at about 19.6 on BFCL-V4 ([benchmarklist](https://benchmarklist.com/benchmarks/bfcl_v4/), unverified), but Gemma 3 has no native function-calling format, so that mostly measures prompt-format handling. English instruction following is level: IFEval 90.2 (Gemma 3 4B, [Gemma 3 report](https://arxiv.org/html/2503.19786) Table 18) against 89.8 (Qwen3.5-4B).
+- **Ollama specifics** are unchanged from §3: v0.40.21 contains the `format` + `think:false` fix for Qwen3.5, and Gemma 3 has no thinking channel at all. Override the packaged sampling defaults (Qwen3.5's card also recommends `presence_penalty` 1.5, which Clipr must set to 0).
+
+**Third-party Ollama leaderboard ([indicllms.com](https://indicllms.com/), tests run November 27, 2026; [methodology](https://indicllms.com/methodology)).** It runs models through Ollama at Q4_K_M, temperature 0, reasoning off, on private product tasks that include Malayalam and Hinglish. Malayalam: Gemma 4 E4B 100.0, Gemma 4 E2B 96.2, Qwen3.5-4B 87.1, Qwen3.5-9B 97.1. Gemma 3 4B and Qwen3.5-2B were not tested. **Weight it low:** only 17 scenarios per language, a private test set, unpublished prompts, a commercial operator, and writing tasks graded by a Gemma 4 26B judge, which may favour Gemma 4 outputs. It is the only source found that puts a Gemma and a Qwen compact model side by side on Malayalam.
+
+**Tokenizer (cost only).** Unchanged from §3: on Clipr's transcript, a Gemma-family tokenizer fits the 15.9-minute vlog in two 4k windows, against about three for Qwen3.5. This changes request count and latency, not the choice.
+
+### 7.3 Recommendation after the follow-up
+
+**Unchanged: `gemma3:4b-it-q4_K_M`.**
+- Q4_K_M GGUF, 3.9B.
+- Model layer `sha256:f06e91e18fc74295d0c781bf91622508c75655e2c18ed869d52447ffe1e667e1` (2,499,012,288 B).
+- Package 3,350,272,259 B, including the 851,251,104 B vision projector.
+- Gemma Terms of Use (licence layer `sha256:dd084c7d92a3c1c14cc09ae77153b903fd2024b64a100a0cc8ec9316063d2dbc`, terms dated February 21, 2024).
+- **Reason:** it is still the only fitting candidate with independent Malayalam-specific scores. It leads Qwen3-4B on both IndicIFEval subsets, though only narrowly (2.1 points) on the native subset. It also has a Malayalam factual-recall figure, and no thinking channel.
+
+**Runner-up, unchanged: `qwen3.5:4b-q4_K_M`.**
+- Model layer `sha256:a9d0a3e1d8c91732a3812becd31f8d4a8ff57414903f226306069f0437e2ac50`, package 3,324,173,757 B, Apache-2.0.
+- It has stronger vendor tool-use and multilingual aggregates and a permissive licence. Its only Malayalam figure is the weak third-party 87.1. It thinks by default, so send `think:false`.
+
+**What changed, and why it does not change the pick.**
+- The Malayalam lead of Gemma 3 4B over Qwen3-4B is smaller on natively written prompts than the December 9 note implied.
+- Gemma 3n is now confirmed out on size.
+- The weak leaderboard suggests **Gemma 4 E2B may be the strongest compact model on Malayalam** that is also Apache-2.0. But its model layer alone is about 3.5 GB, and it is about 5 GB loaded [E], so it is outside the budget. If the budget is ever raised, or a text-only Gemma 4 E2B re-wrap is shown to fit, re-evaluate it before Gemma 3 4B.
+- **Practical change for the evaluation:** `qwen3:4b-instruct-2507-q4_K_M` is already installed and approved (LOCAL_SELECTOR.md). Run it as the first arm: it needs no download and yields the harness, bias and resource baselines before any new model is approved.
+
+**What the offline evaluation on the owner's own Malayalam vlog transcripts must measure before adoption** (adds to §6; the same approvals are needed and EVL-006 stays excluded):
+1. **Contract:** first-attempt schema validity and enum membership under the `format` grammar (expected 100%; a failure means a harness bug). Also record truncation at `num_predict`.
+2. **Comprehension, not position:** the order-permutation stability and the row-text-shuffle control from §6. This matters most, because the grammar hides non-comprehension.
+3. **Colloquial and code-mixed rows separately:** tag each candidate row as (a) plain Malayalam, (b) Malayalam with English words in Malayalam script (Sherpa transliteration), or (c) Latin-script or English-heavy. Report hits against the owner's blind picks and shuffle-control loss for each tag. No published source covers (b) or (c) for any compact model, so this is the only evidence there will be.
+4. **Narrative judgement:** for every pick, the owner marks (blind to the model) whether the clip has a setup, a payoff and no dangling reference. Report agreement against the no-model `narrativeFlags` rule and the deterministic baseline, as hits out of k with no averaging.
+5. **Reasons:** whether the model's short reason, in English or Malayalam, matches what the clip actually says. The owner rates each as correct, vague or wrong. These stay labelled as AI text and are kept apart from the owner's ratings.
+6. **Resources and cost:** peak `phys_footprint` at 4k (and 8k if approved), with and without the projector, plus swap delta, windows per transcript (the tokenizer cost) and wall time per window, measured on the M4 Air while other work is running.
+7. **Consistency across arms:** the same windows, seed 7, temperature 0, `presence_penalty` 0, for Qwen3-4B-2507 (installed), Gemma 3 4B and, optionally, Qwen3.5-4B with `think:false`.
+8. **Adoption gate, unchanged:** a single-source development signal is not an adoption claim. Adoption needs EVL-014 rights-cleared vlogs and an independent fluent rater.
+
+**Still not shown by any source:** Malayalam editorial or highlight judgement for any compact model; any Malayalam code-mixed or romanised result for Gemma 3 4B or Qwen3.5; a head-to-head Gemma 3 4B against Qwen3.5-4B on any Malayalam task; enum-choice quality on Malayalam prompts.
 
 Provider usage: none, before or after.

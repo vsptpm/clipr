@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** EDT-014 live in Studio after the approved December 10 restart; INF-011 completed. Next: EDT-015 (English-only guard), then a real-model Studio run once an English project exists, then INF-013. Earlier: Sprint 11 (December 9, paused for the night). Resume with the browser export suite on this tree, then EDT-014; owner decisions are listed in the roadmap's Next actionable task. Earlier: Sprint 10 (December 9) awaits owner review of the group-framed Malayalam test export and a decision on `CLIPR_PEOPLE_AUTO_FRAMING`. See the Active sprint section of [ROADMAP.md](ROADMAP.md).
+- **Next checkpoint:** EDT-014 live verified on December 10 (NASA 418 internal evaluation project). Next: owner review; decisions on a restart (EDT-015 API/editor), Gemma 3 4B, and the EVD-027 models; without them, EDT-013's score saturation and incomplete picks. Earlier: Sprint 11 (December 9, paused for the night). Resume with the browser export suite on this tree, then EDT-014; owner decisions are listed in the roadmap's Next actionable task. Earlier: Sprint 10 (December 9) awaits owner review of the group-framed Malayalam test export and a decision on `CLIPR_PEOPLE_AUTO_FRAMING`. See the Active sprint section of [ROADMAP.md](ROADMAP.md).
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,7 +12,16 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 
-## December 10, 2026 · Approved activation (EDT-014, INF-011)
+## December 10, 2026 · Live local selector run (EDT-014, EDT-015, EVD-029)
+
+- **Approved by the owner:** the EDT-015 fix, the Singapore language correction, the NASA 418 internal evaluation project, and one local highlight job in live Studio. No downloads, no Gemini.
+- **EDT-015:** English-only guard in the engine (live), API and editor (live after the next restart).
+- **Singapore vlog:** `en` changed to `ml` through the language endpoint; only its config changed; source hash identical.
+- **Run:** 9 windows, cancel 1.02 s, retry reused 3, 286 s processing, peak 3.53 GB resident / 0.92 GB footprint, no swap, 29,144/3,341 tokens, 36/36 valid, 5/5 clips, coverage 99.7%. Developer reading: 1 complete, 1 partial, 3 incomplete; every score 98. EDT-014 completed.
+- **Research:** Malayalam recommendation unchanged (Gemma 3 4B, weaker lead); vision on the existing Ollama runtime (`qwen3.5:2b-q4_K_M`). EVD-029 added.
+- **Tests:** 388/388 backend; browser export 13/13; transcript 9/11 then 11/11 on rerun (flake recorded as TST-009); TypeScript clean.
+- **Provider usage:** none before or after.
+ (EDT-014, INF-011)
 
 - **Approved by the owner:** set `CLIPR_LOCAL_SELECTOR_MODEL=qwen3:4b-instruct-2507-q4_K_M` in `.env` and restart Studio.
 - **Procedure:** queue idle (`studio.backup check`), launcher stopped with SIGTERM (all children gone in 2 s), snapshot taken while stopped, `./start.sh --no-open` detached.

@@ -68,7 +68,9 @@ Since December 10 (EDT-014), Studio's transcript-highlight job takes a `selector
 - **Labels:** each clip stores `selectionSource` (`local`, `deterministic`, `gemini` or saved answers) and `transcriptGrounding.narrativeFlags`. The editor tags it "Local AI", "Rule, no model", "Gemini" or "Saved answers".
 - **Editor:** "Highlights with local AI (experimental)" sits in the project menu next to the Gemini action and asks for confirmation first, since a run takes several minutes (266–366 s for the whole NASA 418 episode from the CLI).
 
-Verified offline only: 4 Studio tests and the browser transcript suite. A Studio run with the real model has not been done yet.
+- **Languages:** English only (EDT-015). The API refuses other project languages, the engine refuses a non-English transcript before the model starts, and the editor disables the item.
+
+Live verified December 10 on the internal NASA 418 project: progress per window, cancel in 1.02 s, a retry that reused 3 windows, 286 s for 9 windows, peak 3.53 GB resident. See [SPRINT_11.md](SPRINT_11.md#december-10-live-local-selector-run).
 
 ## Benchmark
 
