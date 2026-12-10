@@ -39,21 +39,42 @@ def index_of(row_id):
     return int(match.group(1))
 
 
+PUNCTUATED_SHARE = 0.2
+
+
+def punctuated(row_list):
+    """Whether the transcript marks sentence ends at all. Sherpa's Malayalam output has no punctuation (EDT-017): there,
+    every row (one speech-gated segment, bounded by a pause) is the smallest unit that can be kept or cut."""
+    if not row_list:
+        return True
+    ends = sum(1 for row in row_list if row["text"].split() and highlights.ends_sentence(row["text"].split()[-1]))
+    return ends >= PUNCTUATED_SHARE*len(row_list)
+
+
+def ends_unit(row_list, index, marked=None):
+    """Whether row `index` closes a sentence, or closes its row when the transcript has no punctuation."""
+    if marked is None:
+        marked = punctuated(row_list)
+    words = row_list[index]["text"].split()
+    return not marked or not words or highlights.ends_sentence(words[-1])
+
+
 def whole_sentences(row_list, start, end):
     """Widen a row range until it starts and ends on sentence boundaries. Rows are cut at 20 s, so one can end mid-sentence."""
-    while start > 0 and not highlights.ends_sentence(row_list[start-1]["text"].split()[-1]):
+    marked = punctuated(row_list)
+    while start > 0 and not ends_unit(row_list, start-1, marked):
         start -= 1
-    while end+1 < len(row_list) and not highlights.ends_sentence(row_list[end]["text"].split()[-1]):
+    while end+1 < len(row_list) and not ends_unit(row_list, end, marked):
         end += 1
     return start, end
 
 
 def units(row_list, start, end):
     """The sentences of a row range, each a list of row indexes: rows that only together make a sentence stay together."""
-    found, current = [], []
+    found, current, marked = [], [], punctuated(row_list)
     for index in range(start, end+1):
         current.append(index)
-        if highlights.ends_sentence(row_list[index]["text"].split()[-1]):
+        if ends_unit(row_list, index, marked):
             found.append(current)
             current = []
     if current:
@@ -166,9 +187,10 @@ def assemble(row_list, moment, budget, source_id="local"):
                 must.add(other)
                 frontier.append(other)
     have = {role(number) for number in must}
-    missing = [name for name in ("hook", "insight", "payoff") if name not in have]
+    required = tuple(moment.get("required") or ("hook", "insight", "payoff"))   # a policy may drop the spoken point (EDT-016)
+    missing = [name for name in required if name not in have]
     checks.append(dict(check="complete", result="failed" if missing else "passed", detail="no "+", ".join(missing)+" among the sentences that must stay" if missing else
-                       "hook, insight and payoff are among the sentences that must stay"))
+                       ", ".join(required[:-1])+" and "+required[-1]+" are among the sentences that must stay"))
     if missing:
         return result(False, "incomplete: the moment has no "+" or ".join(missing))
     needed = length(row_list, [sentences[number] for number in sorted(must)])
