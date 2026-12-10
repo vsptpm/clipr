@@ -39,6 +39,7 @@ SUITES = {
     "workspace":"browser/workspace.mjs",
     "export":"browser/export.mjs",
     "transcript":"browser/transcript.mjs",
+    "visual":"browser/visual.mjs",
 }
 
 

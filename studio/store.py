@@ -189,6 +189,23 @@ def defer(db, job, due, reason):
     transition(db,job,"queued","waiting-for-quota",reason)
 
 
+# Visual moments: marked by the user, or found from frames by local evidence. They need no speech.
+VISUAL_ORIGINS = frozenset({"manual-visual","local-evidence"})
+
+
+def visual_moment(clip):
+    return isinstance(clip,dict) and (clip.get("generationOrigin") in VISUAL_ORIGINS
+                                      or ("transcriptRows" in clip and clip["transcriptRows"] is None))
+
+
+def silent_story(clip, video):
+    """A visual moment as a one-cut story with captions off. Nothing is transcribed or burned in unless the user turns
+    captions on in the editor, so silence never gets invented text. The source audio is kept as it is."""
+    segment = dict(id="visual-1",sourceVideoId=video,startSeconds=clip["startSeconds"],endSeconds=clip["endSeconds"],
+                   captionsEnabled=False)
+    return dict({k:v for k,v in clip.items() if k!="captions"},segments=[segment],visualMoment=True)
+
+
 def record_candidates(db, project, report):
     row = db.execute("SELECT * FROM projects WHERE id=?",(project,)).fetchone()
     if report.get("videoId")!=row["video"] or not isinstance(report.get("clips"),list):
@@ -196,6 +213,13 @@ def record_candidates(db, project, report):
     stories = report.get("stories",[])
     if not isinstance(stories,list) or any(not isinstance(story,dict) or "segments" not in story for story in stories):
         raise ValueError("Invalid story candidates")
+    visual = [clip for clip in report["clips"] if visual_moment(clip) and "segments" not in clip]
+    if visual:
+        if any(not {"startSeconds","endSeconds"}<=set(clip) for clip in visual):
+            raise ValueError("A visual moment needs a start and an end")
+        report = dict(report,clips=[clip for clip in report["clips"] if clip not in visual],
+                      stories=[*stories,*(silent_story(clip,row["video"]) for clip in visual)])
+        stories = report["stories"]
     candidates = []
     decision = report.get("director")
     selected = decision.get("selectedOutput") if isinstance(decision,dict) else None

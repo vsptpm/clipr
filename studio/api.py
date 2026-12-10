@@ -762,6 +762,24 @@ def manual_clip(key: str, body: ManualClip):
     return {"created":True}
 
 
+@app.post("/api/projects/{key}/visual-clips",status_code=201)
+def visual_clip(key: str, body: ManualClip):
+    """A visual moment marked by the user, with or without speech. Captions start off; the source audio is kept.
+    This is manual nomination: it is never reported as automatic visual discovery."""
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = required(db,"projects",key)
+        if not body.title.strip():
+            raise HTTPException(422,"Enter a clip title")
+        try:
+            record_candidates(db,key,dict(videoId=row["video"],clips=[dict(body.model_dump(),
+                title=body.title.strip(),generationOrigin="manual-visual",selectionSource="owner",transcriptRows=None,
+                rationale="Visual moment marked by the user. Captions are off unless turned on in the editor.")]))
+        except ValueError as exc:
+            raise HTTPException(422,str(exc)) from exc
+    return {"created":True}
+
+
 @app.post("/api/projects/{key}/analysis",status_code=202)
 def analysis(key: str, body: Consent):
     with database() as db:

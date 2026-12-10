@@ -514,7 +514,11 @@ export default function Studio() {
             <h2>Source assets</h2>
             {detail.language ? <LanguagePanel state={detail.language} working={working || detail.jobs.some(isActive)}
               onChange={choice => act(() => request(`projects/${detail.id}/language`,"PUT",{choice}),"Language updated")}/> : null}
-            {source ? <SourcePlayback key={source} source={source}/> : null}
+            {source ? <SourcePlayback key={source} source={source} duration={detail.duration} working={working}
+              onMark={(title,start,end) => act(async () => {
+                await request(`projects/${detail.id}/visual-clips`,"POST",{title,startSeconds:start,endSeconds:end});
+                setProjectTab("clips");
+              },"Visual moment added")}/> : null}
             {!detail.hasSource && !detail.video.startsWith("local-") ? <YouTubeDownload working={working}
               pending={detail.jobs.some(job => job.kind==="source-download" && isActive(job))}
               onDownload={(height,rights) => act(() => request(`projects/${detail.id}/download`,"POST",{height,rights}),"Source download queued")}/> : null}
@@ -608,10 +612,12 @@ export default function Studio() {
                   <div className="candidateBody">
                     <div className="candidateMeta"><span>{story ? "Story" : "Highlight"}</span><StatusPill state={clip.decision}/>
                       {clip.candidate.selectionSource ? <span className="score" title="Who chose this highlight">{
-                        {"local-ai":"Local AI","deterministic":"Rule, no model","gemini":"Gemini","saved-answers":"Saved answers"}[clip.candidate.selectionSource] ?? clip.candidate.selectionSource}</span> : null}
+                        {"local-ai":"Local AI","deterministic":"Rule, no model","gemini":"Gemini","saved-answers":"Saved answers","owner":"You","local-visual":"Local vision"}[clip.candidate.selectionSource] ?? clip.candidate.selectionSource}</span> : null}
                       {typeof clip.candidate.editorialScore==="number" ? <span className="score">AI score {clip.candidate.editorialScore}/100</span> : null}
                       {clip.candidate.editorialStatus==="review" ? <span className="score" data-editorial-status="review" title="Technically valid, editorially uncertain. Not verified.">Needs review</span> :
-                        clip.candidate.generationOrigin==="local-construction" ? <span className="score" data-editorial-status="recommended" title="Built on this computer from the chosen moment">Built locally</span> : null}</div>
+                        clip.candidate.generationOrigin==="local-construction" ? <span className="score" data-editorial-status="recommended" title="Built on this computer from the chosen moment">Built locally</span> : null}
+                      {clip.candidate.generationOrigin==="manual-visual" ? <span className="score" data-visual-origin="manual" title="Marked by you in the full video. Captions start off.">Visual moment · marked by you</span> :
+                        clip.candidate.generationOrigin==="local-evidence" ? <span className="score" data-visual-origin="automatic" title="Found from frames on this computer. Not reviewed by a person.">Visual moment · found locally</span> : null}</div>
                     <h3>{clip.timeline.title}</h3>
                     {clip.candidate.editorialStatus==="review" && clip.candidate.editorialConcerns?.length ?
                       <p className="editorialWarning" data-editorial-concerns>Uncertain: {clip.candidate.editorialConcerns.join("; ")}</p> : null}
@@ -872,8 +878,11 @@ function ProjectForm({ starterUrl, working, canAnalyse, limits, onCreate, onCanc
   </form>;
 }
 
-function SourcePlayback({source}: {source: string}) {
+function SourcePlayback({source,duration,working,onMark}: {source: string; duration: number; working: boolean;
+  onMark: (title: string,start: number,end: number) => Promise<void>}) {
   const player = useRef<HTMLVideoElement>(null);
+  const [mark,setMark] = useState<{start: string; end: string; title: string}>({start:"",end:"",title:""});
+  const here = () => String(Math.round((player.current?.currentTime ?? 0)*1000)/1000);
   useEffect(() => {
     const video = player.current;
     if (video && !video.getAttribute("src")) video.setAttribute("src",source);
@@ -886,6 +895,26 @@ function SourcePlayback({source}: {source: string}) {
     <h3>Full video</h3>
     <video ref={player} src={source} controls playsInline preload="metadata" aria-label="Full source video"/>
     <p className="hint">Play and seek through the entire attached video, adjust the volume or enter full screen. Playback stays local.</p>
+    <form className="asset" aria-label="Mark a visual moment" data-visual-moment onSubmit={event => {
+      event.preventDefault();
+      void onMark(mark.title.trim(),Number(mark.start),Number(mark.end)).then(() => setMark({start:"",end:"",title:""}));
+    }}>
+      <h3>Mark a visual moment</h3>
+      <p className="hint">For a moment that matters for what is seen, such as a reveal or a reaction, with or without speech.
+        It becomes a story with captions off and the original sound; turn captions on in the editor if there is speech.
+        Marked by you: this is not automatic discovery.</p>
+      <label>Title<input value={mark.title} required maxLength={200} placeholder="Milk boils over"
+        onChange={event => setMark({...mark,title:event.target.value})}/></label>
+      <div className="actions">
+        <label>Start in seconds<input type="number" min="0" max={duration} step="0.001" required value={mark.start}
+          onChange={event => setMark({...mark,start:event.target.value})}/></label>
+        <button className="button" type="button" data-mark-start onClick={() => setMark({...mark,start:here()})}>Start here</button>
+        <label>End in seconds<input type="number" min="0.001" max={duration} step="0.001" required value={mark.end}
+          onChange={event => setMark({...mark,end:event.target.value})}/></label>
+        <button className="button" type="button" data-mark-end onClick={() => setMark({...mark,end:here()})}>End here</button>
+      </div>
+      <button className="button" disabled={working}>Add visual moment</button>
+    </form>
   </section>;
 }
 
