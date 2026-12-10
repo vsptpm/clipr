@@ -41,7 +41,20 @@ Live Studio was restarted with approval onto the sprint 13 build, and its data i
 | 4 · Malayalam | Live: 8 review stories on Paalukachal; two 1080 × 1920 samples exported with Malayalam captions | CAP-016 live after restart; RFM-008 framing; owner references |
 | 6 · Studio usability | Browser 159/159 including the new visual suite; TST-010 did not recur | Owner end-to-end session |
 
+## Status after sprint 15 (December 10)
+
+Studio was restarted with approval onto `e642d28` (8/8 tables unchanged, Studio highlight request limit 3). [SPRINT_15.md](SPRINT_15.md)
+
+| Item | State | What remains |
+| --- | --- | --- |
+| 1 · Complete narratives | Unchanged: the live Gemini run was not made, because the capability check got a provider 503 (0 tokens, no retry) | A fresh approval for one check plus the 3 NASA requests; owner ratings on the blind pages |
+| 2 · Speech-independent highlights | Manual visual moment created, edited and exported live (16 s, captionless, blurred whole picture) | Automatic discovery stays post-MVP |
+| 4 · Malayalam | Both samples re-exported live: two-line captions rebuilt from the cached transcript (18 and 15 screens, estimated timing), blurred whole picture, faces 100% contained | Owner references (CAP-012); small subjects and split-caption placement (RFM-008) |
+| 6 · Studio usability | Rebuild captions, estimated-timing hint, crop-position slider; UI backlog UIX-016–024 scoped | The UI polish sprint |
+
 ## Next Gemini approval needed
+
+**After sprint 15:** the probe now runs on this Mac (text and JSON probes no longer need FFmpeg's flite). The approved check was sent once and answered 503 (provider unavailable, not a refusal). The same approval is needed again: 1 check and 3 NASA requests, at most 29,500 reserved input and 2,000 output tokens, 0 YouTube seconds, no retries. Studio already runs with the request limit at 3, so no restart is needed.
 
 The sprint 14 approval (3 requests, 25,000 reserved input tokens) could not be used, for two reasons found offline (PRV-012):
 1. **Capability check.** This Mac's router has no passed structured-output check for any transcript model, so neither Studio nor the engine will send a highlight request. One check is needed first: `python -m engine.discovery probe --model models/gemini-3.1-flash-lite --feature json`. It is one text request: a one-line fixture ("Transcript [0,2]: Blue." and an instruction) with a 325-byte schema. It reserves 2,000 tokens; the real input is likely under 300 tokens. No media, 0 YouTube seconds.

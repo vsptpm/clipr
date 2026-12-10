@@ -1,8 +1,10 @@
 # Clipr project status
 
-Updated December 10, 2026 (sprint 14).
+Updated December 10, 2026 (sprint 15).
 
 ## Current checkpoint
+
+- **Sprint 15, December 10 — final backend fixes and live validation (CAP-016, RFM-008, PRV-012, EVD-029, UIX-016–024; M0/M1).** Saved clips rebuild captions from the cached transcript as two-line screens with estimated timing marked, and owner edits are kept unless the owner asks (CAP-016). Constructed stories get group framing; with no safe crop, automatic layout uses the blurred whole picture instead of bars, and shots under 2.5 s are not cropped (RFM-008). Approved idle restart onto `e642d28`: 8/8 tables unchanged, request limit 3. Live: both Paalukachal samples re-exported (18 and 15 screens; 50.0 s and 56.5 s; −16.0 and −16.2 LUFS; faces 100% contained); a manual visual moment created, edited and exported. **Gemini:** the probe needed FFmpeg's flite, absent on this Mac (fixed for text/JSON probes); the approved capability check then got a provider 503, using 0 tokens; there was no retry and the NASA run was not sent. UI backlog UIX-016–024 scoped. 443/443 backend tests, TypeScript clean, browser 159/159. [SPRINT_15.md](SPRINT_15.md)
 
 - **Sprint 14, December 10 — live integration and MVP validation (EVD-029, EDT-018, EDT-019, EVL-016, CAP-016, RFM-008, PRV-012; M0/M1).** Approved idle restart done (stopped in 1 s, snapshot, 8/8 tables unchanged, Sprint 13 controls live). NASA 418 audio re-downloaded after a rights re-check (same SHA-256). **The approved Gemini run was not made:** its reservation is 26,562 tokens against 25,000 approved, and this Mac has no structured-output capability check, which is a further live request (PRV-012). Offline hybrid from the saved Gemini nominations: 60 s 1 recommended / 7 review / 5 refused; 90 s stories 2 / 10 / 0; all grounded. Blind pages now play audio (22 English, 15 hybrid). Silent visual moments built: marked in the full video, captionless one-cut stories with the source audio, exported (EVD-029). Live on Paalukachal: the offline route gives 8 review stories; two exported as 1080 × 1920 Malayalam samples, which exposed a caption wall (CAP-016, fixed offline) and framing fallback (RFM-008). Owner clip unchanged. 438/438 backend tests, TypeScript clean, browser 159/159. No provider request. [SPRINT_14.md](SPRINT_14.md)
 

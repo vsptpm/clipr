@@ -164,3 +164,5 @@ Order after the MVP is decided then, from measured results and user need.
 ## Status
 
 MVP readiness is not declared. No release gate has been measured.
+
+December 10 (sprint 15): captions rebuilt as two-line screens and vlog framing without black bars are live verified on two Malayalam samples (CAP-016, RFM-008). The live Gemini hybrid run is still unmeasured: its capability check got a provider 503 (PRV-012). The UI release backlog is UIX-016 to UIX-024. [SPRINT_15.md](SPRINT_15.md)
