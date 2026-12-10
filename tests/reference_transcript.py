@@ -112,6 +112,61 @@ def score(args):
                      ensure_ascii=False))
 
 
+PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><title>Clipr reference transcription</title>
+<style>body{{font:16px system-ui;max-width:860px;margin:2rem auto;padding:0 1rem}}section{{border:1px solid #ccc;border-radius:8px;padding:1rem;margin:1rem 0}}
+textarea{{width:100%;min-height:9rem;font:18px system-ui}}.hint{{color:#555;font-size:14px}}button{{font:inherit;padding:.4rem .9rem;margin-right:.5rem}}</style>
+<h1>Reference transcription</h1>
+<p class="hint">Listen to each excerpt and type exactly what is said: Malayalam in Malayalam script, English words said as English in Latin letters.
+Leave out noises and music. Your text stays in this browser until you press Save; Save downloads <code>reference.txt</code>, which goes in this folder
+for <code>python tests/reference_transcript.py score</code>. Typing from listening (blank) gives a fair error rate. Starting from the recogniser's
+draft is quicker but anchors you to its words, so the file then records "draft" mode and the error rate is a lower bound.</p>
+{sections}
+<p><button id="save">Save reference.txt</button><span class="hint" id="mode"></span></p>
+<script>
+const excerpts = {data};
+const key = "clipr-reference-" + {page_id};
+const saved = JSON.parse(localStorage.getItem(key) || "{{}}");
+let drafted = !!saved.drafted;
+for (const item of excerpts) {{
+  const box = document.getElementById("t" + item.number);
+  box.value = saved["t" + item.number] || "";
+  box.addEventListener("input", () => {{ saved["t" + item.number] = box.value; localStorage.setItem(key, JSON.stringify(saved)); }});
+  document.getElementById("d" + item.number).addEventListener("click", () => {{
+    if (box.value.trim() && !confirm("Replace your text with the recogniser's draft?")) return;
+    box.value = item.hypothesis; saved["t" + item.number] = box.value; drafted = saved.drafted = true;
+    localStorage.setItem(key, JSON.stringify(saved)); showMode();
+  }});
+}}
+function showMode() {{ document.getElementById("mode").textContent = drafted ? " Mode: draft (started from the recogniser's text)" : " Mode: blank"; }}
+showMode();
+document.getElementById("save").addEventListener("click", () => {{
+  const mode = drafted ? "draft (recogniser text shown: error rates are a lower bound)" : "blank (typed from listening)";
+  const lines = {header}.replace("{{mode}}", mode).split("\\n");
+  for (const item of excerpts) lines.push("@ excerpt-" + item.number + " " + item.start.toFixed(2) + "-" + item.end.toFixed(2),
+                                          document.getElementById("t" + item.number).value.trim(), "");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([lines.join("\\n")], {{type: "text/plain;charset=utf-8"}}));
+  link.download = "reference.txt"; link.click();
+}});
+</script></html>"""
+
+
+def page(args):
+    """Write `transcribe.html` beside the excerpts: a player and a text box for each, saved as reference.txt."""
+    sample = json.loads((args.folder/"sample.json").read_text(encoding="utf-8"))
+    sections = "\n".join(
+        f'<section><h2>Excerpt {item["number"]} · {item["start"]:.0f}–{item["end"]:.0f} s</h2>'
+        f'<audio controls preload="metadata" src="excerpt-{item["number"]}.m4a"></audio>'
+        f'<textarea id="t{item["number"]}" lang="ml" aria-label="What is said in excerpt {item["number"]}"></textarea>'
+        f'<button id="d{item["number"]}" type="button">Start from the recogniser\'s draft</button></section>' for item in sample["excerpts"])
+    header = HEADER.format(writer="the owner", mode="{mode}")
+    data = [dict(number=item["number"], start=item["start"], end=item["end"], hypothesis=item["hypothesis"]) for item in sample["excerpts"]]
+    out = args.folder/"transcribe.html"
+    out.write_text(PAGE.format(sections=sections, data=json.dumps(data, ensure_ascii=False), page_id=json.dumps(args.folder.name),
+                               header=json.dumps(header, ensure_ascii=False)), encoding="utf-8")
+    print(out)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -125,8 +180,10 @@ def main():
     group.add_argument("--draft", dest="draft", action="store_true")
     check = commands.add_parser("score")
     check.add_argument("folder", type=Path)
+    view = commands.add_parser("page", help="Write transcribe.html: players and text boxes that save reference.txt")
+    view.add_argument("folder", type=Path)
     args = parser.parse_args()
-    prepare(args) if args.command == "prepare" else score(args)
+    {"prepare": prepare, "score": score, "page": page}[args.command](args)
 
 
 if __name__ == "__main__":
