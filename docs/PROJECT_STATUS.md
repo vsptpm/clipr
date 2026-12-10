@@ -1,8 +1,10 @@
 # Clipr project status
 
-Updated December 10, 2026 (sprint 17).
+Updated December 10, 2026 (sprint 18).
 
 ## Current checkpoint
+
+- **Sprint 18, December 10 — final activation and acceptance testing (UIX-022, UIX-025–030; M0/M1).** Approved idle restart: the live Studio (http://127.0.0.1:3011) runs `262a032` (sprints 17 and 18); 8/8 tables unchanged, owner asset hashes unchanged, worker request limit 3. Live acceptance workflow passed in its own labelled project: download and export percentages with cancel and retry, one marking form, Rebuild captions, split preview, Automatic layout plan, 1080 × 1920 export, no page errors. UIX-029 and UIX-030 completed and live verified; UIX-022 reviewed and kept, still in progress (names await the owner). Two Paalukachal clips were rejected by a browser session before the acceptance run (reported, not reverted). No Gemini request. 460/460 backend, TypeScript clean, browser 172/172. Next: owner acceptance testing with [OWNER_ACCEPTANCE_GUIDE.md](OWNER_ACCEPTANCE_GUIDE.md). [SPRINT_18.md](SPRINT_18.md)
 
 - **Sprint 17, December 10 — final UI refinement and release stabilisation (UIX-016–030, RFM-008; M0/M1).** Approved idle restart: the live Studio (http://127.0.0.1:3011) runs the sprint 16 build `fa008eb`; 8/8 tables unchanged; worker request limit 3. Live verified: the downloaded-source player in the browser (854 × 480, 80.4 MB, play and seek), and split-screen captions on the seam in a render of the owner's sample. Built and sandbox verified: real download percentage from bytes against the exact total, export percentage from FFmpeg progress, a two-panel split preview, Rebuild captions in the editor, one marking form, loading skeleton and actionable empty states, Needs review cards about 30 % shorter with expandable concerns, layouts fixed at 768 and 1024 px. Workflow with a cancelled and retried download and a cancelled and re-run export passed. No Gemini request. **Sprint 17 is not live** until another approved restart. 459/459 backend tests, TypeScript clean, browser 171/171 in 13 suites in one run on the final tree with the isolated production build, sandbox provider usage none. [SPRINT_17.md](SPRINT_17.md)
 

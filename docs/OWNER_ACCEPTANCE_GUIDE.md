@@ -1,0 +1,91 @@
+# Owner acceptance guide · December 14 personal MVP
+
+December 10, 2026, after sprint 18. This guide is for the owner. It covers the live Studio, how to use it day to day, what to try during acceptance testing, its known limits and the decisions that are still open. [Sprint 18](SPRINT_18.md) · [Roadmap](ROADMAP.md) · [Release plan](MVP_RELEASE_PLAN.md)
+
+## Where it runs
+
+- **Studio:** http://127.0.0.1:3011 (API on port 8010, plus a background worker). It runs build `262a032`, and its health was checked on December 10.
+- **Start it after a reboot** from the project folder:
+  - macOS: `./start.sh`
+  - Windows: `start.cmd`
+
+  The first start after an update rebuilds the web interface, which takes about a minute.
+- **Stop it** with Ctrl+C in the launcher window. Wait until the Processing tab shows no running job first.
+- **Data** lives in `storage/studio/`, outside Git: the database, downloaded sources and exports. A backup taken after the sprint 18 shutdown is at `storage/validation/sprint18/activation/studio-before.sqlite3`.
+
+## Daily use in brief
+
+1. **New project.** Paste a YouTube link and choose the spoken language. Use Malayalam for your vlogs, or Auto.
+2. **Get the source.**
+   - On the Source assets tab, tick the permission box and click Download. 480p is the recommended working copy.
+   - The bar shows the percentage, MB downloaded, speed and time left. While yt-dlp prepares, it shows "Preparing download" instead.
+   - You can also attach a matching file you already have.
+3. **Watch and mark.**
+   - The player shows the whole source with its position, resolution and file size. Sizes use decimal MB, as Finder and Explorer do.
+   - **Mark a moment** takes the current time range and creates one of two clip types:
+     - **Visual moment:** no captions.
+     - **Clip with captions:** captions come from the transcript.
+4. **Analyse.**
+   - **Analyse** finds highlights.
+   - With Gemini it asks for consent first and uses the free tier.
+   - With **Build complete clips locally** ticked, no provider is called.
+   - Clips that need a human decision appear under **Needs review**. Expand "Concerns" on a card to see why.
+5. **Edit.** Open a clip. The editor has four tabs:
+   - **Video:** title, and start and end in source time.
+   - **Layout:** Automatic, Crop, Whole picture (blurred background) or Split screen.
+     - The crop position slider is here.
+     - **Split screen** previews the two stacked panels.
+     - **Automatic** shows "Automatic layout not calculated · whole picture shown" until you click **Preview automatic layout**. The preview then shows what the export will do: a crop that follows people, the whole picture, or a split.
+   - **Captions:**
+     - edit the text and timing;
+     - **Rebuild captions** recreates them from the transcript and keeps your manual edits where it can;
+     - estimated timing is marked on the clip card.
+   - **Audio:** loudness normalisation and soft cuts.
+6. **Approve and export.**
+   - Approve the clip, then **Export**.
+   - The bar shows the percentage, the seconds rendered of the total, and time left.
+   - The finished MP4 is 1080 × 1920 and can be downloaded or shown in its folder.
+7. **Undo.**
+   - Exports and downloads can be cancelled and retried from the Processing tab.
+   - Rejecting a clip can be undone with Undecide or Approve on its card.
+   - Source files are never changed.
+
+## What to try during acceptance
+
+- A new podcast or vlog from URL to export, using the steps above.
+- **Paalukachal** (your project): two of its clips were rejected on December 10 after the restart, from a browser session before the acceptance run. That looks like your own review. If it was not, both can be restored: "[Sprint 15 check] Visual moment" `7812a008` and clip `10525240`.
+- Automatic layout on a vlog cut with two people: preview it, then export, and compare.
+- Rebuilding captions on a Malayalam clip.
+- The acceptance check project **"[Sprint 18 acceptance check] 2026-12-10T11:36"** is a test project created by the workflow script. You can delete it from the project menu.
+
+## Pages that need your input
+
+All three pages are local files. Open them in a browser straight from the project folder.
+
+| Page | Path | What it needs |
+| --- | --- | --- |
+| Blind review, 22 English v2 candidates (EDT-018) | `storage/validation/sprint14/blind-review/review.html` | Rate each excerpt without seeing which system made it. This calibrates the verifier. |
+| Blind review, hybrid 90 s candidates (EDT-018, EVL-016) | `storage/validation/sprint14/blind-review-hybrid/review.html` | 15 excerpts: 2 recommended, 10 review, 3 held back, shown blind |
+| Malayalam reference transcription (CAP-012) | `storage/validation/reference/vlog-730ee996/transcribe.html` | Type what is said in three short excerpts, starting from the recogniser's draft if you like. It saves `reference.txt`, which is the first independent measure of Malayalam accuracy. |
+
+The excerpts come from NASA HWHAP 418 and are for internal evaluation only.
+
+## Known limitations
+
+- **Gemini analysis is unreliable at the moment.** The free-tier capability check answered 503 twice (PRV-012). Local analysis with "Build complete clips locally" always works, but it finds fewer and plainer clips.
+- **Late payoffs are often missed.** Clipr cannot yet reliably find a late reveal, such as the finished dish or the boil-over, without help. Mark those moments by hand.
+- **Malayalam accuracy is unmeasured on your speech.** Recognition uses Sherpa locally. Caption timing is estimated per line, not per word, and is marked as estimated.
+- **Automatic layout is previewed only on request.** Automatic is planned when you click Preview, which takes a few seconds per cut. The plan is not saved with the clip. A changed cut is planned again, and the export plans for itself in the same way.
+- **The download total can differ slightly from the final file.** It comes from YouTube's format sizes: 83.9 MB shown against an 84.3 MB file after merging. Sources without exact sizes show "Preparing download" and the MB staged, with no percentage.
+- **Editor tabs were not regrouped (UIX-022).** Sprint 18 reviewed the four tabs. They are consistent across both editors and hold related controls, so they were left as they are. Captions already saved with estimated timing carry the note on the clip card, but not in the Captions tab. Say if any control is hard to find.
+- **No AI score is shown on cards on purpose.** The method and the review reason are shown instead. AI readings are not human ratings.
+- **Windows** is supported by `start.cmd` and list-based subprocess calls, but sprint 18 was verified on macOS only.
+
+## Release-critical decisions for the owner
+
+1. **Gemini (PRV-012).** Approve a fresh capability check, 1 request with a 2,000-token reservation, when the free tier recovers. The NASA run behind it is a separate approval: 3 requests and up to 27,500 input tokens. Alternatively, accept local-only analysis for the personal release.
+2. **Hybrid route.** Decide whether "Gemini nominates, local constructs" is acceptable as the default.
+3. **Blind ratings (EDT-018).** Complete the blind pages above. Without them the verifier's calibration rests only on AI readings.
+4. **Malayalam references (CAP-012).** Complete the transcription page. Without it Malayalam captions stay unmeasured.
+5. **Editor tabs (UIX-022).** Keep the current four tabs (Video, Layout, Captions, Audio), rename them Cut, Picture, Captions and Sound as planned, or name the controls to move.
+6. **Further restarts.** Any fix found during acceptance needs another approved idle restart to go live.

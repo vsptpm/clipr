@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Sprint 17 final UI refinement (December 10): sprint 16 live after the approved restart, sprint 17 sandbox verified, not live; next: owner review of [SPRINT_17.md](SPRINT_17.md) and a restart approval. Earlier: Sprint 16 frontend polish (December 10), built and verified in a sandbox, not live; next: owner review of [SPRINT_16.md](SPRINT_16.md) and a restart approval. Earlier: Sprint 15 final backend fixes and live validation (December 10); next: owner review of [SPRINT_15.md](SPRINT_15.md), ratings on the two blind pages (EDT-018), and a fresh PRV-012 approval (check answered 503). Earlier: Sprint 14 live integration; the PRV-012 approvals in [RELEASE_CRITICAL_PLAN.md](RELEASE_CRITICAL_PLAN.md#next-gemini-approval-needed). Sprint 13 MVP integration done offline. Sprint 12 closed broad benchmarking. Earlier: EDT-014 live verified on December 10 (NASA 418 internal evaluation project). Next: owner review; decisions on a restart (EDT-015 API/editor), Gemma 3 4B, and the EVD-027 models; without them, EDT-013's score saturation and incomplete picks. Earlier: Sprint 11 (December 9, paused for the night). Resume with the browser export suite on this tree, then EDT-014; owner decisions are listed in the roadmap's Next actionable task. Earlier: Sprint 10 (December 9) awaits owner review of the group-framed Malayalam test export and a decision on `CLIPR_PEOPLE_AUTO_FRAMING`. See the Active sprint section of [ROADMAP.md](ROADMAP.md).
+- **Next checkpoint:** Sprint 18 final activation (December 10): `262a032` live after the approved restart, live acceptance passed; next: owner acceptance testing with [OWNER_ACCEPTANCE_GUIDE.md](OWNER_ACCEPTANCE_GUIDE.md). No further restart without approval.
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,28 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 10, 2026 · Sprint 18 · Final activation and acceptance testing (UIX-022, UIX-025–030)
+
+- **Restart (approved):** queue idle; SIGTERM to launcher 26399, stopped in 2 s; snapshot `storage/validation/sprint18/activation/studio-before.sqlite3` (integrity ok, 4 projects, 16 clips, revision sum 31, 16 jobs) and `assets-before.sha256` (5 files); started `CLIPR_STUDIO_HIGHLIGHT_REQUESTS=3 ./start.sh --no-open` on `262a032`; `studio.backup compare` same, 8 tables; API and web 200, worker PID 35639 active.
+- **Live acceptance** (`tests/ui_workflow.mjs`, `95e2030`, `CLIPR_LIVE_ACCEPTANCE=1`, project "[Sprint 18 acceptance check] 2026-12-10T11:36"):
+  - download 0 → 5 % → cancelled → retried → 17.2 % → 49.5 % with MB/s and time left;
+  - source 15:57, 84.3 MB;
+  - visual moment and clip with captions;
+  - offline analysis 10 cards (8 review);
+  - Rebuild captions "Story · 4 segments";
+  - split canvas;
+  - Automatic plan "Blurred background…";
+  - export 7 % → cancelled → 23.7 % → 1080 × 1920, 56.1 s;
+  - no page errors.
+
+  Screenshots in `storage/validation/sprint18/live/`.
+- **Data after:** integrity ok; 5 asset hashes OK; 14 of 16 owner clips byte-identical. `7812a008` and `10525240` (Paalukachal) went approved → rejected through two PATCH requests from a browser session after the restart and before the acceptance run (API log). Reported to the owner, not reverted.
+- **Fixes:** UIX-029 (`automatic_framing`, read-only `layout-plan` endpoint, not-calculated badge and Preview button; commits `e514a4e`, `215b149`, `262a032`) and UIX-030 (decimal MB), both live verified. UIX-022 tabs reviewed and kept; renaming and a Captions-tab timing note not done (owner decision).
+- **Tests:** 460/460 backend; TypeScript clean; browser 172/172 in 13 suites (polish 5/5); sandbox provider usage none, 0 YouTube seconds.
+- **Provider usage:** none before or after; no Gemini request, model, benchmark or Instabox.
+- **Sandbox** on 8012/3013 stopped; live processes untouched after the restart.
+- **Docs:** [SPRINT_18.md](SPRINT_18.md), [OWNER_ACCEPTANCE_GUIDE.md](OWNER_ACCEPTANCE_GUIDE.md), roadmap, UI backlog, release plan, project status.
 
 ## December 10, 2026 · Sprint 17 · Final UI refinement and release stabilisation (UIX-016–030, RFM-008)
 

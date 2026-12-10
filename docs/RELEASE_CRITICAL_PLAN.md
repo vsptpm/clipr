@@ -52,6 +52,16 @@ Studio was restarted with approval onto `e642d28` (8/8 tables unchanged, Studio 
 | 4 · Malayalam | Both samples re-exported live: two-line captions rebuilt from the cached transcript (18 and 15 screens, estimated timing), blurred whole picture, faces 100% contained | Owner references (CAP-012); small subjects and split-caption placement (RFM-008) |
 | 6 · Studio usability | Rebuild captions, estimated-timing hint, crop-position slider; UI backlog UIX-016–024 scoped | The UI polish sprint |
 
+## Status after sprint 18 (December 10)
+
+The approved restart put `262a032` live (8/8 tables unchanged, owner asset hashes unchanged). The live acceptance workflow passed. The Studio is ready for owner acceptance testing. [SPRINT_18.md](SPRINT_18.md) · [Acceptance guide](OWNER_ACCEPTANCE_GUIDE.md)
+
+| Item | State | What remains |
+| --- | --- | --- |
+| 1 · Complete narratives | Unchanged: no Gemini request | A fresh PRV-012 approval, or accepting local-only; owner blind ratings (EDT-018) |
+| 4 · Malayalam | Automatic layout's split is now previewed (UIX-029); captions rebuilt live | References (CAP-012) |
+| 6 · Studio usability | Live: download and export percentages, split preview, Rebuild in the editor, one marking form, Automatic plan, decimal MB | UIX-022 tab names, owner's choice; anything found in acceptance (needs an approved restart) |
+
 ## Status after sprint 17 (December 10)
 
 The approved restart put the sprint 16 build `fa008eb` live (8/8 tables unchanged). Sprint 17's UI changes are sandbox verified and need another restart. [SPRINT_17.md](SPRINT_17.md)
@@ -165,4 +175,5 @@ Order is by release value. Each item names its roadmap task, its acceptance chec
 2. **Verifier calibration (item 1).** The blind review of the 22 held-back English clips.
 3. **Malayalam references (item 4).** The three reference excerpts, and whether the local Gemma vlog route is worth pursuing after the release.
 4. **Production defaults.** Any change to a production default, such as enabling the moments pipeline or EVD-029 candidates. None has been changed: `buildClips` is off by default.
-5. **Sprint 13 (added December 10).** The NASA 418 audio for the blind page (EVL-016); an idle restart to bring sprint 13 into the live Studio; the Gemini run above.
+5. **Sprint 18 (added December 10).** UIX-022 tab names; approval for any further restart after acceptance testing.
+6. **Sprint 13 (added December 10).** The NASA 418 audio for the blind page (EVL-016); an idle restart to bring sprint 13 into the live Studio; the Gemini run above.

@@ -12,7 +12,19 @@ Rules for the polish sprint:
 - **Browser suites.**
 - **Workflow run:** a recorded end-to-end run, `tests/ui_workflow.mjs`.
 
-**Live state.** Since the approved restart in sprint 17 the live Studio runs the sprint 16 build `fa008eb`. Sprint 17 changes are sandbox verified and need another approved restart.
+**Live state.** Since the approved restart in sprint 18 the live Studio runs `262a032`, carrying sprints 17 and 18. [SPRINT_18.md](SPRINT_18.md)
+
+## Status after sprint 18
+
+| ID | Status | Evidence |
+| --- | --- | --- |
+| UIX-025 | Completed, live verified | 5 %, 17.2 %, 49.5 % with MB/s and time left in the live browser; cancel and retry |
+| UIX-026 | Completed, live verified | 7 %, then 23.7 % "0:13 of 0:56 rendered"; cancel and re-export |
+| UIX-027 | Completed, live verified | Split canvas in the live editor |
+| UIX-028 | Completed, live verified | Visual moment and clip with captions from the one form |
+| UIX-029 | Completed, live verified | Not-calculated badge, then the planned layout; owner's split sample planned as rendered (sandbox copy) |
+| UIX-030 | Completed, live verified | 84.3 MB, as in Finder |
+| UIX-022 | In progress | Tabs reviewed and kept (Video, Layout, Captions, Audio); Rebuild captions live. Not met: Cut/Picture/Sound names, timing note in the Captions tab for saved captions. Owner decides |
 
 ## Status after sprint 17
 
