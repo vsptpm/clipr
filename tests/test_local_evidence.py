@@ -61,11 +61,28 @@ class VisualLogicTests(unittest.TestCase):
                 self.assertEqual(a["end"], b["start"])
             self.assertTrue(all(w["start"] < t < w["end"] for w in windows for t in w["frames"]))
 
-    def test_nomination_needs_an_event_and_a_change_or_high_interest(self):
-        records = [dict(start=s, end=s+4, answer=a) for s, a in [
+    def test_nomination_prefers_events_and_real_changes(self):
+        records = [dict(start=s, end=s+4, answer=dict(a, objects=["table"], activity="talking")) for s, a in [
             (0, dict(event="", change="notable", interest="high")), (4, dict(event="cat jumps", change="notable", interest="low")),
             (8, dict(event="talking", change="none", interest="medium")), (12, dict(event="cake cut", change="minor", interest="high"))]]
-        self.assertEqual([r["start"] for r in visual_events.nominate(records)], [4, 12])
+        self.assertEqual([r["start"] for r in visual_events.nominate(records, limit=2)], [4, 12])
+
+    def test_saturated_answers_still_give_nominations_across_the_whole_source(self):
+        # EVD-031: every window "high interest, no change" with an event used to yield only the earliest windows.
+        records = [dict(start=4.0*n, end=4.0*n+4, answer=dict(event="people talking", change="none", interest="high",
+                                                                objects=["man", "woman"], activity="talking")) for n in range(240)]
+        records[200]["answer"].update(objects=["pot", "stove", "milk"], activity="cooking")    # a concrete change late on
+        picked = visual_events.nominate(records, limit=12)
+        starts = [r["start"] for r in picked]
+        self.assertEqual(len(picked), 12)
+        self.assertTrue(all(any(a <= s < a+80 for s in starts) for a in range(0, 960, 80)), starts)
+        self.assertIn(800.0, starts)
+        self.assertFalse(visual_events.informative(records, "interest"))
+
+    def test_no_event_and_no_change_means_no_nomination(self):
+        records = [dict(start=4.0*n, end=4.0*n+4, answer=dict(event="", change="none", interest="high", objects=["wall"], activity="still"))
+                   for n in range(20)]
+        self.assertEqual(visual_events.nominate(records), [])
 
     def test_a_change_is_confirmed_only_from_consistent_before_then_after_frames(self):
         record = dict(start=100.0, end=104.0, frames=[100.5, 101.5, 102.5, 103.5],

@@ -119,11 +119,72 @@ def survey(source, windows, ask, keep=None, report=None):
     return out
 
 
-def nominate(records, limit=12):
-    """Windows the survey marked as a notable change or high interest, with an event, strongest first. No reviewed time used."""
-    picked = [r for r in records if r["answer"].get("event") and (r["answer"].get("change") == "notable" or r["answer"].get("interest") == "high")]
-    order = lambda r: (r["answer"].get("change") != "notable", r["answer"].get("interest") != "high", r["start"])
-    return sorted(picked, key=order)[:limit]
+SATURATED_SHARE = 0.7
+
+
+def informative(records, field, share=SATURATED_SHARE):
+    """Whether a survey field separates windows at all: not when one value covers `share` of them (EVD-030)."""
+    values = [r["answer"].get(field) for r in records]
+    return bool(values) and max(values.count(v) for v in set(values)) < share*len(values)
+
+
+def facts(answer):
+    """The concrete things a window's answer names: its objects and its activity, lower-cased."""
+    named = {str(o).strip().lower() for o in answer.get("objects") or [] if str(o).strip()}
+    activity = str(answer.get("activity") or "").strip().lower()
+    return named | ({"activity:"+activity} if activity else set())
+
+
+def novelty(records, index):
+    """How much a window's named facts differ from its neighbours' on average (0 to 1): an observable change, not an opinion."""
+    mine = facts(records[index]["answer"])
+    def distance(other):
+        theirs = facts(records[other]["answer"])
+        union = mine | theirs
+        return 1-len(mine & theirs)/len(union) if union else 0.0
+    around = [n for n in (index-1, index+1) if 0 <= n < len(records)]
+    # The mean over both neighbours: a window that differs from both outranks the neighbours that differ only from it.
+    return sum(distance(n) for n in around)/len(around) if around else 0.0
+
+
+def nominate(records, limit=12, share=SATURATED_SHARE):
+    """Windows worth verifying, spread over the whole source (EVD-031). No reviewed time is used.
+
+    A field that does not separate windows (one value in `share` of them, such as "high interest" everywhere) is ignored.
+    A window is eligible when it names an event or its named facts change against a neighbour by half or more. The source
+    is split into `limit` equal stretches and each stretch gives its strongest eligible window, nearest the stretch's
+    middle on a tie, so a survey that cannot tell windows apart no longer yields only the earliest ones. Stretches with
+    nothing eligible leave their place to the strongest remaining windows from the least covered stretches. Returned in
+    source order."""
+    ordered = sorted(records, key=lambda r: r["start"])
+    if not ordered or limit <= 0:
+        return []
+    use_change, use_interest = informative(ordered, "change", share), informative(ordered, "interest", share)
+    changes = {"notable": 2, "minor": 1}
+
+    def score(n):
+        a = ordered[n]["answer"]
+        return ((changes.get(a.get("change"), 0) if use_change else 0) + (1 if use_interest and a.get("interest") == "high" else 0)
+                + (1 if a.get("event") else 0) + round(novelty(ordered, n)*4)/4)
+    eligible = [n for n in range(len(ordered)) if ordered[n]["answer"].get("event") or novelty(ordered, n) >= 0.5]
+    first, last = ordered[0]["start"], ordered[-1]["end"]
+    width = (last-first)/limit or 1.0
+    stretch = lambda n: min(limit-1, int((ordered[n]["start"]-first)//width))
+    middle = lambda n: abs(ordered[n]["start"]+(ordered[n]["end"]-ordered[n]["start"])/2-(first+(stretch(n)+0.5)*width))
+    picked, per = [], [0]*limit
+    for part in range(limit):
+        inside = [n for n in eligible if stretch(n) == part]
+        if inside:
+            best = max(inside, key=lambda n: (score(n), -middle(n)))
+            picked.append(best)
+            per[part] += 1
+    rest = sorted((n for n in eligible if n not in picked), key=lambda n: (per[stretch(n)], -score(n), middle(n)))
+    while len(picked) < limit and rest:
+        n = rest.pop(0)
+        picked.append(n)
+        per[stretch(n)] += 1
+        rest.sort(key=lambda m: (per[stretch(m)], -score(m), middle(m)))
+    return [ordered[n] for n in sorted(picked)]
 
 
 def verify(source, record, ask, frames=5, margin=2.0, duration=None):
