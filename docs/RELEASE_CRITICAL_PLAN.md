@@ -52,6 +52,16 @@ Studio was restarted with approval onto `e642d28` (8/8 tables unchanged, Studio 
 | 4 · Malayalam | Both samples re-exported live: two-line captions rebuilt from the cached transcript (18 and 15 screens, estimated timing), blurred whole picture, faces 100% contained | Owner references (CAP-012); small subjects and split-caption placement (RFM-008) |
 | 6 · Studio usability | Rebuild captions, estimated-timing hint, crop-position slider; UI backlog UIX-016–024 scoped | The UI polish sprint |
 
+## Status after sprint 17 (December 10)
+
+The approved restart put the sprint 16 build `fa008eb` live (8/8 tables unchanged). Sprint 17's UI changes are sandbox verified and need another restart. [SPRINT_17.md](SPRINT_17.md)
+
+| Item | State | What remains |
+| --- | --- | --- |
+| 1 · Complete narratives | Unchanged: no Gemini request (none approved in sprint 17) | A fresh PRV-012 approval; owner ratings |
+| 4 · Malayalam | Split captions sit on the seam in a render of the owner's sample; the editor previews the split as exported | Automatic layout's split is not previewed (UIX-029); references (CAP-012) |
+| 6 · Studio usability | Live: source player, measured progress, project and clip cards. Sandbox: download and export percentages, split preview, Rebuild in the editor, one marking form, skeleton, compact review cards, 768/1024 px layouts. Workflow with cancel and recovery passed | Restart approval; UIX-022 tab regrouping, UIX-029, UIX-030 |
+
 ## Status after sprint 16 (December 10)
 
 Frontend polish built and verified in a sandbox Studio; the live Studio still runs `e642d28` until an approved restart. [SPRINT_16.md](SPRINT_16.md)

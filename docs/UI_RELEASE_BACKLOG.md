@@ -1,6 +1,6 @@
 # Release-critical UI backlog · December 14 personal MVP
 
-Written December 10, 2026, at the end of sprint 15. **Updated the same day by sprint 16 (frontend polish).** Each item has a roadmap ID, what was seen, what counts as done and, since sprint 16, what was built and how it was checked. [Roadmap](ROADMAP.md) · [Sprint 16](SPRINT_16.md) · [Studio](STUDIO.md)
+Written December 10, 2026, at the end of sprint 15. **Updated the same day by sprint 16 (frontend polish) and sprint 17 (final refinement; see "Status after sprint 17").** Each item has a roadmap ID, what was seen, what counts as done and, since sprint 16, what was built and how it was checked. [Roadmap](ROADMAP.md) · [Sprint 16](SPRINT_16.md) · [Studio](STUDIO.md)
 
 Rules for the polish sprint:
 - **Defaults.** Keep behaviour and the production defaults: local clip building off, captions off for visual moments, 480p choice kept.
@@ -12,7 +12,27 @@ Rules for the polish sprint:
 - **Browser suites.**
 - **Workflow run:** a recorded end-to-end run, `tests/ui_workflow.mjs`.
 
-**Not yet live.** The live Studio still runs `e642d28` (sprint 15). Showing these changes live needs an approved restart.
+**Live state.** Since the approved restart in sprint 17 the live Studio runs the sprint 16 build `fa008eb`. Sprint 17 changes are sandbox verified and need another approved restart.
+
+## Status after sprint 17
+
+| ID | Status | Evidence |
+| --- | --- | --- |
+| UIX-016 | **Completed, live verified** | Live browser on the downloaded Paalukachal source: 854 × 480, 80.4 MB, played and seeked to 15:37 of 15:58. Sprint 17: the position uses the file's real length (sandbox). |
+| UIX-017 | **Completed** | Every job kind has measured progress or an honest indeterminate bar (table below). Download and export cancelled and retried in the workflow run. |
+| UIX-018 | **Completed** | All buttons 38 px at 768–1920 px in both themes, except the appearance switcher, breadcrumb, logo and disclosure lines. |
+| UIX-019 | **Completed, live** | Live dashboard on the sprint 16 build. |
+| UIX-020 | **Completed** | Live on the sprint 16 build; sprint 17 puts the disclosures on one line (sandbox). |
+| UIX-021 | **Completed (sandbox)** | Concerns behind one counted line, "Why it needs review n"; the caption note under Details; smaller thumbnail. Card about 170 px at 1440 × 900, down from about 240 px on the live build. |
+| UIX-022 | **In progress** | Rebuild captions is in the editor's Captions tab. The story inspector separates the story from the selected segment. Split subject sliders added to the story editor. **Not done:** tab regrouping. The names stay, because the suites use them. |
+| UIX-023 | **Completed (sandbox)** | Project loading skeleton; the empty clip list says what to do and links there. |
+| UIX-024 | **Completed (sandbox)** | Workspace suite at seven sizes including 768 × 1024 and 1024 × 768; editor toolbar and shortcuts panel fixed under 900 px; audit at 768, 1024, 1280, 1440 and 1920: no overflow. |
+| UIX-025 | **Completed (sandbox)** | Bytes done against the exact sum of the chosen formats' sizes. The bar is indeterminate while yt-dlp prepares (11–13 s), then 2.5 % → 100 % of 80.0 MB. |
+| UIX-026 | **Completed (sandbox)** | FFmpeg `-progress` against the planned output length. About 7 s of "Preparing the export", then 23 % → 43 % → done in 14 s. |
+| UIX-027 | **Completed (sandbox)** | Canvas preview with the export's panel geometry. It matches the rendered frame of the owner's split sample. |
+| UIX-028 | **Completed (sandbox)** | One Mark a moment form: Visual moment or Clip with captions. |
+| UIX-029 | Pending (new) | Automatic layout's per-shot choice is not previewed (owner's sample saved `auto`, rendered with a split). |
+| UIX-030 | Pending (new) | Sizes labelled MB are binary megabytes. |
 
 | ID | Area | Done when | Sprint 16 status |
 | --- | --- | --- | --- |
@@ -30,13 +50,13 @@ Rules for the polish sprint:
 
 | Job | What the bar shows | Measured in the sandbox |
 | --- | --- | --- |
-| Download | Indeterminate bar; *Preparing download*, then MB downloaded and MB/s. No percentage, because the total size is not known (UIX-025). | 0 → 76.8 MB in 30 s |
+| Download | *Preparing download* (indeterminate) until yt-dlp starts the transfer. Then, since sprint 17, a percentage from bytes against the exact total, with MB/s and an estimate after two measurements. Indeterminate if any chosen format has no exact size. | Sprint 17: 12 s preparing, then 2.5 % → 100 % of 80.0 MB; cancelled at 5 %; the retry finished in 25 s |
 | Transcript | Percentage from "N of M parts". Elapsed time. *About n s left (estimate)* once two parts are done. Reused cached parts. | Singapore vlog, fresh Sherpa run: 25 %, 50 %, done in 16 s; a repeat run read 8 parts, 8 reused, in 1.5 s |
 | Highlights | Percentage from parts, otherwise indeterminate | No fresh run this sprint |
 | Clip building | Indeterminate, with stage and elapsed time | Workflow run, about 0.6 s |
-| Export | Indeterminate, with elapsed time (UIX-026) | Workflow run, 22.6 s |
+| Export | Since sprint 17: *Preparing the export*, then a percentage of output time rendered against the planned length, then *Checking the export*. Also shown in the export panel. | Sprint 17: about 7 s preparing, then 22.8 % and 43 %; done in 14 s; an earlier run cancelled at 23 % |
 
-## New items found in sprint 16
+## New items found in sprint 16 (all completed in sprint 17)
 
 | ID | Area | Seen | Done when |
 | --- | --- | --- | --- |
@@ -44,5 +64,12 @@ Rules for the polish sprint:
 | UIX-026 | Export progress | Rendering reports no frame count, so export is indeterminate with elapsed time only. | The render reports frames done out of the total, and the bar uses it. |
 | UIX-027 | Split preview | The editor preview shows the source letterboxed for Split screen, not the two stacked panels the export makes. Caption position in the preview is approximate. | The editor previews the two panels. |
 | UIX-028 | Two marking forms | *Mark a moment* (captions off) and *Create manual clip* (seconds typed) are separate forms on the Source tab. | One marking panel offers both "visual moment" and "clip with captions". |
+
+## New items found in sprint 17
+
+| ID | Area | Seen | Done when |
+| --- | --- | --- | --- |
+| UIX-029 | Automatic layout preview | A segment saved as Automatic is split or blurred per shot only at export. The editor previews the whole picture. | The editor shows the per-shot layout, or says which shots will be split. |
+| UIX-030 | Size units | Sizes say MB, but the numbers are MiB (80.4 "MB" is 84.3 MB in Finder). | Decimal MB, or labelled MiB. |
 
 Out of scope for the polish sprint: UIX-002 to UIX-010 (accessibility values, keyboard focus, undo state, volume, deep links, snapping, batch actions) unless one blocks an item above.

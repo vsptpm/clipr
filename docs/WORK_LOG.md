@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Sprint 16 frontend polish (December 10), built and verified in a sandbox, not live; next: owner review of [SPRINT_16.md](SPRINT_16.md) and a restart approval. Earlier: Sprint 15 final backend fixes and live validation (December 10); next: owner review of [SPRINT_15.md](SPRINT_15.md), ratings on the two blind pages (EDT-018), and a fresh PRV-012 approval (check answered 503). Earlier: Sprint 14 live integration; the PRV-012 approvals in [RELEASE_CRITICAL_PLAN.md](RELEASE_CRITICAL_PLAN.md#next-gemini-approval-needed). Sprint 13 MVP integration done offline. Sprint 12 closed broad benchmarking. Earlier: EDT-014 live verified on December 10 (NASA 418 internal evaluation project). Next: owner review; decisions on a restart (EDT-015 API/editor), Gemma 3 4B, and the EVD-027 models; without them, EDT-013's score saturation and incomplete picks. Earlier: Sprint 11 (December 9, paused for the night). Resume with the browser export suite on this tree, then EDT-014; owner decisions are listed in the roadmap's Next actionable task. Earlier: Sprint 10 (December 9) awaits owner review of the group-framed Malayalam test export and a decision on `CLIPR_PEOPLE_AUTO_FRAMING`. See the Active sprint section of [ROADMAP.md](ROADMAP.md).
+- **Next checkpoint:** Sprint 17 final UI refinement (December 10): sprint 16 live after the approved restart, sprint 17 sandbox verified, not live; next: owner review of [SPRINT_17.md](SPRINT_17.md) and a restart approval. Earlier: Sprint 16 frontend polish (December 10), built and verified in a sandbox, not live; next: owner review of [SPRINT_16.md](SPRINT_16.md) and a restart approval. Earlier: Sprint 15 final backend fixes and live validation (December 10); next: owner review of [SPRINT_15.md](SPRINT_15.md), ratings on the two blind pages (EDT-018), and a fresh PRV-012 approval (check answered 503). Earlier: Sprint 14 live integration; the PRV-012 approvals in [RELEASE_CRITICAL_PLAN.md](RELEASE_CRITICAL_PLAN.md#next-gemini-approval-needed). Sprint 13 MVP integration done offline. Sprint 12 closed broad benchmarking. Earlier: EDT-014 live verified on December 10 (NASA 418 internal evaluation project). Next: owner review; decisions on a restart (EDT-015 API/editor), Gemma 3 4B, and the EVD-027 models; without them, EDT-013's score saturation and incomplete picks. Earlier: Sprint 11 (December 9, paused for the night). Resume with the browser export suite on this tree, then EDT-014; owner decisions are listed in the roadmap's Next actionable task. Earlier: Sprint 10 (December 9) awaits owner review of the group-framed Malayalam test export and a decision on `CLIPR_PEOPLE_AUTO_FRAMING`. See the Active sprint section of [ROADMAP.md](ROADMAP.md).
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,33 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 10, 2026 · Sprint 17 · Final UI refinement and release stabilisation (UIX-016–030, RFM-008)
+
+- **Restart (approved once):** `studio.backup check` idle → SIGTERM to launcher PID 17413 (stopped in 2 s) → snapshot `storage/validation/sprint17/activation/studio-before.sqlite3` (integrity ok, 4 projects, 16 clips) → `CLIPR_STUDIO_HIGHLIGHT_REQUESTS=3 ./start.sh --no-open` on `fa008eb` → `studio.backup compare`: same, 8 tables.
+- **Live checks (read-only):** Paalukachal source player 854 × 480, 80.4 MB, played 2.45 s, seeked to 15:37 (`storage/validation/sprint17/live/`). Split sample `e3378f07` revision 3 rendered to `storage/validation/sprint17/split/` with the worker's command: captions on the seam in the split shot, both faces clear (`compare.jpg`). The owner's export was not replaced. Test Studio stopped afterwards; restarted later for development on the sprint 16 data copy.
+- **UIX-025:** `engine.download --progress` (exact format sizes only); worker detail "Downloaded: X of Y MiB"; `job_progress` parses it.
+- **UIX-026:** `engine.media.progress_arguments` adds `-progress` when `CLIPR_RENDER_PROGRESS` is set; worker `render_progress` reads `out_time_us`.
+- **UIX-027:** `SplitPreview` canvas in both editors; story editor split sliders.
+- **UIX-022:** Rebuild captions moved into the editor.
+- **UIX-028:** one marking form.
+- **UIX-023:** skeleton and empty states.
+- **UIX-021:** collapsible concerns.
+- **UIX-024:** toolbar and shortcuts panel under 900 px; workspace suite sizes 768 × 1024 and 1024 × 768.
+- **Position fact:** uses the file's length.
+- **Workflow** (`tests/ui_workflow.mjs`, test Studio, Paalukachal `Hd0DQzywopU`):
+  - download cancelled at 5 %, retry finished in 25 s;
+  - played and seeked; visual moment marked;
+  - offline rules with clip building: 9 cards, 8 for review, 0 scores;
+  - edited and approved;
+  - export cancelled at 23 %, re-export 1080 × 1920, 56.1 s, in 14 s;
+  - no page errors. Evidence `storage/validation/sprint17/workflow/`.
+- **Screenshots:** `storage/validation/sprint17/screens/` (`after-dark`, `after-light`, `after-small`, `mid`, `compare`). No overflow at 768–1920 px.
+- **Regression fixes:** a story-editor focus test now reads the segment name from the inspector heading's span. The shortcuts popup is left-aligned under 900 px. The polish test's escaped regex is fixed.
+- **Verification:** 459/459 backend tests; TypeScript clean; browser 171/171 in 13 suites in one run on the final tree with the isolated production build, sandbox provider usage none.
+- **Provider usage:** none (no Gemini request; test Studio provider usage empty, 0 YouTube seconds).
+- **Not done:** sprint 17 live (needs approval); UIX-022 tab regrouping; UIX-029 and UIX-030 added.
+- **Next:** owner review of [SPRINT_17.md](SPRINT_17.md); approval for an idle restart onto the sprint 17 build.
 
 ## December 10, 2026 · Sprint 16 · Frontend polish and UX (UIX-016–028, RFM-008, PRV-012)
 
