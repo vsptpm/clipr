@@ -13,6 +13,8 @@ from uuid import uuid4
 import psutil
 
 from engine import analysis_cache, duration as durations
+from engine import caption_screens
+from engine.caption_styles import settings as caption_settings
 from engine.captions import project as project_captions
 from engine.story import source_annotations
 from engine.transcript import caption_track
@@ -580,11 +582,13 @@ def run_transcript_highlights(job):
         from engine import moments
         clips, stories = moments.studio_candidates(built,payload["video"])
     track = caption_track(info,config["language"])
+    template = config.get("caption","karaoke")
     for clip in clips:
-        clip["captions"] = project_captions(track,clip["startSeconds"],clip["endSeconds"])
+        clip["captions"] = caption_screens_for(project_captions(track,clip["startSeconds"],clip["endSeconds"]),template)
     for story in stories:
         for segment in story["segments"]:
-            segment["captions"] = source_annotations(project_captions(track,segment["startSeconds"],segment["endSeconds"]),segment["startSeconds"])
+            segment["captions"] = source_annotations(caption_screens_for(
+                project_captions(track,segment["startSeconds"],segment["endSeconds"]),template),segment["startSeconds"])
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT state FROM jobs WHERE id=?",(key,)).fetchone()[0]=="cancelling":
@@ -621,6 +625,14 @@ def local_model_ready():
     except (local_selector.LocalModelError,OSError,ValueError):
         return False
     return True
+
+
+def caption_screens_for(cues, template="karaoke"):
+    """Recognised cues cut into two-line screens before they are saved with a candidate. Saved captions count as the
+    user's and are rendered exactly, so a long recogniser cue (Sherpa rows run to 12 s) would otherwise burn in as a
+    wall of text. Every word is kept in order; times are shared by length where no word times exist."""
+    size = caption_settings({"template":template})["size"]
+    return caption_screens.hold(caption_screens.shape(caption_screens.join(cues),size))
 
 
 def construct_clips(key, folder, execution, transcript, highlights_result, config, payload):

@@ -176,5 +176,20 @@ class CaptionScreenTests(unittest.TestCase):
         self.assertEqual(cs.shape([instant]), [instant])
 
 
+class StoredRecognisedCaptionTests(unittest.TestCase):
+    def test_a_long_unpunctuated_recogniser_cue_is_saved_as_two_line_screens(self):
+        from studio.worker import caption_screens_for
+        text = ("ഡാനി ചാച്ചൻ പാത്രം വാങ്ങിച്ചിട്ട് ഞാൻ പറഞ്ഞു അപ്പൊ അമ്മയൊക്കെ ഒരു ലോഡ് പാത്രം വാങ്ങിച്ച് ഞങ്ങക്ക് "
+                "തന്നേച്ചു ഇവിടന്നപ്പോ ഡാനി ചാച്ചൻ ചോയിക്കണ ഇതെന്തിന് വാങ്ങിച്ചിട്ട് വന്ന്")
+        for template in ("minimal", "karaoke"):
+            with self.subTest(template=template):
+                saved = caption_screens_for([dict(start=0.0, end=12.0, text=text)], template)
+                self.assertGreater(len(saved), 2)
+                self.assertEqual([t for piece in saved for t in piece["text"].split()], text.split())
+                self.assertTrue(all(0 <= piece["start"] < piece["end"] <= 12.0 for piece in saved))
+                self.assertEqual([p["start"] for p in saved], sorted(p["start"] for p in saved))
+                self.assertTrue(all(cs.fits(piece["text"].split(), cs.per_line(settings({"template": template})["size"])) for piece in saved))
+
+
 if __name__ == "__main__":
     unittest.main()
