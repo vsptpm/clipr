@@ -4,14 +4,14 @@ December 10, 2026, after sprint 20. This guide is for the owner. It covers the l
 
 ## Where it runs
 
-- **Studio:** http://127.0.0.1:3011 (API on port 8010, plus a background worker). It runs build `b0428c1` (sprint 19), started in sprint 20, and its health was checked on December 10. Sprint 20's changes (`92a1a1d`) are committed but not live.
+- **Studio:** http://127.0.0.1:3011 (API on port 8010, plus a background worker). It runs build `a4b32c5` (sprints 19 and 20), started on December 10 after an approved restart, and its health was checked then.
 - **Start it after a reboot** from the project folder:
   - macOS: `./start.sh`
   - Windows: `start.cmd`
 
   The first start after an update rebuilds the web interface, which takes about a minute.
 - **Stop it** with Ctrl+C in the launcher window. Wait until the Processing tab shows no running job first.
-- **Data** lives in `storage/studio/`, outside Git: the database, downloaded sources and exports. A backup taken after the sprint 20 shutdown is at `storage/validation/sprint20/activation/studio-after-shutdown.sqlite3`, and one taken before the caption rebuild at `storage/validation/sprint20/activation/studio-before-caption-rebuild.sqlite3`.
+- **Data** lives in `storage/studio/`, outside Git: the database, downloaded sources and exports. A backup taken after the latest shutdown is at `storage/validation/sprint20/restart-a4b32c5/studio-after-shutdown.sqlite3`, and one taken before the caption rebuild at `storage/validation/sprint20/activation/studio-before-caption-rebuild.sqlite3`.
 
 ## Daily use in brief
 
@@ -72,14 +72,15 @@ The excerpts come from NASA HWHAP 418 and are for internal evaluation only.
 
 ## Fresh acceptance test (sprint 20)
 
-The live Studio now runs sprint 19 (`b0428c1`). The six old Paalukachal caption sequences were rebuilt with your approval. Your decisions, exports and the approved clip are unchanged.
+The live Studio now runs sprints 19 and 20 (`a4b32c5`). The six old Paalukachal caption sequences were rebuilt with your approval. Your decisions, exports and the approved clip are unchanged.
 
 1. **Paalukachal clip list.** Check the counts (1 approved, 9 rejected) and that **Rejected** is collapsed. Open it, give reasons on a rejected clip if you wish, and use **Undecide** to bring one back.
 2. **Rebuilt captions.** Open a rebuilt clip, such as "വെൽക്കം ടോ…" or "പ്ലാന ഒന്നും…", in the editor. Every caption should be one or two lines, placed as in the approved clip.
 3. **Fresh clips.** Analyse a project with **Build complete clips locally**, or make a manual clip. These are built by the current engine, and they are the clips to judge it by. Look at their endings and captions. Paalukachal's 1-of-10 result describes clips built before the sprint 19 fixes.
 4. **Reject with reasons** where something is wrong. The reasons are kept apart from the clip.
+5. **CC and labels.** Use **CC** on the preview to hide captions while watching. New clips are marked **New** and start on Automatic layout.
 
-## After sprint 20 (needs an approved restart to go live)
+## After sprint 20 (live)
 
 - **Never more than two lines.** A caption too long for two lines is shown as several two-line screens in the preview and the export. The saved text is not changed. Exceptions: a single word wider than two lines, text with its own line breaks, and overlay text.
 - **Automatic layout for new clips.** Newly built clips start on Automatic layout. Change it in the editor's Layout tab. Existing clips keep the layout they have.
@@ -114,5 +115,4 @@ The live Studio now runs sprint 19 (`b0428c1`). The six old Paalukachal caption 
 3. **Blind ratings (EDT-018).** Complete the blind pages above. Without them the verifier's calibration rests only on AI readings.
 4. **Malayalam references (CAP-012).** Complete the transcription page. Without it Malayalam captions stay unmeasured.
 5. **Editor tabs (UIX-022).** Keep the current four tabs (Video, Layout, Captions, Audio), rename them Cut, Picture, Captions and Sound as planned, or name the controls to move.
-6. **Sprint 20 restart.** Approve an idle restart to put sprint 20 (`92a1a1d`) live, after this acceptance test or with it.
-7. **Further restarts.** Any fix found during acceptance needs another approved idle restart to go live.
+6. **Further restarts.** Any fix found during acceptance needs another approved idle restart to go live.

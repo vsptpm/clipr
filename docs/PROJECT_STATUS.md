@@ -16,7 +16,13 @@ Updated December 10, 2026 (sprint 20).
   - **Limitations:** EDT-023 (visual payoff) and EDT-024 (topic drift) recorded.
   - **Tests:** 488/488 backend, TypeScript clean, browser 183/183 in 14 suites.
   - **Provider use:** no Gemini request, no model, no benchmark. Provider usage was unchanged: no provider could be called by this work, and sandbox usage was none.
-  - **Next:** fresh owner acceptance testing, then an approved restart for `92a1a1d`. [SPRINT_20.md](SPRINT_20.md)
+  - **Activation (owner approved, after sprint 20):** the live Studio now runs `a4b32c5`.
+    - The backup after graceful shutdown has integrity ok, and the database is identical after the start.
+    - 26 clips, 14 owner files and all decisions are unchanged.
+    - CC, the labels and the wall notice were checked live, read-only.
+    - The Automatic default was checked on a temporary database copy, and the long cue rendering offline.
+    - No clip was created in an owner project.
+  - **Next:** fresh owner acceptance testing. [SPRINT_20.md](SPRINT_20.md)
 
 - **Sprint 19, December 10 — owner acceptance feedback (EVL-017, CAP-017, EDT-021, EDT-022, UIX-031, RFM-009; M0).** The owner reviewed Paalukachal: 1 approved, 9 rejected (caption placement, endings), recorded as human evidence with decisions untouched. Caption walls come from 6 clips saved before CAP-016: Rebuild old captions (skips edited, exported and exporting clips), two-line burn-in with the shaper's own break (116/116), and a preview at the export's size, margins and break (parity 0/116). Endings settle at speech pauses for recogniser window cuts, drop closing fillers and keep vlog reaction room; the approved clip's cuts are unchanged and 2 endings are flagged mid-sentence (EDT-022). Rejection reasons, counts, Rejected collapsed, approved clips no longer "Needs review". Sandbox and offline verified; **not live** (Studio still `262a032`, restart needs approval). No Gemini request. 482/482 backend, TypeScript clean, browser 181/181. [SPRINT_19.md](SPRINT_19.md)
 

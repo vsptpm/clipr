@@ -67,7 +67,8 @@ The approved restart put sprint 19 live (`b0428c1`). The owner-approved rebuild 
 | New / Earlier version / Development check labels (UIX-032) | Sandbox verified. Not live |
 | Readability against the approved clip (CAP-019) | Reviewed: preview matches the export; no change |
 | Gemini, models, benchmarks | None |
-| Next | Fresh owner acceptance testing; an approved restart to put `92a1a1d` live |
+| Live | **`a4b32c5` live** after an approved restart: database, clips, files and decisions preserved; CC, labels and wall notice checked live; Automatic default checked on a database copy |
+| Next | Fresh owner acceptance testing |
 
 ## Status after sprint 19 (December 10)
 

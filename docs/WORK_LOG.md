@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Sprint 20 (December 10): sprint 19 is live on `b0428c1` and the Paalukachal legacy captions are rebuilt. The sprint 20 usability changes (`92a1a1d`) are verified but not live. Next: fresh owner acceptance testing ([OWNER_ACCEPTANCE_GUIDE.md](OWNER_ACCEPTANCE_GUIDE.md)), then an approved restart.
+- **Next checkpoint:** Sprint 20 (December 10): sprint 19 is live on `b0428c1` and the Paalukachal legacy captions are rebuilt. The sprint 20 usability changes (`92a1a1d`) are verified but not live. Activated live on `a4b32c5` with owner approval. Next: fresh owner acceptance testing ([OWNER_ACCEPTANCE_GUIDE.md](OWNER_ACCEPTANCE_GUIDE.md)).
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,18 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 10, 2026 · Activation of `a4b32c5` (owner approved)
+
+- **Restart:** the queue was idle. SIGTERM went to the launcher; Studio stopped in 2 s.
+- **Backups:** before and after shutdown, both with integrity ok, compare identical (9 tables). Started on `a4b32c5` with request limit 3.
+- **Preserved:** 26 clips, all decisions, 14 files and `141de907`.
+- **Live checks (read-only):** labels, Rejected collapsed, CC with no write request, wall notice.
+- **Offline checks:**
+  - the live NASA long cue renders as 5 screens of at most 118 px;
+  - the Automatic default was verified on a deleted database copy.
+- **Not done:** no clip created in owner projects; no provider call.
+- **Evidence:** `storage/validation/sprint20/restart-a4b32c5/`.
 
 ## December 10, 2026 · Sprint 20 · Live rollout and owner usability requests (CAP-017, CAP-018, CAP-019, UIX-031–034, RFM-009, EDT-022–024)
 

@@ -160,6 +160,22 @@ Studio now shows this. In the live project's data, all 10 Paalukachal clips read
 | --- | --- |
 | Sprint 19: caption walls fix, endings, rejection reasons, counts, Rejected section | **Live** (`b0428c1`) |
 | Legacy caption rebuild on Paalukachal | **Done live** |
-| CAP-018, UIX-032, UIX-033, UIX-034 | Committed and verified offline and in the sandbox. **Not live**: needs an approved idle restart |
+| CAP-018, UIX-032, UIX-033, UIX-034 | **Live** (`a4b32c5`, activated after sprint 20 with owner approval) |
 
-No further restart was made. Next: fresh owner acceptance testing. See [the guide](OWNER_ACCEPTANCE_GUIDE.md#after-sprint-20).
+**Activation, December 10 (owner approved).**
+- **Stop:** the queue was idle. SIGTERM went to the launcher, and Studio stopped in 2 s at 19:18:47.
+- **Backups:** `storage/validation/sprint20/restart-a4b32c5/studio-before.sqlite3` and `studio-after-shutdown.sqlite3`. Integrity ok for both, and they compare identical (9 tables).
+- **Start:** on `a4b32c5`; the web interface was rebuilt; worker request limit 3.
+- **Preservation:**
+  - database identical to the backup (9 tables);
+  - 5 projects, 26 clips (decision, revision, media, timeline and candidate unchanged), 14 export and caption files hash OK;
+  - `141de907` still approved with its export.
+- **Live checks (read-only):**
+  - **Paalukachal list:** 1 approved, 9 rejected, Rejected collapsed, 0 walls. 9 clips read Earlier version and 1 Development check, with the history note.
+  - **CC:** in the editor of a rebuilt clip, CC hid the caption and restored it with no write request; the caption showed at 15 px on a 270 px monitor.
+  - **NASA project:** the editor shows the reworded wall notice. It has no local source, so its preview is the YouTube player and has no caption overlay.
+- **Rendering:** the NASA clip's 143-character cue, drawn offline with the live code, became 5 screens of 112–118 px (two lines) and 56 px.
+- **Automatic default:** on a temporary copy of the database, new clips got Automatic, an explicit layout was kept, and the stamp was `a4b32c5`; the copy was then deleted.
+- **No new clip in any owner project.** No Gemini request, no model, no benchmark.
+
+The live Studio is ready for owner acceptance testing. See [the guide](OWNER_ACCEPTANCE_GUIDE.md#fresh-acceptance-test-sprint-20).
