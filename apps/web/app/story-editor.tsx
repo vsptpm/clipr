@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { ArrowDown, ArrowUp, Copy, PanelLeft, PanelRight, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
-import { commandKey, LAYOUT_CHOICES, layoutHint, ShortcutHelp, useEditorShortcuts, useHistory, usePanels } from "./editor-tools";
+import { ArrowDown, ArrowUp, Copy, PanelLeft, PanelRight, Plus, Redo2, RefreshCw, Trash2, Undo2 } from "lucide-react";
+import { commandKey, LAYOUT_CHOICES, layoutHint, ShortcutHelp, SplitPreview, useEditorShortcuts, useHistory, usePanels, type RebuildCaptions } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
   type CaptionReview, type Cue, type PlaceCaptions } from "./caption-review";
@@ -189,6 +189,7 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
   return <div className="storyPlayback">
     <div className={`sourceMonitor framing-${segment?.framing?.mode ?? "full-frame"}`}>
       {fitted ? <canvas ref={backdrop} className="fitBackdrop" width={90} height={160} aria-hidden="true"/> : null}
+      {segment?.framing?.mode==="split" ? <SplitPreview media={video} framing={segment.framing}/> : null}
       <video ref={video} src={source} preload="metadata" playsInline aria-label="Source sequence preview"
       style={{objectPosition:cropPosition(segment?.framing,sourceTime,aspect),objectFit:segment?.framing?.keyframes?.length ? "cover" : undefined}}
       onLoadedMetadata={event => {
@@ -212,8 +213,8 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
   </div>;
 }
 
-export function StoryEditor({ initial, duration, source, existingCaptions, mapStory, review, warning, onDirty, onSave, busy, placeCaptions }: {
-  placeCaptions?: PlaceCaptions;
+export function StoryEditor({ initial, duration, source, existingCaptions, mapStory, review, warning, onDirty, onSave, busy, placeCaptions, rebuild }: {
+  placeCaptions?: PlaceCaptions; rebuild?: RebuildCaptions;
   initial: StoryTimeline; duration: number; source?: string; existingCaptions: Record<string,Cue[]>;
   mapStory: (story: StoryTimeline, signal?: AbortSignal) => Promise<StoryTimeline>;
   review?: CaptionReview | null; warning?: string;
@@ -364,9 +365,18 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
     {segment.framing?.mode==="center" ? <label>Horizontal crop position<input type="range" min="0" max="1" step=".01"
       data-crop-centre value={segment.framing.centre ?? .5}
       onChange={event => edit({framing:{mode:"center",centre:event.target.valueAsNumber}})}/></label> : null}
+    {segment.framing?.mode==="split" ? <><label>Top subject<input type="range" min="0" max="1" step=".01" data-split-top
+      value={segment.framing.left ?? .25} onChange={event => edit({framing:{mode:"split",left:event.target.valueAsNumber,right:segment.framing?.right}},`split-top:${segment.id}`)}/></label>
+      <label>Bottom subject<input type="range" min="0" max="1" step=".01" data-split-bottom
+        value={segment.framing.right ?? .75} onChange={event => edit({framing:{mode:"split",left:segment.framing?.left,right:event.target.valueAsNumber}},`split-bottom:${segment.id}`)}/></label></> : null}
     <p className="hint" data-layout-hint>{layoutHint(segment.framing?.mode ?? "full-frame")}</p></>;
   const captions = <>
     <CaptionReviewNotice review={review}/>
+    {rebuild ? <div className="rebuildCaptions">
+      <button className="button" type="button" data-rebuild-captions disabled={busy || rebuild.blocked} onClick={rebuild.run}>
+        <RefreshCw size={14}/> Rebuild captions from transcript</button>
+      <p className="hint">{rebuild.blocked ? "Save your changes first: rebuilding replaces the saved captions with a new revision." :
+        "Cuts the captions into two-line screens again from the saved transcript. Their timing is estimated."}</p></div> : null}
     <label className="check"><input type="checkbox" checked={segment.captionsEnabled!==false}
       onChange={event => edit({captionsEnabled:event.target.checked})}/> Show captions</label>
     {segment.captionsEnabled!==false ? <>
@@ -455,7 +465,7 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
         <InspectorTabs panels={[
           {name:"Video",content:<><label>Story title<input value={draft.title}
             onChange={event => change({...draft,title:event.target.value},false,"title")}/></label>
-            <h3>{segment.purpose || `Segment ${segmentIndex+1}`}</h3>
+            <h3 className="inspectorGroup">Selected segment <span>{segment.purpose || `Segment ${segmentIndex+1}`}</span></h3>
             <div className="formGrid">{(["startSeconds","endSeconds","playbackSpeed"] as const).map(key =>
               <label key={key}>{{startSeconds:"Source start (s)",endSeconds:"Source end (s)",playbackSpeed:"Playback speed"}[key]}
                 <input type="number" step="any" min={key==="playbackSpeed" ? .5 : 0} max={key==="playbackSpeed" ? 2 : duration}

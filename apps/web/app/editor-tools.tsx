@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { Keyboard } from "lucide-react";
 
 /** Editor history. Calls that share a `group` merge into one undo step: every move of one drag
@@ -138,3 +138,45 @@ export const LAYOUT_CHOICES: [string, string, string][] = [
   ["track","Follow one face","The crop follows the main face. Others may be cut out."],
 ];
 export const layoutHint = (mode: string) => LAYOUT_CHOICES.find(([id]) => id===mode)?.[2] ?? "";
+
+/** The split-screen layout as the export builds it (UIX-027): each half scales the source to cover a 1080 × 960
+ *  panel and crops around the chosen subject (`left` for the top half, `right` for the bottom), with the export's
+ *  vertical headroom. Drawn from the one preview video, so sound and time stay with it. */
+export function SplitPreview({media, framing}: {media: RefObject<HTMLVideoElement | null>; framing?: {left?: number; right?: number; headroom?: number}}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const left = framing?.left ?? .25, right = framing?.right ?? .75, headroom = framing?.headroom ?? .4;
+  useEffect(() => {
+    const video = media.current;
+    if (!video) return;
+    let frame = 0;
+    const draw = () => {
+      const target = canvas.current, context = target?.getContext("2d");
+      if (!target || !context || video.readyState<2 || !video.videoWidth) return;
+      const width = target.width, height = target.height/2;
+      for (const [index,centre] of [left,right].entries()) {
+        const scale = Math.max(width/video.videoWidth,height/video.videoHeight);
+        const sw = width/scale, sh = height/scale;
+        const sx = Math.min(Math.max(video.videoWidth*centre-sw/2,0),video.videoWidth-sw);
+        const sy = (video.videoHeight-sh)*headroom;
+        context.drawImage(video,sx,sy,sw,sh,0,index*height,width,height);
+      }
+    };
+    const loop = () => { draw(); if (!video.paused && !video.ended) frame = requestAnimationFrame(loop); };
+    const start = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(loop); };
+    const events = ["loadeddata","seeked","timeupdate"] as const;
+    events.forEach(name => video.addEventListener(name,draw));
+    video.addEventListener("play",start);
+    draw();
+    if (!video.paused) start();
+    return () => {
+      cancelAnimationFrame(frame);
+      events.forEach(name => video.removeEventListener(name,draw));
+      video.removeEventListener("play",start);
+    };
+  },[media,left,right,headroom]);
+  return <canvas ref={canvas} className="splitPreview" width={360} height={640} data-split-preview
+    role="img" aria-label="Split screen preview: the top and bottom halves as they will be exported"/>;
+}
+
+/** Rebuild captions from the saved transcript, offered inside the editor's Captions tab (UIX-022). */
+export type RebuildCaptions = {blocked: boolean; run: () => void};

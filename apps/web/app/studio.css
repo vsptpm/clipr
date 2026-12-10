@@ -297,6 +297,9 @@ textarea { min-height: 59px; resize: vertical; }
 .sourceMonitor video { width: 100%; height: 100%; object-fit: contain; }
 .sourceMonitor .fitBackdrop { position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(12px); transform: scale(1.13); }
 .sourceMonitor .fitBackdrop+video { position: relative; }
+.sourceMonitor .splitPreview { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+.sourceMonitor .splitPreview+video { opacity: 0; }
+.sourceMonitor .sourceCaption { z-index: 2; }
 .framing-center video { object-fit: cover; }
 .sourceCaption { position: absolute; inset: auto 6% 9%; font-size: clamp(.63rem,1vw,.86rem); padding: 4px 5px; border-radius: 4px; background: var(--canvas-chip); color: var(--canvas-ink); text-align: center; }
 .sourceOverlay,.caption-upper { inset: 7% 6% auto; }
@@ -514,3 +517,45 @@ kbd { padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 4px
 .callout { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .callout strong { flex: none; }
 .clipKind { color: var(--ink); font-weight: 600; }
+.rebuildCaptions { display: grid; gap: 4px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.rebuildCaptions .button { justify-self: start; }
+.rebuildCaptions .hint { margin: 0; }
+.inspectorGroup { display: flex; gap: 6px; align-items: baseline; margin: 6px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.inspectorGroup span { text-transform: none; letter-spacing: 0; font-size: .9rem; color: var(--ink); font-weight: 600; }
+.markKind { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; border: 0; }
+.markKind legend { float: left; margin-right: 6px; font-size: .82rem; color: var(--muted); }
+/* Loading placeholder for a project (UIX-023): the shape of the header, tabs and clip cards, without motion when reduced. */
+.projectSkeleton { display: grid; gap: 14px; }
+.projectSkeleton i, .projectSkeleton b { display: block; border-radius: 6px; background: var(--elevated); animation: skeleton 1.4s ease-in-out infinite alternate; }
+.skeletonHead { display: flex; gap: 14px; align-items: center; }
+.skeletonHead i { width: 110px; aspect-ratio: 16/9; }
+.skeletonHead div { display: grid; gap: 8px; flex: 1; }
+.skeletonHead b:first-child { width: 22%; height: 12px; }
+.skeletonHead b:last-child { width: 48%; height: 22px; }
+.skeletonTabs { display: flex; gap: 18px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.skeletonTabs b { width: 84px; height: 14px; }
+.clipSkeletons { display: grid; gap: var(--gap); }
+.clipSkeletons > div { display: grid; grid-template-columns: 160px 1fr; grid-template-rows: auto auto 1fr; gap: 8px 14px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.clipSkeletons i { grid-row: 1/4; aspect-ratio: 16/9; }
+.clipSkeletons b:nth-of-type(1) { width: 40%; height: 16px; }
+.clipSkeletons b:nth-of-type(2) { width: 70%; height: 12px; }
+@keyframes skeleton { from { opacity: .55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .projectSkeleton i, .projectSkeleton b { animation: none; } }
+.linkButton { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* Needs review cards (sprint 17): a smaller thumbnail and concerns behind one line until opened. */
+.reviewSection .candidate { grid-template-columns: 84px minmax(0,1fr); padding: 10px; gap: 11px; }
+.reviewSection .candidate h3 { font-size: 1rem; }
+.concernDetails > summary { cursor: pointer; font-size: .8rem; color: var(--muted); }
+.concernDetails > summary span { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 4px; padding: 0 5px; border-radius: 9px; background: var(--elevated); color: var(--ink); font-size: .72rem; }
+.concernDetails[open] > .concerns { margin-top: 6px; }
+.disclosures { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+.disclosures:empty { display: none; }
+.disclosures > p, .disclosures > details[open] { flex-basis: 100%; margin: 0; }
+.cardDetails > summary { cursor: pointer; }
+/* Narrow windows (UIX-024): the editor title takes its own line and the tools wrap under it, so Save stays reachable. */
+@media (max-width: 900px) {
+  .editorBar { flex-wrap: wrap; }
+  .editorBar > div:first-child { flex: 1 1 100%; }
+  .editorBar > .actions { flex-wrap: wrap; justify-content: start; max-width: none; flex-shrink: 1; }
+}
+@media (max-width: 900px) { .editorBar .shortcuts > div { left: 0; right: auto; max-width: calc(100vw - 24px); } }

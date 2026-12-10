@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { PanelLeft, PanelRight, Plus, Redo2, Scissors, Undo2 } from "lucide-react";
-import { commandKey, LAYOUT_CHOICES, layoutHint, ShortcutHelp, useEditorShortcuts, useHistory, usePanels } from "./editor-tools";
+import { PanelLeft, PanelRight, Plus, Redo2, RefreshCw, Scissors, Undo2 } from "lucide-react";
+import { commandKey, LAYOUT_CHOICES, layoutHint, ShortcutHelp, SplitPreview, useEditorShortcuts, useHistory, usePanels, type RebuildCaptions } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
   type Cue, type CaptionReview, type PlaceCaptions } from "./caption-review";
@@ -115,6 +115,7 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
   return <div className="storyPlayback">
     <div className={`sourceMonitor framing-${timeline.framing?.mode ?? "center"}`}>
       {fitted ? <canvas ref={backdrop} className="fitBackdrop" width={90} height={160} aria-hidden="true"/> : null}
+      {timeline.framing?.mode==="split" ? <SplitPreview media={media} framing={timeline.framing}/> : null}
       <video ref={media} src={source} playsInline preload="metadata" aria-label="Source highlight preview"
         onLoadedMetadata={event => { event.currentTarget.currentTime=startSeconds; }}
         onTimeUpdate={event => position(event.currentTarget)} onSeeked={event => position(event.currentTarget)}
@@ -130,8 +131,8 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
   </div>;
 }
 
-export function HighlightEditor({ initial, generatedCaptions, duration, source, videoId, review, warning, busy, onDirty, onSave, onStory, onShots, placeCaptions }: {
-  placeCaptions?: PlaceCaptions;
+export function HighlightEditor({ initial, generatedCaptions, duration, source, videoId, review, warning, busy, onDirty, onSave, onStory, onShots, placeCaptions, rebuild }: {
+  placeCaptions?: PlaceCaptions; rebuild?: RebuildCaptions;
   initial: Timeline; generatedCaptions: Cue[]; duration: number; busy: boolean;
   source?: string; videoId: string; review?: CaptionReview | null; warning?: string;
   onDirty: () => void;
@@ -214,9 +215,14 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
         onChange={event => change({framing:{mode:"split",left:draft.framing?.left,right:event.target.valueAsNumber}},"split-bottom")}/></label></> :
       !draft.framing || draft.framing.mode==="center" ? <label>Horizontal crop centre<input type="range" min="0" max="1" step=".01"
         value={draft.framing?.centre ?? .5} onChange={event => change({framing:{mode:"center",centre:event.target.valueAsNumber}},"crop-centre")}/></label> : null}
-    <p className="hint">Automatic crop, following a face and split screen are worked out during export.</p></>;
+    <p className="hint">Automatic crop and following a face are worked out during export. Split screen is previewed as it will be exported.</p></>;
   const captions = <>
     <CaptionReviewNotice review={review}/>
+    {rebuild ? <div className="rebuildCaptions">
+      <button className="button" type="button" data-rebuild-captions disabled={busy || rebuild.blocked} onClick={rebuild.run}>
+        <RefreshCw size={14}/> Rebuild captions from transcript</button>
+      <p className="hint">{rebuild.blocked ? "Save your changes first: rebuilding replaces the saved captions with a new revision." :
+        "Cuts the captions into two-line screens again from the saved transcript. Their timing is estimated."}</p></div> : null}
     <label>Template<select value={appearance.template} onChange={event => setAppearance({template:event.target.value as Style})}>
       {styles.map(([id,name]) => <option key={id} value={id}>{name}</option>)}</select></label>
     <CaptionPositionSelect value={appearance.position} onChange={position => setAppearance({position})}/>

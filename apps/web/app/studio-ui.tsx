@@ -166,6 +166,16 @@ export function span(seconds: number) {
   return `${s} s`;
 }
 
+/** "2 of 4 parts", "20.0 MB of 80.4 MB downloaded" or "0:14 of 0:56 rendered". */
+export function unitText(units: NonNullable<Progress["units"]>) {
+  if (units.unit==="MiB") return `${megabytes(units.done*2**20)} of ${megabytes(units.total*2**20)} downloaded`;
+  if (units.unit==="seconds") {
+    const clock = (s: number) => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
+    return `${clock(units.done)} of ${clock(units.total)} rendered`;
+  }
+  return `${units.label}: ${units.done} of ${units.total} ${units.unit}`;
+}
+
 /** A job's measured progress (UIX-017). Values come from the job's stored events only: a stage without a measure
  *  shows an indeterminate bar, never an invented percentage. The elapsed time ticks locally while the job runs. */
 export function JobProgress({progress, state, stage, compact = false}: {progress?: Progress; state: string; stage: string; compact?: boolean}) {
@@ -182,8 +192,8 @@ export function JobProgress({progress, state, stage, compact = false}: {progress
   const label = state==="queued" ? (stage==="waiting-for-quota" ? "Waiting for quota" : "Queued") : stageName(stage);
   const facts = [
     // A finished job may have done its last parts between progress reports: a stale count would mislead.
-    progress.units && running ? `${progress.units.label}: ${progress.units.done} of ${progress.units.total} ${progress.units.unit}` : null,
-    progress.stagedBytes!==null ? (progress.stagedBytes>0 ? `${megabytes(progress.stagedBytes)} downloaded` : running ? "Preparing download" : null) : null,
+    progress.units && running ? unitText(progress.units) : null,
+    progress.stagedBytes!==null && progress.units?.unit!=="MiB" ? (progress.stagedBytes>0 ? `${megabytes(progress.stagedBytes)} downloaded` : running ? "Preparing download" : null) : null,
     progress.bytesPerSecond && running ? `${megabytes(progress.bytesPerSecond)}/s` : null,
     elapsed!==null ? `${span(elapsed)} elapsed` : null,
     progress.remainingSeconds!==null && running ? `about ${span(progress.remainingSeconds)} left (estimate)` : null,
