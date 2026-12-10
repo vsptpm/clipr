@@ -4,14 +4,14 @@ December 10, 2026, after sprint 20. This guide is for the owner. It covers the l
 
 ## Where it runs
 
-- **Studio:** http://127.0.0.1:3011 (API on port 8010, plus a background worker). It runs build `a4b32c5` (sprints 19 and 20), started on December 10 after an approved restart, and its health was checked then.
+- **Studio:** http://127.0.0.1:3011 (API on port 8010, plus a background worker). It runs build `1c8d833` (sprints 19 and 20 plus the final UI polish), started on December 10 after an approved restart, and its health was checked then.
 - **Start it after a reboot** from the project folder:
   - macOS: `./start.sh`
   - Windows: `start.cmd`
 
   The first start after an update rebuilds the web interface, which takes about a minute.
 - **Stop it** with Ctrl+C in the launcher window. Wait until the Processing tab shows no running job first.
-- **Data** lives in `storage/studio/`, outside Git: the database, downloaded sources and exports. A backup taken after the latest shutdown is at `storage/validation/sprint20/restart-a4b32c5/studio-after-shutdown.sqlite3`, and one taken before the caption rebuild at `storage/validation/sprint20/activation/studio-before-caption-rebuild.sqlite3`.
+- **Data** lives in `storage/studio/`, outside Git: the database, downloaded sources and exports. A backup taken after the latest shutdown is at `storage/validation/polish/restart-1c8d833/studio-after-shutdown.sqlite3`, and one taken before the caption rebuild at `storage/validation/sprint20/activation/studio-before-caption-rebuild.sqlite3`.
 
 ## Daily use in brief
 

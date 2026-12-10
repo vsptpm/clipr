@@ -12,6 +12,18 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 
+## December 10, 2026 · Activation of `1c8d833` (owner approved)
+
+- **Restart:** the queue was idle. SIGTERM went to the launcher; Studio stopped in 2 s at 20:16:12.
+- **Backups:** before and after shutdown, both with integrity ok, compare identical (9 tables). Started on `1c8d833` with request limit 3; the web interface was rebuilt.
+- **Preserved:** database identical after the start; 26 clips unchanged (decision, revision, media, timeline, candidate); 14 files hash OK; `141de907` approved with its export.
+- **Live checks (read-only):**
+  - dashboard Paalukachal "10 clips · 1 approved · 3 exported", with no false review count;
+  - header, tabs and list right edges at 1284 px;
+  - the approved card offers Reject, Undecide and Export, with no Approve button;
+  - the editor caption uses the "Clipr Caption" face and the 69% shadow; CC present.
+- **Evidence:** `storage/validation/polish/restart-1c8d833/`.
+
 ## December 10, 2026 · UI polish, second pass (UIX-035)
 
 - **Approved by the owner:** four remaining issues, including a targeted backend change for the dashboard count.

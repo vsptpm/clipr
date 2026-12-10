@@ -4,10 +4,9 @@ Updated December 10, 2026 (sprint 20).
 
 ## Current checkpoint
 
-- **UI polish pass, December 10 (UIX-035; M0).**
+- **UI polish pass, December 10 (UIX-035; M0).** **Live on `1c8d833`** after an approved restart (database, clips, files and decisions preserved).
   - **Change:** frontend only, verified in an isolated sandbox on copied data. Thirteen small fixes to badges, caption notices, card alignment, counts, the segment rail, monitor controls, CC size and timeline labels.
   - **Tests:** browser 183/183, TypeScript, production build, backend 488/488.
-  - **Not live:** the live Studio still runs `a4b32c5` and needs owner approval to activate.
   - **Second pass (owner approved):**
     - dashboard count fixed in the API;
     - one project width;
