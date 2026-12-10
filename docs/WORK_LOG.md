@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Sprint 11 (December 9, paused for the night). Resume with the browser export suite on this tree, then EDT-014; owner decisions are listed in the roadmap's Next actionable task. Earlier: Sprint 10 (December 9) awaits owner review of the group-framed Malayalam test export and a decision on `CLIPR_PEOPLE_AUTO_FRAMING`. See the Active sprint section of [ROADMAP.md](ROADMAP.md).
+- **Next checkpoint:** EDT-014 offline verified (December 10). Next: owner review and an approved idle restart with `CLIPR_LOCAL_SELECTOR_MODEL` set; without approvals, INF-013 (Sherpa and renders in the heavy slot). Earlier: Sprint 11 (December 9, paused for the night). Resume with the browser export suite on this tree, then EDT-014; owner decisions are listed in the roadmap's Next actionable task. Earlier: Sprint 10 (December 9) awaits owner review of the group-framed Malayalam test export and a decision on `CLIPR_PEOPLE_AUTO_FRAMING`. See the Active sprint section of [ROADMAP.md](ROADMAP.md).
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,14 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 10, 2026 · Sprint 11 resumed · Local selector in Studio jobs (EDT-014)
+
+- **Browser export suite** on the sprint 11 tree: 13/13.
+- **Built:** `selector` on the transcript-highlight job, `localSelector` status, 409 when not ready, worker `--local`/`--deterministic` routing without provider gates, `selectionSource` labels in the editor.
+- **Tests:** 386/386 backend, browser transcript 11/11 and export 13/13, TypeScript clean.
+- **Open:** a real-model Studio run (progress, cancel, resume) after an approved restart.
+- **Provider usage:** none before or after; Studio not restarted.
 
 ## December 9, 2026 (evening) · Sprint 11 · Provider-independent intelligence (paused)
 

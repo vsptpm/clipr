@@ -191,4 +191,12 @@ Owner decisions:
 3. An idle Studio restart, so that INF-011 goes live.
 4. Writing the three reference excerpts.
 
-Next unblocked engineering task: EDT-014 (the selector in Studio jobs), behind the heavy-model slot.
+Next unblocked engineering task: EDT-014 (the selector in Studio jobs), behind the heavy-model slot. Done December 10, see below.
+
+## December 10: EDT-014
+
+- **Browser export suite** on the sprint 11 tree: 13 of 13 pass, sandbox provider usage none.
+- **Built:** a `selector` field on Studio's transcript-highlight job (`gemini` default, `local`, `deterministic`); `localSelector` in `/api/status`; a 409 refusal when the local model is not configured or fails verification; worker command `--local`/`--deterministic` ahead of saved answers, with provider gates skipped; `selectionSource` and narrative flags on each clip; the editor menu item (shown only when ready), job titles, retry gating and the clip source tag.
+- **Tests:** 386 of 386 backend tests (4 new in `test_studio_local_selector`: status, refusal when unavailable, a real rule-based job end to end with labels, and the local route using `--local` and never `--live`). Browser transcript 11 of 11, including a new check that locally chosen highlights are labelled; export 13 of 13. `npx tsc --noEmit` clean.
+- **Not done:** a Studio run with the real model. Progress, cancel within 5 s and resume are measured from the CLI only (cancel 0.51–0.97 s, resume 0 requests). It needs the approved restart and `CLIPR_LOCAL_SELECTOR_MODEL` in `.env`.
+- **Provider usage:** none before or after. Studio was not restarted.

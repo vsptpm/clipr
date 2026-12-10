@@ -1,8 +1,10 @@
 # Clipr project status
 
-Updated December 9, 2026.
+Updated December 10, 2026.
 
 ## Current checkpoint
+
+- **Sprint 11 resumed, December 10 — local selector in Studio jobs (EDT-014).** Studio's transcript-highlight job can now use the local model or the no-model rule instead of Gemini, with no provider gate, and every clip is labelled by source in the editor. It is off unless `CLIPR_LOCAL_SELECTOR_MODEL` is set. 386 backend tests, the browser transcript (11/11) and export (13/13) suites and TypeScript pass. Not live yet: it needs an approved idle restart, and a Studio run with the real model has not been done. No provider request. [SPRINT_11.md](SPRINT_11.md#december-10-edt-014)
 
 - **Sprint 11, December 9 (evening) — local intelligence, paused overnight.** The approved Ollama runtime, Qwen3-4B-2507 and Whisper Small were verified and installed outside Git, and the remote is now SSH. Offline on NASA 418, the local selector met its contract (100% valid; cancel under 1 s; resume; no remote socket). Memory is 3.18 GB resident once llama-server's prompt cache is off. Editorial quality is unrated. Sherpa: uncached 17.6 s for 16 min, and the gate prevents silence hallucinations. The idle-worker write defect is fixed in code but not yet live. Research reports for the Malayalam model and local visual evidence are written; nothing is approved. 382 backend tests pass; the browser export suite is pending. No provider request. [SPRINT_11.md](SPRINT_11.md)
 

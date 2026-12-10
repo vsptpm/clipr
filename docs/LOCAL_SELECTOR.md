@@ -59,7 +59,16 @@ Settings:
 
 Larger contexts need their own memory measurement first.
 
-Not connected to Studio yet: Studio's highlight jobs still use Gemini or nothing. Connecting it is a later step behind the same switch.
+## Studio
+
+Since December 10 (EDT-014), Studio's transcript-highlight job takes a `selector` field: `gemini` (the default), `local` or `deterministic`.
+
+- **Switch:** set `CLIPR_LOCAL_SELECTOR_MODEL=qwen3:4b-instruct-2507-q4_K_M` in `.env` and restart Studio. Without it, or if the pinned files fail verification, `/api/status` reports `localSelector.ready=false`, the editor hides the menu item and the API refuses a local job with 409.
+- **No provider:** local and rule-based jobs skip the Gemini consent, key and readiness checks. The worker runs `python -m engine highlights --local` (or `--deterministic`), so the job uses the stage store for resume, the normal cancel button and the heavy-model slot.
+- **Labels:** each clip stores `selectionSource` (`local`, `deterministic`, `gemini` or saved answers) and `transcriptGrounding.narrativeFlags`. The editor tags it "Local AI", "Rule, no model", "Gemini" or "Saved answers".
+- **Editor:** "Highlights with local AI (experimental)" sits in the project menu next to the Gemini action and asks for confirmation first, since a run takes several minutes (266–366 s for the whole NASA 418 episode from the CLI).
+
+Verified offline only: 4 Studio tests and the browser transcript suite. A Studio run with the real model has not been done yet.
 
 ## Benchmark
 
