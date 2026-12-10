@@ -500,7 +500,7 @@ def run_transcript_highlights(job):
     local_only = payload.get("localOnly") is True
     answers = os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS")
     selector = payload.get("selector","gemini")
-    on_device = selector in ("local","deterministic")      # EDT-014: nothing leaves the computer
+    on_device = selector in ("local","deterministic","editorial")      # EDT-014: nothing leaves the computer
 
     def finish(state, detail=""):
         with database() as db:
@@ -568,7 +568,13 @@ def run_transcript_highlights(job):
     command = [sys.executable,"-m","engine","highlights","--transcript",str(transcript),"--clips",str(config["count"]),
                "--min-duration",str(config["minimum"]),"--max-duration",str(config["maximum"]),
                "--preferences",config["instructions"],"--run",f"studio-{key}-highlights","--output",str(result),*granted("highlights")]
-    if on_device:
+    if selector=="editorial":
+        # Sprint 21, opt-in and not offered in the UI: local editorial discovery over the whole source, with the source's
+        # loudness and reactions when it is attached. Not the default; activation needs the owner's approval.
+        command.append("--editorial")
+        if payload.get("source"):
+            command.extend(["--source",str(assets/payload["source"])])
+    elif on_device:
         command.append("--local" if selector=="local" else "--deterministic")
     elif answers:
         command.extend(["--answers",answers])
@@ -624,7 +630,12 @@ def run_transcript_highlights(job):
     if built is not None:
         from engine import moments
         clips, stories = moments.studio_candidates(built,payload["video"])
-    track = caption_track(info,config["language"])
+    if selector=="editorial":
+        # Clips may start or end at a pause inside a recogniser row (EDT-022): captions are cut at the same phrases.
+        from engine import local_discovery
+        track = local_discovery.caption_track(info,config["language"])
+    else:
+        track = caption_track(info,config["language"])
     template = config.get("caption","karaoke")
     for clip in clips:
         clip["captions"] = caption_screens_for(project_captions(track,clip["startSeconds"],clip["endSeconds"]),template)
@@ -638,12 +649,16 @@ def run_transcript_highlights(job):
             transition(db,key,"cancelled","cancelled")
             return
         record_candidates(db,project,dict(videoId=payload["video"],clips=clips,stories=stories))
-        label = {"local":"Local AI highlights (experimental)","deterministic":"Rule-based highlights (no model)"}.get(selector,"Transcript highlights")
+        label = {"local":"Local AI highlights (experimental)","deterministic":"Rule-based highlights (no model)",
+                 "editorial":"Local editorial discovery (no model, evaluation)"}.get(selector,"Transcript highlights")
         if built is not None:
             label += " with local clip building"
             detail = (f"{warning}{label} · {len(built['recommendations'])} of {found['limits']['count']} recommended, "
                       f"{len(built['review'])} for your review · {len(built['refused'])+len(built['rejected'])} moments could not become valid clips · "
                       f"{len(found['windows'])} parts read, {requests['reused']} reused")
+        elif selector=="editorial":
+            detail = (f"{warning}{label} · {len(clips)} of {found['limits']['count']} recommended · "
+                      f"{found['coverage']['candidates']} candidates across the whole source, best {len(found.get('pool') or [])} compared")
         else:
             detail = (f"{warning}{label} · {len(clips)} of {found['limits']['count']} recommended · "
                       f"{len(found['windows'])} parts read, {requests['reused']} reused")

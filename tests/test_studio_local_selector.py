@@ -70,6 +70,23 @@ class StudioLocalSelectorTests(unittest.TestCase):
             self.assertEqual(clip["candidate"]["selectionSource"], "deterministic")
             self.assertIn("narrativeFlags", clip["candidate"]["transcriptGrounding"])
 
+    def test_the_opt_in_editorial_discovery_runs_on_the_computer_and_labels_its_picks(self):
+        # Sprint 21: not offered in the UI and not the default; a job asks for it by name.
+        with patch("engine.routing.client", side_effect=AssertionError("provider reached")):
+            job = self.client.post(self.route+"/transcript-highlights", json={"consent": True, "selector": "editorial"})
+            self.assertEqual(job.status_code, 202, job.text)
+            work(once=True)
+        summary = self.client.get(self.route).json()
+        status = summary["jobs"][0]
+        self.assertEqual(status["state"], "completed", status)
+        self.assertTrue(status["detail"].startswith("Local editorial discovery (no model, evaluation)"), status["detail"])
+        self.assertIn("candidates across the whole source", status["detail"])
+        self.assertTrue(summary["clips"])
+        for clip in summary["clips"]:
+            self.assertEqual(clip["candidate"]["selectionSource"], "deterministic")
+            self.assertTrue(clip["candidate"]["captions"], "captions come from the phrase track")
+            self.assertTrue(15 <= clip["candidate"]["endSeconds"]-clip["candidate"]["startSeconds"] <= 60)
+
     def test_the_local_route_asks_the_local_model_and_never_gemini(self):
         commands = []
 
