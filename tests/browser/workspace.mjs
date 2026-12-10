@@ -7,7 +7,7 @@ import {suite, seedProject, api, waitForExport, API, CTRL, SHIFT, delay} from ".
 const q = JSON.stringify;
 const AXE = readFileSync(fileURLToPath(new URL("../../apps/web/node_modules/axe-core/axe.min.js",import.meta.url)),"utf8");
 const AXE_TAGS = ["wcag2a","wcag2aa","wcag21a","wcag21aa"];
-const SIZES = [[1280,720],[1280,800],[1366,768],[1440,900],[1920,1080]];
+const SIZES = [[768,1024],[1024,768],[1280,720],[1280,800],[1366,768],[1440,900],[1920,1080]];
 const THEMES = ["light","dark"];
 const VIEWS = ["dashboard","project","source","processing","highlight","story"];
 const VIEW_NAMES = {dashboard:"dashboard",project:"project page with preview",source:"source assets with the full video",processing:"processing list",highlight:"highlight editor",story:"story editor"};
@@ -436,7 +436,7 @@ await suite("workspace", async t => {
     await space();
     await t.waitFor("document.activeElement.getAttribute('aria-pressed')==='true' && document.activeElement.closest('.segmentBlock').dataset.selected==='true'",5,"Space selects the focused segment");
     t.assert((await active()).cls==="segmentBody","focus stays on the segment body after selecting it");
-    await t.waitFor("document.querySelector('.inspectorPanel:not([hidden]) h3')?.textContent.trim()==='Segment 2'",5,"inspector follows the selection");
+    await t.waitFor("document.querySelector('.inspectorPanel:not([hidden]) h3 span')?.textContent.trim()==='Segment 2'",5,"inspector follows the selection");
     await tab();
     t.equal((await active()).name,"2 Segment source end","Tab continues to the end handle");
 
@@ -614,7 +614,7 @@ await suite("workspace", async t => {
   });
 
   for (const theme of THEMES) for (const view of VIEWS) {
-    await t.test(`no horizontal overflow: ${VIEW_NAMES[view]} in ${theme==="dark" ? "Dark" : "Light"} at 1280x720, 1280x800, 1366x768, 1440x900 and 1920x1080`, async () => {
+    await t.test(`no horizontal overflow: ${VIEW_NAMES[view]} in ${theme==="dark" ? "Dark" : "Light"} at ${SIZES.map(([w,h]) => w+"x"+h).join(", ")}`, async () => {
       const problems = [];
       try {
         await goto("dashboard");
@@ -627,7 +627,8 @@ await suite("workspace", async t => {
           await confirmTheme(theme);
           if (view==="highlight" || view==="story") {
             const state = await panels();
-            t.assert(state.railShown && state.inspectorShown && state.columns===3,`${width}x${height}: both editor panels should be open for this check`);
+            // Under 1024 px the inspector moves under the preview: two columns, both panels still shown.
+            t.assert(state.railShown && state.inspectorShown && state.columns===(width>=1024 ? 3 : 2),`${width}x${height}: both editor panels should be open for this check (columns ${state.columns})`);
           }
           const found = await t.evaluate(OVERFLOW);
           await t.shot(`overflow-${view}-${theme}-${width}x${height}.jpg`);

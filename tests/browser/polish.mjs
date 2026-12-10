@@ -20,15 +20,18 @@ await suite('polish',async t=>{
     t.assert(scored.text.includes('Undecided') && !scored.text.includes('Needs review'),'an undecided clip is not labelled Needs review');
   });
 
-  await t.test('Needs review clips sit in their own counted section with concerns as chips and stay actionable',async()=>{
+  await t.test('Needs review clips sit in their own counted section with expandable concerns and stay actionable',async()=>{
     const section=await t.evaluate(`(() => { const s=document.querySelector('.reviewSection'); return s && {
       heading:s.querySelector('h2').innerText, cards:s.querySelectorAll('.candidate').length,
-      chips:[...s.querySelectorAll('[data-editorial-concerns] li')].map(l=>l.innerText),
+      chips:[...s.querySelectorAll('[data-editorial-concerns] li')].map(l=>l.textContent.trim()),
+      closed:[...s.querySelectorAll('details[data-editorial-concerns]')].every(d=>!d.open),
+      summary:s.querySelector('[data-editorial-concerns] summary')?.innerText.replace(/\\s+/g,' '),
       buttons:[...s.querySelectorAll('.candidate button')].filter(b=>!b.disabled).map(b=>b.textContent.trim())}; })()`);
     t.assert(section,'review section present');
     t.assert(/Needs review\s*1/.test(section.heading),'count in heading: '+section.heading);
     t.equal(section.cards,1,'one review card');
     t.equal(section.chips,['questionable payoff (partial)'],'concern chip');
+    t.assert(section.closed && /Why it needs review 1/.test(section.summary),'concerns collapsed behind one counted line: '+section.summary);
     t.assert(['Preview','Edit','Approve','Reject'].every(b=>section.buttons.includes(b)),'actions available: '+section.buttons);
     const order=await t.evaluate(`[...document.querySelectorAll('.candidate h3')].map(h=>h.innerText)`);
     t.assert(order[0].startsWith('Scored pick') && order[1].startsWith('Uncertain pick'),'review clips after the others');

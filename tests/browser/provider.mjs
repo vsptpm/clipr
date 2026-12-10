@@ -44,11 +44,16 @@ await suite('provider',async t=>{
     await t.click('Source assets','.projectTabs button');
   });
   await t.test('a user creates a manual range with no generated score or analysis job',async()=>{
-    const form='form[aria-label="Create manual clip"]';
-    await t.setValue(form+' input[name=title]','My offline range');
-    await t.setValue(form+' input[name=start]',10);
-    await t.setValue(form+' input[name=end]',15);
-    await t.click('Create manual clip');
+    // One marking form beside the player (UIX-028): "Clip with captions" makes the manual range.
+    const form='[data-visual-moment]';
+    t.assert(await t.evaluate('!document.querySelector(\'form[aria-label="Create manual clip"]\')'),'no second marking form when the video is attached');
+    await t.clickSelector(form+' input[value=captioned]');
+    const [start,end]=await t.evaluate(`[...document.querySelectorAll('${form} input[type=number]')].map(i=>i.closest('label').textContent)`);
+    t.assert(/Start/.test(start) && /End/.test(end),'start and end fields');
+    await t.setValue(form+' .markPoint:first-child input',10);
+    await t.setValue(form+' .markPoint:nth-child(2) input',15);
+    await t.setValue(form+' input[placeholder="Milk boils over"]','My offline range');
+    await t.click('Create clip');
     await t.waitFor("document.body.innerText.includes('My offline range')",15,'manual candidate');
     const detail=await api.get('projects/'+project.id);
     manual=detail.clips.find(c=>c.timeline.title==='My offline range');

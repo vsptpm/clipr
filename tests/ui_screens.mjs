@@ -9,7 +9,10 @@ import {join} from "node:path";
 const [web, out, ...titles] = process.argv.slice(2);
 if (!web || !out) { console.error("usage: node tests/ui_screens.mjs WEB_URL OUT_DIR [title ...]"); process.exit(2); }
 mkdirSync(out,{recursive:true});
-const SIZES = [[1280,800],[1440,900],[1920,1080]];
+// CLIPR_SCREENS_SIZES="1024x768,768x1024" and CLIPR_SCREENS_THEME=light|dark override the defaults (sprint 17).
+const SIZES = process.env.CLIPR_SCREENS_SIZES ? process.env.CLIPR_SCREENS_SIZES.split(",").map(v => v.split("x").map(Number)) :
+  [[1280,800],[1440,900],[1920,1080]];
+const THEME = process.env.CLIPR_SCREENS_THEME;
 const delay = ms => new Promise(r => setTimeout(r,ms));
 const chrome = [process.env.CLIPR_TEST_CHROME,"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   "C:/Program Files/Google/Chrome/Application/chrome.exe","/usr/bin/google-chrome"].filter(Boolean).find(p => existsSync(p));
@@ -64,6 +67,11 @@ async function shot(name, full = false) {
 }
 const clickText = (text, selector = "button,[role=tab]") => evaluate(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(selector)})].find(e => e.offsetParent!==null && e.textContent.trim().startsWith(${JSON.stringify(text)})); if (e) e.click(); return Boolean(e); })()`);
 
+if (THEME) {
+  await send("Page.navigate",{url:web});
+  await waitFor("document.readyState==='complete'",30);
+  await evaluate(`localStorage.setItem("clipr-appearance",${JSON.stringify(THEME)})`);
+}
 for (const [w,h] of SIZES) {
   await send("Emulation.setDeviceMetricsOverride",{width:w,height:h,deviceScaleFactor:1,mobile:false});
   await send("Page.navigate",{url:web});

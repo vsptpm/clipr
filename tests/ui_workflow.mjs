@@ -1,6 +1,7 @@
-// Sprint 16 end-to-end browser workflow on a sandbox Studio (never the live ports):
-//   YouTube URL -> project -> download -> watch source -> mark a moment -> offline highlights with clip building
-//   -> review -> edit layout -> approve -> export, with screenshots of each step and of the progress bars.
+// End-to-end browser workflow on a sandbox Studio (never the live ports), sprints 16 and 17:
+//   YouTube URL -> project -> download (cancelled once, then retried) -> watch source -> mark a moment -> offline
+//   highlights with clip building -> review -> edit layout -> approve -> export (cancelled once, then exported),
+//   with screenshots of each step and samples of the progress bars.
 //   node tests/ui_workflow.mjs WEB_URL OUT_DIR YOUTUBE_URL DURATION LANGUAGE
 // The download needs the owner's rights confirmation for the video; the analysis is the offline rules route.
 import {spawn} from "node:child_process";
@@ -84,7 +85,7 @@ try {
   await delay(2500);
   if (!(await evaluate("document.querySelector('input[name=duration]').value"))) await setValue("input[name=duration]",duration);
   await setValue("select[name=language]",language);
-  await setValue("input[name=title]","[Sprint 16 workflow] "+new Date().toISOString().slice(0,16));
+  await setValue("input[name=title]","[Sprint 17 workflow] "+new Date().toISOString().slice(0,16));
   await shot("project-form");
   await click("Create project");
   step("project created");
@@ -95,6 +96,17 @@ try {
   await shot("download-form");
   await click("Download source video");
   step("download queued");
+  // Cancel once a measured percentage shows (or after 40 s), then retry: recovery starts a fresh transfer.
+  await watchJob("download-before-cancel","document.querySelector('[data-job-progress=determinate]') && Number(document.querySelector('[data-job-progress] [role=progressbar]')?.getAttribute('aria-valuenow'))>=5",40);
+  await shot("download-measured");
+  await click("Processing",".projectTabs button");
+  await click("Cancel",".jobs .job[data-job-state=running] button");
+  await waitFor("document.querySelector('.jobs .job')?.dataset.jobState==='cancelled'",60,"download cancelled");
+  step("download cancelled",await evaluate("document.querySelector('.jobs .job').innerText.replace(/\\s+/g,' ').slice(0,200)"));
+  await shot("download-cancelled");
+  await click("Retry",".jobs .job[data-job-state=cancelled] button");
+  step("download retried");
+  await click("Source assets",".projectTabs button");
   await watchJob("download","Boolean(document.querySelector('.sourcePlayback video'))",900);
   await waitFor("(() => { const v = document.querySelector('.sourcePlayback video'); return v && v.readyState>=1 && v.duration>0; })()",60,"player metadata");
   const facts = await evaluate("document.querySelector('[data-source-facts]').innerText.replace(/\\s+/g,' ')");
@@ -158,7 +170,34 @@ try {
   await click("Export MP4",".preview button");
   await click("Render MP4","dialog[open] button");
   step("export queued");
-  await watchJob("export","Boolean(document.querySelector('.preview video.vertical'))",900);
+  // Cancel the first render once it reports rendered time, then export again.
+  const exportSamples = async (seconds, done) => {
+    const seen = []; const started = Date.now();
+    while (Date.now()-started < seconds*1000) {
+      const s = await evaluate(`(() => { const e = document.querySelector('[data-export-progress]'); return {text: e?.innerText.replace(/\\s+/g,' ') ?? null,
+        value: e?.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow') ?? null, done: Boolean(${done})}; })()`);
+      if (s.text && (!seen.length || seen.at(-1).text!==s.text)) seen.push({t:Math.round((Date.now()-started)/1000),...s});
+      if (s.done) break;
+      await delay(700);
+    }
+    return seen;
+  };
+  const beforeCancel = await exportSamples(120,"document.querySelector('[data-export-progress] [role=progressbar][aria-valuenow]')");
+  step("export before cancel",JSON.stringify(beforeCancel.slice(0,10)));
+  await shot("export-measured");
+  await click("Processing",".projectTabs button");
+  await click("Cancel",".jobs .job[data-job-state=running] button");
+  await waitFor("[...document.querySelectorAll('.jobs .job')].some(j => j.dataset.jobState==='cancelled' && /Rendering|Export/i.test(j.innerText))",60,"export cancelled");
+  step("export cancelled");
+  await click("Clips",".projectTabs button");
+  await waitFor("[...document.querySelectorAll('.candidate')].some(c => c.dataset.review!==undefined && c.innerText.includes('Approved'))",30,"clips again");
+  await evaluate("[...document.querySelectorAll('.candidate')].find(c => c.dataset.review!==undefined && c.innerText.includes('Approved')).querySelector('.primary').click()");
+  await waitFor("Boolean(document.querySelector('.preview'))",20,"preview panel again");
+  await click("Export MP4",".preview button");
+  await click("Render MP4","dialog[open] button");
+  step("export queued again");
+  const exportRun = await exportSamples(900,"document.querySelector('.preview video.vertical')");
+  step("export samples",JSON.stringify(exportRun.slice(0,14)));
   await waitFor("(() => { const v = document.querySelector('.preview video.vertical'); return v && v.readyState>=1 && v.duration>0; })()",60,"exported preview");
   const exported = await evaluate("(() => { const v = document.querySelector('.preview video.vertical'); return [v.videoWidth, v.videoHeight, v.duration, document.querySelector('.exportMeta').innerText]; })()");
   step("export preview",JSON.stringify(exported));
