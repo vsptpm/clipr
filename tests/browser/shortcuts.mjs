@@ -482,16 +482,18 @@ await suite("shortcuts", async t => {
     await focusOn(select,"Layout select");
     base = await state();
     const options = await t.evaluate(`[...document.querySelector(${q(select)}).options].map(o => o.value)`);
-    t.equal((await field(select)).value,options[0],"select starts on its first option");
+    // Start from the segment's current layout; the list order follows the layout names, not the default.
+    const first = options.indexOf((await field(select)).value);
+    t.assert(first>=0 && first<options.length-1,"select starts on an option with a next one");
     // macOS leaves horizontal arrows alone on a collapsed native select. The
     // contract here is that editor shortcuts do not intercept keys in controls;
     // native popup-menu selection itself is outside this headless CDP check.
     const mac = process.platform==="darwin";
     await press.right();
-    await t.waitFor(`document.querySelector(${q(select)}).value===${q(options[mac ? 0 : 1])}`,5,"ArrowRight retains native select behaviour");
+    await t.waitFor(`document.querySelector(${q(select)}).value===${q(options[mac ? first : first+1])}`,5,"ArrowRight retains native select behaviour");
     await untouched(base,"ArrowRight in select");
     await press.left();
-    await t.waitFor(`document.querySelector(${q(select)}).value===${q(options[0])}`,5,"ArrowLeft retains native select behaviour");
+    await t.waitFor(`document.querySelector(${q(select)}).value===${q(options[first])}`,5,"ArrowLeft retains native select behaviour");
     await untouched(base,"ArrowLeft in select");
     await press.k();
     await untouched(base,"K in select");

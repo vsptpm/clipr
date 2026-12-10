@@ -40,6 +40,7 @@ SUITES = {
     "export":"browser/export.mjs",
     "transcript":"browser/transcript.mjs",
     "visual":"browser/visual.mjs",
+    "polish":"browser/polish.mjs",
 }
 
 

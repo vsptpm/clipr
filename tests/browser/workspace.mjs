@@ -7,10 +7,10 @@ import {suite, seedProject, api, waitForExport, API, CTRL, SHIFT, delay} from ".
 const q = JSON.stringify;
 const AXE = readFileSync(fileURLToPath(new URL("../../apps/web/node_modules/axe-core/axe.min.js",import.meta.url)),"utf8");
 const AXE_TAGS = ["wcag2a","wcag2aa","wcag21a","wcag21aa"];
-const SIZES = [[1280,720],[1366,768],[1920,1080]];
+const SIZES = [[1280,720],[1280,800],[1366,768],[1440,900],[1920,1080]];
 const THEMES = ["light","dark"];
-const VIEWS = ["dashboard","project","highlight","story"];
-const VIEW_NAMES = {dashboard:"dashboard",project:"project page with preview",highlight:"highlight editor",story:"story editor"};
+const VIEWS = ["dashboard","project","source","processing","highlight","story"];
+const VIEW_NAMES = {dashboard:"dashboard",project:"project page with preview",source:"source assets with the full video",processing:"processing list",highlight:"highlight editor",story:"story editor"};
 const HIGHLIGHT = 0, STORY = 1;   // A seeded project lists highlights first, then stories.
 
 await suite("workspace", async t => {
@@ -72,6 +72,13 @@ await suite("workspace", async t => {
       await t.evaluate(`[...document.querySelector('.candidate').querySelectorAll('button')].find(b => b.textContent.trim()==='Preview').click()`);
       await t.waitFor("Boolean(document.querySelector('.preview'))",10,"preview panel");
       await t.waitFor("(() => { const v = document.querySelector('.preview video'); return Boolean(v) && v.readyState>=1; })()",30,"preview media");
+    } else if (view==="source") {
+      await t.click("Source assets",".projectTabs button");
+      await t.waitFor("(() => { const v = document.querySelector('.sourcePlayback video'); return Boolean(v) && v.readyState>=1; })()",30,"full video");
+      await t.waitFor("Boolean(document.querySelector('[data-source-facts]'))",10,"source facts");
+    } else if (view==="processing") {
+      await t.click("Processing",".projectTabs button");
+      await t.waitFor("Boolean(document.querySelector('.jobs'))",10,"processing list");
     } else if (view==="highlight") {
       await t.openEditor(HIGHLIGHT);
       await t.waitFor("Boolean(document.querySelector('.highlightEditor .storyTrack .segmentBlock'))",10,"highlight editor");
@@ -607,7 +614,7 @@ await suite("workspace", async t => {
   });
 
   for (const theme of THEMES) for (const view of VIEWS) {
-    await t.test(`no horizontal overflow: ${VIEW_NAMES[view]} in ${theme==="dark" ? "Dark" : "Light"} at 1280x720, 1366x768 and 1920x1080`, async () => {
+    await t.test(`no horizontal overflow: ${VIEW_NAMES[view]} in ${theme==="dark" ? "Dark" : "Light"} at 1280x720, 1280x800, 1366x768, 1440x900 and 1920x1080`, async () => {
       const problems = [];
       try {
         await goto("dashboard");
