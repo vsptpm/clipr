@@ -14,6 +14,7 @@ from .selection import SCHEMA
 from .timeline import validate
 
 YOUTUBE_SAMPLE = "https://www.youtube.com/watch?v=9hE5-98ZeCg"
+TEXT_FEATURES = frozenset({"text","json"})
 
 
 def fixtures(root):
@@ -106,7 +107,8 @@ def main():
             if not args.feature or not args.model:
                 parser.error("probe requires --model and --feature")
             with tempfile.TemporaryDirectory() as tmp:
-                video,audio = fixtures(Path(tmp))
+                # Text and JSON probes send text only; synthetic media needs FFmpeg's flite, absent on some builds.
+                video,audio = (None,None) if args.feature in TEXT_FEATURES else fixtures(Path(tmp))
                 estimate = 160000 if args.feature=="youtube" else 2000
                 receipt = r.reserve(args.model,estimate,3600 if args.feature=="youtube" else 0)
                 try:
