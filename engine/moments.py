@@ -265,7 +265,108 @@ def leans_back(row_list, index):
 
 
 def construct(row_list, region, answer, minimum, maximum, policy="podcast"):
-    """A clip from one passage and the model's reading of it, built by rules: continuous, story, or refused with a reason."""
+    """A clip from one passage and the model's reading of it, built by rules: continuous, story, or refused with a reason.
+    Its last cut then ends where speech pauses (`settle_ending`)."""
+    clip = build(row_list, region, answer, minimum, maximum, policy)
+    return clip if clip["kind"] == "refused" else settle_ending(row_list, clip, minimum, maximum, policy)
+
+
+# Ending rules (sprint 19, from the owner's review of the Paalukachal clips: unsatisfactory endings). Only the end of the
+# last cut moves; the cuts inside a story are left as built.
+FILLER_SECONDS = 1.0          # a one-word row shorter than this, ending a clip, is a filler ("ഏ", "guys")
+REACTION_SECONDS = 0.8        # vlog: silence kept after the last word for a reaction, never into the next row
+
+
+def settle_ending(row_list, clip, minimum, maximum, policy="podcast"):
+    """The clip with its last cut ending on a pause.
+
+    1. Speech that runs on across a recogniser window cut (`narrative.speech_runs_on`) is finished: the last cut is
+       extended over the rows that carry it on while the clip stays within `maximum`, or else moved back to the last pause
+       inside the cut while it stays over `minimum`. When neither fits, the clip is kept and says it ends mid-sentence.
+    2. A one-word filler row closing the clip is dropped while the clip stays over `minimum`.
+    3. Under the vlog policy a little silence is kept after the last word, for a reaction.
+    Times stay in source order and nothing is added from outside the rows that follow the end without a pause.
+    """
+    policy = policy_of(policy)
+    cuts = [dict(cut) for cut in clip["cuts"]] if clip.get("cuts") else [dict(startRow=clip["startRow"], endRow=clip["endRow"],
+                                                                             startSeconds=clip["startSeconds"], endSeconds=clip["endSeconds"])]
+    original = [dict(cut) for cut in cuts]
+    last = cuts[-1]
+    first_row, end_row = narrative.index_of(last["startRow"]), narrative.index_of(last["endRow"])
+    total = lambda: sum(cut["endSeconds"]-cut["startSeconds"] for cut in cuts)
+    notes, concerns_ = list(clip.get("notes") or []), []
+
+    def end_at(index):
+        last["endRow"], last["endSeconds"] = row_list[index]["id"], round(highlights.edges(row_list, first_row, index)[1], 3)
+
+    if narrative.speech_runs_on(row_list, end_row):
+        until = end_row
+        while narrative.speech_runs_on(row_list, until):
+            until += 1
+        back = end_row-1
+        while back >= first_row and narrative.speech_runs_on(row_list, back):
+            back -= 1
+        before = dict(last)
+        end_at(until)
+        if total() <= maximum:
+            notes.append(f"ending extended {until-end_row} row(s) to where speech pauses")
+            end_row = until
+        else:
+            last.update(before)
+            if back >= first_row:
+                end_at(back)
+            if back >= first_row and total() >= minimum:
+                notes.append(f"ending moved back {end_row-back} row(s) to where speech pauses")
+                end_row = back
+            else:
+                last.update(before)
+                previous = narrative.index_of(cuts[-2]["endRow"]) if len(cuts) > 1 else None
+                holds_payoff = any((clip.get("roles") or {}).get(row_list[index]["id"]) == "payoff" for index in range(first_row, end_row+1))
+                if (previous is not None and not holds_payoff and not narrative.speech_runs_on(row_list, previous)
+                        and total()-(last["endSeconds"]-last["startSeconds"]) >= minimum):
+                    notes.append(f"last cut ({last['startRow']}–{last['endRow']}) dropped: it stops mid-sentence and finishing it would pass {maximum:g} s")
+                    cuts.pop()
+                    last = cuts[-1]
+                    first_row, end_row = narrative.index_of(last["startRow"]), previous
+                else:
+                    concerns_.append("ends mid-sentence: speech runs on past the last cut and the clip has no room to finish it")
+    words = row_list[end_row]["text"].split()
+    if (end_row > first_row and len(words) <= 1 and row_list[end_row]["end"]-row_list[end_row]["start"] < FILLER_SECONDS
+            and not narrative.speech_runs_on(row_list, end_row-1)):
+        before = dict(last)
+        end_at(end_row-1)
+        if total() >= minimum:
+            notes.append(f"closing filler \"{row_list[end_row]['text']}\" dropped")
+            end_row -= 1
+        else:
+            last.update(before)
+    if policy["name"] == "vlog" and end_row+1 < len(row_list):
+        room = row_list[end_row+1]["start"]-0.05
+        held = min(row_list[end_row]["end"]+REACTION_SECONDS, room)
+        if held > last["endSeconds"] and total()+held-last["endSeconds"] <= maximum:
+            last["endSeconds"] = round(held, 3)
+    if cuts == original and not concerns_ and notes == list(clip.get("notes") or []):
+        return clip
+    rows = [index for index in clip["rows"] if index <= end_row]
+    rows += [index for index in range(first_row, end_row+1) if index not in rows]
+    rows.sort()
+    roles = dict(clip.get("roles") or {})
+    for index in rows:
+        roles.setdefault(row_list[index]["id"], "aside")
+    roles = {row: role for row, role in roles.items() if narrative.index_of(row) in rows}
+    out = dict(clip, endRow=last["endRow"], endSeconds=last["endSeconds"], rows=rows, roles=roles, notes=notes,
+               durationSeconds=round(total(), 3))
+    if clip.get("cuts"):
+        out["cuts"] = cuts
+        if len(cuts) == 1:
+            out.update(kind="continuous", cuts=None)
+    if concerns_:
+        out["endingConcerns"] = concerns_
+    return out
+
+
+def build(row_list, region, answer, minimum, maximum, policy="podcast"):
+    """`construct` before the ending is settled."""
     policy = policy_of(policy)
     base = dict(region=region["id"], title=answer.get("title") or "", modelReason=answer.get("reason", ""))
     if answer.get("verdict") != "story":
@@ -584,7 +685,7 @@ def run(transcript, seeds, ask=None, *, count=5, minimum=15, maximum=60, model_i
             properties = judged(answer, rules)
             properties["assessed"] = ask is not None or answer.get("judgedBy") == "nomination"
             item = dict(clip, properties=properties, rules=rules)
-            item["concerns"] = concerns(properties, noisy)
+            item["concerns"] = concerns(properties, noisy)+list(clip.get("endingConcerns") or [])
             verified.append(item)
     except Cancelled:
         store.finish(run_id, "cancelled")

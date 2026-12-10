@@ -111,7 +111,8 @@ def rows(transcript, max_seconds=None, pause=None):
         if not words:
             close()
             if segment["text"].strip():
-                groups.append(([dict(start=float(segment["start"]), end=float(segment["end"]), text=segment["text"].strip())], False))
+                groups.append(([dict(start=float(segment["start"]), end=float(segment["end"]), text=segment["text"].strip(),
+                                     **speech_points(segment))], False))
             continue
         for word in words:
             item = dict(start=float(word["start"]), end=float(word["end"]), text=word["text"].strip())
@@ -122,7 +123,20 @@ def rows(transcript, max_seconds=None, pause=None):
                 close()
     close()
     return [dict(id=f"r{index:05d}", index=index, start=round(group[0]["start"], 3), end=round(group[-1]["end"], 3),
-                 text=" ".join(item["text"] for item in group), measured=measured) for index, (group, measured) in enumerate(groups)]
+                 text=" ".join(item["text"] for item in group), measured=measured,
+                 **{key: group[0][key] for key in ("speechStart", "speechEnd") if key in group[0] and len(group) == 1})
+            for index, (group, measured) in enumerate(groups)]
+
+
+def speech_points(segment):
+    """First and last recognised token point of a segment without word times, in source seconds (Sherpa writes these,
+    CAP-012). They say where speech starts and stops inside the segment. Not word ends, and not a forced alignment."""
+    native = segment.get("native") or {}
+    points = native.get("timestamps") or []
+    if native.get("relativeTo") != "segment-start" or not points or not all(isinstance(p, (int, float)) for p in points):
+        return {}
+    start = float(segment["start"])
+    return dict(speechStart=round(start+min(points), 3), speechEnd=round(start+max(points), 3))
 
 
 def fingerprint(row_list):

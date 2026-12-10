@@ -51,6 +51,23 @@ def punctuated(row_list):
     return ends >= PUNCTUATED_SHARE*len(row_list)
 
 
+# Rows that touch (the recogniser cut its window, not a pause) and whose speech runs on across the cut with less than
+# this between the last token point of one and the first of the next. On the owner's Malayalam vlog every natural
+# row break had at least 0.53 s between token points, and every touching row was a 12 s window cut (sprint 19).
+TOUCHING_SECONDS = 0.05
+CONTINUOUS_SPEECH_SECONDS = 0.7
+
+
+def speech_runs_on(row_list, index):
+    """Whether speech carries on from row `index` into the next row without a pause: a window cut, not a sentence end."""
+    if index+1 >= len(row_list):
+        return False
+    row, following = row_list[index], row_list[index+1]
+    if following["start"]-row["end"] >= TOUCHING_SECONDS or "speechEnd" not in row or "speechStart" not in following:
+        return False
+    return following["speechStart"]-row["speechEnd"] < CONTINUOUS_SPEECH_SECONDS
+
+
 def ends_unit(row_list, index, marked=None):
     """Whether row `index` closes a sentence, or closes its row when the transcript has no punctuation."""
     if marked is None:
