@@ -10,7 +10,7 @@ import { HighlightEditor, HighlightPlayback, styles, type Timeline } from "./hig
 
 type Clip = {
   id: string; candidate: Timeline & {
-    editorialScore?: number; rationale?: string;
+    editorialScore?: number; rationale?: string; selectionSource?: string;
     multimodalEvidence?: Partial<Record<"speech" | "visual" | "audioEvent", string>>;
   };
   timeline: Timeline | StoryTimeline; decision: string; revision: number; hasMedia: boolean; mediaVersion: string | null;
@@ -26,7 +26,7 @@ type LanguageState = {
   mixed: boolean; conflict?: boolean; legacy: boolean; reasons: string[]; names: Record<string,string>;
   recognition: { backend: string | null; experimental: boolean; available: boolean; reason: string };
 };
-type Job = { id: string; kind: string; state: string; stage: string; detail: string; retryAt?: number; localOnly?: boolean };
+type Job = { id: string; kind: string; state: string; stage: string; detail: string; retryAt?: number; localOnly?: boolean; selector?: string | null };
 type Project = {
   id: string; title: string; video: string; duration: number; clipCount: number; created: number;
   hasSource: boolean; hasSubtitles: boolean; clips: Clip[]; jobs: Job[];
@@ -38,6 +38,7 @@ type Project = {
 };
 type Status = {
   gemini: { ready: boolean; transcriptReady?: boolean; detail: string; state?: string; retryAt?: number }; worker: { active: boolean };
+  localSelector?: { configured: boolean; ready: boolean; model?: string; detail: string };
   storage: { path: string; usedBytes: number; freeBytes: number };
   limits: {nativeSeconds: number; englishSeconds: number; otherSeconds: number; mediaSeconds: number};
 };
@@ -320,6 +321,18 @@ export default function Studio() {
       }});
   }
 
+  function askLocalHighlights(project: Project) {
+    const estimate = status && project.duration>status.limits.nativeSeconds && !project.hasSubtitles
+      ? " "+localRecognitionEstimate(project.duration) : "";
+    setConfirmation({title:"Find highlights with the local AI model?",
+      description:"Experimental. Clipr builds a timed transcript on this computer and a language model on this computer chooses the highlights. "+
+        "Nothing is sent to Gemini or anywhere else. It can take several minutes and uses about 3 GB of memory; its choices have not been independently rated."+estimate,
+      action:"Find highlights locally",run:() => {
+        void act(() => request("projects/"+project.id+"/transcript-highlights","POST",{consent:true,selector:"local"}),"Local AI highlights queued");
+        setProjectTab("activity");
+      }});
+  }
+
   const transcriptPending = detail?.jobs.some(job => job.kind==="transcript-highlights" && isActive(job));
   const transcriptOnly = !!detail && (detail.video.startsWith("local-") || !!status && detail.duration>status.limits.nativeSeconds);
   const renderPending = detail?.jobs.some(job => job.kind==="render" && isActive(job));
@@ -446,6 +459,9 @@ export default function Studio() {
                   title={detail.hasSource || detail.hasSubtitles ? "Opt-in: whole-source transcript, then highlights chosen from it" :
                     "Attach the local video or a subtitle file first"}
                   onClick={() => askTranscriptHighlights(detail)}><Scissors size={15}/> {transcriptPending ? "Transcript highlights in progress" : "Highlights from transcript"}</button> : null}
+                  {status?.localSelector?.ready ? <button className="button" disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles)}
+                    title="Experimental: a language model on this computer chooses highlights from the local transcript. Nothing is sent anywhere."
+                    onClick={() => askLocalHighlights(detail)}><Scissors size={15}/> Highlights with local AI (experimental)</button> : null}
                   <button className="button danger" disabled={working} onClick={() => setConfirmation({
                   title:"Delete project?",description:"This permanently deletes the project and its local uploads and exports.",
                   action:"Delete project",danger:true,run:() => void act(async () => {
@@ -532,15 +548,16 @@ export default function Studio() {
           </section> : projectTab==="activity" ? <section className="panel jobs"><h2>Processing</h2>
             {detail.jobs.length ? detail.jobs.map(job => <div className="job" key={job.id}>
               <strong>{job.kind==="source-download" ? "Download YouTube source" : job.kind==="render" ? "Export MP4" : job.kind==="transcript-highlights" ?
-                (job.localOnly ? "Build local transcript" : "Highlights from transcript") : "Analyse source"}</strong>
+                (job.localOnly ? "Build local transcript" : job.selector==="local" ? "Highlights with local AI" :
+                  job.selector==="deterministic" ? "Rule-based highlights" : "Highlights from transcript") : "Analyse source"}</strong>
               <StatusPill state={job.state} stage={job.stage}/>
               {isActive(job) && job.state!=="cancelling" ? <button className="button" disabled={working}
                 onClick={() => void act(() => request("jobs/"+job.id+"/cancel","POST"),"Cancellation requested")}>Cancel</button> : null}
               {["cancelled","failed"].includes(job.state) ? <button className="button" disabled={working ||
-                (job.kind==="analysis" && status?.gemini.ready===false || job.kind==="transcript-highlights" && !job.localOnly &&
+                (job.kind==="analysis" && status?.gemini.ready===false || job.kind==="transcript-highlights" && !job.localOnly && !job.selector?.match(/^(local|deterministic)$/) &&
                   (status?.gemini.transcriptReady ?? status?.gemini.ready)===false)}
                 onClick={() => void act(() => request("jobs/"+job.id+"/retry","POST"),"Retry queued")}>Retry</button> : null}
-              {job.kind==="transcript-highlights" && job.state==="completed" && job.detail.includes("could not be read") ? <button className="button" disabled={working || !job.localOnly && (status?.gemini.transcriptReady ?? status?.gemini.ready)===false}
+              {job.kind==="transcript-highlights" && job.state==="completed" && job.detail.includes("could not be read") ? <button className="button" disabled={working || !job.localOnly && !job.selector?.match(/^(local|deterministic)$/) && (status?.gemini.transcriptReady ?? status?.gemini.ready)===false}
                 onClick={() => void act(() => request("jobs/"+job.id+"/retry","POST",{failedParts:"retry"}),"Unread parts queued")}>Retry unread parts</button> : null}
               {job.kind==="transcript-highlights" && job.state==="failed" && job.detail.includes("Recognition failed") ? <button className="button" disabled={working}
                 onClick={() => void act(() => request("jobs/"+job.id+"/retry","POST",{failedParts:"skip"}),"Continuing without the failed parts")}>Continue without failed parts</button> : null}
@@ -564,6 +581,8 @@ export default function Studio() {
                   </button>
                   <div className="candidateBody">
                     <div className="candidateMeta"><span>{story ? "Story" : "Highlight"}</span><StatusPill state={clip.decision}/>
+                      {clip.candidate.selectionSource ? <span className="score" title="Who chose this highlight">{
+                        {"local-ai":"Local AI","deterministic":"Rule, no model","gemini":"Gemini","saved-answers":"Saved answers"}[clip.candidate.selectionSource] ?? clip.candidate.selectionSource}</span> : null}
                       {typeof clip.candidate.editorialScore==="number" ? <span className="score">AI score {clip.candidate.editorialScore}/100</span> : null}</div>
                     <h3>{clip.timeline.title}</h3>
                     {clip.editorialCompleteness && clip.editorialCompleteness.status!=="payoff-included" ?

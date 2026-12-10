@@ -271,6 +271,30 @@ print(key)
     }
   });
 
+  await t.test("highlights chosen on this computer are labelled by who chose them, and the local AI action follows its status", async () => {
+    const title = "Rule highlights "+Date.now();
+    const project = await seedProject(title,{clips:[]});
+    const target = "projects/"+project.id;
+    const form = new FormData();
+    form.set("kind","subtitles"); form.set("rights","true");
+    form.set("file",new Blob([SRT],{type:"text/plain"}),"rule.srt");
+    t.assert((await fetch(`${API}/api/${target}/assets`,{method:"POST",body:form})).ok,"attach SRT");
+    const queued = await fetch(`${API}/api/${target}/transcript-highlights`,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({consent:true,selector:"deterministic"})});
+    t.equal(queued.status,202,"the no-model rule needs no Gemini permission");
+    const job = await waitForJob(project.id,"transcript-highlights",["completed","failed"]);
+    t.equal(job.state,"completed",job.detail);
+    t.assert(/^Rule-based highlights \(no model\)/.test(job.detail),"detail names the rule: "+job.detail);
+    await t.openProject(title);
+    await t.waitFor(`[...document.querySelectorAll('.candidateMeta .score')].some(e => e.innerText==="Rule, no model")`,20,"source tag on the clip");
+    const ready = Boolean((await api.get("status")).localSelector?.ready);
+    await openMenu();
+    const offered = await t.evaluate(`document.body.innerText.includes("Highlights with local AI (experimental)")`);
+    t.equal(offered,ready,"the local AI action is shown exactly when the local model is ready");
+    await t.click("Processing",".projectTabs button");
+    await t.waitFor(`document.body.innerText.includes("Rule-based highlights")`,10,"job title in Processing");
+  });
+
   await t.test("build and download a transcript without the highlights stage", async () => {
     const title = "Local captions "+Date.now();
     const project = await seedProject(title,{clips:[{title:"Existing clip",startSeconds:49,endSeconds:54}]});

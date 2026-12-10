@@ -105,6 +105,24 @@ class Consent(BaseModel):
 class TranscriptRequest(Consent):
     localOnly: StrictBool = False
     externalProcessing: StrictBool = False
+    # Who chooses the highlights (EDT-014): Gemini (needs permission to send the transcript), the experimental local
+    # model on this computer, or the no-model rule. Local choices send nothing anywhere.
+    selector: Literal["gemini","local","deterministic"] = "gemini"
+
+
+def local_selector_status():
+    """Whether the experimental local selector can run: configured, runtime present and the model on disk. Reads files only."""
+    from engine import local_selector
+    rules = local_selector.settings()
+    if not rules["model"]:
+        return dict(configured=False,ready=False,detail="Not configured (CLIPR_LOCAL_SELECTOR_MODEL)")
+    if not Path(rules["binary"]).is_file():
+        return dict(configured=True,ready=False,model=rules["model"],detail="The local runtime is not installed")
+    try:
+        local_selector.verify(rules["models"],rules["model"])
+    except ValueError as exc:
+        return dict(configured=True,ready=False,model=rules["model"],detail=str(exc))
+    return dict(configured=True,ready=True,model=rules["model"],detail="Experimental local model on this computer")
 
 
 class RetryInput(BaseModel):
@@ -200,7 +218,7 @@ def status():
     # Saved-answer regression fixtures require no provider; real transcript routing has its own
     # capability-qualified candidates and cooldowns, independent of native video routing.
     gemini["transcriptReady"] = bool(os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS")) or ready and snapshot("highlights")["ready"]
-    return dict(gemini=gemini,
+    return dict(gemini=gemini,localSelector=local_selector_status(),
                 worker=dict(active=time.time()-seen<15),
                 limits=durations.studio_policy(),
                 storage=dict(path=str(store),usedBytes=used,freeBytes=shutil.disk_usage(store).free))
@@ -405,7 +423,7 @@ def project(key: str):
                                       captionFidelity=caption_fidelity(edit_plan,reference)))
         info["jobs"] = [dict(j) for j in db.execute(
             """SELECT jobs.id,kind,state,stage,detail,attempt,due AS retryAt,
-                      json_extract(payload,'$.localOnly') AS localOnly FROM jobs
+                      json_extract(payload,'$.localOnly') AS localOnly,json_extract(payload,'$.selector') AS selector FROM jobs
                LEFT JOIN job_schedule ON job_schedule.job=jobs.id
                WHERE project=? ORDER BY created DESC LIMIT 20""",(key,))]
         info["hasTranscript"] = transcript_file(db,row) is not None
@@ -766,7 +784,11 @@ def transcript_highlights(key: str, body: TranscriptRequest):
         require_language(config,"building a transcript")
         if not row["source"] and not row["subtitles"]:
             raise HTTPException(409,"Attach the matching local video or a subtitle file first")
-        if not body.localOnly and not os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS"):
+        if body.selector=="local" and not body.localOnly:
+            local = local_selector_status()
+            if not local["ready"]:
+                raise HTTPException(409,"The local highlight model is not available: "+local["detail"])
+        if not body.localOnly and body.selector=="gemini" and not os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS"):
             if row["video"]==LOCAL_ONLY_VIDEO:
                 raise HTTPException(403,LOCAL_ONLY_REASON)
             if not body.externalProcessing:
@@ -775,7 +797,8 @@ def transcript_highlights(key: str, body: TranscriptRequest):
         try:
             return {"job":enqueue(db,key,"transcript-highlights",dict(video=row["video"],duration=row["duration"],
                                       source=row["source"],subtitles=row["subtitles"],config=config,
-                                      localOnly=body.localOnly,externalProcessing=body.externalProcessing))}
+                                      localOnly=body.localOnly,externalProcessing=body.externalProcessing,
+                                      selector=body.selector))}
         except sqlite3.IntegrityError as exc:
             raise HTTPException(409,"Transcript highlights are already being prepared") from exc
 
@@ -832,7 +855,10 @@ def retry(key: str, body: RetryInput | None = None):
         if row["kind"]=="source-download":
             payload = download_payload(required(db,"projects",row["project"]),payload["height"],payload.get("rights"))
         if row["kind"]=="transcript-highlights":
-            if not payload.get("localOnly") and not os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS"):
+            if payload.get("selector")=="local" and not payload.get("localOnly") and not local_selector_status()["ready"]:
+                raise HTTPException(409,"The local highlight model is not available: "+local_selector_status()["detail"])
+            if (not payload.get("localOnly") and payload.get("selector","gemini")=="gemini"
+                    and not os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS")):
                 project = required(db,"projects",row["project"])
                 if project["video"]==LOCAL_ONLY_VIDEO:
                     raise HTTPException(403,LOCAL_ONLY_REASON)

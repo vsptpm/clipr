@@ -453,6 +453,8 @@ def run_transcript_highlights(job):
     transcript, result = folder/"transcript.json", folder/"highlights.json"
     local_only = payload.get("localOnly") is True
     answers = os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS")
+    selector = payload.get("selector","gemini")
+    on_device = selector in ("local","deterministic")      # EDT-014: nothing leaves the computer
 
     def finish(state, detail=""):
         with database() as db:
@@ -471,7 +473,7 @@ def run_transcript_highlights(job):
         marker.write_text(str(time.time()),encoding="utf-8")
         return ["--retry-failed"]
 
-    if not local_only and not answers:
+    if not local_only and not answers and not on_device:
         if payload["video"]==LOCAL_ONLY_VIDEO:
             return finish("failed",LOCAL_ONLY_REASON)
         if payload.get("externalProcessing") is not True:
@@ -505,12 +507,12 @@ def run_transcript_highlights(job):
         if unread_audio:
             detail += f" {len(unread_audio)} source intervals could not be read."
         return finish("completed",detail)
-    if not answers and restricted_transcript(info):
+    if not answers and not on_device and restricted_transcript(info):
         return finish("failed",LOCAL_ONLY_REASON)
     with database() as db:
         current = db.execute("SELECT state FROM jobs WHERE id=?",(key,)).fetchone()[0]
         attached = db.execute("SELECT source,subtitles FROM projects WHERE id=?",(project,)).fetchone()
-        assets_changed = tuple(attached)!=(payload.get("source"),payload.get("subtitles"))
+        assets_changed = tuple(attached)!=(payload.get("source"),payload.get("subtitles")) and not on_device
         if current!="cancelling" and (answers or not assets_changed):
             transition(db,key,"running","finding-highlights","Reading the transcript in parts")
     if current=="cancelling":
@@ -520,7 +522,9 @@ def run_transcript_highlights(job):
     command = [sys.executable,"-m","engine","highlights","--transcript",str(transcript),"--clips",str(config["count"]),
                "--min-duration",str(config["minimum"]),"--max-duration",str(config["maximum"]),
                "--preferences",config["instructions"],"--run",f"studio-{key}-highlights","--output",str(result),*granted("highlights")]
-    if answers:
+    if on_device:
+        command.append("--local" if selector=="local" else "--deterministic")
+    elif answers:
         command.extend(["--answers",answers])
     else:
         command.extend(["--live","--confirm-provider-requests",os.getenv("CLIPR_STUDIO_HIGHLIGHT_REQUESTS","8")])
@@ -554,8 +558,10 @@ def run_transcript_highlights(job):
         return finish("failed",warning+"No highlight passed the checks"+(f": {causes}" if causes else ""))
     clips = [dict(title=item["title"],startSeconds=item["startSeconds"],endSeconds=item["endSeconds"],
                   editorialScore=item["score"],rationale=item["reason"],
+                  selectionSource=item.get("source") or found["origin"].get("kind"),
                   transcriptGrounding=dict(startRow=item["startRow"],endRow=item["endRow"],measuredEdges=item["measuredEdges"],
-                                           topic=item["topic"],rank=item["rank"],text=item["text"]))
+                                           topic=item["topic"],rank=item["rank"],text=item["text"],
+                                           narrativeFlags=item.get("narrativeFlags",[])))
              for item in sorted(recommendations,key=lambda item: item["rank"])]
     track = caption_track(info,config["language"])
     for clip in clips:
@@ -566,7 +572,8 @@ def run_transcript_highlights(job):
             transition(db,key,"cancelled","cancelled")
             return
         record_candidates(db,project,dict(videoId=payload["video"],clips=clips))
-        detail = (f"{warning}Transcript highlights · {len(clips)} of {found['limits']['count']} recommended · "
+        label = {"local":"Local AI highlights (experimental)","deterministic":"Rule-based highlights (no model)"}.get(selector,"Transcript highlights")
+        detail = (f"{warning}{label} · {len(clips)} of {found['limits']['count']} recommended · "
                   f"{len(found['windows'])} parts read, {requests['reused']} reused")
         if not found["complete"]:
             missed = [f"{entry['index']+1} ({clock(entry['startSeconds'])} to {clock(entry['endSeconds'])})"
