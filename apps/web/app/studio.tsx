@@ -19,6 +19,8 @@ type Clip = {
   timeline: Timeline | StoryTimeline; decision: string; revision: number; hasMedia: boolean; mediaVersion: string | null;
   generatedCaptions: Cue[]; generatedSegmentCaptions: Record<string,Cue[]>;
   captionFidelity?: CaptionReview | null;
+  captionLayout?: { screens: number; overTwoLines: number; longestSeconds: number; edited: boolean };
+  feedback?: { reasons: string[]; note: string } | null;
   editorialCompleteness?: { status: string; reason: string };
   editorialRefinement?: { strategy: string; timeline: Timeline | StoryTimeline } | null;
   descriptionGrounding?: { status: string; verified: boolean; label: string } | null;
@@ -421,7 +423,12 @@ export default function Studio() {
     if (!detail) return null;
     const story = "segments" in clip.timeline;
     const length = clipDuration(clip.timeline);
-    const review = clip.candidate.editorialStatus==="review";
+    // The checker's status describes the clip as built. Once the owner decides, the decision is the clip's status and
+    // the checker's concerns stay readable as its original notes.
+    const checkerReview = clip.candidate.editorialStatus==="review";
+    const undecided = clip.decision!=="approved" && clip.decision!=="rejected";
+    const review = checkerReview && undecided;
+    const layout = clip.captionLayout;
     const owner = ownerMade(clip);
     const method = clip.candidate.selectionSource ? methodNames[clip.candidate.selectionSource] ?? clip.candidate.selectionSource :
       owner ? "You" : null;
@@ -439,24 +446,27 @@ export default function Studio() {
         <div className="candidateMeta"><span className="clipKind">{story ? "Story" : "Highlight"}</span><StatusPill state={clip.decision}/>
           {method ? <span className="score" title="Who chose this clip">{method}</span> : null}
           {review ? <span className="tag review" data-editorial-status="review" title="Technically valid, editorially uncertain. Not verified.">Needs review</span> :
-            clip.candidate.generationOrigin==="local-construction" ? <span className="tag" data-editorial-status="recommended" title="Built on this computer from the chosen moment">Built locally</span> : null}
+            clip.candidate.generationOrigin==="local-construction" && !checkerReview ? <span className="tag" data-editorial-status="recommended" title="Built on this computer from the chosen moment">Built locally</span> : null}
           {clip.candidate.generationOrigin==="manual-visual" ? <span className="tag" data-visual-origin="manual" title="Marked by you in the full video. Captions start off.">Visual moment · marked by you</span> :
             clip.candidate.generationOrigin==="local-evidence" ? <span className="tag" data-visual-origin="automatic" title="Found from frames on this computer. Not reviewed by a person.">Visual moment · found locally</span> : null}
           {clip.hasMedia ? <span className="tag done">Exported</span> : null}</div>
         <p className="clipFacts">{sourceSpan(clip.timeline)}{estimated ? <> · <span data-caption-timing="estimated"
           title="Caption times are estimated from the length of each phrase, not aligned to the words. Check them in the editor.">caption timing estimated</span></> : null}</p>
+        {layout?.overTwoLines ? <p className="captionWall" data-caption-wall={layout.overTwoLines}>
+          <strong>Old captions:</strong> {layout.overTwoLines} of {layout.screens} caption screens need more than two lines and would cover the picture.
+          {layout.edited ? " They were edited, so Clipr will not replace them unless you confirm in the editor." : " Rebuild captions in the editor makes two-line screens from the transcript."}</p> : null}
         <div className="disclosures">
-        {review && clip.candidate.editorialConcerns?.length ? <details className="concernDetails" data-editorial-concerns>
-          <summary>Why it needs review <span>{clip.candidate.editorialConcerns.length}</span></summary>
+        {checkerReview && clip.candidate.editorialConcerns?.length ? <details className="concernDetails" data-editorial-concerns>
+          <summary>{undecided ? "Why it needs review" : "Checker's notes"} <span>{clip.candidate.editorialConcerns.length}</span></summary>
           <ul className="concerns">{clip.candidate.editorialConcerns.map(concern => <li key={concern}>{concern}</li>)}</ul></details> : null}
-        {!owner && !review && clip.editorialCompleteness && clip.editorialCompleteness.status!=="payoff-included" ?
+        {!owner && !checkerReview && clip.editorialCompleteness && clip.editorialCompleteness.status!=="payoff-included" ?
           <p className="editorialWarning">{clip.editorialCompleteness.reason}</p> : null}
         {clip.exportLanguageStale ? <p className="hint" data-export-language-stale>Exported before the language was changed.
           Re-export to refresh its captions.</p> : null}
-        {review ? null : <CaptionReviewNotice review={clip.captionFidelity}/>}
-        {hasDetails || review ? <details className="cardDetails"><summary>Details</summary>
-          {review ? <CaptionReviewNotice review={clip.captionFidelity}/> : null}
-          {review && clip.editorialCompleteness && clip.editorialCompleteness.status!=="payoff-included" ?
+        {checkerReview ? null : <CaptionReviewNotice review={clip.captionFidelity}/>}
+        {hasDetails || checkerReview ? <details className="cardDetails"><summary>Details</summary>
+          {checkerReview ? <CaptionReviewNotice review={clip.captionFidelity}/> : null}
+          {checkerReview && clip.editorialCompleteness && clip.editorialCompleteness.status!=="payoff-included" ?
             <p>{clip.editorialCompleteness.reason}</p> : null}
           {!owner && clip.descriptionGrounding && !clip.descriptionGrounding.verified ?
             <p data-description-grounding={clip.descriptionGrounding.status}>{clip.descriptionGrounding.label}</p> : null}
@@ -479,10 +489,15 @@ export default function Studio() {
               disabled={working || clip.decision===decision} onClick={() => void act(() => request("clips/"+clip.id,"PATCH",
                 {revision:clip.revision,timeline:clip.timeline,decision}),decision==="approved" ? "Clip approved" : "Clip rejected")}>
               {decision==="approved" ? "Approve" : "Reject"}</button>)}
+            {clip.decision==="approved" || clip.decision==="rejected" ? <button className="button" disabled={working}
+              onClick={() => void act(() => request("clips/"+clip.id,"PATCH",{revision:clip.revision,timeline:clip.timeline,decision:"pending"}),
+                "Decision cleared")}>Undecide</button> : null}
             {clip.decision==="approved" && detail.hasSource ? <button className="primary" onClick={() => choosePreview(clip)}>
               <Download size={15}/> Export options</button> : null}
           </div>
         </div>
+        {clip.decision==="rejected" ? <RejectionReasons clip={clip} busy={working}
+          save={(reasons,note) => void act(() => request("clips/"+clip.id+"/feedback","PUT",{reasons,note}),"Reason saved")}/> : null}
       </div>
     </article>;
   }
@@ -754,14 +769,39 @@ export default function Studio() {
             <section className="clipsList">
               <div className="sectionHead"><h2>Generated clips</h2>{analysisPending ? <button className="button"
                 onClick={() => setProjectTab("activity")}>View processing <ChevronRight size={15}/></button> : null}</div>
-              {detail.clips.length ? <>
-                {detail.clips.filter(clip => clip.candidate.editorialStatus!=="review").map(card)}
-                {detail.clips.some(clip => clip.candidate.editorialStatus==="review") ? <section className="reviewSection" aria-labelledby="needs-review">
-                  <div className="sectionHead"><h2 id="needs-review">Needs review <span>{detail.clips.filter(clip => clip.candidate.editorialStatus==="review").length}</span></h2></div>
+              {detail.clips.length ? (() => {
+                const decided = (clip: Clip) => clip.decision==="approved" || clip.decision==="rejected";
+                const toReview = detail.clips.filter(clip => !decided(clip) && clip.candidate.editorialStatus==="review");
+                const recommended = detail.clips.filter(clip => !decided(clip) && clip.candidate.editorialStatus!=="review");
+                const approved = detail.clips.filter(clip => clip.decision==="approved");
+                const rejected = detail.clips.filter(clip => clip.decision==="rejected");
+                // Approved clips keep their place in the main list, so a card does not jump away when it is approved.
+                const main = detail.clips.filter(clip => clip.decision==="approved" || (!decided(clip) && clip.candidate.editorialStatus!=="review"));
+                const walls = detail.clips.filter(clip => clip.captionLayout?.overTwoLines && !clip.captionLayout.edited && !clip.hasMedia);
+                return <>
+                <p className="clipCounts" data-clip-counts>
+                  <span data-count="recommended">{recommended.length} recommended</span>
+                  <span data-count="review">{toReview.length} need review</span>
+                  <span data-count="approved">{approved.length} approved</span>
+                  <span data-count="rejected">{rejected.length} rejected</span></p>
+                {walls.length ? <div className="captionWall" data-rebuild-old>
+                  <span>{walls.length} {walls.length===1 ? "clip has" : "clips have"} old captions that need more than two lines on screen.</span>
+                  <button className="button" disabled={working} onClick={() => void act(async () => {
+                    const result = await request(`projects/${detail.id}/captions/rebuild-old`,"POST") as {rebuilt:unknown[];skipped:unknown[]};
+                    return result;
+                  },"Old captions rebuilt as two-line screens")}>Rebuild old captions</button>
+                  <small>Edited captions and exported clips are left alone. Decisions are kept.</small></div> : null}
+                {main.map(card)}
+                {toReview.length ? <section className="reviewSection" aria-labelledby="needs-review">
+                  <div className="sectionHead"><h2 id="needs-review">Needs review <span>{toReview.length}</span></h2></div>
                   <p className="hint">Valid clips the local checker was unsure about. Nothing here is verified: watch each one before approving it.</p>
-                  {detail.clips.filter(clip => clip.candidate.editorialStatus==="review").map(card)}
+                  {toReview.map(card)}
                 </section> : null}
-              </> : <EmptyState title={analysisPending ? "Finding clips" : "No clips yet"}>{analysisPending ?
+                {rejected.length ? <details className="decidedSection rejectedSection" data-rejected-clips>
+                  <summary><h2>Rejected <span>{rejected.length}</span></h2><small>Kept, not deleted. Open to review or restore.</small></summary>
+                  {rejected.map(card)}
+                </details> : null}
+              </>; })() : <EmptyState title={analysisPending ? "Finding clips" : "No clips yet"}>{analysisPending ?
                 <>Clip suggestions appear here when the analysis finishes. <button className="linkButton" type="button" onClick={() => setProjectTab("activity")}>See its progress</button></> :
                 detail.hasSource ? <>Use <strong>Analyse</strong> above, or mark a moment yourself while watching the video.{" "}
                   <button className="linkButton" type="button" onClick={() => setProjectTab("source")}>Open the video</button></> :
@@ -787,6 +827,25 @@ export default function Studio() {
 
 /** Details the progress bar already shows as a measurement (UIX-025, UIX-026). */
 const MEASURED_DETAIL = /^(Downloaded|Rendered): [\d.]+ of [\d.]+ (MiB|s)$/;
+
+const REJECTION_REASONS: [string,string][] = [["poor-opening","Poor opening"],["poor-ending","Poor ending"],["missing-context","Missing context"],
+  ["caption-issue","Caption issue"],["framing-issue","Framing issue"],["uninteresting","Uninteresting moment"],["other","Other"]];
+
+/** Optional reasons for a rejection, kept apart from the clip (its edit and export do not change). */
+function RejectionReasons({clip,busy,save}: {clip: Clip; busy: boolean; save: (reasons: string[], note: string) => void}) {
+  const [reasons,setReasons] = useState<string[]>(clip.feedback?.reasons ?? []);
+  const [note,setNote] = useState(clip.feedback?.note ?? "");
+  useEffect(() => { setReasons(clip.feedback?.reasons ?? []); setNote(clip.feedback?.note ?? ""); },[clip.feedback]);
+  const saved = JSON.stringify([clip.feedback?.reasons ?? [],clip.feedback?.note ?? ""])===JSON.stringify([reasons,note.trim()]);
+  return <fieldset className="rejectionReasons" data-rejection-reasons>
+    <legend>Why was it rejected? <small>Optional</small></legend>
+    <div>{REJECTION_REASONS.map(([value,label]) => <label key={value} className="check">
+      <input type="checkbox" checked={reasons.includes(value)} onChange={event => setReasons(event.target.checked ?
+        REJECTION_REASONS.map(([v]) => v).filter(v => v===value || reasons.includes(v)) : reasons.filter(v => v!==value))}/> {label}</label>)}</div>
+    {reasons.includes("other") || note ? <label>Note<input value={note} maxLength={300} onChange={event => setNote(event.target.value)}/></label> : null}
+    <button className="button" type="button" disabled={busy || saved} onClick={() => save(reasons,note)}>{saved && clip.feedback ? "Saved" : "Save reason"}</button>
+  </fieldset>;
+}
 
 function ExportPreview({clip,project,source,rendering,job,wasExported,busy,close,onExport}: {
   clip: Clip; project: Project; source?: string; rendering: boolean; job?: Job; wasExported: boolean; busy: boolean;

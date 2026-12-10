@@ -50,6 +50,9 @@ def database():
           id TEXT PRIMARY KEY, job TEXT REFERENCES jobs(id), at REAL NOT NULL,
           cache_hits INTEGER, provider_retries INTEGER
         );
+        CREATE TABLE IF NOT EXISTS clip_feedback (
+          clip TEXT PRIMARY KEY REFERENCES clips(id), reasons TEXT NOT NULL, note TEXT, at REAL NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS job_schedule (
           job TEXT PRIMARY KEY REFERENCES jobs(id), due REAL NOT NULL
         );
@@ -272,6 +275,40 @@ def caption_screens_for(cues, template="karaoke"):
     size = caption_settings({"template":template})["size"]
     screens = caption_screens.hold(caption_screens.shape(caption_screens.join(cues),size))
     return [dict(cue,timing=(cue["words"][0].get("timing") or "recognised") if cue.get("words") else "estimated") for cue in screens]
+
+
+# Optional reasons the owner can give when rejecting a clip (sprint 19). Kept apart from the clip's edit, so giving one
+# never changes the clip, its revision or its export. Human feedback only: never written by Clipr.
+REJECTION_REASONS = ("poor-opening", "poor-ending", "missing-context", "caption-issue", "framing-issue", "uninteresting", "other")
+
+
+def caption_layout(timeline, candidate, template="karaoke"):
+    """How the saved captions will lay out: screens, and how many need more than two lines at the clip's caption size.
+
+    Captions saved before CAP-016 hold one recogniser row per cue (up to 12 s and 230 characters on the owner's
+    Malayalam vlog). They render exactly as saved, so such a cue burns in as a block of five or more lines. `edited`
+    says whether the captions differ from the ones the clip was created with: those are the user's and are only
+    replaced on explicit confirmation."""
+    from engine import caption_screens
+    from engine.caption_styles import settings as caption_settings
+    screens = over = 0
+    longest = 0.0
+    for cut in timeline.get("segments",[timeline]):
+        if cut.get("captionsEnabled",True) is False:
+            continue
+        # As the export does: a cut without a saved appearance is drawn with the karaoke template.
+        style = (cut.get("captionAppearance") or {}).get("template","karaoke")
+        try:
+            size = caption_settings({**(cut.get("captionAppearance") or {}),"template":style})["size"]
+        except ValueError:
+            size = caption_settings({"template":style})["size"]
+        cues = [cue for cue in cut.get("captions") or [] if cue.get("text") and cue.get("textMode","verbatim")!="overlay"]
+        facts = caption_screens.report(cues,size)
+        screens += facts["screens"]
+        over += facts["overTwoLines"]
+        longest = max([longest]+[float(cue["end"])-float(cue["start"]) for cue in cues if "end" in cue and "start" in cue])
+    return dict(screens=screens,overTwoLines=over,longestSeconds=round(longest,1),
+                edited=caption_baseline(timeline)!=caption_baseline(candidate))
 
 
 def caption_baseline(timeline):

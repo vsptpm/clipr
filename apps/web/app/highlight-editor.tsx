@@ -6,7 +6,7 @@ import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, 
   useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
-  type Cue, type CaptionReview, type PlaceCaptions } from "./caption-review";
+  type Cue, type CaptionReview, type PlaceCaptions, CaptionScreen, CaptionLayoutNotice } from "./caption-review";
 import { clock, InspectorTabs, TimeRuler } from "./studio-ui";
 
 type Style = "minimal" | "karaoke" | "bold" | "dynamic";
@@ -129,8 +129,8 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
         onTimeUpdate={event => position(event.currentTarget)} onSeeked={event => position(event.currentTarget)}
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
         onError={() => setPlaybackError("The source video could not be opened.")}/>
-      {spoken ? <p className={`sourceCaption caption-${captionPosition(timeline.captionAppearance,
-        placed?.[spoken.index],timeline.framing?.mode)}`}>{spoken.cue.text}</p> : null}
+      {spoken ? <CaptionScreen text={spoken.cue.text} appearance={timeline.captionAppearance}
+        position={captionPosition(timeline.captionAppearance,placed?.[spoken.index],timeline.framing?.mode)}/> : null}
       {overlay ? <p className="sourceCaption sourceOverlay">{overlay.cue.text}</p> : null}
     </div>
     <div className="monitorControls"><button className="button" type="button" disabled={span<=0} onClick={() => void toggle()}>
@@ -231,6 +231,7 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
       <p className="hint">Following a face is worked out during export. Split screen and blurred background are previewed as they will be exported.</p>}</>;
   const captions = <>
     <CaptionReviewNotice review={review}/>
+    <CaptionLayoutNotice cues={draft.captions} appearance={draft.captionAppearance}/>
     {rebuild ? <div className="rebuildCaptions">
       <button className="button" type="button" data-rebuild-captions disabled={busy || rebuild.blocked} onClick={rebuild.run}>
         <RefreshCw size={14}/> Rebuild captions from transcript</button>

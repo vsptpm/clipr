@@ -77,6 +77,30 @@ def lines(tokens, limit):
     return out+[" ".join(row)]
 
 
+LINE_BREAK = "\u2028"      # stands for the chosen line break inside a cue's text; one character, so offsets stay valid
+
+
+def with_break(text, size=66, limit=None):
+    """The text with LINE_BREAK where its two lines divide, when it fits two lines and needs both; else the text as it is.
+
+    The renderer wraps by its own font measure, which can differ from this estimate by a few glyphs, and then a screen
+    cut to two lines burns in as three (2 of 116 Malayalam screens measured in sprint 19). Writing the break and turning
+    the renderer's wrapping off for that cue keeps exactly these two lines; a line a little wider than the estimate
+    still has the right-hand margin to spread into."""
+    limit = limit or per_line(size)
+    tokens = text.split()
+    if len(tokens) < 2:
+        return text
+    rows = lines(tokens, limit)
+    if len(rows) != 2 or any(width(row) > limit for row in rows):
+        return text                                   # one word wider than a line: the renderer wraps it
+    # The first whitespace character after the first line's last word becomes the break; other spacing is kept.
+    words = len(rows[0].split())
+    gaps = [match.start() for match in re.finditer(r"\s+", text.strip())]
+    cut = gaps[words-1]+(len(text)-len(text.lstrip()))
+    return text[:cut]+LINE_BREAK+text[cut+1:]
+
+
 def fits(tokens, limit):
     return len(lines(tokens, limit)) <= 2 and all(width(row) <= limit for row in lines(tokens, limit))
 

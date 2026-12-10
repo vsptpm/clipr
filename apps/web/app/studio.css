@@ -301,15 +301,24 @@ textarea { min-height: 59px; resize: vertical; }
 .sourceMonitor .splitPreview+video { opacity: 0; }
 .sourceMonitor .sourceCaption { z-index: 2; }
 .framing-center video { object-fit: cover; }
-.sourceCaption { position: absolute; inset: auto 6% 9%; font-size: clamp(.63rem,1vw,.86rem); padding: 4px 5px; border-radius: 4px; background: var(--canvas-chip); color: var(--canvas-ink); text-align: center; }
-.sourceOverlay,.caption-upper { inset: 7% 6% auto; }
-.caption-middle { inset: 46% 6% auto; }
-/* Positions that only automatic placement uses, stepped from the three named positions above. */
-.caption-lower-edge { inset: auto 6% 5%; }
-.caption-raised { inset: auto 6% 25%; }
-.caption-upper-edge { inset: 3% 6% auto; }
-.caption-dropped { inset: 22% 6% auto; }
-.caption-seam { inset: 45% 6% auto; }
+/* Captions are drawn as the export burns them in (sprint 19): the monitor is the 1080 px wide portrait canvas, so
+   1cqw is 10.8 export pixels. Size, outline, margins (115 left, 170 right) and each position's vertical margin
+   come from engine/caption_styles.py. Two-line screens break where the export breaks (caption-lines.ts). */
+.sourceMonitor { container-type: inline-size; }
+.sourceCaption { --caption-size: 66; --caption-stroke: 4; position: absolute; left: 10.65cqw; right: 15.74cqw; bottom: 27.78cqw; margin: 0;
+  font-family: Arial, "Noto Sans Malayalam", "Nirmala UI", sans-serif; font-size: calc(var(--caption-size) / 10.8 * 1cqw); line-height: 1.22;
+  white-space: pre-line; text-align: center; color: var(--canvas-ink); -webkit-text-stroke: calc(var(--caption-stroke) / 5.4 * 1cqw) var(--canvas-deep);
+  paint-order: stroke fill; text-shadow: 0 .1cqw .2cqw var(--canvas-veil-strong); }
+.sourceOverlay { inset: 7% 6% auto; font-size: clamp(.63rem,1vw,.86rem); padding: 4px 5px; border-radius: 4px; background: var(--canvas-chip);
+  color: var(--canvas-ink); -webkit-text-stroke: 0; white-space: normal; }
+.caption-upper { top: 22.69cqw; bottom: auto; }
+.caption-middle { bottom: 60.65cqw; }
+/* Positions that only automatic placement uses, and the seam of a split. */
+.caption-lower-edge { bottom: 20.37cqw; }
+.caption-raised { bottom: 44.44cqw; }
+.caption-upper-edge { top: 13.89cqw; bottom: auto; }
+.caption-dropped { top: 38.89cqw; bottom: auto; }
+.caption-seam { bottom: 81.94cqw; }
 .monitorControls { display: flex; padding: 11px 5px 3px; justify-content: center; align-items: center; gap: 8px; color: var(--muted); font-size: .77rem; }
 .preview .sourceMonitor { height: min(38vh,360px); }
 .inspector { border-left: 1px solid var(--line); }
@@ -564,3 +573,22 @@ kbd { padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 4px
 .autoPlan { display: grid; gap: 6px; }
 .autoPlan .button { justify-self: start; }
 .autoPlan .hint { margin: 0; }
+
+/* Clip counts, decided sections, rejection reasons and the old-caption warning (sprint 19). */
+.clipCounts { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 12px; color: var(--muted); font-size: .86rem; }
+.clipCounts span { white-space: nowrap; }
+.decidedSection { margin-top: 18px; }
+.rejectedSection > summary { display: flex; align-items: baseline; gap: 10px; cursor: pointer; list-style: none; padding: 6px 0; }
+.rejectedSection > summary::-webkit-details-marker { display: none; }
+.rejectedSection > summary h2 { margin: 0; font-size: 1rem; }
+.rejectedSection > summary h2::before { content: "▸ "; color: var(--muted); }
+.rejectedSection[open] > summary h2::before { content: "▾ "; }
+.rejectedSection > summary small { color: var(--muted); }
+.rejectionReasons { border: 1px solid var(--line); border-radius: 8px; margin: 10px 0 0; padding: 8px 10px; display: grid; gap: 8px; }
+.rejectionReasons legend { font-size: .82rem; font-weight: 600; padding: 0 4px; }
+.rejectionReasons legend small { color: var(--muted); font-weight: 400; }
+.rejectionReasons > div { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .84rem; }
+.rejectionReasons > .button { justify-self: start; }
+.captionWall { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0; padding: 7px 10px; border-radius: 8px;
+  background: var(--warning-bg); font-size: .84rem; }
+.captionWall small { flex-basis: 100%; color: var(--muted); }

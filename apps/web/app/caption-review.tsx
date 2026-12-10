@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { captionLines, needsMoreThanTwoLines } from "./caption-lines";
+import { type CSSProperties, useEffect, useState } from "react";
 
 export type CaptionMode = "verbatim" | "condensed" | "overlay";
 type CaptionWord = { start: number; end: number; text: string; timing?: string };
@@ -101,7 +102,24 @@ export type CaptionPlacement = {
   cues?: (string | null)[]; segments?: Record<string,(string | null)[]>; approximate?: boolean;
 };
 export type PlaceCaptions = (timeline: object, signal: AbortSignal) => Promise<CaptionPlacement>;
-export type CaptionAppearance = { template?: string; position?: string };
+export type CaptionAppearance = { template?: string; position?: string; size?: number; stroke?: number };
+
+/** Font size and outline of each template on the 1080 × 1920 export (engine/caption_styles.py). */
+const TEMPLATE_STYLE: Record<string,{size:number,stroke:number,bold:boolean}> = {
+  minimal:{size:60,stroke:3,bold:false}, karaoke:{size:66,stroke:4,bold:false}, bold:{size:80,stroke:6,bold:true}, dynamic:{size:72,stroke:5,bold:true},
+};
+
+/** One caption screen drawn as the export burns it in: the template's size and outline scaled to the monitor, the
+ * export's margins, and the export's own break into two lines (sprint 19). */
+export function CaptionScreen({ text, appearance, position }: { text: string; appearance?: CaptionAppearance; position: string }) {
+  const own = TEMPLATE_STYLE[appearance?.template ?? "karaoke"] ?? TEMPLATE_STYLE.karaoke;
+  const size = typeof appearance?.size==="number" ? appearance.size : own.size;
+  const stroke = typeof appearance?.stroke==="number" ? appearance.stroke : own.stroke;
+  const lines = captionLines(text,size);
+  return <p className={`sourceCaption caption-${position}`} data-caption-lines={lines.length}
+    style={{"--caption-size":String(size),"--caption-stroke":String(stroke),fontWeight:own.bold ? 700 : undefined} as CSSProperties}>
+    {lines.join("\n")}</p>;
+}
 const positionNames: Record<string,string> = {
   lower: "lower safe area", "lower-edge": "lower edge", upper: "upper safe area", "upper-edge": "upper edge",
   raised: "above the lower area", dropped: "below the upper area", middle: "middle",
@@ -148,4 +166,19 @@ export function CaptionPlacementNote({ state, positions }: {
     {state.working ? "Measuring the picture…" : state.failed ? "Placement could not be measured. Export uses the template position."
       : used.length ? `Automatic: ${used.map(name => positionNames[name] ?? name).join(", then ")}.${state.placement?.approximate ? " Estimated until export sets the layout." : ""}`
       : "Automatic placement applies when the clip has captions."}</p>;
+}
+
+/** In the Captions tab: screens that would cover the picture, and whether the times are estimated (sprint 19). */
+export function CaptionLayoutNotice({ cues, appearance }: { cues?: Cue[]; appearance?: CaptionAppearance }) {
+  const own = TEMPLATE_STYLE[appearance?.template ?? "karaoke"] ?? TEMPLATE_STYLE.karaoke;
+  const size = typeof appearance?.size==="number" ? appearance.size : own.size;
+  const spoken = (cues ?? []).filter(cue => cue.text && cue.textMode!=="overlay");
+  const walls = spoken.filter(cue => needsMoreThanTwoLines(cue.text,size)).length;
+  const estimated = spoken.some(cue => (cue as Cue & {timing?: string}).timing==="estimated");
+  if (!walls && !estimated) return null;
+  return <div className="captionLayoutNotice">
+    {walls ? <p className="captionWall" data-caption-wall={walls}><strong>{walls} of {spoken.length} screens need more than two lines.</strong>{" "}
+      They were saved before captions were cut into two-line screens and would cover the picture. Rebuild captions fixes them; edited text is only replaced if you confirm.</p> : null}
+    {estimated ? <p className="hint" data-caption-timing="estimated">Caption times are estimated from the length of each phrase, not aligned to the words.</p> : null}
+  </div>;
 }

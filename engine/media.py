@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from .routing import slot
 from .caption_styles import PLACEMENTS, settings, header, bgr
+from .caption_screens import LINE_BREAK, with_break
 from .captions import WORD_TIMINGS, trim_cue
 from .duration import media_limit
 from .timeline import story_mapping
@@ -404,10 +405,14 @@ def caption_lines(caption, style=None, position=None):
     align,margin = PLACEMENTS[position] if position else (None,0)
     place = "{\\an%d}" % align if position else ""
     def line(start, end, text):
+        if LINE_BREAK in text:              # the screen's own two lines, unwrapped by the renderer
+            text = "{\\q2}"+text.replace(LINE_BREAK,"\\N")
         return f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Clipr,,0,0,{margin},,{place}{text}"
 
     text = caption["text"]
     mode = caption.get("textMode","verbatim")
+    if mode!="overlay" and "\n" not in text and "\\N" not in text:
+        text = with_break(text,style["size"])
     if mode=="overlay":
         yield f"Dialogue: 1,{ass_time(caption['start'])},{ass_time(caption['end'])},Clipr,,0,0,0,,{{\\an8}}{text}"
         return

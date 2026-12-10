@@ -30,7 +30,7 @@ from engine.routing import Router, load_settings
 from engine.timeline import migrate_highlight, story_mapping, validate
 from engine.youtube import video_id
 from .external_processing import LOCAL_ONLY_REASON, LOCAL_ONLY_VIDEO
-from .store import caption_baseline, caption_screens_for, caption_source, database, job_progress, root, enqueue, transition, record_candidates, selection_summary, source_title, speech_backend
+from .store import REJECTION_REASONS, caption_baseline, caption_layout, caption_screens_for, caption_source, database, job_progress, root, enqueue, transition, record_candidates, selection_summary, source_title, speech_backend
 
 load_settings()
 app = FastAPI(title="Clipr Studio")
@@ -410,6 +410,9 @@ def project(key: str):
                     pass
         info["clips"] = []
         reference = reference_for(row)
+        feedback = {item["clip"]:dict(reasons=json.loads(item["reasons"]),note=item["note"] or "",at=item["at"]) for item in db.execute(
+            "SELECT clip_feedback.* FROM clip_feedback JOIN clips ON clips.id=clip_feedback.clip WHERE clips.project=?",(key,))}
+        template = info["config"].get("caption","karaoke")
         for clip in db.execute("SELECT * FROM clips WHERE project=? ORDER BY rowid",(key,)):
             cues = []
             segment_cues = {}
@@ -441,7 +444,9 @@ def project(key: str):
                                       mediaVersion=clip["media"].split("/")[0] if clip["media"] else None,
                                       generatedCaptions=cues,generatedSegmentCaptions=segment_cues,
                                       editorialCompleteness=quality,editorialRefinement=refinement,
-                                      captionFidelity=caption_fidelity(edit_plan,reference)))
+                                      captionFidelity=caption_fidelity(edit_plan,reference),
+                                      captionLayout=caption_layout(edit_plan,candidate,template),
+                                      feedback=feedback.get(clip["id"])))
         info["jobs"] = [dict(j) for j in db.execute(
             """SELECT jobs.id,kind,state,stage,detail,attempt,due AS retryAt,
                       json_extract(payload,'$.localOnly') AS localOnly,json_extract(payload,'$.selector') AS selector FROM jobs
@@ -471,6 +476,7 @@ def delete_project(key: str):
         for job in jobs:
             for table in ("events","analysis_runs","job_schedule"):
                 db.execute(f"DELETE FROM {table} WHERE job=?",(job,))
+        db.execute("DELETE FROM clip_feedback WHERE clip IN (SELECT id FROM clips WHERE project=?)",(key,))
         for table in ("jobs","clips","asset_metadata"):
             db.execute(f"DELETE FROM {table} WHERE project=?",(key,))
         db.execute("DELETE FROM projects WHERE id=?",(key,))
@@ -743,6 +749,8 @@ def edit(key: str, body: Edit):
                              (json.dumps(body.timeline),body.decision,clip["media"] if unchanged else None,key,body.revision))
         if not written.rowcount:
             raise HTTPException(409,"Clip changed. Reload it before saving.")
+        if body.decision!="rejected":
+            db.execute("DELETE FROM clip_feedback WHERE clip=?",(key,))    # reasons belong to a rejection
     return {"saved":True,"captionFidelity":caption_fidelity(body.timeline,reference_for(project_row))}
 
 
@@ -761,49 +769,117 @@ def regenerate_captions(key: str, body: RegenerateCaptions):
         db.execute("BEGIN IMMEDIATE")
         clip = required(db,"clips",key)
         row = required(db,"projects",clip["project"])
-        file = transcript_file(db,row)
-        if file is None:
-            raise HTTPException(409,"This project has no stored transcript for its current source and language. Build the local transcript first.")
-        config = json.loads(row["config"])
-        track = caption_track(json.loads(file.read_text(encoding="utf-8")),config["language"])
+        track = stored_caption_track(db,row)
         timeline, candidate = json.loads(clip["edit"]), json.loads(clip["candidate"])
         if caption_baseline(timeline)!=caption_baseline(candidate) and not body.replaceEdited:
             raise HTTPException(409,"These captions were edited. Confirm to replace your edits with regenerated captions.")
-        template = config.get("caption","karaoke")
-        changed = 0
-        if "segments" in timeline:
-            for segment in timeline["segments"]:
-                if segment.get("captionsEnabled",True) is False:
-                    continue
-                style = (segment.get("captionAppearance") or {}).get("template",template)
-                segment["captions"] = source_annotations(caption_screens_for(
-                    project_captions(track,segment["startSeconds"],segment["endSeconds"]),style),segment["startSeconds"])
-                changed += 1
-            version = 3
-        else:
-            style = (timeline.get("captionAppearance") or {}).get("template",template)
-            timeline["captions"] = caption_screens_for(project_captions(track,timeline["startSeconds"],timeline["endSeconds"]),style)
-            changed, version = 1, 2
-        try:
-            validate({"version":version,"youtubeId":row["video"],"clips":[timeline]},row["duration"],1,180)
-            if version==3:
-                timeline["mapping"] = story_mapping(timeline,row["duration"],row["video"]).describe()
-        except (KeyError,TypeError,ValueError) as exc:
-            raise HTTPException(422,str(exc)) from exc
-        # The regenerated captions become the clip's unedited baseline, so a later edit is still recognised as one.
-        if "segments" in candidate and "segments" in timeline:
-            by_id = {segment["id"]:segment for segment in timeline["segments"]}
-            for segment in candidate["segments"]:
-                if segment.get("id") in by_id and "captions" in by_id[segment["id"]]:
-                    segment["captions"] = by_id[segment["id"]]["captions"]
-        elif "segments" not in timeline:
-            candidate["captions"] = timeline["captions"]
-        db.execute("UPDATE clips SET edit=?,candidate=?,revision=revision+1,media=NULL WHERE id=?",
-                   (json.dumps(timeline),json.dumps(candidate),key))
+        changed = rebuild_clip_captions(db,clip,row,track)
+        timeline = json.loads(db.execute("SELECT edit FROM clips WHERE id=?",(key,)).fetchone()["edit"])
         screens = [cue for cut in timeline.get("segments",[timeline]) for cue in cut.get("captions",[])]
     return {"regenerated":changed,"screens":len(screens),
             "timing":sorted({cue.get("timing","estimated") for cue in screens}),
             "captionFidelity":caption_fidelity(timeline,reference_for(row))}
+
+
+def stored_caption_track(db, row):
+    file = transcript_file(db,row)
+    if file is None:
+        raise HTTPException(409,"This project has no stored transcript for its current source and language. Build the local transcript first.")
+    return caption_track(json.loads(file.read_text(encoding="utf-8")),json.loads(row["config"])["language"])
+
+
+def rebuild_clip_captions(db, clip, row, track):
+    """Write two-line screens from the stored transcript into one clip, and make them its unedited baseline. Clears the
+    clip's export link (the old export no longer matches); the exported file itself is not touched."""
+    config = json.loads(row["config"])
+    timeline, candidate = json.loads(clip["edit"]), json.loads(clip["candidate"])
+    template = config.get("caption","karaoke")
+    changed = 0
+    if "segments" in timeline:
+        for segment in timeline["segments"]:
+            if segment.get("captionsEnabled",True) is False:
+                continue
+            style = (segment.get("captionAppearance") or {}).get("template",template)
+            segment["captions"] = source_annotations(caption_screens_for(
+                project_captions(track,segment["startSeconds"],segment["endSeconds"]),style),segment["startSeconds"])
+            changed += 1
+        version = 3
+    else:
+        style = (timeline.get("captionAppearance") or {}).get("template",template)
+        timeline["captions"] = caption_screens_for(project_captions(track,timeline["startSeconds"],timeline["endSeconds"]),style)
+        changed, version = 1, 2
+    try:
+        validate({"version":version,"youtubeId":row["video"],"clips":[timeline]},row["duration"],1,180)
+        if version==3:
+            timeline["mapping"] = story_mapping(timeline,row["duration"],row["video"]).describe()
+    except (KeyError,TypeError,ValueError) as exc:
+        raise HTTPException(422,str(exc)) from exc
+    # The regenerated captions become the clip's unedited baseline, so a later edit is still recognised as one.
+    if "segments" in candidate and "segments" in timeline:
+        by_id = {segment["id"]:segment for segment in timeline["segments"]}
+        for segment in candidate["segments"]:
+            if segment.get("id") in by_id and "captions" in by_id[segment["id"]]:
+                segment["captions"] = by_id[segment["id"]]["captions"]
+    elif "segments" not in timeline:
+        candidate["captions"] = timeline["captions"]
+    db.execute("UPDATE clips SET edit=?,candidate=?,revision=revision+1,media=NULL WHERE id=?",
+               (json.dumps(timeline),json.dumps(candidate),clip["id"]))
+    return changed
+
+
+@app.post("/api/projects/{key}/captions/rebuild-old")
+def rebuild_old_captions(key: str):
+    """Rebuild, as two-line screens, the captions of every clip whose saved captions need more than two lines on screen.
+
+    Only captions nobody edited are rebuilt. A clip with edited captions, or with an export, is skipped and named, so
+    an approved export is never detached: those are rebuilt one at a time in the editor. Decisions are kept."""
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = required(db,"projects",key)
+        template = json.loads(row["config"]).get("caption","karaoke")
+        track = None
+        rebuilt, skipped = [], []
+        for clip in db.execute("SELECT * FROM clips WHERE project=? ORDER BY rowid",(key,)).fetchall():
+            timeline, candidate = json.loads(clip["edit"]), json.loads(clip["candidate"])
+            layout = caption_layout(timeline,candidate,template)
+            if not layout["overTwoLines"]:
+                continue
+            title = timeline.get("title") or clip["id"][:8]
+            if layout["edited"]:
+                skipped.append(dict(id=clip["id"],title=title,reason="captions were edited"))
+                continue
+            if clip["media"]:
+                skipped.append(dict(id=clip["id"],title=title,reason="has an export"))
+                continue
+            if db.execute("""SELECT 1 FROM jobs WHERE kind='render' AND state IN ('queued','running','cancelling')
+                             AND json_extract(payload,'$.clip')=?""",(clip["id"],)).fetchone():
+                skipped.append(dict(id=clip["id"],title=title,reason="is being exported"))
+                continue
+            track = track or stored_caption_track(db,row)
+            rebuild_clip_captions(db,clip,row,track)
+            rebuilt.append(dict(id=clip["id"],title=title))
+    return {"rebuilt":rebuilt,"skipped":skipped}
+
+
+class Feedback(BaseModel):
+    reasons: list[Literal[REJECTION_REASONS]] = Field(default_factory=list,max_length=len(REJECTION_REASONS))
+    note: str = Field("",max_length=300)
+
+
+@app.put("/api/clips/{key}/feedback")
+def clip_feedback(key: str, body: Feedback):
+    """The owner's optional reasons for rejecting a clip. Stored apart from the clip: its edit, revision, decision and
+    export are unchanged. An empty body clears them."""
+    with database() as db:
+        clip = required(db,"clips",key)
+        if clip["decision"]!="rejected":
+            raise HTTPException(409,"Reasons are recorded for rejected clips only.")
+        reasons = sorted(set(body.reasons),key=REJECTION_REASONS.index)
+        if not reasons and not body.note.strip():
+            db.execute("DELETE FROM clip_feedback WHERE clip=?",(key,))
+            return {"reasons":[],"note":""}
+        db.execute("INSERT OR REPLACE INTO clip_feedback VALUES(?,?,?,?)",(key,json.dumps(reasons),body.note.strip(),time.time()))
+    return {"reasons":reasons,"note":body.note.strip()}
 
 
 @app.post("/api/projects/{key}/story-map")

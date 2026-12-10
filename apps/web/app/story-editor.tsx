@@ -6,7 +6,7 @@ import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, 
   useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
-  type CaptionReview, type Cue, type PlaceCaptions } from "./caption-review";
+  type CaptionReview, type Cue, type PlaceCaptions, CaptionScreen, CaptionLayoutNotice } from "./caption-review";
 import { clock, EmptyState, InspectorTabs, LoadingState, TimeRuler } from "./studio-ui";
 
 type Layout = "center" | "full-frame" | "fit" | "split" | "track" | "auto";
@@ -191,7 +191,7 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
           playing.current = false;
           setActive(null);
         }
-      }}/>{caption ? <p className={`sourceCaption caption-${position}`}>{caption}</p> : null}
+      }}/>{caption ? <CaptionScreen text={caption} appearance={segment?.captionAppearance} position={position}/> : null}
       {overlay ? <p className="sourceCaption sourceOverlay">{overlay}</p> : null}</div>
     <div className="monitorControls"><button className="button" type="button" onClick={() => void play()}>
       {active===null ? "Play source sequence" : "Pause"}</button>
@@ -367,6 +367,7 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
       state={layoutPlan.state} error={layoutPlan.error} available={layoutPlan.available} onPlan={() => void layoutPlan.run(draft)}/> : null}</>;
   const captions = <>
     <CaptionReviewNotice review={review}/>
+    <CaptionLayoutNotice cues={segment.captions} appearance={segment.captionAppearance}/>
     {rebuild ? <div className="rebuildCaptions">
       <button className="button" type="button" data-rebuild-captions disabled={busy || rebuild.blocked} onClick={rebuild.run}>
         <RefreshCw size={14}/> Rebuild captions from transcript</button>
