@@ -86,7 +86,7 @@ The live Studio now runs sprints 19 and 20 (`a4b32c5`). The six old Paalukachal 
 - **Automatic layout for new clips.** Newly built clips start on Automatic layout. Change it in the editor's Layout tab. Existing clips keep the layout they have.
 - **CC in the preview.** A **CC** button on the preview monitor hides or shows captions while you watch. It saves nothing and does not change the export. An exported MP4 has its captions burned in.
 - **New and earlier clips.** Cards say **New** for clips built by the current version, **Earlier version** for clips built before it, and **Development check** for test work. A note above the list says when decisions on earlier clips should not be read as how the current engine performs.
-- **Caption readability.** The approved clip was checked against its preview: same size, two lines, same break and same height. No size or padding change was made. Say if captions are hard to read over bright scenes.
+- **Caption readability.** Captions now have a slightly firmer dark edge, so they stay readable over bright scenes. Size, colour and position are unchanged. Exported MP4s you already have keep the old look; a re-export uses the new edge. The preview now draws captions at exactly the export's size.
 
 ## After sprint 19 (live since sprint 20)
 

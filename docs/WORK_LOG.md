@@ -12,6 +12,22 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 
+## December 10, 2026 · UI polish, second pass (UIX-035)
+
+- **Approved by the owner:** four remaining issues, including a targeted backend change for the dashboard count.
+- **Dashboard count:** "to review" now counts only undecided clips with review status, matching the clip list. Paalukachal's card no longer says "8 to review". Test added.
+- **Width:** header, notices, tabs and lists share 1040 px. Right edges are equal at 1280, 1440 and 1920 on the Clips, Source and Processing tabs; clip cards are 80 px wider than before.
+- **Decision buttons:** a card no longer shows the button for its current decision (approved: Reject and Undecide; rejected: Approve and Undecide). Three browser waits updated.
+- **Captions over bright footage:** Minimal outline 3 → 4 and shadow 1 → 2, Karaoke shadow 1 → 2, shadow 50% → 69% black.
+  - On real Paalukachal frames at 530 s and 650 s (caption-area luma 226 and 205), the ring around the letters goes from luma 103 to 72 and from 90 to 64. The dark frame at 755 s is unchanged.
+  - Renders are in `storage/validation/polish/captions/`.
+  - Existing exports are untouched; re-exports use the new edge.
+- **Preview parity:** a pre-existing gap was found. Preview glyphs were 12–18% wider than the export's, because CSS sizes the em while libass sizes the line height.
+  - Caption faces with `size-adjust` fix it: Arial 89.5%, macOS Malayalam fonts 84.7%.
+  - Line widths now match within 1 px; the two-line block within 1 px at the bottom and 5–7 px at the top.
+  - `tests/test_caption_style_parity.py` pins the template table and shadow colour.
+- **Tests:** browser 183/183 (provider usage none); backend 492/492; TypeScript clean; production build ok. Screenshots in both themes at 3 widths: `storage/validation/polish/final-light/`, `final-dark/`.
+
 ## December 10, 2026 · Final UI polish (UIX-035)
 
 - **Setup:** an isolated sandbox (ports 8012/3013) on an APFS clone of the latest live backup, assets and jobs. Live Studio not touched or restarted; no owner data changed.

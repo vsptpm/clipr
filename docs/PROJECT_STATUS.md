@@ -8,7 +8,13 @@ Updated December 10, 2026 (sprint 20).
   - **Change:** frontend only, verified in an isolated sandbox on copied data. Thirteen small fixes to badges, caption notices, card alignment, counts, the segment rail, monitor controls, CC size and timeline labels.
   - **Tests:** browser 183/183, TypeScript, production build, backend 488/488.
   - **Not live:** the live Studio still runs `a4b32c5` and needs owner approval to activate.
-  - **Remaining:** dashboard "to review" count (backend), list width, current-decision button, caption contrast over bright footage.
+  - **Second pass (owner approved):**
+    - dashboard count fixed in the API;
+    - one project width;
+    - no button for the current decision;
+    - firmer caption edge over bright footage (Minimal outline 4 and shadow 2);
+    - preview glyphs now match the export within 1 px.
+  - **Tests:** browser 183/183, backend 492/492.
 
 - **Sprint 20, December 10 — live rollout of sprint 19 and owner usability requests (CAP-017, CAP-018, CAP-019, UIX-031–034, RFM-009, EDT-022–024; M0).**
   - **Live:** after an approved idle restart, the Studio (http://127.0.0.1:3011) runs `b0428c1` (sprint 19), worker request limit 3. The backup after graceful shutdown has integrity ok. The 8 original tables are unchanged, `clip_feedback` was added, and 14 owner files are hash-identical.
