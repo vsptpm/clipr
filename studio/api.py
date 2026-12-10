@@ -29,7 +29,7 @@ from engine.routing import Router, load_settings
 from engine.timeline import migrate_highlight, story_mapping, validate
 from engine.youtube import video_id
 from .external_processing import LOCAL_ONLY_REASON, LOCAL_ONLY_VIDEO
-from .store import caption_baseline, caption_screens_for, caption_source, database, root, enqueue, transition, record_candidates, selection_summary, source_title, speech_backend
+from .store import caption_baseline, caption_screens_for, caption_source, database, job_progress, root, enqueue, transition, record_candidates, selection_summary, source_title, speech_backend
 
 load_settings()
 app = FastAPI(title="Clipr Studio")
@@ -297,6 +297,17 @@ def summary(db,row):
     value["clipCount"] = db.execute("SELECT count(*) FROM clips WHERE project=?",(row["id"],)).fetchone()[0]
     latest = db.execute("SELECT state,stage FROM jobs WHERE project=? ORDER BY created DESC LIMIT 1",(row["id"],)).fetchone()
     value["status"] = dict(latest) if latest else None
+    # Dashboard facts (UIX-019): counts by review state, never a score, and the time of the last recorded change.
+    counts = db.execute("""SELECT
+        sum(json_extract(candidate,'$.editorialStatus')='review') AS review,
+        sum(decision='approved') AS approved, sum(media IS NOT NULL) AS exported FROM clips WHERE project=?""",
+        (row["id"],)).fetchone()
+    value["clipCounts"] = {k:int(counts[k] or 0) for k in ("review","approved","exported")}
+    changed = db.execute("SELECT max(events.at) FROM events JOIN jobs ON jobs.id=events.job WHERE jobs.project=?",
+                         (row["id"],)).fetchone()[0]
+    value["updated"] = max(changed or 0,row["created"])
+    value["activeJob"] = db.execute("SELECT kind FROM jobs WHERE project=? AND state IN ('queued','running','cancelling') "
+                                    "ORDER BY created DESC LIMIT 1",(row["id"],)).fetchone() is not None
     return value
 
 
@@ -435,6 +446,12 @@ def project(key: str):
                       json_extract(payload,'$.localOnly') AS localOnly,json_extract(payload,'$.selector') AS selector FROM jobs
                LEFT JOIN job_schedule ON job_schedule.job=jobs.id
                WHERE project=? ORDER BY created DESC LIMIT 20""",(key,))]
+        for job in info["jobs"]:
+            job["progress"] = job_progress(db.execute("SELECT stage,at,detail FROM events WHERE job=? ORDER BY id",
+                                                      (job["id"],)).fetchall(),job["state"])
+        source_path = root()/"assets"/key/row["source"] if row["source"] else None
+        info["sourceFile"] = dict(name=row["source"],bytes=source_path.stat().st_size) \
+            if source_path and source_path.is_file() else None
         info["hasTranscript"] = transcript_file(db,row) is not None
         info["externalAnalysisAllowed"] = row["video"]!=LOCAL_ONLY_VIDEO
         return info
@@ -485,6 +502,39 @@ def poster(key: str):
     return FileResponse(target,media_type="image/jpeg")
 
 
+@app.get("/api/clips/{key}/poster")
+def clip_poster(key: str):
+    """A frame from the clip's first cut, so un-exported cards differ (UIX-020). Cached per clip and start time
+    beside the project poster; the source file itself is only read."""
+    with database() as db:
+        clip = required(db,"clips",key)
+        row = required(db,"projects",clip["project"])
+        if not row["source"]:
+            raise HTTPException(404,"No local source poster")
+        timeline = json.loads(clip["edit"])
+        cut = (timeline.get("segments") or [timeline])[0]
+        try:
+            start,end = float(cut["startSeconds"]),float(cut["endSeconds"])
+        except (KeyError,TypeError,ValueError) as exc:
+            raise HTTPException(404,"Poster unavailable") from exc
+        source = root()/"assets"/clip["project"]/row["source"]
+    offset = max(0.0,min(start+1.0,(start+end)/2))
+    folder = source.parent/"posters"
+    target = folder/f"{key}-{round(offset*1000)}.jpg"
+    if not target.is_file():
+        folder.mkdir(exist_ok=True)
+        temporary = folder/(uuid4().hex+".jpg")
+        try:
+            run(["ffmpeg","-nostdin","-v","error","-ss",f"{offset:.3f}",*INPUT,"-i",str(source),
+                 "-map","0:v:0","-frames:v","1","-vf","scale=320:-2","-q:v","5",str(temporary)])
+            temporary.replace(target)
+        except (OSError,ValueError) as exc:
+            raise HTTPException(404,"Poster unavailable") from exc
+        finally:
+            temporary.unlink(missing_ok=True)
+    return FileResponse(target,media_type="image/jpeg",headers={"Cache-Control":"max-age=3600"})
+
+
 @app.get("/api/projects/{key}/source")
 def source_video(key: str):
     with database() as db:
@@ -493,6 +543,31 @@ def source_video(key: str):
             raise HTTPException(404,"Attach the matching local video")
         path = root()/"assets"/key/row["source"]
     return FileResponse(path,media_type="video/mp4",headers={"Cache-Control":"no-store"})
+
+
+@app.post("/api/projects/{key}/source/reveal")
+def reveal_source(key: str):
+    """Show the downloaded or attached source in the computer's file manager. Studio runs locally for its owner."""
+    import subprocess
+    import sys
+    with database() as db:
+        row = required(db,"projects",key)
+        if not row["source"]:
+            raise HTTPException(404,"Attach the matching local video")
+        path = (root()/"assets"/key/row["source"]).resolve()
+    if not path.is_file():
+        raise HTTPException(404,"The source file is missing")
+    if sys.platform=="win32":
+        command = ["explorer","/select,",str(path)]
+    elif sys.platform=="darwin":
+        command = ["open","-R",str(path)]
+    else:
+        command = ["xdg-open",str(path.parent)]
+    try:
+        subprocess.Popen(command,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    except OSError as exc:
+        raise HTTPException(501,"No file manager is available on this computer") from exc
+    return {"revealed":True,"path":str(path)}
 
 
 @app.post("/api/projects/{key}/assets")

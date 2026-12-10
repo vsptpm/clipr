@@ -220,8 +220,12 @@ def video_filters(clip, work, prefix=""):
     if clip.get("captions"):
         style = settings(clip.get("captionAppearance"))
         placed = clip.get("captionPositions") or []
+        # A split stacks two faces; the style's lower position lands on the lower subject's chin. Unless the owner
+        # chose a position, captions sit on the seam between the panels (RFM-008 follow-up).
+        chosen = "position" in (clip.get("captionAppearance") or {})
+        default = "seam" if framing.get("mode")=="split" and not chosen else None
         lines = [line for index,caption in enumerate(clip["captions"])
-                 for line in caption_lines(caption,style,placed[index] if index<len(placed) else None)]
+                 for line in caption_lines(caption,style,(placed[index] if index<len(placed) else None) or default)]
         filename = f"{prefix}captions.ass"
         (work / filename).write_text(header(style) + "\n".join(lines), encoding="utf-8")
         fonts = os.getenv("CLIPR_FONT_DIR")

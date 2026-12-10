@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sqlite3
 import time
 from contextlib import contextmanager
@@ -163,6 +164,59 @@ def caption_source(row):
 
 def event(db, job, stage, detail=""):
     db.execute("INSERT INTO events(job,stage,at,detail) VALUES(?,?,?,?)",(job,stage,time.time(),detail))
+
+
+TERMINAL_STAGES = ("completed","failed","cancelled")
+_UNITS = re.compile(r"^([A-Za-z ]+): (\d+) of (\d+) parts")
+_STAGED = re.compile(r"([\d.]+) MiB staged")
+_REUSED = re.compile(r"(\d+) (?:parts? )?reused")
+
+
+def job_progress(events, state, now=None):
+    """What a progress bar may show for one job, measured from its stored events and nothing else (UIX-017).
+
+    Units come only from "N of M parts" details, bytes only from the download's staged size, and a remaining-time
+    estimate only once two units of the current stage are done. Stages without a measure stay indeterminate."""
+    now = time.time() if now is None else now
+    events = [dict(stage=e["stage"],at=e["at"],detail=e["detail"] or "") for e in events]
+    started = next((e["at"] for e in events if e["stage"] not in ("queued","waiting-for-quota")),None)
+    ended = next((e["at"] for e in reversed(events) if e["stage"] in TERMINAL_STAGES),None) if state in TERMINAL_STAGES else None
+    stages = []
+    for e in events:
+        if e["stage"] in ("queued","cancelling",*TERMINAL_STAGES):
+            continue
+        if not stages or stages[-1]["stage"]!=e["stage"]:
+            if stages:
+                stages[-1]["endedAt"] = e["at"]
+            stages.append(dict(stage=e["stage"],startedAt=e["at"],endedAt=None))
+    if stages and stages[-1]["endedAt"] is None and ended is not None:
+        stages[-1]["endedAt"] = ended
+    finish = now if ended is None else ended
+    value = dict(startedAt=started,endedAt=ended,
+                 elapsedSeconds=round(finish-started,1) if started is not None else None,
+                 stages=stages,units=None,percent=None,stagedBytes=None,bytesPerSecond=None,
+                 remainingSeconds=None,reused=None)
+    current = stages[-1] if stages else None
+    for e in reversed(events):
+        if current and e["stage"]==current["stage"] and (match := _UNITS.match(e["detail"])):
+            done,total = int(match[2]),int(match[3])
+            if total>0:
+                value["units"] = dict(label=match[1].strip(),done=done,total=total,unit="parts")
+                value["percent"] = round(100*min(done,total)/total,1)
+                stage_seconds = finish-current["startedAt"]
+                if state=="running" and 2<=done<total and stage_seconds>0:
+                    value["remainingSeconds"] = round(stage_seconds/done*(total-done))
+            break
+    staged = [(e["at"],float(m[1])*2**20) for e in events if (m := _STAGED.search(e["detail"]))]
+    if staged:
+        value["stagedBytes"] = round(staged[-1][1])
+        if state=="running" and len(staged)>=2 and staged[-1][0]>staged[-2][0]:
+            value["bytesPerSecond"] = round((staged[-1][1]-staged[-2][1])/(staged[-1][0]-staged[-2][0]))
+    for e in reversed(events):
+        if match := _REUSED.search(e["detail"]):
+            value["reused"] = int(match[1])
+            break
+    return value
 
 
 def source_title(db, video, verified_title=""):

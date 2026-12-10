@@ -9,7 +9,9 @@ TEMPLATES = {
 }
 POSITIONS = {"lower":(2,300), "middle":(2,655), "upper":(8,245)}
 # Automatic placement may also use these. Each is (ASS alignment, vertical margin) on the 1080 x 1920 canvas.
-PLACEMENTS = dict(POSITIONS,**{"lower-edge":(2,220), "upper-edge":(8,150), "raised":(2,480), "dropped":(8,420)})
+# "seam" centres two lines on the join of a two-person split (y = 960), between the upper subject and the lower one.
+PLACEMENTS = dict(POSITIONS,**{"lower-edge":(2,220), "upper-edge":(8,150), "raised":(2,480), "dropped":(8,420),
+                               "seam":(2,885)})
 STYLE_FIELDS = {"template","font","size","stroke","shadow","position","color","activeColor","wrap"}
 
 
