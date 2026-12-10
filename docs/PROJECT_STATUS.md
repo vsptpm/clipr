@@ -4,6 +4,21 @@ Updated December 10, 2026 (sprint 20).
 
 ## Current checkpoint
 
+- **Sprint 21, December 10: local editorial intelligence (EVL-018, EDT-025, EDT-026, EDT-022, EDT-024, EDT-027, UIX-036, UIX-037, RFM-010, EVL-019, EVL-020; M0). Committed, not active; the live Studio still runs `1c8d833`.**
+  - **Owner evidence:** fitness vlog, 3 of 5 approved; rejections for weak hooks and bad endings; all 5 from the first 40 %. One test only.
+  - **Cause:** density-v1 normalises each window to its own best, so ties at 60 go to the earliest windows. Its splitter breaks Malayalam words.
+  - **New opt-in engine `deterministic:editorial-v1`:**
+    - scores the whole source on one scale;
+    - keeps a 40-candidate pool;
+    - scores openings and endings;
+    - cuts at pauses inside rows with matching captions;
+    - checks topic drift.
+    - Vlog picks spread 2/2/1 by third. 18 s and 1.03 GB with audio evidence; 0.3 s text only.
+    - Its readings do not separate the owner's approved and rejected clips, so it is unvalidated.
+  - **Semantic check (Gemma 3 4B):** discriminates but is unvalidated; 27 s per candidate, 3.8 GB. Evaluation only.
+  - **UIX-036, UIX-037:** a provider failure is kept out of project status; decided clips show the payoff warning in Checker's notes. Sandbox verified, not live.
+  - **Tests:** backend 523/523, TypeScript clean, browser 185/185.
+  - **Next:** owner blind ratings (`storage/validation/sprint21/blind-review/review.html`). Activation needs owner approval and an idle restart. [SPRINT_21.md](SPRINT_21.md)
 - **UI polish pass, December 10 (UIX-035; M0).** **Live on `1c8d833`** after an approved restart (database, clips, files and decisions preserved).
   - **Change:** frontend only, verified in an isolated sandbox on copied data. Thirteen small fixes to badges, caption notices, card alignment, counts, the segment rail, monitor controls, CC size and timeline labels.
   - **Tests:** browser 183/183, TypeScript, production build, backend 488/488.

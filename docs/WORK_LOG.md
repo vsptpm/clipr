@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Sprint 20 (December 10): sprint 19 is live on `b0428c1` and the Paalukachal legacy captions are rebuilt. The sprint 20 usability changes (`92a1a1d`) are verified but not live. Activated live on `a4b32c5` with owner approval. Next: fresh owner acceptance testing ([OWNER_ACCEPTANCE_GUIDE.md](OWNER_ACCEPTANCE_GUIDE.md)).
+- **Next checkpoint:** Sprint 21 (December 10): local editorial discovery `deterministic:editorial-v1` committed opt-in and not active (default density-v1); UIX-036/UIX-037 committed, not live; live Studio still `1c8d833`. Next: owner blind ratings of baseline vs new fitness clips (EVL-019), then an activation decision. [SPRINT_21.md](SPRINT_21.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,29 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 10, 2026 · Sprint 21: local editorial intelligence
+
+- **Tasks:**
+  - EVL-018: added, completed.
+  - EDT-025 (P0), EDT-026, EDT-027, UIX-036, UIX-037: added, in progress.
+  - EDT-022, EDT-024: moved to in progress.
+  - RFM-010, EVL-020: added, pending.
+  - EVL-019: added, blocked on owner ratings.
+- **Owner evidence:** fitness vlog `e26c1d91`, 3 of 5 approved, rejections for weak hooks and bad endings, all from the first 40 %, all with the payoff warning. Decisions only read.
+- **Investigation:** the stored job shows full coverage (32 windows, nominations 28/33/34 by third). The cause is per-window score normalisation plus start-time tie-breaks, and Malayalam words split into fragments.
+- **Built** (commit `31e8ab0`): `engine/local_discovery.py`, opt-in via selector `editorial` or `engine highlights --editorial`.
+  - Phrases cut at token pauses inside rows; caption track at the same phrases.
+  - Whole-source single-scale scoring with position-free ties.
+  - Opening, ending and drift features; 40-candidate pool; repetition penalty; no forced coverage.
+  - Optional loudness and chunked YAMNet reactions.
+  - On the vlog: picks 2/2/1 by third; 18.1 s and 1.03 GB with audio, idle M4.
+- **Semantic check** (commit `0ec8c0e`, agent): Gemma 3 4B on 25 candidates, 754 s, 3.78 GB peak, yes share 0.10, grounded 0.93. Qwen said yes to everything. Evaluation only.
+- **App fixes** (commit `a415661`, agent): provider failure apart from project status; Checker's notes on decided clips. RFM-010 investigated, not implemented.
+- **Blind pack:** `storage/validation/sprint21/blind-review/` (10 clips, seed 21).
+- **Tests:** backend 523/523, TypeScript clean, browser 185/185 in 14 suites (sandbox provider usage none, 0 YouTube seconds).
+- **Provider usage:** none before or after; no Gemini request, no model download.
+- **Not done:** live Studio not restarted; no production default changed; no owner project, clip, decision or export modified.
 
 ## December 10, 2026 · Activation of `1c8d833` (owner approved)
 
