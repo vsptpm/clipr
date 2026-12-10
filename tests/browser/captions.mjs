@@ -252,7 +252,7 @@ await suite("captions", async t => {
   await t.test("export: duration matches the cut, picture starts on the cut, rendered timeline.json/report.json and burned-in caption timing match the saved cues", async () => {
     await t.openProject(title);
     await t.evaluate(`${cardButton(0,"Approve")}.click()`);
-    await t.waitFor(`${cardButton(0,"Approve")}.disabled && ${card(0)}.textContent.includes('Approved')`,15,"clip approved");
+    await t.waitFor(`!${cardButton(0,"Approve")} && ${card(0)}.textContent.includes('Approved')`,15,"clip approved");
     t.equal((await clipOf(clipA.id)).decision,"approved","decision in the API");
     await t.evaluate(`${cardButton(0,"Preview")}.click()`);
     await t.waitFor("Boolean(document.querySelector('.preview'))",10,"preview panel");
@@ -537,7 +537,7 @@ await suite("captions", async t => {
     t.equal([answer.cues,answer.approximate,answer.details.status,answer.details.lowConfidence],[[own,own],false,"measured",2],"placement the preview is given");
 
     await t.evaluate(`${cardButton(2,"Approve")}.click()`);
-    await t.waitFor(`${cardButton(2,"Approve")}.disabled && ${card(2)}.textContent.includes('Approved')`,15,"clip approved");
+    await t.waitFor(`!${cardButton(2,"Approve")} && ${card(2)}.textContent.includes('Approved')`,15,"clip approved");
     await t.evaluate(`${cardButton(2,"Preview")}.click()`);
     await t.waitFor("Boolean(document.querySelector('.preview'))",10,"preview panel");
     await exportFromPreview(2,clipC.id,"Export MP4","Export this clip?");

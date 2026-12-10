@@ -43,6 +43,7 @@
   --canvas-ink: #f4f4f5;
   --canvas-veil: #0b0c1026;
   --canvas-veil-strong: #0b0c1060;
+  --canvas-caption-drop: #000000af; /* the export's caption shadow: black at 69% (ASS &H50) */
   --canvas-chip: #111217ed;
   --radius: 9px;
   --control: 38px;
@@ -238,7 +239,9 @@ textarea { min-height: 59px; resize: vertical; }
 .job { min-height: 42px; display: grid; grid-template-columns: minmax(120px,1fr) auto auto; gap: 6px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
 .job p { grid-column: 1/-1; color: var(--muted); font-size: .82rem; }
 .job time { color: var(--ink); }
-.reviewGrid { display: grid; grid-template-columns: minmax(0,960px); gap: var(--gap); align-items: start; }
+/* One width for the whole project view (header, notices, tabs, lists), so their right edges line up (UIX-035). */
+.workHead, .workHead ~ *, .workHead ~ .assets { max-width: 1040px; }
+.reviewGrid { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--gap); align-items: start; }
 .reviewGrid.withPreview { grid-template-columns: minmax(0,1fr) minmax(285px,.67fr); }
 .clipsList { min-width: 0; }
 .candidate { display: grid; grid-template-columns: 107px minmax(0,1fr); gap: 13px; padding: 12px; margin-bottom: 12px; }
@@ -313,10 +316,17 @@ textarea { min-height: 59px; resize: vertical; }
    1cqw is 10.8 export pixels. Size, outline, margins (115 left, 170 right) and each position's vertical margin
    come from engine/caption_styles.py. Two-line screens break where the export breaks (caption-lines.ts). */
 .sourceMonitor { container-type: inline-size; }
-.sourceCaption { --caption-size: 66; --caption-stroke: 4; position: absolute; left: 10.65cqw; right: 15.74cqw; bottom: 27.78cqw; margin: 0;
-  font-family: Arial, "Noto Sans Malayalam", "Nirmala UI", sans-serif; font-size: calc(var(--caption-size) / 10.8 * 1cqw); line-height: 1.22;
+/* Caption faces for the preview (UIX-035). libass sizes a font so ascent plus descent equals the ASS size; CSS sizes
+   the em. These scale each script's glyphs to the export's: Arial by 1/1.117, the macOS Malayalam fonts by 0.847
+   (measured against libass renders at 1080 px). Elsewhere local() misses and the plain stack below applies. */
+@font-face { font-family: "Clipr Caption"; src: local("Arial"), local("ArialMT"); size-adjust: 89.5%; unicode-range: U+0000-0CFF, U+0D80-10FFFF; }
+@font-face { font-family: "Clipr Caption"; src: local("Malayalam Sangam MN"), local("MalayalamSangamMN"), local("Noto Sans Malayalam"); size-adjust: 84.7%;
+  unicode-range: U+0D00-0D7F, U+200C-200D, U+25CC; }
+.sourceCaption { --caption-size: 66; --caption-stroke: 4; --caption-shadow: 2; position: absolute; left: 10.65cqw; right: 15.74cqw; bottom: 27.78cqw; margin: 0;
+  font-family: "Clipr Caption", Arial, "Noto Sans Malayalam", "Nirmala UI", sans-serif; font-size: calc(var(--caption-size) / 10.8 * 1cqw); line-height: 1.22;
   white-space: pre-line; text-align: center; color: var(--canvas-ink); -webkit-text-stroke: calc(var(--caption-stroke) / 5.4 * 1cqw) var(--canvas-deep);
-  paint-order: stroke fill; text-shadow: 0 .1cqw .2cqw var(--canvas-veil-strong); }
+  paint-order: stroke fill;
+  text-shadow: calc(var(--caption-shadow) / 10.8 * 1cqw) calc(var(--caption-shadow) / 10.8 * 1cqw) 0 var(--canvas-caption-drop); }
 .sourceOverlay { inset: 7% 6% auto; font-size: clamp(.63rem,1vw,.86rem); padding: 4px 5px; border-radius: 4px; background: var(--canvas-chip);
   color: var(--canvas-ink); -webkit-text-stroke: 0; white-space: normal; }
 .caption-upper { top: 22.69cqw; bottom: auto; }
@@ -532,7 +542,7 @@ kbd { padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 4px
 .sourceSide { display: grid; gap: 10px; min-width: 0; }
 .assets { max-width: 1180px; }
 .projectFooter > span:last-child { white-space: nowrap; }
-[data-selection-summary] { margin: 0 0 14px; max-width: 960px; }
+[data-selection-summary] { margin: 0 0 14px; }
 .menu > div { display: grid; gap: 4px; min-width: 270px; }
 .menu > div .button { width: 100%; inline-size: 100%; justify-content: flex-start; }
 .callout { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }

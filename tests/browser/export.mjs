@@ -114,7 +114,7 @@ await suite("export", async t => {
   async function approve(name, id) {
     await cardClick(name,"Approve");
     await until(async () => (await clipState(id)).decision==="approved",15,"approval of "+name);
-    await t.waitFor(`(() => { const b = ${cardButton(name,"Approve")}; return Boolean(b) && b.disabled; })()`,20,"card to show the approval");
+    await t.waitFor(`(() => { const card = ${cardButton(name,"Undecide")}; return Boolean(card) && !${cardButton(name,"Approve")}; })()`,20,"card to show the approval");
   }
   /** Preview the clip, press the export button, confirm the dialog and wait for the new render. */
   async function exportThroughUi(name, id) {

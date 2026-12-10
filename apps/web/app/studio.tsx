@@ -496,8 +496,9 @@ export default function Studio() {
             }}>Review payoff edit</button> : null}
           </div>
           <div className="actions">
-            {["approved","rejected"].map(decision => <button className="button" key={decision}
-              disabled={working || clip.decision===decision} onClick={() => void act(() => request("clips/"+clip.id,"PATCH",
+            {/* The current decision shows as the status tag; only the other decision and Undecide are offered. */}
+            {["approved","rejected"].filter(decision => decision!==clip.decision).map(decision => <button className="button" key={decision}
+              disabled={working} onClick={() => void act(() => request("clips/"+clip.id,"PATCH",
                 {revision:clip.revision,timeline:clip.timeline,decision}),decision==="approved" ? "Clip approved" : "Clip rejected")}>
               {decision==="approved" ? "Approve" : "Reject"}</button>)}
             {clip.decision==="approved" || clip.decision==="rejected" ? <button className="button" disabled={working}

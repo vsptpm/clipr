@@ -102,11 +102,12 @@ export type CaptionPlacement = {
   cues?: (string | null)[]; segments?: Record<string,(string | null)[]>; approximate?: boolean;
 };
 export type PlaceCaptions = (timeline: object, signal: AbortSignal) => Promise<CaptionPlacement>;
-export type CaptionAppearance = { template?: string; position?: string; size?: number; stroke?: number };
+export type CaptionAppearance = { template?: string; position?: string; size?: number; stroke?: number; shadow?: number };
 
-/** Font size and outline of each template on the 1080 × 1920 export (engine/caption_styles.py). */
-const TEMPLATE_STYLE: Record<string,{size:number,stroke:number,bold:boolean}> = {
-  minimal:{size:60,stroke:3,bold:false}, karaoke:{size:66,stroke:4,bold:false}, bold:{size:80,stroke:6,bold:true}, dynamic:{size:72,stroke:5,bold:true},
+// Mirrors engine/caption_styles.py TEMPLATES (size, outline, shadow), so the preview draws what the export burns in.
+const TEMPLATE_STYLE: Record<string,{size:number,stroke:number,shadow:number,bold:boolean}> = {
+  minimal:{size:60,stroke:4,shadow:2,bold:false}, karaoke:{size:66,stroke:4,shadow:2,bold:false},
+  bold:{size:80,stroke:6,shadow:3,bold:true}, dynamic:{size:72,stroke:5,shadow:2,bold:true},
 };
 
 /** One caption screen drawn as the export burns it in: the template's size and outline scaled to the monitor, the
@@ -116,10 +117,11 @@ export function CaptionScreen({ text, appearance, position, cue, at }: { text: s
   const own = TEMPLATE_STYLE[appearance?.template ?? "karaoke"] ?? TEMPLATE_STYLE.karaoke;
   const size = typeof appearance?.size==="number" ? appearance.size : own.size;
   const stroke = typeof appearance?.stroke==="number" ? appearance.stroke : own.stroke;
+  const shadow = typeof appearance?.shadow==="number" ? appearance.shadow : own.shadow;
   // A cue too long for two lines is shown as the export shows it: consecutive two-line screens (CAP-018).
   const lines = (cue && at!==undefined ? displayLinesAt(cue,at,size) : null) ?? captionLines(text,size);
   return <p className={`sourceCaption caption-${position}`} data-caption-lines={lines.length}
-    style={{"--caption-size":String(size),"--caption-stroke":String(stroke),fontWeight:own.bold ? 700 : undefined} as CSSProperties}>
+    style={{"--caption-size":String(size),"--caption-stroke":String(stroke),"--caption-shadow":String(shadow),fontWeight:own.bold ? 700 : undefined} as CSSProperties}>
     {lines.join("\n")}</p>;
 }
 /** CC on the preview monitor (UIX-034). Hides captions in this preview only: nothing is saved, and the export still

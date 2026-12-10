@@ -2,11 +2,15 @@
 import re
 
 TEMPLATES = {
-    "minimal": dict(size=60, stroke=3, shadow=1, position="lower", color="#ffffff", activeColor="#ffe174"),
-    "karaoke": dict(size=66, stroke=4, shadow=1, position="lower", color="#ffffff", activeColor="#ffff00"),
+    "minimal": dict(size=60, stroke=4, shadow=2, position="lower", color="#ffffff", activeColor="#ffe174"),
+    "karaoke": dict(size=66, stroke=4, shadow=2, position="lower", color="#ffffff", activeColor="#ffff00"),
     "bold": dict(size=80, stroke=6, shadow=3, position="middle", color="#ffffff", activeColor="#fbce61"),
     "dynamic": dict(size=72, stroke=5, shadow=2, position="lower", color="#ffffff", activeColor="#9effbf"),
 }
+# Readability over bright footage (UIX-035): a 4 px outline on Minimal and a 2 px drop shadow at 69% black on the
+# light templates. Measured on real bright frames, the ring around the letters goes from luma 103 to 72; dark frames
+# are unchanged. The editor preview draws the same outline and shadow (caption-review.tsx, studio.css).
+SHADOW_ALPHA = "50"
 POSITIONS = {"lower":(2,300), "middle":(2,655), "upper":(8,245)}
 # Automatic placement may also use these. Each is (ASS alignment, vertical margin) on the 1080 x 1920 canvas.
 # "seam" centres two lines on the join of a two-person split (y = 960), between the upper subject and the lower one.
@@ -53,7 +57,7 @@ PlayResY: 1920
 WrapStyle: {wrap}
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Clipr,{style['font']},{style['size']},&H00{bgr(style['color'])},&H00{bgr(style['activeColor'])},&H00101010,&H80000000,{bold},0,0,0,100,100,0,0,1,{style['stroke']},{style['shadow']},{align},115,170,{margin},1
+Style: Clipr,{style['font']},{style['size']},&H00{bgr(style['color'])},&H00{bgr(style['activeColor'])},&H00101010,&H{SHADOW_ALPHA}000000,{bold},0,0,0,100,100,0,0,1,{style['stroke']},{style['shadow']},{align},115,170,{margin},1
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
