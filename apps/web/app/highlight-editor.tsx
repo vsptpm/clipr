@@ -2,7 +2,8 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { PanelLeft, PanelRight, Plus, Redo2, RefreshCw, Scissors, Undo2 } from "lucide-react";
-import { commandKey, LAYOUT_CHOICES, layoutHint, ShortcutHelp, SplitPreview, useEditorShortcuts, useHistory, usePanels, type RebuildCaptions } from "./editor-tools";
+import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, layoutHint, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
+  useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
   type Cue, type CaptionReview, type PlaceCaptions } from "./caption-review";
@@ -12,7 +13,8 @@ type Style = "minimal" | "karaoke" | "bold" | "dynamic";
 export type Timeline = {
   title: string; startSeconds: number; endSeconds: number; captions?: Cue[];
   captionAppearance?: { template: Style; size?: number; position?: string; font?: string; color?: string; activeColor?: string; stroke?: number; shadow?: number; wrap?: string };
-  framing?: { mode: "center" | "fit" | "split" | "track" | "auto" | "full-frame"; centre?: number; left?: number; right?: number };
+  framing?: { mode: "center" | "fit" | "split" | "track" | "auto" | "full-frame"; centre?: number; left?: number; right?: number;
+    headroom?: number; keyframes?: [number, number][]; fitRanges?: [number, number][]; planned?: boolean };
   output?: { width: number; height: number; fps: number; crf?: number };
   normaliseAudio?: boolean;
 };
@@ -42,7 +44,10 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
   const [at,setAt] = useState(0);
   // Blurred background preview, as in the story editor: a small canvas of the current frame behind the picture.
   const backdrop = useRef<HTMLCanvasElement>(null);
-  const fitted = timeline.framing?.mode==="fit";
+  const [aspect,setAspect] = useState(16/9);
+  // Planned Automatic layouts (UIX-029) are cut-relative: whole-picture shots and the crop follow the output time.
+  const fitted = showsWholePicture(timeline.framing,at);
+  const crop = fitted ? undefined : cropPosition(timeline.framing?.keyframes?.length ? timeline.framing : undefined,at,aspect);
   useEffect(()=>{
     const canvas = backdrop.current, video = media.current;
     if (!fitted || !canvas || !video || video.readyState<2 || !video.videoHeight) return;
@@ -116,8 +121,11 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
     <div className={`sourceMonitor framing-${timeline.framing?.mode ?? "center"}`}>
       {fitted ? <canvas ref={backdrop} className="fitBackdrop" width={90} height={160} aria-hidden="true"/> : null}
       {timeline.framing?.mode==="split" ? <SplitPreview media={media} framing={timeline.framing}/> : null}
+      <LayoutBadge framing={timeline.framing}/>
       <video ref={media} src={source} playsInline preload="metadata" aria-label="Source highlight preview"
-        onLoadedMetadata={event => { event.currentTarget.currentTime=startSeconds; }}
+        style={crop ? {objectFit:"cover",objectPosition:crop} : fitted ? {objectFit:"contain"} : undefined}
+        onLoadedMetadata={event => { const {videoWidth,videoHeight} = event.currentTarget; if (videoHeight) setAspect(videoWidth/videoHeight);
+          event.currentTarget.currentTime=startSeconds; }}
         onTimeUpdate={event => position(event.currentTarget)} onSeeked={event => position(event.currentTarget)}
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
         onError={() => setPlaybackError("The source video could not be opened.")}/>
@@ -131,8 +139,8 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
   </div>;
 }
 
-export function HighlightEditor({ initial, generatedCaptions, duration, source, videoId, review, warning, busy, onDirty, onSave, onStory, onShots, placeCaptions, rebuild }: {
-  placeCaptions?: PlaceCaptions; rebuild?: RebuildCaptions;
+export function HighlightEditor({ initial, generatedCaptions, duration, source, videoId, review, warning, busy, onDirty, onSave, onStory, onShots, placeCaptions, rebuild, planLayout }: {
+  placeCaptions?: PlaceCaptions; rebuild?: RebuildCaptions; planLayout?: PlanLayout;
   initial: Timeline; generatedCaptions: Cue[]; duration: number; busy: boolean;
   source?: string; videoId: string; review?: CaptionReview | null; warning?: string;
   onDirty: () => void;
@@ -173,6 +181,7 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
   const span = draft.endSeconds-draft.startSeconds;
   const shown = cuesInCut(draft.captions,Math.max(0,span));
   // Only what placement depends on is sent, so unrelated edits do not measure again.
+  const layoutPlan = useLayoutPlan(planLayout);
   const placement = useCaptionPlacement(appearance.position==="auto" && Boolean(source) && Boolean(shown?.length) && span>=MINIMUM_CUT,
     {title:draft.title,startSeconds:draft.startSeconds,endSeconds:draft.endSeconds,framing:draft.framing,
       captionAppearance:appearance,captions:shown?.map(({start,end,text,textMode}) => ({start,end,text,textMode}))},placeCaptions);
@@ -205,6 +214,8 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
     undo,redo,save:() => submit(onSave),
   });
   const lastCueEnd = draft.captions?.at(-1)?.end || 0;
+  const highlightPlan = draft.framing?.mode==="auto" ? planFor(layoutPlan.plans,"highlight",draft.startSeconds,draft.endSeconds) : undefined;
+  const previewFraming = highlightPlan ? {...highlightPlan.framing,mode:highlightPlan.framing.mode as NonNullable<Timeline["framing"]>["mode"],planned:true} : draft.framing;
   const layout = <><label>Layout<select value={draft.framing?.mode || "center"}
     onChange={event => change({framing:{mode:event.target.value as NonNullable<Timeline["framing"]>["mode"]}})}>
     {LAYOUT_CHOICES.map(([id,label]) => <option key={id} value={id}>{label}</option>)}</select></label>
@@ -215,7 +226,9 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
         onChange={event => change({framing:{mode:"split",left:draft.framing?.left,right:event.target.valueAsNumber}},"split-bottom")}/></label></> :
       !draft.framing || draft.framing.mode==="center" ? <label>Horizontal crop centre<input type="range" min="0" max="1" step=".01"
         value={draft.framing?.centre ?? .5} onChange={event => change({framing:{mode:"center",centre:event.target.valueAsNumber}},"crop-centre")}/></label> : null}
-    <p className="hint">Automatic crop and following a face are worked out during export. Split screen is previewed as it will be exported.</p></>;
+    {draft.framing?.mode==="auto" && source ? <AutoLayoutPlan planned={planFor(layoutPlan.plans,"highlight",draft.startSeconds,draft.endSeconds)}
+      state={layoutPlan.state} error={layoutPlan.error} available={layoutPlan.available} onPlan={() => void layoutPlan.run(draft)}/> :
+      <p className="hint">Following a face is worked out during export. Split screen and blurred background are previewed as they will be exported.</p>}</>;
   const captions = <>
     <CaptionReviewNotice review={review}/>
     {rebuild ? <div className="rebuildCaptions">
@@ -287,7 +300,7 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
       </aside>
       <section className="editMonitor" aria-label="Draft preview">
         <header><h2>Preview</h2><span>9:16</span></header>
-        {source ? <HighlightPlayback ref={player} source={source} timeline={{...draft,captions:shown}} seek={seek} onPosition={setPlayhead}
+        {source ? <HighlightPlayback ref={player} source={source} timeline={{...draft,captions:shown,framing:previewFraming}} seek={seek} onPosition={setPlayhead}
           placed={placement.placement?.cues}/> :
           <iframe title="YouTube segment preview" allowFullScreen src={`https://www.youtube.com/embed/${videoId}?start=${Math.floor(draft.startSeconds)}&end=${Math.ceil(draft.endSeconds)}`}/>}
       </section>

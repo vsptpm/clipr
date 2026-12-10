@@ -559,3 +559,8 @@ kbd { padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 4px
   .editorBar > .actions { flex-wrap: wrap; justify-content: start; max-width: none; flex-shrink: 1; }
 }
 @media (max-width: 900px) { .editorBar .shortcuts > div { left: 0; right: auto; max-width: calc(100vw - 24px); } }
+/* Automatic layout preview (UIX-029). */
+.layoutBadge { position: absolute; top: 8px; left: 8px; right: 8px; z-index: 3; margin: 0; padding: 3px 7px; justify-self: start; width: fit-content; border-radius: 5px; background: var(--canvas-chip); color: var(--canvas-ink); font-size: .72rem; }
+.autoPlan { display: grid; gap: 6px; }
+.autoPlan .button { justify-self: start; }
+.autoPlan .hint { margin: 0; }

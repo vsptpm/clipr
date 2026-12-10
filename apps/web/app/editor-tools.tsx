@@ -180,3 +180,88 @@ export function SplitPreview({media, framing}: {media: RefObject<HTMLVideoElemen
 
 /** Rebuild captions from the saved transcript, offered inside the editor's Captions tab (UIX-022). */
 export type RebuildCaptions = {blocked: boolean; run: () => void};
+
+/** A framing as saved or as the export plans it. Story keyframes and whole-picture ranges are in source seconds;
+ *  a highlight's are relative to its start. */
+export type Framing = { mode: string; centre?: number; left?: number; right?: number; headroom?: number;
+  keyframes?: [number, number][]; fitRanges?: [number, number][]; planned?: boolean };
+export type LayoutPlan = { framing: Framing; startSeconds: number; endSeconds: number; note?: string | null };
+export type PlanLayout = (timeline: object) => Promise<{ plans: Record<string, LayoutPlan>; elapsedSeconds: number }>;
+
+/** Horizontal crop position of a 9:16 window for a centre or keyframed crop, as an object-position value. */
+export function cropPosition(framing: Framing | undefined, time: number, aspect: number) {
+  if (!framing || !["center","track"].includes(framing.mode)) return undefined;
+  const points = framing.keyframes;
+  let centre = framing.centre ?? .5;
+  if (points?.length) {
+    const next = points.findIndex(([at])=>time<at);
+    if (next===-1) centre = points[points.length-1][1];
+    else if (next===0) centre = points[0][1];
+    else {
+      const [[a,x],[b,y]] = points.slice(next-1,next+1);
+      centre = x+(y-x)*(time-a)/(b-a);
+    }
+  }
+  const width = Math.min(1,(9/16)/aspect);
+  return width<1 ? `${100*Math.max(0,Math.min(1,(centre-width/2)/(1-width)))}% 50%` : "center";
+}
+
+/** True where the planned layout shows the whole picture over a blurred background at this time. */
+export function showsWholePicture(framing: Framing | undefined, time: number) {
+  return framing?.mode==="fit" || !!framing?.fitRanges?.some(([a,b]) => a<=time && time<b);
+}
+
+/** The plan for one cut, only while the cut still has the times it was planned for. */
+export function planFor(plans: Record<string, LayoutPlan>, key: string, start: number, end: number) {
+  const plan = plans[key];
+  return plan && Math.abs(plan.startSeconds-start)<1e-6 && Math.abs(plan.endSeconds-end)<1e-6 ? plan : undefined;
+}
+
+export function describePlan(framing: Framing) {
+  if (framing.mode==="split") return "Split screen: two people, one per half";
+  if (framing.mode==="fit") return "Blurred background: no crop keeps everyone in frame";
+  if (framing.mode==="track" && framing.fitRanges?.length)
+    return `Crop that follows the group, with the whole picture in ${framing.fitRanges.length} ${framing.fitRanges.length===1 ? "shot" : "shots"}`;
+  if (framing.mode==="track") return "Crop that follows the face";
+  return "Centre crop";
+}
+
+/** Asks the API what Automatic will do for the draft's cuts (UIX-029). Plans are kept per cut and times. */
+export function useLayoutPlan(planLayout?: PlanLayout) {
+  const [plans,setPlans] = useState<Record<string, LayoutPlan>>({});
+  const [state,setState] = useState<"idle" | "loading" | "error">("idle");
+  const [error,setError] = useState("");
+  const run = useCallback(async (timeline: object) => {
+    if (!planLayout) return;
+    setState("loading"); setError("");
+    try {
+      const result = await planLayout(timeline);
+      setPlans(previous => ({...previous,...result.plans}));
+      setState("idle");
+    } catch (failure) {
+      setState("error");
+      setError(failure instanceof Error ? failure.message : "The automatic layout could not be planned");
+    }
+  },[planLayout]);
+  return {plans,state,error,run,available:!!planLayout};
+}
+
+/** Under the Layout choice when it is Automatic: calculate the plan, or say what it will be. */
+export function AutoLayoutPlan({planned, state, error, available, onPlan}: {planned?: LayoutPlan; state: "idle" | "loading" | "error";
+  error: string; available: boolean; onPlan: () => void}) {
+  return <div className="autoPlan" data-auto-plan={planned ? "planned" : state==="loading" ? "loading" : "not-planned"}>
+    <p className="hint">{planned ? <>Planned for export: <strong>{describePlan(planned.framing)}</strong>.
+      The preview shows it. Change the cut and it is planned again.</> :
+      "Automatic layout is worked out from the faces in each shot. It has not been calculated for this cut yet, so the preview shows the whole picture."}</p>
+    {available && !planned ? <button className="button" type="button" data-plan-layout disabled={state==="loading"} onClick={onPlan}>
+      {state==="loading" ? "Calculating layout…" : "Preview automatic layout"}</button> : null}
+    {state==="error" ? <p className="error" role="alert">{error}</p> : null}
+  </div>;
+}
+
+/** A label on the preview saying whether an Automatic layout is shown as planned or not calculated. */
+export function LayoutBadge({framing}: {framing?: Framing}) {
+  if (framing?.mode==="auto") return <p className="layoutBadge" data-layout-unplanned>Automatic layout not calculated · whole picture shown</p>;
+  if (framing?.planned) return <p className="layoutBadge" data-layout-planned>Automatic · {describePlan(framing).split(":")[0]}</p>;
+  return null;
+}

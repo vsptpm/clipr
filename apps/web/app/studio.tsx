@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Activity, ArrowLeft, ArrowRight, ChevronRight, CirclePlay, Download, Film, FolderOpen,
   PanelsTopLeft, Link2, Plus, Scissors, Settings, Trash2, X } from "lucide-react";
 import { StoryEditor, StoryPlayback, type StoryTimeline } from "./story-editor";
+import type { LayoutPlan } from "./editor-tools";
 import { CaptionReviewNotice, type CaptionPlacement, type Cue, type CaptionReview } from "./caption-review";
 import { AppearanceSwitcher, clock, ConfirmDialog, EmptyState, JobProgress, LoadingState, megabytes, StatusPill,
   type Confirmation, type Progress } from "./studio-ui";
@@ -108,7 +109,7 @@ function parseDuration(text: string) {
 }
 
 function size(bytes: number) {
-  return bytes>=2**30 ? (bytes/2**30).toFixed(1)+" GB" : Math.max(1,Math.round(bytes/2**20))+" MB";
+  return bytes>=1e9 ? (bytes/1e9).toFixed(1)+" GB" : Math.max(1,Math.round(bytes/1e6))+" MB";   // decimal, as file managers show (UIX-030)
 }
 
 function timestamp(n: number) {
@@ -200,6 +201,8 @@ export default function Studio() {
   const projectId = detail?.id;
   const mapStory = useCallback((story: Timeline | StoryTimeline, signal?: AbortSignal) =>
     request<StoryTimeline>("projects/"+projectId+"/story-map","POST",story,signal),[projectId]);
+  const planLayout = useCallback((timeline: object) =>
+    request<{plans: Record<string,LayoutPlan>; elapsedSeconds: number}>("projects/"+projectId+"/layout-plan","POST",timeline),[projectId]);
   const placeCaptions = useCallback((timeline: object, signal: AbortSignal) =>
     request<CaptionPlacement>("projects/"+projectId+"/caption-placement","POST",timeline,signal),[projectId]);
 
@@ -584,11 +587,11 @@ export default function Studio() {
             <StoryEditor key={editing.id+editing.revision} initial={editing.timeline} duration={detail.duration}
               source={source} existingCaptions={editing.generatedSegmentCaptions} mapStory={mapStory} placeCaptions={placeCaptions}
               review={editing.captionFidelity} warning={editing.editorialCompleteness?.reason} onDirty={() => setDraftDirty(true)}
-              rebuild={rebuildOption} onSave={saveTimeline} busy={working}/>
+              rebuild={rebuildOption} planLayout={planLayout} onSave={saveTimeline} busy={working}/>
             : <HighlightEditor key={editing.id+editing.revision} initial={editing.timeline} generatedCaptions={editing.generatedCaptions}
               source={source} videoId={detail.video} review={editing.captionFidelity} warning={editing.editorialCompleteness?.reason}
               placeCaptions={placeCaptions} duration={detail.duration} busy={working} onDirty={() => setDraftDirty(true)}
-              rebuild={rebuildOption} onSave={saveTimeline} onStory={draft => act(async () => {
+              rebuild={rebuildOption} planLayout={planLayout} onSave={saveTimeline} onStory={draft => act(async () => {
                 const timeline = await mapStory(draft);
                 setDraftDirty(true);
                 setEditing({...editing,timeline});

@@ -2,7 +2,8 @@
 
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { ArrowDown, ArrowUp, Copy, PanelLeft, PanelRight, Plus, Redo2, RefreshCw, Trash2, Undo2 } from "lucide-react";
-import { commandKey, LAYOUT_CHOICES, layoutHint, ShortcutHelp, SplitPreview, useEditorShortcuts, useHistory, usePanels, type RebuildCaptions } from "./editor-tools";
+import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, layoutHint, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
+  useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
   type CaptionReview, type Cue, type PlaceCaptions } from "./caption-review";
@@ -12,7 +13,7 @@ type Layout = "center" | "full-frame" | "fit" | "split" | "track" | "auto";
 type Template = "minimal" | "karaoke" | "bold" | "dynamic";
 type Segment = {
   id: string; sourceVideoId: string; startSeconds: number; endSeconds: number; playbackSpeed?: number;
-  framing?: { mode: Layout; centre?: number; left?: number; right?: number; keyframes?: [number, number][] };
+  framing?: { mode: Layout; centre?: number; left?: number; right?: number; headroom?: number; keyframes?: [number, number][]; fitRanges?: [number, number][]; planned?: boolean };
   captions?: Cue[]; captionsEnabled?: boolean; captionAppearance?: { template: Template; position?: string };
   normaliseAudio?: boolean; audioFadeMs?: number; purpose?: string;
   directorDecision?: { subject?: string; regionOfInterest?: string };
@@ -49,22 +50,6 @@ function estimate(segments: Segment[]): Cut[] {
   });
 }
 
-function cropPosition(framing: Segment["framing"], sourceTime: number, aspect: number) {
-  if (!framing || !["center","track"].includes(framing.mode)) return undefined;
-  const points = framing.keyframes;
-  let centre = framing.centre ?? .5;
-  if (points?.length) {
-    const next = points.findIndex(([at])=>sourceTime<at);
-    if (next===-1) centre = points[points.length-1][1];
-    else if (next===0) centre = points[0][1];
-    else {
-      const [[a,x],[b,y]] = points.slice(next-1,next+1);
-      centre = x+(y-x)*(sourceTime-a)/(b-a);
-    }
-  }
-  const width = Math.min(1,(9/16)/aspect);
-  return width<1 ? `${100*Math.max(0,Math.min(1,(centre-width/2)/(1-width)))}% 50%` : "center";
-}
 
 export function StoryPlayback({ source, mapping, segments, seek, onPosition, placed, ref }: {
   placed?: Record<string,(string | null)[]>;
@@ -167,7 +152,7 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
   useImperativeHandle(ref,() => ({toggle:() => void play()}));
 
   const segment = segments.find(item => item.id===cuts[index.current]?.id);
-  const fitted = segment?.framing?.mode==="fit";
+  const fitted = showsWholePicture(segment?.framing,sourceTime);
   useEffect(()=>{
     const canvas = backdrop.current, media = video.current;
     if (!fitted || !canvas || !media || media.readyState<2 || !media.videoHeight) return;
@@ -190,8 +175,10 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
     <div className={`sourceMonitor framing-${segment?.framing?.mode ?? "full-frame"}`}>
       {fitted ? <canvas ref={backdrop} className="fitBackdrop" width={90} height={160} aria-hidden="true"/> : null}
       {segment?.framing?.mode==="split" ? <SplitPreview media={video} framing={segment.framing}/> : null}
+      <LayoutBadge framing={segment?.framing}/>
       <video ref={video} src={source} preload="metadata" playsInline aria-label="Source sequence preview"
-      style={{objectPosition:cropPosition(segment?.framing,sourceTime,aspect),objectFit:segment?.framing?.keyframes?.length ? "cover" : undefined}}
+      style={{objectPosition:fitted ? undefined : cropPosition(segment?.framing,sourceTime,aspect),
+        objectFit:fitted ? "contain" : segment?.framing?.keyframes?.length ? "cover" : undefined}}
       onLoadedMetadata={event => {
         const {videoWidth,videoHeight}=event.currentTarget;
         if (videoHeight) setAspect(videoWidth/videoHeight);
@@ -213,8 +200,8 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
   </div>;
 }
 
-export function StoryEditor({ initial, duration, source, existingCaptions, mapStory, review, warning, onDirty, onSave, busy, placeCaptions, rebuild }: {
-  placeCaptions?: PlaceCaptions; rebuild?: RebuildCaptions;
+export function StoryEditor({ initial, duration, source, existingCaptions, mapStory, review, warning, onDirty, onSave, busy, placeCaptions, rebuild, planLayout }: {
+  placeCaptions?: PlaceCaptions; rebuild?: RebuildCaptions; planLayout?: PlanLayout;
   initial: StoryTimeline; duration: number; source?: string; existingCaptions: Record<string,Cue[]>;
   mapStory: (story: StoryTimeline, signal?: AbortSignal) => Promise<StoryTimeline>;
   review?: CaptionReview | null; warning?: string;
@@ -235,6 +222,7 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
   const segmentIndex = draft.segments.indexOf(segment);
   const mapping = mapped?.draft===draft ? mapped.mapping : draft.mapping;
   // Only what placement depends on is sent, so unrelated edits do not measure again.
+  const layoutPlan = useLayoutPlan(planLayout);
   const placement = useCaptionPlacement(Boolean(source) && Boolean(mapping) && draft.segments.some(item =>
     item.captionAppearance?.position==="auto" && item.captionsEnabled!==false && item.captions?.length),
     {title:draft.title,output:draft.output,segments:draft.segments.map(item => ({id:item.id,sourceVideoId:item.sourceVideoId,
@@ -358,6 +346,11 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
     remove,undo,redo,save,
   });
 
+  // Preview only (UIX-029): Automatic cuts show the layout the export planned for them, once calculated.
+  const previewSegments = draft.segments.map(item => {
+    const plan = item.framing?.mode==="auto" ? planFor(layoutPlan.plans,item.id,item.startSeconds,item.endSeconds) : undefined;
+    return plan ? {...item,framing:{...plan.framing,mode:plan.framing.mode as Layout,planned:true}} : item;
+  });
   const layoutControls = <><label>Layout<select value={segment.framing?.mode ?? "full-frame"}
     onChange={event => edit({framing:{mode:event.target.value as Layout}})}>
     {layouts.map(([id,label]) => <option key={id} value={id}>{label}</option>)}
@@ -369,7 +362,9 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
       value={segment.framing.left ?? .25} onChange={event => edit({framing:{mode:"split",left:event.target.valueAsNumber,right:segment.framing?.right}},`split-top:${segment.id}`)}/></label>
       <label>Bottom subject<input type="range" min="0" max="1" step=".01" data-split-bottom
         value={segment.framing.right ?? .75} onChange={event => edit({framing:{mode:"split",left:segment.framing?.left,right:event.target.valueAsNumber}},`split-bottom:${segment.id}`)}/></label></> : null}
-    <p className="hint" data-layout-hint>{layoutHint(segment.framing?.mode ?? "full-frame")}</p></>;
+    <p className="hint" data-layout-hint>{layoutHint(segment.framing?.mode ?? "full-frame")}</p>
+    {segment.framing?.mode==="auto" && source ? <AutoLayoutPlan planned={planFor(layoutPlan.plans,segment.id,segment.startSeconds,segment.endSeconds)}
+      state={layoutPlan.state} error={layoutPlan.error} available={layoutPlan.available} onPlan={() => void layoutPlan.run(draft)}/> : null}</>;
   const captions = <>
     <CaptionReviewNotice review={review}/>
     {rebuild ? <div className="rebuildCaptions">
@@ -457,7 +452,7 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
       <section className="editMonitor" aria-label="Draft preview">
         <header><h2>Preview</h2><span>9:16</span></header>
         {source && mapping ? <StoryPlayback ref={player} key={JSON.stringify(mapping)} source={source} mapping={mapping}
-          segments={draft.segments} seek={seek} onPosition={setPlayhead} placed={placement.placement?.segments}/> :
+          segments={previewSegments} seek={seek} onPosition={setPlayhead} placed={placement.placement?.segments}/> :
           !source ? <EmptyState title="No local source">Attach the matching video to preview the sequence.</EmptyState> :
           <LoadingState label={invalid ? "Preview unavailable for these cut times" : "Updating the timeline"}/>}
       </section>

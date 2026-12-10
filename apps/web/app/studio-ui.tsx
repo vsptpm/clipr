@@ -155,7 +155,8 @@ export type Progress = {
 };
 
 export function megabytes(bytes: number) {
-  return bytes>=2**30 ? (bytes/2**30).toFixed(2)+" GB" : (bytes/2**20).toFixed(bytes>=100*2**20 ? 0 : 1)+" MB";
+  // Decimal units, as Finder and Explorer show file sizes (UIX-030).
+  return bytes>=1e9 ? (bytes/1e9).toFixed(2)+" GB" : (bytes/1e6).toFixed(bytes>=100e6 ? 0 : 1)+" MB";
 }
 
 /** Spoken length such as "1 h 4 min", "3 min 05 s" or "42 s". */
