@@ -16,6 +16,17 @@ from .timeline import story_mapping
 INPUT = ["-protocol_whitelist", "file", "-f", "mov"]
 
 
+def progress_arguments(expected_seconds):
+    """FFmpeg's machine-readable progress for the export encode, when Studio asks for it (UIX-026). The planned
+    output length goes beside it, so a percentage is output time encoded against output time planned."""
+    path = os.getenv("CLIPR_RENDER_PROGRESS")
+    if not path:
+        return []
+    Path(path+".json").write_text(json.dumps(dict(expectedSeconds=round(float(expected_seconds),3))),encoding="utf-8")
+    Path(path).unlink(missing_ok=True)
+    return ["-progress",path]   # FFmpeg reports every 0.5 s by default
+
+
 def run(args, cwd=None):
     result = subprocess.run(args, cwd=cwd, capture_output=True, timeout=int(os.getenv("CLIPR_TIMEOUT_SECONDS", "900")))
     if result.returncode:
@@ -280,7 +291,7 @@ def render(source: Path, meta, clip, output, work):
             filters_for_audio += f",{level},aresample=48000"
         filters_for_audio += f",apad,atrim=end_sample={samples},asetpts=N/SR/TB"
         audio_filters = ["-af",filters_for_audio]
-    run(["ffmpeg", "-nostdin", "-v", "error", "-n", "-threads", threads, "-ss", str(clip["startSeconds"]),
+    run(["ffmpeg", "-nostdin", "-v", "error", "-n", *progress_arguments(frames/fps), "-threads", threads, "-ss", str(clip["startSeconds"]),
          "-t", str(span), *INPUT, "-i", str(source),
          "-map", f"0:{meta['videoStream']}", "-map", "0:a:0?", "-map_metadata", "-1", "-filter_threads", threads,
          "-vf", filters, *encoder(threads,clip.get("output",{})),
@@ -346,7 +357,7 @@ def render_story(source, meta, clip, output, work, threads):
     if audio:
         graph.append(f"{''.join(audio)}concat=n={count}:v=0:a=1,asetpts=N/SR/TB[sound]")
     encode_started = time.monotonic()
-    run(["ffmpeg","-nostdin","-v","error","-n",*inputs,"-filter_complex_threads",threads,
+    run(["ffmpeg","-nostdin","-v","error","-n",*progress_arguments(float(mapping.duration)),*inputs,"-filter_complex_threads",threads,
          "-filter_complex",";".join(graph),"-map","[picture]",*(["-map","[sound]"] if audio else []),
          "-map_metadata","-1","-r",str(mapping.fps),*encoder(threads,options),str(output)],cwd=work)
     verify_started = time.monotonic()

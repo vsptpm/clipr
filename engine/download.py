@@ -36,9 +36,10 @@ def arguments(cmd):
     cmd.add_argument('--duration',type=float,required=True,help='Expected project source duration in seconds')
     cmd.add_argument('--language',default='en')
     cmd.add_argument('--output',required=True,type=Path,help='New MP4 destination')
+    cmd.add_argument('--progress',type=Path,help='JSON file updated with bytes done against the exact total, when YouTube states it')
 
 
-def acquire(url, target, expected_seconds, language='en', height=720, *, rights=False, factory=None):
+def acquire(url, target, expected_seconds, language='en', height=720, *, rights=False, factory=None, progress=None):
     # These checks precede importing or constructing the network client.
     if rights is not True:
         raise ValueError('Confirm permission to download and edit this source')
@@ -76,6 +77,23 @@ def acquire(url, target, expected_seconds, language='en', height=720, *, rights=
                 raise ResourceLimit('Download staging exceeds its storage budget')
             if time.monotonic()-started>timeout:
                 raise ResourceLimit('YouTube download timed out; retry starts a fresh transfer')
+        # Bytes done against the exact size of the chosen formats (UIX-025). The total is known only when YouTube
+        # states an exact size for every chosen format; otherwise nothing is written and Studio shows an
+        # indeterminate bar. An approximate size is never used as a total.
+        expected, done, written = None, {}, [0.0]
+        def report(state=None):
+            if progress is None or expected is None or not isinstance(state,dict):
+                return
+            name = state.get('filename') or state.get('tmpfilename') or ''
+            value = (state.get('total_bytes') or state.get('downloaded_bytes')) if state.get('status')=='finished' else state.get('downloaded_bytes')
+            if isinstance(value,(int,float)) and value>=0:
+                done[name] = value
+            if time.monotonic()-written[0]<0.5 and state.get('status')!='finished':
+                return
+            written[0] = time.monotonic()
+            temporary = Path(str(progress)+'.part')
+            temporary.write_text(json.dumps(dict(doneBytes=min(sum(done.values()),expected),totalBytes=expected)),encoding='utf-8')
+            os.replace(temporary,progress)
         def match(info, *, incomplete=False):
             # yt-dlp invokes this on the actual download metadata as well as our preflight.
             if incomplete:
@@ -99,7 +117,7 @@ def acquire(url, target, expected_seconds, language='en', height=720, *, rights=
             merge_output_format='mp4',outtmpl=str(work/'source.%(ext)s'),
             max_filesize=maximum,overwrites=False,continuedl=False,
             socket_timeout=20,retries=2,fragment_retries=2,concurrent_fragment_downloads=1,
-            progress_hooks=[guard],postprocessor_hooks=[guard],match_filter=match,
+            progress_hooks=[guard,report],postprocessor_hooks=[guard],match_filter=match,
             # Use the existing native Node runtime and bundled challenge scripts only.
             js_runtimes={'node':{}},remote_components=set(),
             plugin_dirs=[],cachedir=False,usenetrc=False,
@@ -111,6 +129,10 @@ def acquire(url, target, expected_seconds, language='en', height=720, *, rights=
             reason = match(info)
             if reason:
                 raise ValueError(reason)
+            chosen = info.get('requested_formats') or [info]
+            sizes = [item.get('filesize') for item in chosen]
+            if sizes and all(isinstance(size,int) and size>0 for size in sizes):
+                expected = sum(sizes)
             guard()
             downloaded = downloader.extract_info(canonical,download=True)
             if not isinstance(downloaded,dict) or (reason := match(downloaded)):
@@ -136,6 +158,7 @@ def acquire(url, target, expected_seconds, language='en', height=720, *, rights=
 
 
 def execute(args):
-    result = acquire(args.url,args.output,args.duration,args.language,args.height,rights=args.confirm_rights)
+    result = acquire(args.url,args.output,args.duration,args.language,args.height,rights=args.confirm_rights,
+                     progress=getattr(args,'progress',None))
     args.output.with_suffix('.json').write_text(json.dumps(result),encoding='utf-8')
     print('Source downloaded and validated locally. No AI analysis was requested.')

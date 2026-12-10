@@ -3,11 +3,13 @@ import argparse
 import json
 import logging
 import os
+import re
 import sqlite3
 import subprocess
 import sys
 import time
 from contextlib import closing, contextmanager, ExitStack
+from pathlib import Path
 from uuid import uuid4
 
 import psutil
@@ -238,13 +240,22 @@ def run_job(job, pending=None):
         if model := os.getenv("CLIPR_STUDIO_ALIGN_MODEL"):
             command.extend(["--align-model",model])
     job_log = folder/f"worker-{execution}.log"
+    environment, measured, shown = None, None, None
+    if kind!="analysis":
+        measured = folder/f"render-progress-{execution}.txt"
+        environment = dict(os.environ,CLIPR_RENDER_PROGRESS=str(measured))
     with job_log.open("xb") as log:
-        process = subprocess.Popen(command,stdout=log,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL)
+        process = subprocess.Popen(command,stdout=log,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,env=environment)
         tick = 0
         try:
             while process.poll() is None:
                 with database() as db:
                     state = db.execute("SELECT state FROM jobs WHERE id=?",(key,)).fetchone()[0]
+                    if measured is not None and tick%5==0 and state=="running":
+                        detail = render_progress(measured)
+                        if detail!=shown:
+                            transition(db,key,"running","rendering-media",detail)
+                            shown = detail
                 if state=="cancelling":
                     stop(process)
                     sweep()   # a stopped process cannot remove its own temporary folder
@@ -260,6 +271,9 @@ def run_job(job, pending=None):
             if process.poll() is None:
                 stop(process)
             sweep(folder)
+            if measured is not None:
+                measured.unlink(missing_ok=True)
+                measured.with_name(measured.name+".json").unlink(missing_ok=True)
 
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
@@ -310,6 +324,25 @@ def run_job(job, pending=None):
                 return
         transition(db,key,"completed","completed",completion_detail)
     return True
+
+
+def render_progress(path):
+    """The export encode's progress from FFmpeg's `-progress` file (UIX-026): output time encoded against the planned
+    output length. Before the encode starts (loudness measured, captions placed) and after it ends (the export is
+    checked) there is no measure, and the sentence says what is happening instead."""
+    try:
+        expected = float(json.loads(Path(str(path)+".json").read_text(encoding="utf-8"))["expectedSeconds"])
+    except (OSError,ValueError,KeyError,TypeError):
+        return "Preparing the export"
+    try:
+        text = path.read_text(encoding="utf-8",errors="replace")
+    except OSError:
+        text = ""
+    if "progress=end" in text:
+        return "Checking the export"
+    times = re.findall(r"^out_time_us=(\d+)$",text,re.M)
+    done = int(times[-1])/1e6 if times else 0.0
+    return f"Rendered: {min(done,expected):.1f} of {expected:.1f} s" if expected>0 else "Rendering"
 
 
 def stage_progress(run, noun):
@@ -387,11 +420,21 @@ def run_download(job):
     command = [sys.executable,"-m","engine","download","https://www.youtube.com/watch?v="+payload["video"],
                "--confirm-rights","--height",str(payload["height"]),"--duration",str(payload["duration"]),
                "--language",payload["language"],"--output",str(target)]
+    measured = folder/"download-progress.json"
+    command.extend(["--progress",str(measured)])
     def progress():
         used = folder_bytes(folder)
         cap = min(byte_limit()*2,limits()["maxTempBytes"] or byte_limit()*2)
         if used>cap:
             raise ResourceLimit("Download staging exceeds its storage budget")
+        # A percentage only from bytes done against the exact total the downloader reported (UIX-025).
+        try:
+            report = json.loads(measured.read_text(encoding="utf-8"))
+            done,total = float(report["doneBytes"]),float(report["totalBytes"])
+            if total>0:
+                return f"Downloaded: {min(done,total)/2**20:.1f} of {total/2**20:.1f} MiB"
+        except (OSError,ValueError,KeyError,TypeError):
+            pass
         return f"Downloading source · {used/2**20:.1f} MiB staged"
     try:
         log = folder/f"download-{uuid4().hex}.log"
@@ -438,6 +481,8 @@ def run_download(job):
     finally:
         target.unlink(missing_ok=True)
         target.with_suffix(".json").unlink(missing_ok=True)
+        measured.unlink(missing_ok=True)
+        measured.with_name(measured.name+".part").unlink(missing_ok=True)
         sweep(folder)
 
 

@@ -42,6 +42,31 @@ class JobProgressTests(unittest.TestCase):
         self.assertEqual(value["bytesPerSecond"], 2*2**20)
         self.assertIsNone(value["percent"], "total size unknown")
 
+    def test_download_with_an_exact_total_gives_a_percentage_and_an_estimate(self):
+        events = [ev("downloading-source", 0), ev("downloading-source", 2, "Downloading source · 0.0 MiB staged"),
+                  ev("downloading-source", 4, "Downloaded: 20.0 of 80.0 MiB")]
+        one = job_progress(events, "running", now=5)
+        self.assertEqual(one["units"], {"label": "Downloaded", "done": 20.0, "total": 80.0, "unit": "MiB"})
+        self.assertEqual(one["percent"], 25.0)
+        self.assertEqual(one["stagedBytes"], 20*2**20)
+        self.assertIsNone(one["remainingSeconds"], "one measurement is not a rate")
+        two = job_progress(events+[ev("downloading-source", 6, "Downloaded: 40.0 of 80.0 MiB")], "running", now=7)
+        self.assertEqual(two["percent"], 50.0)
+        self.assertEqual(two["bytesPerSecond"], 10*2**20)
+        self.assertEqual(two["remainingSeconds"], 4)    # 20 MiB in 2 s, 40 MiB left
+
+    def test_export_reports_rendered_time_against_the_planned_length(self):
+        events = [ev("rendering-media", 0), ev("rendering-media", 1, "Preparing the export")]
+        self.assertIsNone(job_progress(events, "running", now=2)["percent"], "no measure before the encode")
+        events += [ev("rendering-media", 6, "Rendered: 14.0 of 56.0 s"), ev("rendering-media", 8, "Rendered: 28.0 of 56.0 s")]
+        value = job_progress(events, "running", now=9)
+        self.assertEqual(value["units"]["unit"], "seconds")
+        self.assertEqual(value["percent"], 50.0)
+        self.assertEqual(value["remainingSeconds"], 4)
+        self.assertIsNone(value["stagedBytes"])
+        checking = job_progress(events+[ev("rendering-media", 12, "Checking the export")], "running", now=13)
+        self.assertEqual(checking["percent"], 50.0, "the last measurement stands; nothing is invented after it")
+
     def test_finished_job_keeps_its_elapsed_time_and_reports_reuse(self):
         events = [ev("finding-highlights", 0), ev("completed", 30, "Local AI highlights · 9 parts read, 3 reused")]
         value = job_progress(events, "completed", now=500)
@@ -53,6 +78,74 @@ class JobProgressTests(unittest.TestCase):
         value = job_progress([ev("queued", 0)], "queued", now=9)
         self.assertIsNone(value["startedAt"])
         self.assertIsNone(value["elapsedSeconds"])
+
+
+class MeasuredSourcesTests(unittest.TestCase):
+    """Where the measurements come from: the downloader's exact sizes and FFmpeg's progress file."""
+
+    def test_render_progress_reads_ffmpeg_output_time(self):
+        from studio.worker import render_progress
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/"render-progress.txt"
+            self.assertEqual(render_progress(path), "Preparing the export")
+            Path(str(path)+".json").write_text('{"expectedSeconds": 56.5}')
+            self.assertEqual(render_progress(path), "Rendered: 0.0 of 56.5 s")
+            path.write_text("frame=1\nout_time_us=N/A\nprogress=continue\nframe=300\nout_time_us=10000000\nprogress=continue\n")
+            self.assertEqual(render_progress(path), "Rendered: 10.0 of 56.5 s")
+            path.write_text(path.read_text()+"out_time_us=56500000\nprogress=end\n")
+            self.assertEqual(render_progress(path), "Checking the export")
+
+    def test_progress_arguments_only_when_studio_asks(self):
+        from engine.media import progress_arguments
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("CLIPR_RENDER_PROGRESS", None)
+            self.assertEqual(progress_arguments(10), [])
+            target = str(Path(folder)/"p.txt")
+            os.environ["CLIPR_RENDER_PROGRESS"] = target
+            self.assertEqual(progress_arguments(12.3456), ["-progress", target])
+            self.assertEqual(Path(target+".json").read_text(), '{"expectedSeconds": 12.346}')
+
+    def _download(self, sizes, events):
+        from engine import download
+        progress_files = []
+
+        class Fake:
+            def __init__(self, options):
+                self.options = options
+            def __enter__(self):
+                return self
+            def __exit__(self, *exc):
+                return False
+            def extract_info(self, url, download=False):
+                info = {"id": "abcdefghijk", "duration": 60, "requested_formats": [{"filesize": s} for s in sizes]}
+                if download:
+                    target = Path(self.options["outtmpl"].replace("%(ext)s", "mp4"))
+                    for state in events:
+                        for hook in self.options["progress_hooks"]:
+                            hook(state)
+                        progress_files.append(progress.read_text() if progress.exists() else None)
+                    target.write_bytes(b"x")
+                return info
+
+        with tempfile.TemporaryDirectory() as folder:
+            progress = Path(folder)/"progress.json"
+            with patch.object(download, "probe", return_value={"duration": 60, "height": 480, "hasAudio": True}), \
+                 patch.object(download, "metadata_evidence", return_value=None), \
+                 patch.object(download.time, "monotonic", side_effect=[float(i) for i in range(1000)]):
+                download.acquire("https://www.youtube.com/watch?v=abcdefghijk", Path(folder)/"out.mp4", 60, "en", 480,
+                                 rights=True, factory=Fake, progress=progress)
+        return progress_files
+
+    def test_download_writes_bytes_against_the_exact_total(self):
+        states = [{"status": "downloading", "filename": "v", "downloaded_bytes": 300},
+                  {"status": "finished", "filename": "v", "total_bytes": 600, "downloaded_bytes": 600},
+                  {"status": "downloading", "filename": "a", "downloaded_bytes": 100}]
+        files = self._download([600, 400], states)
+        self.assertEqual(files[-1], '{"doneBytes": 700, "totalBytes": 1000}')
+
+    def test_download_without_exact_sizes_writes_nothing(self):
+        files = self._download([600, None], [{"status": "downloading", "filename": "v", "downloaded_bytes": 300}])
+        self.assertEqual(files, [None], "an approximate or missing size is never a total")
 
 
 class ProjectFactsTests(unittest.TestCase):

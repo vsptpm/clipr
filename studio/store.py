@@ -168,6 +168,8 @@ def event(db, job, stage, detail=""):
 
 TERMINAL_STAGES = ("completed","failed","cancelled")
 _UNITS = re.compile(r"^([A-Za-z ]+): (\d+) of (\d+) parts")
+# Download bytes against the exact total (UIX-025) and export output time against the planned length (UIX-026).
+_MEASURED = re.compile(r"^([A-Za-z ]+): ([\d.]+) of ([\d.]+) (MiB|s)$")
 _STAGED = re.compile(r"([\d.]+) MiB staged")
 _REUSED = re.compile(r"(\d+) (?:parts? )?reused")
 
@@ -175,8 +177,9 @@ _REUSED = re.compile(r"(\d+) (?:parts? )?reused")
 def job_progress(events, state, now=None):
     """What a progress bar may show for one job, measured from its stored events and nothing else (UIX-017).
 
-    Units come only from "N of M parts" details, bytes only from the download's staged size, and a remaining-time
-    estimate only once two units of the current stage are done. Stages without a measure stay indeterminate."""
+    Units come only from "N of M parts" details, downloaded bytes against the exact total the downloader reported,
+    or encoded output time against the planned output length. A remaining-time estimate needs two measurements of the
+    current stage. Stages without a measure stay indeterminate."""
     now = time.time() if now is None else now
     events = [dict(stage=e["stage"],at=e["at"],detail=e["detail"] or "") for e in events]
     started = next((e["at"] for e in events if e["stage"] not in ("queued","waiting-for-quota")),None)
@@ -197,17 +200,31 @@ def job_progress(events, state, now=None):
                  stages=stages,units=None,percent=None,stagedBytes=None,bytesPerSecond=None,
                  remainingSeconds=None,reused=None)
     current = stages[-1] if stages else None
-    for e in reversed(events):
-        if current and e["stage"]==current["stage"] and (match := _UNITS.match(e["detail"])):
-            done,total = int(match[2]),int(match[3])
-            if total>0:
-                value["units"] = dict(label=match[1].strip(),done=done,total=total,unit="parts")
-                value["percent"] = round(100*min(done,total)/total,1)
-                stage_seconds = finish-current["startedAt"]
-                if state=="running" and 2<=done<total and stage_seconds>0:
-                    value["remainingSeconds"] = round(stage_seconds/done*(total-done))
-            break
+    here = [e for e in events if current and e["stage"]==current["stage"] and e["at"]>=current["startedAt"]]
+    last = next((e for e in reversed(here) if _UNITS.match(e["detail"]) or _MEASURED.match(e["detail"])),None)
+    if last and (match := _UNITS.match(last["detail"])):
+        done,total = int(match[2]),int(match[3])
+        if total>0:
+            value["units"] = dict(label=match[1].strip(),done=done,total=total,unit="parts")
+            value["percent"] = round(100*min(done,total)/total,1)
+            stage_seconds = finish-current["startedAt"]
+            if state=="running" and 2<=done<total and stage_seconds>0:
+                value["remainingSeconds"] = round(stage_seconds/done*(total-done))
+    elif last and (match := _MEASURED.match(last["detail"])):
+        done,total = float(match[2]),float(match[3])
+        if total>0:
+            unit = "MiB" if match[4]=="MiB" else "seconds"
+            value["units"] = dict(label=match[1].strip(),done=min(done,total),total=total,unit=unit)
+            value["percent"] = round(100*min(done,total)/total,1)
+            # The rate between the first and the latest measurement of this stage, not the stage's whole time,
+            # which includes preparation before the first byte or frame.
+            samples = [(e["at"],float(m[2])) for e in here if (m := _MEASURED.match(e["detail"]))]
+            (t0,d0),(t1,d1) = samples[0],samples[-1]
+            if state=="running" and len(samples)>=2 and t1>t0 and d1>d0 and d1<total:
+                value["remainingSeconds"] = round((t1-t0)/(d1-d0)*(total-d1))
     staged = [(e["at"],float(m[1])*2**20) for e in events if (m := _STAGED.search(e["detail"]))]
+    staged += [(e["at"],float(m[2])*2**20) for e in events if (m := _MEASURED.match(e["detail"])) and m[4]=="MiB"]
+    staged.sort()
     if staged:
         value["stagedBytes"] = round(staged[-1][1])
         if state=="running" and len(staged)>=2 and staged[-1][0]>staged[-2][0]:
