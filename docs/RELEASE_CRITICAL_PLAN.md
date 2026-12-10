@@ -17,6 +17,29 @@ Written December 10, 2026, at the end of sprint 12. This is a plan, not a result
 - **Local audio adds little on these vlogs.** YAMNet found music almost everywhere and nothing else of use.
 - **Malayalam needs the vlog policy and the punctuation fix.** Both are now built. Corrected, Gemma builds 12 grounded clips from 14 passages, but its transcript-only verifier passes none: it judges the raw Sherpa text incoherent and cannot see visual payoffs.
 
+## Status after sprint 13 (December 10)
+
+Sprint 13 built the integration, offline only. No provider request was made and the live Studio was not restarted. [SPRINT_13.md](SPRINT_13.md)
+
+| Item | State | What remains |
+| --- | --- | --- |
+| 1 · Complete narratives | Checker calibrated: hard rejection only for invalid clips; doubts become labelled review items (EDT-018). Hybrid route built in Studio as opt-in `buildClips` (EDT-019). Cached English replay: 2 recommended, 10 for review, 0 invalid. Blind page built | Owner ratings (needs the NASA audio, EVL-016); one live Gemini run (below) |
+| 2 · Speech-independent highlights | Not built in Studio (EVD-029) | Manual "make a clip here" or Gemini video events, checked locally |
+| 3 · Temporal diversity | Completed offline (EVD-031): 4/4/4 across thirds on both cached surveys; boil-over still missed | Nothing for the release; local vision stays out |
+| 4 · Malayalam | Offline route works: 8 review stories under the vlog policy on Paalukachal, labelled noisy transcript, none rejected for it. Transcription page for the three reference excerpts built | Owner references (CAP-012); a Gemini Malayalam run with `buildClips` |
+| 5 · Hybrid analysis | Local first; Gemini only through the existing consent gate; construction adds no request | Live check of the request count against the ledger |
+| 6 · Studio usability | Workflow controls present; offline rules action; review badges and concerns; review clips listed last | Approved idle restart; owner end-to-end session |
+
+## Next Gemini approval needed
+
+One normal Studio transcript-highlight run with Gemini on the NASA 418 evaluation project (public domain, already imported in the live Studio), with "Build complete clips locally" on.
+- **Requests:** 3 text requests, from the offline plan (`engine highlights --plan-only`: 3 windows, 59,788 bytes of transcript).
+- **Estimated tokens:** about 20,000–25,000 input and up to 2,000 output, scaled from the measured December 6 run (5 requests, 50,438 input, 1,965 output).
+- **YouTube seconds:** 0. Transcript text only; no video is sent.
+- **After it:** local construction and the local English checker run offline with no further request. Usage before and after is recorded from the ledger.
+
+It needs an approved idle restart first, so that the live Studio serves the sprint 13 code. A Malayalam run on Paalukachal would be a separate approval.
+
 ## Priorities and the work for each
 
 Order is by release value. Each item names its roadmap task, its acceptance check and what it needs from the owner.
@@ -91,4 +114,5 @@ Order is by release value. Each item names its roadmap task, its acceptance chec
 1. **Hybrid route (item 1).** Is "Gemini nominates, local constructs" acceptable as the default for the personal release? It uses normal Studio Gemini consent, with no experiment budget.
 2. **Verifier calibration (item 1).** The blind review of the 22 held-back English clips.
 3. **Malayalam references (item 4).** The three reference excerpts, and whether the local Gemma vlog route is worth pursuing after the release.
-4. **Production defaults.** Any change to a production default, such as enabling the moments pipeline or EVD-029 candidates. None has been changed.
+4. **Production defaults.** Any change to a production default, such as enabling the moments pipeline or EVD-029 candidates. None has been changed: `buildClips` is off by default.
+5. **Sprint 13 (added December 10).** The NASA 418 audio for the blind page (EVL-016); an idle restart to bring sprint 13 into the live Studio; the Gemini run above.
