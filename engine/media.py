@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from .routing import slot
 from .caption_styles import PLACEMENTS, settings, header, bgr
-from .caption_screens import LINE_BREAK, with_break
+from .caption_screens import LINE_BREAK, display_screens, with_break
 from .captions import WORD_TIMINGS, trim_cue
 from .duration import media_limit
 from .timeline import story_mapping
@@ -399,9 +399,16 @@ def rendered_streams(output):
 def caption_lines(caption, style=None, position=None):
     """Highlight only intervals backed by audio alignment matching the current text.
 
-    `position` places this cue at a named position instead of the style's own.
+    `position` places this cue at a named position instead of the style's own. A verbatim or condensed cue too long
+    for two lines is drawn as consecutive two-line screens (caption_screens.display_screens); the saved cue is unchanged.
     """
     style = style or settings(None)
+    for screen in display_screens(caption,style["size"]):
+        yield from screen_lines(screen,style,position)
+
+
+def screen_lines(caption, style, position=None):
+    """The Dialogue lines of one screen."""
     align,margin = PLACEMENTS[position] if position else (None,0)
     place = "{\\an%d}" % align if position else ""
     def line(start, end, text):

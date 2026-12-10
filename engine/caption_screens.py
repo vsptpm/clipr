@@ -251,6 +251,33 @@ def shape(cues, size=66, limit=None):
     return out
 
 
+def display_screens(cue, size=66, limit=None):
+    """The screens a verbatim or condensed cue is drawn as, so that none needs more than two lines. The cue is not changed.
+
+    A cue that fits two lines is one screen. A longer one, such as a cue written by hand or saved before screens were
+    cut, is cut for display only, with the same cut points and timing rules as `shape`; each screen keeps its own words
+    when the cue's word times spell its text. A cue `shape` cannot cut (one long word, too little time) stays one
+    screen, and text with its own line breaks is left as written. apps/web/app/caption-lines.ts repeats this for the
+    editor preview.
+    """
+    mode = cue.get("textMode", "verbatim")
+    text = cue.get("text", "")
+    if mode not in ("verbatim", "condensed") or "\n" in text or "\\N" in text:
+        return [cue]
+    pieces = shape([dict(cue, textMode="verbatim")], size, limit)
+    if len(pieces) < 2:
+        return [cue]
+    out = []
+    for piece in pieces:
+        piece = dict(piece)
+        if "textMode" in cue:
+            piece["textMode"] = mode
+        else:
+            piece.pop("textMode", None)
+        out.append(piece)
+    return out
+
+
 def hold(cues, minimum=MINIMUM_SECONDS):
     """Keep a brief screen up for `minimum` seconds when the time before the next screen is free.
 

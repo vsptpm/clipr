@@ -106,12 +106,16 @@ class TwoLineBurnInTests(unittest.TestCase):
         self.assertIn(cs.LINE_BREAK, broken)
         self.assertEqual(broken.replace(cs.LINE_BREAK, " ").split(), text.split())
 
-    def test_short_and_overlong_screens_are_left_to_the_renderer(self):
+    def test_short_screens_stay_one_line_and_walls_are_drawn_as_two_line_screens(self):
         style = settings({"template": "minimal"})
         [short] = list(caption_lines(dict(start=0.0, end=2.0, text="ശരി"), style))
         self.assertNotIn("\\q2", short)
-        [wall] = list(caption_lines(dict(start=0.0, end=12.0, text=TEXT), style))
-        self.assertNotIn("\\q2", wall, "a cue that cannot fit two lines is not forced onto two")
+        # Sprint 20 (CAP-018): a cue that cannot fit two lines is shown as consecutive two-line screens.
+        wall = list(caption_lines(dict(start=0.0, end=12.0, text=TEXT), style))
+        self.assertGreater(len(wall), 1)
+        self.assertTrue(all(line.count("\\N") <= 1 for line in wall))
+        [token] = list(caption_lines(dict(start=0.0, end=4.0, text="x"*60), style))
+        self.assertNotIn("\\q2", token, "a single word wider than two lines is still left to the renderer")
 
     def test_word_highlighting_still_finds_every_word(self):
         words, at = [], 0.0

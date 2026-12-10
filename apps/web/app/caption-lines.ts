@@ -69,3 +69,200 @@ export function captionLines(text: string, size = 66): string[] {
 export function needsMoreThanTwoLines(text: string, size = 66): boolean {
   return captionLines(text,size).length===1 && captionWidth(text.trim().split(/\s+/u).join(" "))>perLine(size);
 }
+
+/* Display screens (engine/caption_screens.py `display_screens`): a verbatim or condensed cue too long for two lines is
+   drawn as consecutive two-line screens, cut where `shape` would cut it and timed the same way. Everything below follows
+   the Python step for step, including its float sums and its rounding, so the screens match to the millisecond. */
+
+const MINIMUM_SECONDS = 0.7;
+
+type DisplayWord = { text?: unknown; start?: unknown; end?: unknown };
+export type DisplayCue = { start: number; end: number; text: string; textMode?: string | null; words?: DisplayWord[] | null };
+export type DisplayScreen = { start: number; end: number; text: string };
+
+/** Python's `str.split()` with no argument. */
+function pySplit(text: string): string[] {
+  return text.split(/[\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/u).filter(Boolean);
+}
+
+function codePoints(text: string): number {
+  let count = 0;
+  for (const _ of text) count++;
+  return count;
+}
+
+/** Python's built-in `sum` of floats, which compensates rounding (Neumaier) since Python 3.12. */
+function pySum(values: number[]): number {
+  let total = 0, compensation = 0;
+  for (const value of values) {
+    const next = total + value;
+    if (Math.abs(total) >= Math.abs(value)) compensation += (total - next) + value;
+    else compensation += (value - next) + total;
+    total = next;
+  }
+  if (compensation && Number.isFinite(compensation)) total += compensation;
+  return total;
+}
+
+/** Python's `round(value, 3)`: the exact binary value rounded to three decimals, ties to even. */
+function pyRound3(value: number): number {
+  const doubled = value * 2000;
+  if (Number.isInteger(doubled) && Math.abs(doubled % 2) === 1) {      // exactly halfway between two thousandths
+    const below = Math.floor(value * 1000);
+    return (below % 2 === 0 ? below : below + 1) / 1000;
+  }
+  return Number(value.toFixed(3));
+}
+
+function cost(tokens: string[], cut: number, gaps: number[] | null): number {
+  const before = tokens[cut - 1], after = tokens[cut];
+  if (SENTENCE_END.test(before)) return 0;
+  if (CLAUSE_END.test(before)) return 1;
+  let total = 6;
+  if (gaps && gaps.length && gaps[cut - 1] >= 0.3) total = 1.5;
+  else if (OPENERS.has(strip(after))) total = 2.5;
+  if (DANGLING.has(strip(before))) total += 6;
+  return total;
+}
+
+function layout(tokens: string[], limit: number): string[] {
+  const text = tokens.join(" ");
+  if (captionWidth(text) <= limit || tokens.length === 1) return [text];
+  let best: [number, string[]] | null = null;
+  for (let cut = 1; cut < tokens.length; cut++) {
+    const first = tokens.slice(0, cut).join(" "), second = tokens.slice(cut).join(" ");
+    if (captionWidth(first) > limit || captionWidth(second) > limit) continue;
+    const total = Math.abs(captionWidth(first) - captionWidth(second)) + cost(tokens, cut, null) * 2;
+    if (!best || total < best[0]) best = [total, [first, second]];
+  }
+  if (best) return best[1];
+  const out: string[] = [];
+  let row: string[] = [];
+  for (const token of tokens) {
+    if (row.length && captionWidth([...row, token].join(" ")) > limit) {
+      out.push(row.join(" "));
+      row = [];
+    }
+    row.push(token);
+  }
+  return [...out, row.join(" ")];
+}
+
+function fits(tokens: string[], limit: number): boolean {
+  const rows = layout(tokens, limit);
+  return rows.length <= 2 && rows.every(row => captionWidth(row) <= limit);
+}
+
+function screenStarts(tokens: string[], limit: number, gaps: number[] | null, seconds: number[]): number[] {
+  const count = tokens.length;
+  if (fits(tokens, limit)) return [0];
+  const best: [number, number | null][] = Array.from({ length: count + 1 }, () => [Infinity, null]);
+  best[0] = [0, null];
+  for (let end = 1; end <= count; end++) {
+    for (let start = end - 1; start >= 0; start--) {
+      const piece = tokens.slice(start, end);
+      if (!fits(piece, limit) && end - start > 1) break;
+      if (best[start][0] === Infinity) continue;
+      let total = best[start][0] + (end < count ? cost(tokens, end, gaps) : 0);
+      total += 3 * piece.slice(0, -1).filter(token => SENTENCE_END.test(token)).length;
+      if (piece.length === 1 && count > 1) total += 5;
+      total += Math.max(0, 0.45 - captionWidth(piece.join(" ")) / (2 * limit)) * 4;
+      if (seconds.length && end < count && seconds[end] - seconds[start] < MINIMUM_SECONDS) total += 3;
+      if (total < best[end][0]) best[end] = [total, start];
+    }
+  }
+  const starts: number[] = [];
+  let at = count;
+  while (at) {
+    at = best[at][1] as number;
+    starts.push(at);
+  }
+  return starts.reverse();
+}
+
+type Timed = { start: number; end: number };
+
+function tokenTimes(cue: DisplayCue, tokens: string[]): [[number, number][], boolean] {
+  const words = cue.words || [];
+  const number = (value: unknown) => typeof value === "number" || typeof value === "boolean";
+  let usable = words.length > 0 && words.every(word => word !== null && typeof word === "object" && !Array.isArray(word)
+    && typeof word.text === "string" && number(word.start) && number(word.end));
+  const groups: Timed[][] = [];
+  let at = 0;
+  if (usable) {
+    for (const token of tokens) {
+      let built = "";
+      const group: Timed[] = [];
+      const size = codePoints(token);
+      while (at < words.length && codePoints(built) < size) {
+        built += pySplit(words[at].text as string).join("");
+        group.push({ start: Number(words[at].start), end: Number(words[at].end) });
+        at++;
+      }
+      if (built !== token) {
+        usable = false;
+        break;
+      }
+      groups.push(group);
+    }
+    usable = usable && at === words.length && words.every((word, i) => i === 0 || Number(words[i - 1].start) <= Number(word.start))
+      && groups.every((group, i) => i === 0 || groups[i - 1][0].start < group[0].start);
+  }
+  if (usable) return [groups.map(group => [group[0].start, group[group.length - 1].end]), true];
+  const weights = tokens.map(token => Math.max(1, captionWidth(token)) + 1);
+  const total = pySum(weights);
+  const out: [number, number][] = [];
+  let time = cue.start;
+  for (const weight of weights) {
+    const step = (cue.end - cue.start) * weight / total;
+    out.push([time, time + step]);
+    time += step;
+  }
+  return [out, false];
+}
+
+/** The screens a cue is drawn as in the export, in order. One screen, the cue itself, when it fits two lines or cannot be cut. */
+export function displayScreens(cue: DisplayCue, size = 66): DisplayScreen[] {
+  const whole = [{ start: cue.start, end: cue.end, text: cue.text }];
+  const mode = cue.textMode === undefined ? "verbatim" : cue.textMode;
+  const text = cue.text ?? "";
+  if ((mode !== "verbatim" && mode !== "condensed") || text.includes("\n") || text.includes("\\N")) return whole;
+  const limit = perLine(size);
+  const tokens = pySplit(text);
+  if (tokens.length < 2 || fits(tokens, limit)) return whole;
+  const [times, measured] = tokenTimes(cue, tokens);
+  const gaps = measured ? tokens.slice(0, -1).map((_, i) => times[i + 1][0] - times[i][1]) : null;
+  const starts = screenStarts(tokens, limit, gaps, [...times.map(([start]) => start), cue.end]);
+  if (cue.end - cue.start < 0.1 * starts.length) return whole;
+  return starts.map((first, index) => {
+    const last = index + 1 < starts.length ? starts[index + 1] : tokens.length;
+    const begin = index === 0 ? cue.start : Math.max(cue.start, times[first][0]);
+    let end = last === tokens.length ? cue.end : Math.min(cue.end, times[last][0]);
+    if (measured && last < tokens.length) end = Math.min(end, times[last - 1][1] + 0.6);
+    return { start: pyRound3(begin), end: pyRound3(Math.max(end, begin + 0.05)), text: tokens.slice(first, last).join(" ") };
+  });
+}
+
+// Cutting a long cue costs a few milliseconds and the preview asks on every frame, so recent answers are kept.
+const screenCache = new Map<string, DisplayScreen[]>();
+
+/**
+ * The lines of the screen the export shows at time `t` (same time base as the cue), or null when none is shown.
+ * Each screen breaks as `captionLines` breaks it, so this is one or two lines except for a single word too wide for a line.
+ * Overlay cues and text with its own line breaks are not cut and come back as written.
+ */
+export function displayLinesAt(cue: DisplayCue, t: number, size = 66): string[] | null {
+  const mode = cue.textMode === undefined ? "verbatim" : cue.textMode;
+  if (mode === "overlay" || cue.text.includes("\n") || cue.text.includes("\\N"))
+    return cue.start <= t && t < cue.end ? [cue.text] : null;
+  if (t < cue.start - 1 || t > cue.end + 1) return null;            // screens never leave the cue's interval
+  const key = JSON.stringify([size, cue.start, cue.end, mode, cue.text, cue.words ?? null]);
+  let screens = screenCache.get(key);
+  if (!screens) {
+    screens = displayScreens(cue, size);
+    if (screenCache.size >= 500) screenCache.delete(screenCache.keys().next().value as string);
+    screenCache.set(key, screens);
+  }
+  const screen = screens.find(item => item.start <= t && t < item.end);
+  return screen ? captionLines(screen.text, size) : null;
+}
