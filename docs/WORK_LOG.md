@@ -12,6 +12,27 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 
+## December 10, 2026 · Final UI polish (UIX-035)
+
+- **Setup:** an isolated sandbox (ports 8012/3013) on an APFS clone of the latest live backup, assets and jobs. Live Studio not touched or restarted; no owner data changed.
+- **Screenshots:** before and after, 1280/1440/1920, in `storage/validation/polish/before/` and `after/`, plus dark at 1440.
+- **Review:** an independent review agent found 12 issues; 9 were fixed, plus 4 found directly.
+- **Fixes:**
+  - Automatic badge shortened to one line, with a tooltip;
+  - compact caption status lines, with the timing notice in warning colour; the rebuild description became a tooltip;
+  - clip actions sit on the poster's bottom edge; spacing below the history note; clip counts separated;
+  - project menu aligned with Analyse; segment numbers aligned; accent stripe on the selected segment;
+  - play and pause icons, with an ink-coloured monitor button; CC target 34×28;
+  - timeline blocks hide the source time when narrow.
+- **Tried and reverted:** two-column Add and Duplicate (clipped at 1280) and a fixed-width number (wrapped the source times).
+- **Not fixed:**
+  - dashboard "to review" counts rejected clips (API SQL, backend);
+  - clip list capped at 960 px;
+  - disabled button for the current decision;
+  - caption contrast over bright footage (export appearance).
+- **Tests:** browser 183/183 in 14 suites (provider usage none); TypeScript clean; production build ok; backend 488/488.
+- **Not live:** needs owner approval to activate.
+
 ## December 10, 2026 · Activation of `a4b32c5` (owner approved)
 
 - **Restart:** the queue was idle. SIGTERM went to the launcher; Studio stopped in 2 s.
