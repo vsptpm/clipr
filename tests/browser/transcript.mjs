@@ -193,7 +193,7 @@ print(key)
         "attach source at the supported hour boundary");
       await t.openProject(longTitle);
       await t.openEditor(lateIndex);
-      await t.waitFor("document.querySelector('.editMonitor video')?.currentTime>3400",20,"late-source local preview plays from the cut");
+      await t.waitFor("document.querySelector('.editMonitor video')?.currentTime>3400",20,"late-source local preview plays from the cut","(() => { const v=document.querySelector('.editMonitor video'); return v ? {readyState:v.readyState,networkState:v.networkState,currentTime:v.currentTime,seeking:v.seeking,paused:v.paused,error:v.error&&v.error.code,src:(v.currentSrc||'').slice(-60),buffered:v.buffered.length?[v.buffered.start(0),v.buffered.end(v.buffered.length-1)]:[]} : 'no video element'; })()");
       const initial = detail.clips[lateIndex];
       const edit = {...initial.timeline,startSeconds:initial.timeline.startSeconds+1};
       await t.click("Video",".inspector [role=tab]");
@@ -237,7 +237,7 @@ print(key)
     await t.openProject(title);
     await t.waitFor("document.body.innerText.includes('80–120 minutes')",10,"four-hour local recognition estimate");
     await t.openEditor(0);
-    await t.waitFor(`document.querySelector('.editMonitor video')?.currentTime>${duration-44}`,20,"late-range local preview");
+    await t.waitFor(`document.querySelector('.editMonitor video')?.currentTime>${duration-44}`,20,"late-range local preview","(() => { const v=document.querySelector('.editMonitor video'); return v ? {readyState:v.readyState,networkState:v.networkState,currentTime:v.currentTime,seeking:v.seeking,paused:v.paused,error:v.error&&v.error.code,src:(v.currentSrc||'').slice(-60),buffered:v.buffered.length?[v.buffered.start(0),v.buffered.end(v.buffered.length-1)]:[]} : 'no video element'; })()");
     await t.click("Video",".inspector [role=tab]");
     await t.setValue(".inspector .formGrid input[type=number]:first-of-type",String(duration-40));
     await t.click("Save changes");

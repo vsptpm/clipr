@@ -145,14 +145,19 @@ export async function suite(name, body, {width = 1366, height = 768} = {}) {
       return result.result.value;
     }
     /** Poll until the expression is truthy and return its value. This is the readiness check to use instead of sleeping. */
-    async function waitFor(expression, seconds = 15, label = expression) {
+    async function waitFor(expression, seconds = 15, label = expression, diagnose = null) {
       let last;
       for (let i=0; i<seconds*10; i++) {
         try { const value = await evaluate(expression); if (value) return value; last = undefined; }
         catch (error) { last = error; }
         await delay(100);
       }
-      throw Error(`Timed out waiting for: ${label}${last ? " ("+last.message.split("\n")[0]+")" : ""}`);
+      // TST-009: a failed wait reports the state it was waiting on, so an intermittent failure can be told apart.
+      let state = "";
+      if (diagnose) {
+        try { state = " state="+JSON.stringify(await evaluate(diagnose)); } catch (error) { state = " state unavailable: "+error.message.split("\n")[0]; }
+      }
+      throw Error(`Timed out waiting for: ${label}${last ? " ("+last.message.split("\n")[0]+")" : ""}${state}`);
     }
     const q = JSON.stringify;
     const find = (text, selector = "button") =>
