@@ -764,6 +764,7 @@ export default function Studio() {
         </button>
       </nav>
       <AppearanceSwitcher/>
+      <p className="legalLinks"><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></p>
       <div className="local"><i data-ready={status?.worker.active===true}/><span>Local Studio<small>
         {status ? status.worker.active ? "Worker online" : "Worker offline" : "Connecting…"}
       </small></span></div>

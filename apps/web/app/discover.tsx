@@ -10,7 +10,9 @@ import { ConfirmDialog, EmptyState, LoadingState, type Confirmation } from "./st
 type Quota = {day: string; resetsAt: string; search: {used: number; budget: number; limit: number};
   units: {used: number; budget: number; limit: number}};
 export type DiscoverStatus = {configured: boolean; sample: boolean; keyVariable: string; quota: Quota; retentionDays: number;
-  cacheEntries: number; categories: Record<string, string>; languages: Record<string, string>; terms: string; privacy: string};
+  cacheEntries: number; categories: Record<string, string>; languages: Record<string, string>; terms: string; privacy: string;
+  accepted: {version: string; at: string} | null; termsVersion: string};
+type Note = {id: string; text: string; written: number; archived: number; reason: string};
 type Video = {id: string; url: string; title: string | null; channelId: string | null; channelTitle: string | null;
   channelUrl: string | null; thumbnail: {url: string; width?: number; height?: number} | null; publishedAt: string | null;
   durationSeconds: number | null; views: number | null; likes: number | null; comments: number | null;
@@ -53,25 +55,35 @@ function length(seconds: number | null, live: boolean) {
 /** YouTube is named as the source wherever results appear (YouTube API Services Developer Policies III.F.2.a). */
 export function YouTubeAttribution({status}: {status: DiscoverStatus | null}) {
   return <p className="discoverAttribution">
-    {status?.sample ? <strong>Sample data for development, not from YouTube.</strong> : <>Video information from <a href="https://www.youtube.com" target="_blank" rel="noreferrer">YouTube</a>.</>}
+    {status?.sample ? <><strong>Search results here are sample data for development, not from YouTube.</strong> Saved items may hold
+      information from <a href="https://www.youtube.com" target="_blank" rel="noreferrer">YouTube</a> fetched earlier.</> :
+      <>Video information from <a href="https://www.youtube.com" target="_blank" rel="noreferrer">YouTube</a>.</>}
     {" "}Search uses the YouTube Data API. <a href={status?.terms ?? "https://www.youtube.com/t/terms"} target="_blank" rel="noreferrer">YouTube Terms of Service</a>
     {" · "}<a href={status?.privacy ?? "https://policies.google.com/privacy"} target="_blank" rel="noreferrer">Google Privacy Policy</a>.
     {" "}YouTube details are kept on this Mac for at most {status?.retentionDays ?? 30} days.
   </p>;
 }
 
+/** The official "Developed with YouTube" logo, unaltered, linking to YouTube; the dark logo on light pages and the white
+ *  logo on dark pages, smaller than the page heading (YouTube Branding Guidelines). */
+export function DevelopedWithYouTube() {
+  return <a className="ytBrand" href="https://www.youtube.com" target="_blank" rel="noreferrer" aria-label="Developed with YouTube (opens YouTube)">
+    <img className="ytBrandLight" src="/branding/developed-with-youtube-sentence-case-dark.png" alt="" width={140} height={50}/>
+    <img className="ytBrandDark" src="/branding/developed-with-youtube-sentence-case-light.png" alt="" width={140} height={50}/>
+  </a>;
+}
+
 function Thumb({video}: {video: Video}) {
-  // The accessible name includes the visible duration (WCAG 2.5.3, label in name).
-  const time = length(video.durationSeconds, video.live);
-  return <a className="discoverThumb" href={video.url} target="_blank" rel="noreferrer" aria-label={`Open ${video.title ?? video.id} on YouTube, ${time}`}>
+  // Nothing is drawn over the thumbnail: YouTube's guide says it "must not be altered". The duration is listed below.
+  return <a className="discoverThumb" href={video.url} target="_blank" rel="noreferrer" aria-label={`Open ${video.title ?? video.id} on YouTube`}>
     {video.thumbnail?.url ? <img src={video.thumbnail.url} alt="" loading="lazy" width={320} height={180}/> : <span><Film size={22}/></span>}
-    <i>{time}</i>
   </a>;
 }
 
 function Facts({video, languages}: {video: Video; languages: Record<string, string>}) {
   const declared = video.declaredAudioLanguage ?? video.declaredLanguage;
   return <dl className="discoverFacts">
+    <div><dt>Duration</dt><dd>{length(video.durationSeconds, video.live)}</dd></div>
     <div><dt>Published</dt><dd>{date(video.publishedAt)}</dd></div>
     <div><dt>Views</dt><dd>{count(video.views)}</dd></div>
     <div><dt>Likes</dt><dd>{count(video.likes)}</dd></div>
@@ -122,14 +134,16 @@ export function Discover({onUseLocal, onOpenProject}: {onUseLocal: (title: strin
   const [channelInput, setChannelInput] = useState("");
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [using, setUsing] = useState<{id: string; title: string | null; url: string} | null>(null);
+  const [archived, setArchived] = useState<Note[]>([]);
+  const [agree, setAgree] = useState(false);
   const languages = status?.languages ?? {ml: "Malayalam", en: "English"};
   const inflight = useRef("");
 
   const refresh = useCallback(async () => {
     try {
-      const [s, p, w, c] = await Promise.all([call<DiscoverStatus>("status"), call<Preset[]>("presets"),
-        call<Watched[]>("watchlist"), call<Channel[]>("channels")]);
-      setStatus(s); setPresets(p); setWatch(w); setChannels(c);
+      const [s, p, w, c, n] = await Promise.all([call<DiscoverStatus>("status"), call<Preset[]>("presets"),
+        call<Watched[]>("watchlist"), call<Channel[]>("channels"), call<Note[]>("notes")]);
+      setStatus(s); setPresets(p); setWatch(w); setChannels(c); setArchived(n);
     } catch (problem) { setError(problem instanceof Error ? problem.message : String(problem)); }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
@@ -171,12 +185,23 @@ export function Discover({onUseLocal, onOpenProject}: {onUseLocal: (title: strin
   return <section className="discover" data-discover>
     <div className="sectionHead"><div><h1>Discover</h1>
       <p className="hint">Find promising source videos before processing them. Results show YouTube&apos;s own information; Clipr adds no score or prediction.</p></div>
-      {status ? <p className="hint discoverQuota" data-discover-quota>Today: {status.quota.search.used} of {status.quota.search.budget} searches
-        · {status.quota.units.used} of {status.quota.units.budget} units</p> : null}
+      <div className="discoverHeadSide">{status ? <p className="hint discoverQuota" data-discover-quota>Today: {status.quota.search.used} of {status.quota.search.budget} searches
+        · {status.quota.units.used} of {status.quota.units.budget} units</p> : null}<DevelopedWithYouTube/></div>
     </div>
+    {status && !status.accepted ? <div className="panel discoverAccept" data-discover-accept>
+      <h2>Before you use Discover</h2>
+      <p>Discover searches YouTube with the YouTube API Services. Read Clipr&apos;s <a href="/terms" target="_blank">terms of use</a> and{" "}
+        <a href="/privacy" target="_blank">privacy policy</a>. By using Clipr you agree to be bound by the{" "}
+        <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube Terms of Service</a>; Google handles requests under the{" "}
+        <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google Privacy Policy</a>.</p>
+      <label className="check"><input type="checkbox" checked={agree} onChange={event => setAgree(event.target.checked)}/>
+        I have read and accept Clipr&apos;s terms of use and privacy policy, including the YouTube Terms of Service.</label>
+      <div className="actions"><button className="primary" disabled={!agree} onClick={() => void act(() => call("accept", "POST", {version: status.termsVersion}))}>Accept and continue</button></div>
+    </div> : null}
     {status?.sample ? <p className="notice" data-discover-sample>Sample mode: results are made-up examples for development. No request is sent to YouTube.</p> : null}
     {unconfigured ? <p className="notice" data-discover-unconfigured>YouTube search is not set up. Add <code>{status.keyVariable}</code> to <code>.env</code> and restart Studio. Saved videos, channels and presets still work.</p> : null}
     {error ? <div role="alert" className="error"><span>{error}</span><button className="iconButton" aria-label="Dismiss error" onClick={() => setError("")}><X size={16}/></button></div> : null}
+    {status?.accepted ? <>
     <div className="projectTabs" role="group" aria-label="Discover views">
       <button aria-pressed={tab==="search"} onClick={() => setTab("search")}>Search</button>
       <button aria-pressed={tab==="watchlist"} onClick={() => setTab("watchlist")}>Watchlist <span>{watch?.length ?? 0}</span></button>
@@ -261,7 +286,7 @@ export function Discover({onUseLocal, onOpenProject}: {onUseLocal: (title: strin
         title: "Refresh saved videos?", action: "Refresh",
         description: `Fetches current YouTube details for ${watch.length} saved video${watch.length===1 ? "" : "s"} (${Math.ceil(watch.length/50)} request${watch.length>50 ? "s" : ""}, 1 unit each). Videos no longer available lose their stored details.`,
         run: () => void act(() => call("watchlist/refresh", "POST", {confirm: true}))})}>Refresh details</button>
-        <span className="hint">Details older than {status?.retentionDays ?? 30} days are deleted automatically; your notes stay.</span></div>
+        <span className="hint">Saved videos not refreshed for {status?.retentionDays ?? 30} days are deleted, ID included; your notes are kept separately.</span></div>
       <div className="cardList">{watch.map(item => <article key={item.id} className="discoverCard watchCard" data-watch-video={item.id}>
         {item.details ? <Thumb video={item.details}/> : <a className="discoverThumb" href={item.url} target="_blank" rel="noreferrer" aria-label={`Open YouTube video ${item.id}`}><span><Film size={22}/></span></a>}
         <div className="discoverBody">
@@ -282,6 +307,15 @@ export function Discover({onUseLocal, onOpenProject}: {onUseLocal: (title: strin
       </article>)}</div>
     </> : <EmptyState title="Your watchlist is empty">Save videos from search results to come back to them without searching again.</EmptyState> : null}
 
+    {tab==="watchlist" && archived.length ? <section className="discoverNotes" data-archived-notes>
+      <h2>Kept notes</h2>
+      <p className="hint">Notes from saved items that were deleted after 30 days or are no longer on YouTube. They hold no YouTube information.</p>
+      <div className="cardList">{archived.map(note => <div key={note.id} className="panel discoverChannel">
+        <div><p>{note.text}</p><p className="hint">{note.reason} · {new Date(note.archived*1000).toLocaleDateString()}</p></div>
+        <button className="iconButton" aria-label="Delete note" onClick={() => void act(() => call(`notes/${note.id}`, "DELETE"))}><Trash2 size={15}/></button>
+      </div>)}</div>
+    </section> : null}
+
     {tab==="channels" ? <>
       <form className="discoverSearch" onSubmit={event => { event.preventDefault(); const query = channelInput.trim(); if (!query) return;
         setConfirmation({title: "Look up this channel?", action: "Look up", description: "Sends one request to YouTube (1 quota unit) to find the channel and save it here.",
@@ -293,7 +327,7 @@ export function Discover({onUseLocal, onOpenProject}: {onUseLocal: (title: strin
       {channels==null ? <LoadingState label="Loading channels"/> : channels.length ? <div className="cardList">{channels.map(channel =>
         <article key={channel.id} className="panel discoverChannel" data-channel={channel.id}>
           <div><h3><a href={channel.url} target="_blank" rel="noreferrer">{channel.details?.title ?? `YouTube channel ${channel.id}`}</a></h3>
-            <p className="hint">{channel.details ? `${count(channel.details.subscribers)} subscribers · ${count(channel.details.videos)} videos` : "Details expired. Save the channel again to refresh them."}</p>
+            <p className="hint">{channel.details ? `${count(channel.details.subscribers)} subscribers · ${count(channel.details.videos)} videos` : "Details unavailable. Save the channel again to refresh them."}</p>
             <label>Notes<textarea defaultValue={channel.note} maxLength={2000} rows={2} onBlur={event => {
               if (event.target.value!==channel.note) void act(() => call(`channels/${channel.id}`, "POST", {note: event.target.value})); }}/></label></div>
           <div className="actions">
@@ -303,6 +337,7 @@ export function Discover({onUseLocal, onOpenProject}: {onUseLocal: (title: strin
         </article>)}</div> : <EmptyState title="No saved channels">Save creators you return to, then search within a channel.</EmptyState>}
     </> : null}
 
+    </> : null}
     <YouTubeAttribution status={status}/>
     {confirmation ? <ConfirmDialog value={confirmation} dismiss={() => setConfirmation(null)}/> : null}
     {using ? <UseInClipr video={using} onUse={onUseLocal} dismiss={() => setUsing(null)}/> : null}
@@ -328,6 +363,7 @@ export function YouTubeSettings() {
       <div><dt>Discover search</dt><dd data-youtube-state={state}>{state}</dd></div>
       <div><dt>Searches today</dt><dd>{status.quota.search.used} / {status.quota.search.budget} <small>(YouTube allows {status.quota.search.limit})</small></dd></div>
       <div><dt>Other requests today</dt><dd>{status.quota.units.used} / {status.quota.units.budget} units <small>(of {status.quota.units.limit.toLocaleString("en-IN")})</small></dd></div>
+      <div><dt>Terms accepted</dt><dd>{status.accepted ? new Date(status.accepted.at).toLocaleDateString() : "Not yet (accept in Discover)"}</dd></div>
       <div><dt>Resets</dt><dd>{new Date(status.quota.resetsAt).toLocaleString(undefined, {hour: "numeric", minute: "2-digit", day: "numeric", month: "short"})} (midnight Pacific)</dd></div>
     </dl> : <LoadingState label="Loading YouTube settings"/>}
     {status && !status.configured ? <p className="hint">Add <code>{status.keyVariable}</code> to <code>.env</code> and restart Studio. The key stays on this Mac and is never shown here.</p> : null}
@@ -343,8 +379,13 @@ export function YouTubeSettings() {
           run: () => void (async () => {
             try { const result = await call<{ok: boolean; sample: boolean}>("test", "POST", {confirm: true});
               setMessage(result.sample ? "Sample mode: no request was sent." : "YouTube answered. The key works."); await load(); }
-            catch (problem) { setMessage(problem instanceof Error ? problem.message : String(problem)); } })()})}>Test connection</button></div>
+            catch (problem) { setMessage(problem instanceof Error ? problem.message : String(problem)); } })()})}>Test connection</button>
+        <button type="button" className="button danger" onClick={() => setConfirmation({title: "Delete all Discover data?", action: "Delete", danger: true,
+          description: "Removes saved videos, saved channels, your presets, kept notes and cached YouTube information from this Mac. Today's quota count and the budget stay.",
+          run: () => void (async () => { try { await call("delete-all", "POST", {confirm: true}); setMessage("Discover data deleted."); await load(); }
+            catch (problem) { setMessage(problem instanceof Error ? problem.message : String(problem)); } })()})}>Delete all Discover data</button></div>
     </form> : null}
+    <p className="hint"><a href="/terms" target="_blank">Clipr terms of use</a> · <a href="/privacy" target="_blank">Clipr privacy policy</a></p>
     {message ? <p className="hint" role="status">{message}</p> : null}
     {confirmation ? <ConfirmDialog value={confirmation} dismiss={() => setConfirmation(null)}/> : null}
   </div>;

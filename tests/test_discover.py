@@ -84,6 +84,7 @@ class DiscoverTests(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
         self.client = TestClient(api.app)
+        self.client.post("/api/discover/accept", json={"version": discover.TERMS_VERSION})
         ids = [f"vid{n:08d}" for n in range(6)]
         for vid in ids:
             self.fake.videos[vid] = video(vid)
@@ -273,14 +274,18 @@ class DiscoverTests(unittest.TestCase):
         self.search()
         self.client.post("/api/discover/watchlist/vid00000000")
         self.client.post("/api/discover/watchlist/vid00000000", json={"note": "Ask the creator", "reviewed": True})
+        self.client.post("/api/discover/watchlist/vid00000001")             # no note: nothing to keep
         entry = self.client.get("/api/discover/watchlist").json()[0]
-        self.assertEqual(entry["details"]["title"], "Title vid00000000 & more")
+        self.assertTrue(entry["details"]["title"].startswith("Title vid0000000"))
         later = time.time() + 31*86400
         with mock.patch("studio.discover.time.time", return_value=later):
-            entry = self.client.get("/api/discover/watchlist").json()[0]
-        self.assertIsNone(entry["details"])                                # YouTube fields deleted
-        self.assertTrue(entry["expired"])
-        self.assertEqual((entry["note"], entry["reviewed"]), ("Ask the creator", True))   # the owner's own data
+            self.assertEqual(self.client.get("/api/discover/watchlist").json(), [])   # IDs deleted too (DSC-009)
+            kept = self.client.get("/api/discover/notes").json()
+        self.assertEqual([n["text"] for n in kept], ["Ask the creator"])  # the owner's note, kept apart
+        self.assertNotIn("vid00000000", json.dumps(kept))
+        with closing_db(self.root) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM watch").fetchone()[0], 0)
+            self.assertNotIn(b"vid00000000", b"".join(bytes(str(r), "utf8") for r in db.execute("SELECT * FROM notes")))
         with closing_db(self.root) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM cache WHERE fetched<?", (later-30*86400,)).fetchone()[0],
                              0)
@@ -311,9 +316,11 @@ class DiscoverTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/discover/test", json={}).status_code, 400)
         self.assertEqual(len(self.fake.calls), calls)
         del self.fake.videos["vid00000000"]                              # now unavailable on YouTube
+        self.client.post("/api/discover/watchlist/vid00000000", json={"note": "Mine"})
         refreshed = self.client.post("/api/discover/watchlist/refresh", json={"confirm": True}).json()
         self.assertEqual((refreshed["refreshed"], refreshed["unavailable"]), (0, 1))
-        self.assertIsNone(self.client.get("/api/discover/watchlist").json()[0]["details"])
+        self.assertEqual(self.client.get("/api/discover/watchlist").json(), [])    # gone from YouTube: deleted
+        self.assertEqual([n["text"] for n in self.client.get("/api/discover/notes").json()], ["Mine"])
         tested = self.client.post("/api/discover/test", json={"confirm": True}).json()
         self.assertTrue(tested["ok"])
         self.client.post("/api/discover/test", json={"confirm": True})
@@ -341,7 +348,8 @@ class DiscoverTests(unittest.TestCase):
         for word in ("vlogs", "fitness", "podcasts"):
             self.assertIn(word, names)
         made = self.client.post("/api/discover/presets", json={"name": "Mine", "params": {"q": "kerala food",
-                                                                                          "order": "date"}}).json()
+                                "order": "date", "channelId": "UC" + "d"*22}}).json()
+        self.assertNotIn("channelId", made["params"])                      # presets never keep a channel ID
         self.assertIn(made["id"], [p["id"] for p in self.client.get("/api/discover/presets").json()])
         self.assertEqual(self.client.post("/api/discover/presets", json={"name": "Bad", "params": {"order": "x"}})
                          .status_code, 400)
@@ -386,6 +394,38 @@ class DiscoverTests(unittest.TestCase):
             self.assertEqual(self.discover.quota_status()["search"]["used"], 0)
         self.assertEqual(self.fake.calls, [])
 
+
+    def test_terms_must_be_accepted_before_any_request(self):
+        with closing_db(self.root) as db:
+            db.execute("DELETE FROM settings WHERE key='termsAccepted'")
+            db.commit()
+        response = self.search()
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("terms and privacy policy", response.json()["detail"])
+        self.assertEqual(self.client.post("/api/discover/test", json={"confirm": True}).status_code, 403)
+        self.assertEqual(self.fake.calls, [])
+        self.assertIsNone(self.client.get("/api/discover/status").json()["accepted"])
+        self.assertEqual(self.client.post("/api/discover/accept", json={"version": "old"}).status_code, 400)
+        recorded = self.client.post("/api/discover/accept", json={"version": self.discover.TERMS_VERSION}).json()
+        self.assertEqual(recorded["version"], self.discover.TERMS_VERSION)
+        self.assertEqual(self.client.get("/api/discover/status").json()["accepted"]["at"], recorded["at"])
+        self.assertEqual(self.search().status_code, 200)
+
+    def test_delete_all_discover_data(self):
+        self.search()
+        self.client.post("/api/discover/watchlist/vid00000000")
+        self.client.post("/api/discover/presets", json={"name": "Mine", "params": {"q": "x"}})
+        self.assertEqual(self.client.post("/api/discover/delete-all", json={}).status_code, 400)
+        self.assertTrue(self.client.post("/api/discover/delete-all", json={"confirm": True}).json()["deleted"])
+        self.assertEqual(self.client.get("/api/discover/watchlist").json(), [])
+        self.assertFalse(any(not p["builtin"] for p in self.client.get("/api/discover/presets").json()))
+        status = self.client.get("/api/discover/status").json()
+        self.assertEqual((status["cacheEntries"], status["quota"]["search"]["used"]), (0, 1))   # quota kept
+
+    def test_documented_auth_error_reason(self):
+        self.fake.fail = lambda: (401, json.dumps(dict(error=dict(code=401, message="Invalid Credentials",
+                                  errors=[dict(reason="authError")]))).encode())
+        self.assertEqual(self.search().status_code, 401)
 
 def closing_db(root, name="discover.sqlite3"):
     from contextlib import closing

@@ -1713,3 +1713,31 @@ def discover_preset_save(body: DiscoverPreset):
 def discover_preset_remove(preset: str):
     from . import discover
     return discover.remove_preset(preset)
+
+
+class DiscoverAccept(BaseModel):
+    version: str
+
+
+@app.post("/api/discover/accept")
+def discover_accept(body: DiscoverAccept):
+    from . import discover
+    return _discover(discover.accept, body.version)
+
+
+@app.get("/api/discover/notes")
+def discover_notes():
+    from . import discover
+    return discover.notes()
+
+
+@app.delete("/api/discover/notes/{note}")
+def discover_note_remove(note: str):
+    from . import discover
+    return discover.remove_note(note)
+
+
+@app.post("/api/discover/delete-all")
+def discover_delete_all(body: DiscoverConfirm):
+    from . import discover
+    return _discover(discover.delete_all, body.confirm)

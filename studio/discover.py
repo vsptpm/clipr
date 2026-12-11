@@ -54,6 +54,7 @@ DEFAULT_SEARCH_BUDGET, DEFAULT_UNIT_BUDGET = 50, 1000
 PACIFIC = ZoneInfo("America/Los_Angeles")
 TERMS_URL = "https://www.youtube.com/t/terms"
 PRIVACY_URL = "https://policies.google.com/privacy"
+TERMS_VERSION = "2026-12-11"             # Clipr terms and privacy policy shown at /terms and /privacy
 
 # Official YouTube video categories most relevant here (IDs are YouTube's; assignable categories vary by region).
 CATEGORIES = {"1": "Film & Animation", "2": "Autos & Vehicles", "10": "Music", "15": "Pets & Animals", "17": "Sports",
@@ -63,7 +64,7 @@ LANGUAGES = {"ml": "Malayalam", "en": "English", "hi": "Hindi", "ta": "Tamil", "
              "ar": "Arabic"}
 ORDERS = ("relevance", "date", "viewCount")
 QUOTA_REASONS = {"quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded"}
-KEY_REASONS = {"keyInvalid", "keyExpired", "API_KEY_INVALID"}
+KEY_REASONS = {"keyInvalid", "keyExpired", "API_KEY_INVALID", "authError"}   # authError: documented 401 reason
 
 BUILTIN_PRESETS = [
     ("Malayalam lifestyle vlogs", dict(q="malayalam vlog", language="ml", region="IN")),
@@ -77,7 +78,7 @@ PRESET_DEFAULTS = dict(creativeCommons=True, recentDays=30, minMinutes=5, maxMin
 
 class DiscoverError(Exception):
     """A refusal or failure the owner can act on. `kind` drives the HTTP status; the message never holds the key."""
-    STATUS = {"not_configured": 409, "confirm": 400, "invalid": 400, "budget": 429, "quota": 429, "invalid_key": 401,
+    STATUS = {"terms": 403, "not_configured": 409, "confirm": 400, "invalid": 400, "budget": 429, "quota": 429, "invalid_key": 401,
               "disabled": 403, "network": 502, "youtube": 502, "not_found": 404}
 
     def __init__(self, kind, message):
@@ -126,23 +127,83 @@ def _db():
               data TEXT, fetched REAL);
             CREATE TABLE IF NOT EXISTS presets (id TEXT PRIMARY KEY, name TEXT, params TEXT, builtin INTEGER,
               created REAL);
+            CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, text TEXT, written REAL, archived REAL,
+              reason TEXT);
         """)
     return db
 
 
 def purge(db=None, now=None):
-    """Apply the 30-day limit: drop expired cache rows and clear YouTube fields older than 30 days from saved items."""
+    """Apply the 30-day limit (Developer Policies III.E.4.b and III.E.4.d) conservatively (DSC-009).
+
+    The policies do not say whether video and channel IDs may be kept longer, so they are treated as API data: a saved
+    video or channel not refreshed for 30 days is deleted entirely, ID included. The owner's own note is kept apart,
+    in `notes`, without the ID or any other YouTube data. Cached answers expire sooner (6 h or 24 h)."""
     now = now or time.time()
     limit = now-API_DATA_DAYS*86400
     def run(db):
         db.execute("DELETE FROM cache WHERE expires<? OR fetched<?", (now, limit))
-        db.execute("UPDATE watch SET data=NULL, fetched=NULL WHERE fetched IS NOT NULL AND fetched<?", (limit,))
-        db.execute("UPDATE channels SET data=NULL, fetched=NULL WHERE fetched IS NOT NULL AND fetched<?", (limit,))
+        for table, column, label in (("watch", "video", "Saved video"), ("channels", "channel", "Saved channel")):
+            expired = db.execute(f"SELECT {column} AS id, note, saved FROM {table} WHERE COALESCE(fetched, saved)<?",
+                                 (limit,)).fetchall()
+            for row in expired:
+                if (row["note"] or "").strip():
+                    db.execute("INSERT INTO notes VALUES (?, ?, ?, ?, ?)", (uuid.uuid4().hex[:12], row["note"],
+                               row["saved"], now, f"{label} removed after 30 days without a refresh"))
+            db.execute(f"DELETE FROM {table} WHERE COALESCE(fetched, saved)<?", (limit,))
         db.commit()
     if db is not None:
         return run(db)
     with closing(_db()) as db:
         run(db)
+
+
+def notes():
+    with closing(_db()) as db:
+        purge(db)
+        return [dict(id=row["id"], text=row["text"], written=row["written"], archived=row["archived"],
+                     reason=row["reason"]) for row in db.execute("SELECT * FROM notes ORDER BY archived DESC")]
+
+
+def remove_note(note):
+    with closing(_db()) as db:
+        db.execute("DELETE FROM notes WHERE id=?", (note,))
+        db.commit()
+    return dict(id=note, removed=True)
+
+
+def accepted(db=None):
+    def run(db):
+        row = db.execute("SELECT value FROM settings WHERE key='termsAccepted'").fetchone()
+        value = json.loads(row["value"]) if row else None
+        return value if value and value.get("version") == TERMS_VERSION else None
+    if db is not None:
+        return run(db)
+    with closing(_db()) as db:
+        return run(db)
+
+
+def accept(version):
+    """Record locally that the owner accepted Clipr's terms and privacy policy (Developer Policies III.A)."""
+    if version != TERMS_VERSION:
+        raise DiscoverError("invalid", "These terms have changed. Reload Discover and read the current version.")
+    value = dict(version=TERMS_VERSION, at=datetime.datetime.now().astimezone().isoformat(timespec="seconds"))
+    with closing(_db()) as db:
+        db.execute("INSERT OR REPLACE INTO settings VALUES ('termsAccepted', ?)", (json.dumps(value),))
+        db.commit()
+    return value
+
+
+def delete_all(confirm=False):
+    """Delete every Discover record kept on this Mac except today's quota count and the budget settings."""
+    if not confirm:
+        raise DiscoverError("confirm", "Confirm deleting all Discover data.")
+    with closing(_db()) as db:
+        for table in ("cache", "watch", "channels", "notes"):
+            db.execute(f"DELETE FROM {table}")
+        db.execute("DELETE FROM presets WHERE builtin=0")
+        db.commit()
+    return dict(deleted=True)
 
 
 def _setting(db, name, default):
@@ -253,6 +314,8 @@ def _error(status, body):
 def fetch(method, params, kind="units", ttl=DETAILS_TTL, fresh=False):
     """One API call, cached for `ttl` and shared by identical concurrent callers. Returns (data, cached).
     `fresh` skips the cache read (connection test, refresh) but still deduplicates and stores the answer."""
+    if not accepted():
+        raise DiscoverError("terms", "Accept Clipr's terms and privacy policy in Discover before searching YouTube.")
     if not configured():
         raise DiscoverError("not_configured", f"YouTube discovery is not configured. Add {KEY_ENV} to .env and "
                                               "restart Studio.")
@@ -593,8 +656,12 @@ def refresh_watchlist(confirm=False):
                     item = describe(video, found[video])
                     db.execute("UPDATE watch SET data=?, fetched=? WHERE video=?", (json.dumps(item), now, video))
                     refreshed += 1
-                else:   # removed, private or otherwise unavailable on YouTube: delete the stored YouTube fields
-                    db.execute("UPDATE watch SET data=NULL, fetched=NULL WHERE video=?", (video,))
+                else:   # removed, private or otherwise unavailable on YouTube: delete it; keep only the owner's note
+                    note = db.execute("SELECT note, saved FROM watch WHERE video=?", (video,)).fetchone()
+                    if note and (note["note"] or "").strip():
+                        db.execute("INSERT INTO notes VALUES (?, ?, ?, ?, ?)", (uuid.uuid4().hex[:12], note["note"],
+                                   note["saved"], now, "Saved video no longer available on YouTube"))
+                    db.execute("DELETE FROM watch WHERE video=?", (video,))
                     gone += 1
             db.commit()
     return dict(refreshed=refreshed, unavailable=gone, quota=quota_status())
@@ -696,7 +763,8 @@ def save_preset(name, params):
     name = (name or "").strip()
     if not 1 <= len(name) <= 60:
         raise DiscoverError("invalid", "Preset names are 1 to 60 characters.")
-    keep = {key: params.get(key) for key in ("q", "channelId", "language", "region", "category", "creativeCommons",
+    # A preset never stores a channel ID: IDs are kept only while the channel itself is saved (DSC-009).
+    keep = {key: params.get(key) for key in ("q", "language", "region", "category", "creativeCommons",
                                              "recentDays", "publishedAfter", "publishedBefore", "minMinutes",
                                              "maxMinutes", "order") if key in (params or {})}
     normalise({**keep, "q": keep.get("q") or "x"})      # same validation as a search
@@ -719,5 +787,6 @@ def status():
         purge(db)
         cache = db.execute("SELECT COUNT(*) FROM cache").fetchone()[0]
         return dict(configured=bool(_key()), sample=mock(), keyVariable=KEY_ENV, quota=quota_status(db),
+                    accepted=accepted(db), termsVersion=TERMS_VERSION,
                     retentionDays=API_DATA_DAYS, cacheEntries=cache, categories=CATEGORIES, languages=LANGUAGES,
                     terms=TERMS_URL, privacy=PRIVACY_URL)

@@ -15,12 +15,35 @@ await suite("discover", async t => {
   const openDiscover = async () => {
     await t.open("/");
     await t.click("Discover");
-    await t.waitFor(`document.querySelector('[data-discover]') && document.querySelectorAll('.discoverPresets .filterChip').length>0`, 20, "Discover loaded");
+    await t.waitFor(`Boolean(document.querySelector('[data-discover]')) && (document.querySelectorAll('.discoverPresets .filterChip').length>0 || Boolean(document.querySelector('[data-discover-accept]')))`, 20, "Discover loaded");
   };
   const search = async () => {
     await t.clickSelector(".discoverSearch button.primary");
     await t.waitFor(`document.querySelectorAll('[data-discover-video]').length>0`, 20, "results");
   };
+
+  await t.test("Clipr's terms and privacy policy are linked on every page and must be accepted before Discover can search", async () => {
+    await openDiscover();
+    const gate = await t.evaluate(`(() => { const a = document.querySelector('[data-discover-accept]'); return a && {text: a.innerText,
+      links: [...a.querySelectorAll('a')].map(l => l.getAttribute('href')), disabled: [...a.querySelectorAll('button')].find(b => b.textContent.includes('Accept')).disabled,
+      search: Boolean(document.querySelector('.discoverSearch')), sidebar: [...document.querySelectorAll('.legalLinks a')].map(l => l.getAttribute('href'))}; })()`);
+    t.assert(gate, "acceptance step shown first");
+    t.assert(!gate.search, "no search form before acceptance");
+    t.equal(gate.links, ["/terms", "/privacy", "https://www.youtube.com/t/terms", "https://policies.google.com/privacy"], "links");
+    t.assert(gate.disabled, "Accept starts disabled");
+    t.equal(gate.sidebar, ["/terms", "/privacy"], "always-visible links in the sidebar");
+    t.equal((await fetch(process.env.CLIPR_TEST_API + "/api/discover/search", {method: "POST", headers: {"content-type": "application/json"}, body: q({q: "x"})})).status, 403, "API refuses before acceptance");
+    await t.evaluate(`document.querySelector('[data-discover-accept] input[type=checkbox]').click()`);
+    await t.click("Accept and continue");
+    await t.waitFor(`document.querySelectorAll('.discoverPresets .filterChip').length>0`, 15, "Discover after acceptance");
+    t.assert((await api.get("discover/status")).accepted?.version, "acceptance recorded");
+    for (const [path, words] of [["/terms", ["agree to be bound by the", "YouTube Terms of Service", "does not download"]], ["/privacy", ["Google Privacy Policy", "at most 30 days", "Delete all Discover data"]]]) {
+      await t.evaluate(`location.href = ${q(path)}; true`);
+      await t.waitFor(`Boolean(document.querySelector('.legalPage h1'))`, 15, path);
+      const text = await t.evaluate(`document.querySelector('.legalPage').innerText`);
+      for (const word of words) t.assert(new RegExp(word).test(text), `${path} says ${word}`);
+    }
+  });
 
   await t.test("Discover is in the navigation, labelled as sample data, attributed to YouTube, and sends nothing on open", async () => {
     await openDiscover();
@@ -34,9 +57,14 @@ await suite("discover", async t => {
       empty: document.querySelector('.empty')?.innerText }))()`);
     t.equal(view.nav, ["Projects", "Discover", "Settings"], "navigation");
     t.equal(view.current, "Discover", "current page");
-    t.assert(view.sample && /Sample data for development, not from YouTube/.test(view.attribution), "sample label: " + view.attribution);
+    t.assert(view.sample && /sample data for development, not from YouTube/.test(view.attribution), "sample label: " + view.attribution);
     t.assert(view.links.includes("https://www.youtube.com/t/terms") && view.links.some(l => l.startsWith("https://policies.google.com/privacy")), "terms and privacy links: " + view.links);
     t.assert(/at most 30 days/.test(view.attribution), "retention stated");
+    const brand = await t.evaluate(`(() => { const a = document.querySelector('a.ytBrand'); const img = [...a.querySelectorAll('img')].find(i => i.offsetParent!==null);
+      return {href: a.href, src: img?.getAttribute('src'), loaded: img?.complete && img.naturalWidth===700, height: img?.getBoundingClientRect().height,
+        heading: document.querySelector('[data-discover] h1').getBoundingClientRect().height}; })()`);
+    t.equal(brand.href, "https://www.youtube.com/", "logo links to YouTube");
+    t.assert(/developed-with-youtube-sentence-case-(dark|light)\.png$/.test(brand.src) && brand.loaded, "official logo shown: " + q(brand));
     t.equal(view.results, 0, "no search runs automatically");
     t.assert(/Nothing is sent to YouTube until you press Search/.test(view.empty), "empty state: " + view.empty);
     t.equal((await api.get("discover/status")).cacheEntries, 0, "no request was made");
@@ -69,6 +97,8 @@ await suite("discover", async t => {
     t.assert(cards.some(c => c.facts.Likes === "Not available") && cards.some(c => c.facts.Comments === "Not available"), "hidden likes and disabled comments say Not available");
     t.assert(cards.some(c => c.facts["Declared language"] === "Not declared"), "missing declared language");
     t.assert(cards.some(c => /Live or upcoming/.test(c.text)), "live broadcast without a duration");
+    t.equal(await t.evaluate(`document.querySelectorAll('.discoverThumb > :not(img):not(span)').length`), 0, "nothing drawn over thumbnails");
+    t.assert(cards.every(c => "Duration" in c.facts), "duration listed below the thumbnail");
     t.assert(!cards.some(c => /score|viral|predict|engagement|%/i.test(c.text)), "no score, prediction or derived metric");
     const summary = await t.evaluate(`document.querySelector('[data-discover-summary]').innerText`);
     t.assert(/Page 1/.test(summary) && /outside 5–60 min hidden/.test(summary), "duration filter reported: " + summary);
