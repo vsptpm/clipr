@@ -99,6 +99,8 @@ class StudioLocalSelectorTests(unittest.TestCase):
         refused = self.client.post(self.route+"/transcript-highlights", json={"consent": True, "selector": "smart"})
         self.assertEqual(refused.status_code, 409, refused.text)
         self.assertIn("Malayalam sentence endings only", refused.json()["detail"])
+        self.assertIn("This project's spoken language is set to English", refused.json()["detail"])
+        self.assertIn("Source assets › Change language", refused.json()["detail"])
         project = self.client.post("/api/projects", json=dict(url="https://youtu.be/OHOpb2fS-cM", duration=300,
                                                               config={"count": 3, "language_choice": "ml"})).json()
         route = "/api/projects/"+project["id"]

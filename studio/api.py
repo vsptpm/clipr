@@ -116,9 +116,21 @@ class TranscriptRequest(Consent):
 
 # Smart offline's ending gate reads Malayalam sentence forms only (EDT-034): an English sentence never counts as finished,
 # so it would return no clips. Offered for Malayalam and mixed Malayalam-English projects until that is solved.
+# The UI reads this list from the project detail (UIX-040), so offering another language is a change here only.
 SMART_LANGUAGES = ("ml","mixed")
 SMART_LANGUAGE_REASON = ("Smart offline reads Malayalam sentence endings only for now, so it is offered for Malayalam and mixed "
-                         "Malayalam-English projects. Use Highlights without AI (offline) for this project.")
+                         "Malayalam-English projects.")
+
+
+def smart_language_ok(language):
+    return languages.base(language) in SMART_LANGUAGES
+
+
+def smart_language_reason(language):
+    """Why smart offline is refused, naming the project's applied language and where to change it (UIX-040)."""
+    name = languages.NAMES.get(languages.base(language)) or str(language or "not set")
+    return (f"This project's spoken language is set to {name}. {SMART_LANGUAGE_REASON} If the speech is in one of "
+            "those, change it under Source assets › Change language. Otherwise use Highlights without AI (offline).")
 
 
 def local_language_refusal(config):
@@ -205,10 +217,38 @@ def youtube_metadata(url: str):
     except ValueError as exc:
         raise HTTPException(422,str(exc)) from exc
     metadata = public_metadata(identifier)
-    if metadata.get("title"):
-        with database() as db:
+    with database() as db:
+        if metadata.get("title"):
             source_title(db,identifier,metadata["title"])
+        metadata["languageSuggestion"] = language_suggestion(known_language_evidence(db,identifier))
     return metadata
+
+
+def known_language_evidence(db, identifier):
+    """YouTube's language metadata for this video saved by an earlier download in any project (UIX-038).
+
+    The creation preflight reads only YouTube's oEmbed answer, which carries no language. This reads the local
+    database and makes no request; a video never downloaded here has no evidence on file. Never the title."""
+    for saved in db.execute("SELECT asset_metadata.metadata FROM asset_metadata JOIN projects ON projects.id=asset_metadata.project "
+                            "WHERE projects.video=? ORDER BY asset_metadata.rowid DESC",(identifier,)):
+        try:
+            evidence = json.loads(saved["metadata"]).get("languageEvidence")
+        except (ValueError,AttributeError):
+            continue
+        if isinstance(evidence,dict) and evidence.get("source")=="youtube-metadata":
+            return evidence
+    return None
+
+
+def language_suggestion(evidence):
+    """A spoken language to propose at creation: only when the metadata is confident and Studio supports it."""
+    if not evidence:
+        return None
+    found = languages.resolve("auto",[evidence])
+    if found["status"]!="confident" or found["detected"] not in languages.SUPPORTED:
+        return None
+    return dict(language=found["detected"],name=languages.NAMES[found["detected"]],reasons=found["reasons"],
+                source="YouTube metadata saved by an earlier download of this video")
 
 
 @app.get("/api/status")
@@ -281,6 +321,9 @@ def language_state(db, row):
     resolved["names"] = {key:languages.NAMES[key] for key in (*languages.CHOICES,"und")}
     backend = speech_backend(config)
     resolved["recognition"] = {key:backend.get(key) for key in ("backend","experimental","available","reason")}
+    offered = smart_language_ok(config["language"])
+    resolved["smartOffline"] = dict(languages=list(SMART_LANGUAGES),offered=offered,
+                                    reason=None if offered else smart_language_reason(config["language"]))
     return resolved
 
 
@@ -1152,8 +1195,8 @@ def transcript_highlights(key: str, body: TranscriptRequest):
             refusal = local_language_refusal(config)
             if refusal:
                 raise HTTPException(409,refusal)
-        if body.selector=="smart" and not body.localOnly and languages.base(config.get("language")) not in SMART_LANGUAGES:
-            raise HTTPException(409,SMART_LANGUAGE_REASON)
+        if body.selector=="smart" and not body.localOnly and not smart_language_ok(config.get("language")):
+            raise HTTPException(409,smart_language_reason(config.get("language")))
         if not body.localOnly and body.selector=="gemini" and not os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS"):
             if row["video"]==LOCAL_ONLY_VIDEO:
                 raise HTTPException(403,LOCAL_ONLY_REASON)

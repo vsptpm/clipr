@@ -263,6 +263,56 @@ class StudioLanguageTests(unittest.TestCase):
             long_auto = client.post("/api/projects", json=dict(url=VIDEO, duration=3700, config=dict(language_choice="auto")))
             self.assertEqual(long_auto.status_code, 422)
 
+    def test_creation_preflight_suggests_from_saved_metadata_without_a_request_or_an_override(self):
+        # UIX-038: the suggestion comes from a download already on file for the same video, never from the title,
+        # adds no network request to the oEmbed preflight and changes no project's language.
+        with tempfile.TemporaryDirectory() as tmp, self.environment(tmp), TestClient(app) as client:
+            earlier = client.post("/api/projects", json=dict(url=VIDEO, duration=200, config=dict(language_choice="en"))).json()
+            meta = dict(duration=200, languageEvidence=language.metadata_evidence(
+                dict(language="ml", title="Day in my life in English", automatic_captions={"ml-orig": [], "en": []})))
+            with database() as db:
+                db.execute("UPDATE projects SET source='a.mp4' WHERE id=?", (earlier["id"],))
+                db.execute("INSERT INTO asset_metadata VALUES(?,?,?)", ("a.mp4", earlier["id"], json.dumps(meta)))
+            oembed = dict(videoId="OHOpb2fS-cM", title="Day in my life in English", author="A channel", authorUrl="")
+            with patch("studio.api.public_metadata", return_value=dict(oembed)) as lookup, \
+                    patch("urllib.request.urlopen", side_effect=AssertionError("extra request")):
+                found = client.get("/api/youtube/metadata", params={"url": VIDEO}).json()
+            self.assertEqual(lookup.call_count, 1)
+            suggestion = found["languageSuggestion"]
+            self.assertEqual((suggestion["language"], suggestion["name"]), ("ml", "Malayalam"))
+            self.assertIn("uploader declared ml", suggestion["reasons"])
+            self.assertIn("YouTube original-language captions in ml", suggestion["reasons"])
+            self.assertFalse(any("title" in reason.lower() for reason in suggestion["reasons"]))
+            # The explicit English choice on file stays English, with the conflict reported for UIX-039.
+            info = client.get("/api/projects/"+earlier["id"]).json()
+            self.assertEqual((info["config"]["language_choice"], info["language"]["applied"], info["language"]["conflict"]),
+                             ("en", "en", True))
+            # A video never downloaded here, or with weak metadata, gets no suggestion.
+            other = dict(oembed, videoId="dQw4w9WgXcQ")
+            with patch("studio.api.public_metadata", return_value=other):
+                self.assertIsNone(client.get("/api/youtube/metadata", params={"url": "https://youtu.be/dQw4w9WgXcQ"})
+                                  .json()["languageSuggestion"])
+            weak = dict(duration=200, languageEvidence=language.metadata_evidence(dict(language="ml", automatic_captions={"en-orig": []})))
+            with database() as db:
+                db.execute("UPDATE asset_metadata SET metadata=? WHERE name='a.mp4'", (json.dumps(weak),))
+            with patch("studio.api.public_metadata", return_value=dict(oembed)):
+                self.assertIsNone(client.get("/api/youtube/metadata", params={"url": VIDEO}).json()["languageSuggestion"])
+
+    def test_smart_offline_languages_come_from_the_api_and_the_refusal_names_the_language(self):
+        # UIX-040: the UI reads the supported list from the project detail; the refusal names the applied language.
+        from studio.api import SMART_LANGUAGES
+        with tempfile.TemporaryDirectory() as tmp, self.environment(tmp), TestClient(app) as client:
+            english = client.post("/api/projects", json=dict(url=VIDEO, duration=200, config=dict(language_choice="en"))).json()
+            malayalam = client.post("/api/projects", json=dict(url=VIDEO, duration=200, config=dict(language_choice="mixed"))).json()
+            refused = client.get("/api/projects/"+english["id"]).json()["language"]["smartOffline"]
+            self.assertEqual((refused["languages"], refused["offered"]), (list(SMART_LANGUAGES), False))
+            self.assertIn("set to English", refused["reason"])
+            self.assertIn("Source assets › Change language", refused["reason"])
+            offered = client.get("/api/projects/"+malayalam["id"]).json()["language"]["smartOffline"]
+            self.assertEqual((offered["offered"], offered["reason"]), (True, None))
+            changed = client.put(f"/api/projects/{english['id']}/language", json=dict(choice="hi")).json()["language"]
+            self.assertIn("set to Hindi", changed["smartOffline"]["reason"])
+
 
 if __name__ == "__main__":
     unittest.main()

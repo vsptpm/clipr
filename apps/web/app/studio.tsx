@@ -31,6 +31,8 @@ type LanguageState = {
   choice: string; selected: string; applied: string; detected: string | null; status: string; evidenceStatus?: string;
   mixed: boolean; conflict?: boolean; legacy: boolean; reasons: string[]; names: Record<string,string>;
   recognition: { backend: string | null; experimental: boolean; available: boolean; reason: string };
+  /** Which languages smart offline is offered for, from the API's own list (UIX-040), and why not when refused. */
+  smartOffline?: { languages: string[]; offered: boolean; reason: string | null };
 };
 type Job = { id: string; kind: string; state: string; stage: string; detail: string; retryAt?: number; localOnly?: boolean;
   selector?: string | null; progress?: Progress };
@@ -55,7 +57,29 @@ type Status = {
   storage: { path: string; usedBytes: number; freeBytes: number };
   limits: {nativeSeconds: number; englishSeconds: number; otherSeconds: number; mediaSeconds: number};
 };
-type Metadata = { videoId: string; title: string; author: string };
+/** languageSuggestion comes from YouTube metadata already on this computer (UIX-038), never the title. */
+type Metadata = { videoId: string; title: string; author: string;
+  languageSuggestion?: { language: string; name: string; reasons: string[]; source: string } | null };
+
+/** The creation form starts on the owner's last explicit choice (UIX-041); English on first use. */
+const LANGUAGE_MEMORY = "clipr.spokenLanguage";
+const FORM_LANGUAGES = ["en","ml","hi","mixed","auto"];
+function rememberedLanguage() {
+  try { const saved = window.localStorage.getItem(LANGUAGE_MEMORY); return saved && FORM_LANGUAGES.includes(saved) ? saved : null; }
+  catch { return null; }
+}
+function rememberLanguage(choice: string) {
+  try { if (FORM_LANGUAGES.includes(choice)) window.localStorage.setItem(LANGUAGE_MEMORY,choice); } catch { /* Storage unavailable. */ }
+}
+
+/** Opens Source assets and puts the keyboard on the language control (UIX-039). */
+function focusLanguageControl() {
+  setTimeout(() => {
+    const control = document.querySelector<HTMLSelectElement>("[data-language-change]");
+    control?.scrollIntoView({block:"center"});
+    control?.focus();
+  },60);
+}
 
 const categories = [
   "daily-vlog", "lifestyle", "travel", "education", "gaming", "beauty", "food", "tech",
@@ -178,12 +202,13 @@ function ProjectPoster({project}: {project: Project}) {
       `https://i.ytimg.com/vi/${project.video}/mqdefault.jpg`} alt="" width={480} height={270} loading="lazy" onError={() => setFailed(true)}/>;
 }
 
-// EDT-015: the approved local selector model is English-only; the API refuses other languages too.
-/** Smart offline reads Malayalam sentence endings only for now (EDT-034); the API refuses other languages too. */
+/** Smart offline's languages come from the API (UIX-040, EDT-034); the API refuses other languages too. */
 function smartLanguageOk(project: { language?: LanguageState }) {
   const applied = project.language?.applied?.toLowerCase().split(/[-_]/)[0];
-  return applied==="ml" || applied==="mixed";
+  return !!applied && (project.language?.smartOffline?.languages ?? []).includes(applied);
 }
+
+// EDT-015: the approved local selector model is English-only; the API refuses other languages too.
 
 function localLanguageOk(project: { language?: LanguageState }) {
   const applied = project.language?.applied;
@@ -688,7 +713,7 @@ export default function Studio() {
                     onClick={() => askRuleHighlights(detail)}><Scissors size={15}/> Highlights without AI (offline)</button>
                   <button className="button" data-smart-highlights disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles) || !smartLanguageOk(detail)}
                     title={smartLanguageOk(detail) ? "Opt-in, offline, no model: both rule pickers combined, clip edges tidied, only finished, self-contained clips suggested" :
-                      "Smart offline reads Malayalam sentence endings only for now. Use Highlights without AI (offline) for this project."}
+                      detail.language?.smartOffline?.reason ?? "Smart offline is not offered for this project's spoken language. Change it under Source assets › Change language."}
                     onClick={() => askSmartHighlights(detail)}><Scissors size={15}/> Smart offline highlights (opt-in)</button>
                   <button className="button danger" disabled={working} onClick={() => setConfirmation({
                   title:"Delete project?",description:"This permanently deletes the project and its local uploads and exports.",
@@ -701,6 +726,14 @@ export default function Studio() {
             <div className="activeJob" key={job.id}><strong>{jobName(job)}</strong>
               <JobProgress compact progress={job.progress} state={job.state} stage={job.stage}/>
               <button className="button" onClick={() => setProjectTab("activity")}>Details</button></div>)}</div> : null}
+          {detail.language?.conflict ? <p className="notice callout" role="alert" data-language-conflict-banner>
+            <strong>Check the spoken language</strong>
+            <span>This project is set to {detail.language.names[detail.language.applied] ?? detail.language.applied}, but
+              the evidence on file points to {detail.language.names[detail.language.detected ?? ""] ?? detail.language.detected}
+              {detail.language.reasons.length ? ` (${detail.language.reasons.join("; ")})` : ""}. Transcripts, highlights and
+              captions use the project's language. Nothing changes until you choose.</span>
+            <button className="button" data-language-conflict-fix onClick={() => { setProjectTab("source"); focusLanguageControl(); }}>
+              Change language</button></p> : null}
           {status && detail.duration>status.limits.nativeSeconds ? <p className="notice">
             {detail.hasSubtitles ? "Long-form transcript analysis will try the attached subtitles first." : localRecognitionEstimate(detail.duration)}
           </p> : null}
@@ -736,7 +769,7 @@ export default function Studio() {
               job={detail.jobs.find(job => job.kind==="source-download" && isActive(job))}
               onDownload={(height,rights) => act(() => request(`projects/${detail.id}/download`,"POST",{height,rights}),"Source download queued")}/> : null}
             {detail.language ? <LanguagePanel state={detail.language} working={working || detail.jobs.some(isActive)}
-              onChange={choice => act(() => request(`projects/${detail.id}/language`,"PUT",{choice}),"Language updated")}/> : null}
+              onChange={choice => { rememberLanguage(choice); void act(() => request(`projects/${detail.id}/language`,"PUT",{choice}),"Language updated"); }}/> : null}
             <Asset project={detail} kind="source" onUpload={form => act(() => request("projects/"+detail.id+"/assets","POST",form),"Video attached")}/>
             <Asset project={detail} kind="subtitles" onUpload={form => act(() => request("projects/"+detail.id+"/assets","POST",form),"Subtitles attached")}/>
             <div className="actions">
@@ -968,6 +1001,10 @@ function ProjectForm({ starterUrl, working, canAnalyse, limits, onCreate, onCanc
   const [durationOrigin, setDurationOrigin] = useState("");
   const [source, setSource] = useState<File | null>(null);
   const [language,setLanguage] = useState("en");
+  const [languageRemembered,setLanguageRemembered] = useState(false);
+  useEffect(() => { const saved = rememberedLanguage(); if (saved) { setLanguage(saved); setLanguageRemembered(saved!=="en"); } },[]);
+  const suggestion = metadata?.languageSuggestion;
+  const chooseLanguage = (choice: string) => { setLanguage(choice); setLanguageRemembered(false); rememberLanguage(choice); };
   const [invalid, setInvalid] = useState("");
   const [playerSeconds, setPlayerSeconds] = useState<number | null>(null);
   const [fileSeconds, setFileSeconds] = useState<number | null>(null);
@@ -1072,12 +1109,17 @@ function ProjectForm({ starterUrl, working, canAnalyse, limits, onCreate, onCanc
         {durationOrigin ? <small className="hint">{durationOrigin}</small> : null}</label>
       {limits && language==="en" && parseDuration(duration)>limits.nativeSeconds && parseDuration(duration)<=limits.englishSeconds
         ? <p className="hint wide">{localRecognitionEstimate(parseDuration(duration))}</p> : null}
-      <label>Spoken language<select name="language" value={language} onChange={event=>setLanguage(event.target.value)} data-language-choice>
+      <label>Spoken language<select name="language" value={language} onChange={event=>chooseLanguage(event.target.value)} data-language-choice>
         <option value="en">English</option><option value="ml">Malayalam</option><option value="hi">Hindi</option>
         <option value="mixed">Mixed (Malayalam and English)</option><option value="auto">Auto (from YouTube metadata and speech)</option></select>
         <small className="hint">{language==="auto" ? "Studio decides from caption metadata and local speech detection, never the title, and asks you when unsure."
           : language==="mixed" ? "Recognised with the experimental Malayalam backend when installed. English words are often missed."
-          : "You can correct it later without downloading the source again."}</small></label>
+          : "You can correct it later without downloading the source again."}
+          {languageRemembered ? " Starts on your last chosen language." : ""}</small>
+        {suggestion && suggestion.language!==language ? <small className="hint" data-language-suggestion={suggestion.language}>
+          Suggested: {suggestion.name}, from {suggestion.source}: {suggestion.reasons.join("; ")}. The title is not used.{" "}
+          <button type="button" className="button" data-language-suggestion-apply onClick={() => chooseLanguage(suggestion.language)}>
+            Use {suggestion.name}</button></small> : null}</label>
       <fieldset className="wide outputOptions"><legend>Output</legend>
         {[["auto","Auto","Let Clipr choose"],["highlight","Highlight","One continuous cut"],["story","Story","A sequence of cuts"]].map(
           ([id,name,description]) => <label key={id}><input type="radio" name="output_mode" value={id} defaultChecked={id==="auto"}/>
