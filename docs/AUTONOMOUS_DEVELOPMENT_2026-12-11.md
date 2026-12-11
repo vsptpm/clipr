@@ -37,6 +37,7 @@ Every commit is pushed to `origin/main`. The tag was not moved, and nothing was 
 | 31 feedback | EVL-023 (new), EVL-024 | Unit tested and checked for persistence in the dev copy; decision-only saves separated from edits (`8ddf478`) |
 | Reliability | INF-014, TST-011, INF-015, INF-013 (reviewed) | Fixed and unit tested; INF-014 re-tested in the dev copy; render-first stays opt-in |
 | Housekeeping | INF-016 | 4.0 GB of unreferenced failed test sandboxes removed (owner approved) |
+| Operations | UIX-054 (new) | Read-only System panel in Settings: health, storage by category and job queue (see below) |
 
 **Deferred, with reasons**
 - **Sprint 29, visual and audio scoring:** no discriminating local signal (EVD-030). Forcing a score would be unsupported.
@@ -182,6 +183,9 @@ These are full-length runs through the production transcript build (chunking and
 - **Different segments:** they become about 30-second blocks, because the batched pipeline defaults to no timestamps, which would change the rows the editorial rules and captions read.
 - **Different settings:** the batched run used the pipeline's own voice filter, not the production one.
 
+- **Sentence-sized segments are worse:** a follow-up run with sentence-sized segments (`without_timestamps=False`) drops a phrase about every 30 s, with 8.6 % (EVL-022) and 11.0 % (NASA) of words different.
+- **Other settings tried on a 9-minute excerpt:** more threads alone give identical text and no reliable gain. Unbatched beam 1 is about 1.4× faster with 2.1 % of words different; it can't be judged without a reference.
+
 **The figures are differences from production, not accuracy.** No human reference transcript exists on this machine: the NASA "reference" subtitle file is Clipr's own Whisper output, and EVL-022 has no saved YouTube captions.
 
 A fresh production run reproduced the saved transcripts exactly. Production timings match the earlier quiet runs within 10 % despite a load average of 5–9.
@@ -190,6 +194,24 @@ A fresh production run reproduced the saved transcripts exactly. Production timi
 - batched decoding with sentence-sized segments and the production voice filter;
 - a human-checked reference;
 - owner listening on the changed clips.
+
+## System panel (UIX-054)
+
+This is a read-only report in **Settings › System**, served by `GET /api/system` and implemented in `studio/system_status.py` and `apps/web/app/system-panel.tsx`. It loads when Settings opens and on Refresh, and never polls. It takes about 165 ms on the first call and 2–17 ms after that, because storage figures are cached for 60 s. Nothing is deleted.
+
+- **Health:**
+  - worker heartbeat (OK, Stale or Missing);
+  - FFmpeg and ffprobe versions;
+  - Whisper, Sherpa and the local selector;
+  - database `quick_check` and size;
+  - free disk;
+  - last verified backup, which shows "Not recorded" because `studio.backup` keeps no record of its latest snapshot.
+- **Storage:** source media, posters, exports and job outputs, transcripts, temporary artifacts, models and caches. Only temporary artifacts are marked as possible cleanup candidates.
+- **Jobs:** counts by state, the job running now, and why queued jobs wait (one heavy job at a time, or scheduled for later). It also shows whether the experimental render-first order is on.
+
+In the dev copy, Whisper shows "Missing". That's accurate: Studio looks for models beside its own storage folder, and the dev copy has none.
+
+Tests: 7 unit tests in `tests/test_system_status.py`, plus a browser check with axe in light and dark. Screenshots are in `storage/validation/autonomous/system/`.
 
 ## Investigations
 
