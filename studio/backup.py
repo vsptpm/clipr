@@ -149,22 +149,42 @@ def snapshot(dest, path=None):
     if dest.exists():
         raise FileExistsError(f"{dest} exists; choose a new name")
     dest.parent.mkdir(parents=True, exist_ok=True)
+    # Staged, then published: the copy and its manifest are written beside DEST under ".part" names and renamed into
+    # place only when both are complete, so a failure never leaves a DEST that blocks the retry.
+    staged, staged_manifest = dest.with_name(dest.name+".part"), dest.with_name(dest.name+".json.part")
     started = time.monotonic()
-    with reader(path) as source, sqlite3.connect(dest) as target:
-        source.backup(target, pages=256, sleep=0.01)        # in steps, so a writer is never held up for long
-        target.execute("PRAGMA journal_mode=DELETE")        # one self-contained file: no -wal or -shm beside the copy
-    with sqlite3.connect(f"file:{dest.resolve()}?mode=ro", uri=True) as copy:
-        integrity = copy.execute("PRAGMA integrity_check").fetchone()[0]
-    manifest = dict(source=str(path), snapshot=str(dest), takenAt=time.strftime("%Y-%m-%dT%H:%M:%S%z"), integrity=integrity,
-                    seconds=round(time.monotonic()-started, 3), queue=check(dest), tables=hashes(dest))
-    Path(str(dest)+".json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+    try:
+        for leftover in (staged, staged_manifest):
+            leftover.unlink(missing_ok=True)
+        target = sqlite3.connect(staged)
+        try:
+            with reader(path) as source:
+                source.backup(target, pages=256, sleep=0.01)    # in steps, so a writer is never held up for long
+            target.execute("PRAGMA journal_mode=DELETE")         # one self-contained file: no -wal or -shm beside the copy
+            target.commit()
+        finally:
+            target.close()
+        copy = sqlite3.connect(f"file:{staged.resolve()}?mode=ro", uri=True)
+        try:
+            integrity = copy.execute("PRAGMA integrity_check").fetchone()[0]
+        finally:
+            copy.close()
+        manifest = dict(source=str(path), snapshot=str(dest), takenAt=time.strftime("%Y-%m-%dT%H:%M:%S%z"), integrity=integrity,
+                        seconds=round(time.monotonic()-started, 3), queue=check(staged), tables=hashes(staged))
+        staged_manifest.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+        os.replace(staged, dest)
+        os.replace(staged_manifest, Path(str(dest)+".json"))
+    except BaseException:
+        for leftover in (staged, staged_manifest):
+            leftover.unlink(missing_ok=True)
+        raise
     manifest["registry"] = record("snapshot", verification(dest))
     return manifest
 
 
 def compare(dest, path=None):
     """Tables whose content differs between the live database and a snapshot."""
-    path = Path(path or root()/"studio.sqlite3")
+    path, dest = Path(path or root()/"studio.sqlite3"), resolve_dest(dest)
     then, now = hashes(dest), hashes(path)
     changed = sorted(name for name in set(then) | set(now) if then.get(name) != now.get(name))
     return dict(same=not changed, changed=changed, tables=len(now))

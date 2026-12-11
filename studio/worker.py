@@ -154,15 +154,22 @@ def stop(process):
 
 
 def end_orphans(key):
-    """End processes left running by a worker that was killed outright (INF-014). A stage command writes into its
-    job's folder, so its arguments name that folder; the folder name is a unique job ID under this Studio's root, so
-    another Studio or sandbox on the same Mac is never matched. Returns the number of processes ended."""
+    """End processes left running by a worker that was killed outright (INF-014). Only a stage command qualifies:
+    a Python process running `-m engine…` that names this job's folder (a unique job ID under this Studio's root, so
+    another Studio or sandbox is never matched) and whose parent is gone (re-parented to launchd, PID 1). A shell, an
+    editor or any other process that merely mentions the folder is left alone (final review, Dec 11). The ffmpeg or
+    other children of an orphaned stage command are ended with it. Returns the number of processes ended."""
     folder = str(root()/"jobs"/key)
     found = []
-    for process in psutil.process_iter(["pid","cmdline"]):
+    for process in psutil.process_iter(["pid","ppid","name","cmdline"]):
         try:
-            if process.pid!=os.getpid() and any(folder in part for part in process.info["cmdline"] or ()):
+            cmdline = process.info["cmdline"] or []
+            stage = (process.info["name"] or "").lower().startswith("python") and any(
+                cmdline[index]=="-m" and cmdline[index+1].split(".")[0]=="engine" for index in range(len(cmdline)-1))
+            if (process.pid!=os.getpid() and process.info["ppid"]==1 and stage
+                    and any(folder in part for part in cmdline)):
                 found.append(process)
+                found.extend(process.children(recursive=True))
         except (psutil.NoSuchProcess,psutil.AccessDenied,psutil.ZombieProcess):
             continue
     for process in found:

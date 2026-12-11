@@ -48,6 +48,11 @@ async def local_mutations(request: Request, call_next):
         site = urlsplit(origin)
         if site.scheme not in ("http","https") or site.hostname not in ("127.0.0.1","localhost"):
             return JSONResponse({"detail":"Local Studio origin required"},403)
+    # Two GETs have side effects: the language lookup contacts YouTube and a System refresh walks the store. A page on
+    # another site could trigger them with an <img> or fetch; browsers label such requests cross-site (final review).
+    if (request.method=="GET" and request.url.path in ("/api/youtube/language","/api/system")
+            and request.headers.get("sec-fetch-site")=="cross-site"):
+        return JSONResponse({"detail":"Local Studio origin required"},403)
     return await call_next(request)
 
 

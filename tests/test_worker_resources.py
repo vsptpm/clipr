@@ -1,5 +1,6 @@
 """Worker ceilings must stop local jobs before they can exhaust a small host."""
 import os
+import psutil
 import socket
 from pathlib import Path
 import subprocess
@@ -115,19 +116,42 @@ class WorkerResourceTests(unittest.TestCase):
             from studio.store import root
             folder = root()/"jobs"/job   # stage commands name the resolved root (macOS: /private/var/…)
             folder.mkdir(parents=True)
-            sleeper = [sys.executable,"-c","import time; time.sleep(60)"]
-            orphan = subprocess.Popen([*sleeper,str(folder/"clip-01.mp4")])
-            bystander = subprocess.Popen([*sleeper,str(root()/"jobs"/other/"clip-01.mp4")])
+            # A stage command is `python -m engine …`; a stub package named engine that only sleeps stands in for it.
+            stub = Path(tmp)/"stub"/"engine"
+            stub.mkdir(parents=True)
+            (stub/"__main__.py").write_text("import time; time.sleep(60)\n")
+            stage = [sys.executable,"-m","engine"]
+            env = dict(os.environ, PYTHONPATH=str(stub.parent))
+            pidfile = Path(tmp)/"orphan.pid"
+            # Started through a shell that exits at once, so the stage command is re-parented to PID 1 exactly as
+            # when the worker that started it is killed.
+            subprocess.run(["/bin/sh","-c",'"$@" >/dev/null 2>&1 & echo $! > "$0"',str(pidfile),*stage,
+                            str(folder/"clip-01.mp4")],env=env,check=True)
+            orphan = psutil.Process(int(pidfile.read_text()))
+            bystander = subprocess.Popen([*stage,str(root()/"jobs"/other/"clip-01.mp4")],env=env)
+            # Not orphaned (a live child of this test) and not a stage command: both mention the folder, both survive.
+            child = subprocess.Popen([*stage,str(folder/"clip-01.mp4")],env=env)
+            viewer = subprocess.Popen(["/bin/sh","-c",f"sleep 60 # {folder}"],stdout=subprocess.DEVNULL)
             try:
+                for _ in range(50):
+                    if orphan.ppid()==1:
+                        break
+                    time.sleep(0.1)
+                self.assertEqual(orphan.ppid(),1)
                 with patch("studio.worker.queued",return_value=False):
                     work(once=True)
-                self.assertIsNotNone(orphan.wait(timeout=5),"the killed worker's stage process was ended")
+                orphan.wait(timeout=5)
+                self.assertFalse(orphan.is_running(),"the killed worker's stage process was ended")
                 self.assertIsNone(bystander.poll(),"a process for a job not being recovered is left alone")
+                self.assertIsNone(child.poll(),"a stage command whose parent is alive is left alone")
+                self.assertIsNone(viewer.poll(),"a process that only mentions the folder is left alone")
                 self.assertEqual(end_orphans(job),0)
                 with database() as db:
                     self.assertEqual(db.execute("SELECT state FROM jobs WHERE id=?",(job,)).fetchone()[0],"failed")
             finally:
-                for process in (orphan,bystander):
+                if orphan.is_running():
+                    orphan.kill()
+                for process in (bystander,child,viewer):
                     if process.poll() is None:
                         process.kill()
                         process.wait()

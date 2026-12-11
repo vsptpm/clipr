@@ -27,7 +27,7 @@ class SystemStatus(unittest.TestCase):
                                                 "CLIPR_STUDIO_RENDER_FIRST": ""})
         self.env.start()
         from studio import api, system_status
-        system_status._storage_cache.clear()
+        system_status._storage_cache.clear(); system_status._database_cache.clear()
         self.client = TestClient(api.app)
         self.status = system_status
 
@@ -84,8 +84,29 @@ class SystemStatus(unittest.TestCase):
         (self.root/"assets"/"p1"/"more.mp4").write_bytes(b"m"*5)
         cached = {c["key"]: c["bytes"] for c in self.client.get("/api/system").json()["storage"]["categories"]}
         self.assertEqual(cached["source"], 1000)
+        throttled = {c["key"]: c["bytes"] for c in self.client.get("/api/system?refresh=true").json()["storage"]["categories"]}
+        self.assertEqual(throttled["source"], 1000)            # Refresh within REFRESH_MIN_SECONDS reuses the last walk
+        with self.status._lock:                              # age the cached walk past the refresh throttle
+            for key, (at, value) in list(self.status._storage_cache.items()):
+                self.status._storage_cache[key] = (at-self.status.REFRESH_MIN_SECONDS-1, value)
         fresh = {c["key"]: c["bytes"] for c in self.client.get("/api/system?refresh=true").json()["storage"]["categories"]}
         self.assertEqual(fresh["source"], 1005)
+
+    def test_repeated_refresh_walks_storage_once(self):
+        self.seed()
+        calls = []
+        original = self.status._storage
+        with mock.patch.object(self.status, "_storage", side_effect=lambda store: calls.append(1) or original(store)):
+            for _ in range(5):
+                self.assertEqual(self.client.get("/api/system?refresh=true").status_code, 200)
+        self.assertEqual(len(calls), 1)
+
+    def test_database_check_is_cached(self):
+        self.seed()
+        with mock.patch.object(self.status, "_database_check", wraps=self.status._database_check) as check:
+            for _ in range(3):
+                self.client.get("/api/system")
+        self.assertEqual(check.call_count, 1)
 
     def test_heartbeat_missing_fresh_and_stale(self):
         self.root.mkdir(parents=True)
@@ -146,6 +167,15 @@ class SystemStatus(unittest.TestCase):
         self.assertEqual(response.json()["health"]["database"]["status"], "Missing")
         self.assertEqual(sum(response.json()["queue"]["counts"].values()), 0)
         self.assertFalse(self.state.exists())
+
+
+    def test_cross_site_gets_with_side_effects_are_refused(self):
+        self.seed()
+        os.environ["CLIPR_LANGUAGE_LOOKUP"] = "0"     # no YouTube request even if the guard ever regressed
+        for path in ("/api/system?refresh=true", "/api/youtube/language?video=dQw4w9WgXcQ"):
+            self.assertEqual(self.client.get(path, headers={"Sec-Fetch-Site": "cross-site"}).status_code, 403, path)
+        self.assertEqual(self.client.get("/api/system", headers={"Sec-Fetch-Site": "same-origin"}).status_code, 200)
+        self.assertEqual(self.client.get("/api/projects", headers={"Sec-Fetch-Site": "cross-site"}).status_code, 200)
 
 
 if __name__ == "__main__":

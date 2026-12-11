@@ -32,7 +32,7 @@ class BackupRegistry(unittest.TestCase):
         (self.root.parent/".env").write_text(f"GEMINI_API_KEY={SECRET}\n")
         with database() as db:
             db.execute("INSERT INTO projects (id,title) VALUES ('p1','One')")
-        system_status._storage_cache.clear()
+        system_status._storage_cache.clear(); system_status._database_cache.clear()
         from studio import api
         self.client = TestClient(api.app)
         self.dest = Path(self.temp.name)/"backups"
@@ -101,14 +101,14 @@ class BackupRegistry(unittest.TestCase):
         backup.snapshot(self.dest/"s.sqlite3")
         lines = (self.root/"backups.jsonl").read_text().splitlines()
         old = json.loads(lines[-1])
-        old["at"] = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time()-8*86400))
+        old["at"] = old["takenAt"] = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time()-8*86400))
         padding = [json.dumps(dict(old, destination=f"/x/{i}")) for i in range(300)]   # tail read must still find the last
         (self.root/"backups.jsonl").write_text("\n".join(padding+[json.dumps(old)])+"\n")
         panel = self.panel()
         self.assertEqual(panel["status"], "Stale")
         self.assertGreater(panel["ageDays"], 7)
         self.assertEqual(panel["destination"], old["destination"])
-        old["at"] = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time()-6*86400))
+        old["at"] = old["takenAt"] = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time()-6*86400))
         with open(self.root/"backups.jsonl", "a") as handle:
             handle.write(json.dumps(old)+"\n{torn")
         self.assertEqual(self.panel()["status"], "OK")
@@ -118,6 +118,46 @@ class BackupRegistry(unittest.TestCase):
         with mock.patch("sys.stdout"):
             self.assertEqual(backup.main(["verify", str(self.dest/"s.sqlite3")]), 0)
             self.assertEqual(backup.main(["verify", str(self.dest/"none.sqlite3")]), 1)
+
+
+    def test_reverifying_an_old_copy_keeps_its_age(self):
+        backup.snapshot(self.dest/"s.sqlite3")
+        entry = json.loads((self.root/"backups.jsonl").read_text().splitlines()[-1])
+        entry["at"] = entry["takenAt"] = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time()-8*86400))
+        (self.root/"backups.jsonl").write_text(json.dumps(entry)+"\n")
+        manifest_path = self.dest/"s.sqlite3.json"
+        manifest = json.loads(manifest_path.read_text())
+        manifest["takenAt"] = time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(time.time()-8*86400))
+        manifest_path.write_text(json.dumps(manifest))
+        backup.verify(self.dest/"s.sqlite3")                       # verified now, but taken eight days ago
+        self.assertEqual(self.panel()["status"], "Stale")
+
+    def test_failed_check_elsewhere_does_not_hide_the_good_backup(self):
+        backup.snapshot(self.dest/"s.sqlite3")
+        backup.verify(self.dest/"missing")
+        panel = self.panel()
+        self.assertEqual((panel["status"], panel["destination"]), ("OK", str((self.dest/"s.sqlite3").resolve())))
+        self.assertIn("later check", panel["detail"])
+
+    def test_failed_check_of_the_same_copy_marks_it_failed(self):
+        copy = self.dest/"s.sqlite3"
+        backup.snapshot(copy)
+        copy.write_bytes(b"corrupted")
+        backup.verify(copy)
+        self.assertEqual(self.panel()["status"], "Failed")
+
+    def test_failed_snapshot_leaves_nothing_and_retry_succeeds(self):
+        copy = self.dest/"s.sqlite3"
+        with mock.patch.object(backup.os, "replace", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                backup.snapshot(copy)
+        self.assertEqual(list(self.dest.iterdir()) if self.dest.exists() else [], [])
+        backup.snapshot(copy)
+        self.assertEqual(self.entries()[-1]["verification"]["result"], "ok")
+
+    def test_compare_accepts_the_backup_folder(self):
+        backup.snapshot(self.dest)                                 # folder form: DEST/studio.sqlite3
+        self.assertTrue(backup.compare(self.dest)["same"])
 
 
 if __name__ == "__main__":

@@ -24,6 +24,9 @@ MEDIA = {".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi", ".mp3", ".m4a", ".wav"
 IMAGES = {".jpg", ".jpeg", ".png", ".webp"}
 
 _lock = threading.Lock()
+_walk_lock = threading.Lock()      # one storage walk at a time; a second caller then reads its result
+REFRESH_MIN_SECONDS = 10           # Refresh re-measures at most this often (final review: no unthrottled scans)
+_database_cache: dict = {}
 _storage_cache = {}
 _ffmpeg_version = {}
 
@@ -163,14 +166,22 @@ def _storage(store):
 
 def storage(force=False):
     store = root()
-    with _lock:
-        cached = _storage_cache.get(str(store))
-        if cached and not force and time.monotonic()-cached[0] < STORAGE_TTL:
+    def fresh():
+        with _lock:
+            cached = _storage_cache.get(str(store))
+        if not cached:
+            return None
+        age = time.monotonic()-cached[0]
+        return cached if age < (REFRESH_MIN_SECONDS if force else STORAGE_TTL) else None
+    if cached := fresh():
+        return dict(cached[1], cachedSeconds=round(time.monotonic()-cached[0]))
+    with _walk_lock:
+        if cached := fresh():          # measured by another request while this one waited
             return dict(cached[1], cachedSeconds=round(time.monotonic()-cached[0]))
-    result = _storage(store)
-    result["measuredAt"] = time.time()
-    with _lock:
-        _storage_cache[str(store)] = (time.monotonic(), result)
+        result = _storage(store)
+        result["measuredAt"] = time.time()
+        with _lock:
+            _storage_cache[str(store)] = (time.monotonic(), result)
     return dict(result, cachedSeconds=0)
 
 
@@ -188,6 +199,16 @@ def _tool(name):
 
 
 def _database(store):
+    """Database health, re-checked at most once per STORAGE_TTL (quick_check grows with the library)."""
+    cached = _database_cache.get(str(store))
+    if cached and time.monotonic()-cached[0] < STORAGE_TTL:
+        return cached[1]
+    value = _database_check(store)
+    _database_cache[str(store)] = (time.monotonic(), value)
+    return value
+
+
+def _database_check(store):
     path = store/"studio.sqlite3"
     if not path.is_file():
         return dict(status="Missing", ok=False, detail="No Studio database yet", bytes=0)
@@ -217,6 +238,31 @@ def _models(local_selector):
     ]
 
 
+def _tail_entries(path, chunk=8192):
+    """Complete JSON lines from the registry's tail, newest first."""
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            handle.seek(max(0, handle.tell()-chunk))
+            tail = handle.read().decode("utf-8", errors="replace")
+    except OSError:
+        return []
+    entries = []
+    for line in reversed(tail.splitlines()):
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(entry, dict):
+            entries.append(entry)
+    return entries
+
+
+def _result(entry):
+    verification = entry.get("verification") if isinstance(entry.get("verification"), dict) else {}
+    return verification.get("result") if verification.get("result") in ("ok", "failed") else "failed"
+
+
 def _last_line(path, chunk=8192):
     """The last complete JSON line of the registry, read from the file's tail only; None when absent or unreadable."""
     try:
@@ -239,21 +285,32 @@ def _last_line(path, chunk=8192):
 def _backup(store):
     """The latest line of the backup registry (`python -m studio.backup snapshot|verify` writes it). Reports only times,
     the destination path and the verification result; nothing from configuration."""
-    entry = _last_line(store/"backups.jsonl")
+    # The newest good backup is reported, aged from when it was taken (re-verifying an old copy does not make it
+    # young). A later failed check of the same copy marks it Failed; a failed check of another path (for example a
+    # mistyped folder) is mentioned but does not hide the good backup (final review, Dec 11).
+    entries = _tail_entries(store/"backups.jsonl")
+    good = next((e for e in entries if _result(e) == "ok"), None)
+    entry = good or (entries[0] if entries else None)
+    later_failure = next((e for e in entries if _result(e) == "failed"), None) if good else None
+    if later_failure is not None and entries.index(later_failure) > entries.index(good):
+        later_failure = None
+    if later_failure is not None and later_failure.get("destination") == good.get("destination"):
+        entry, later_failure = later_failure, None
     if not entry:
         return dict(takenAt=None, verifiedAt=None, destination=None, result=None, ageDays=None, status="Not recorded",
                     detail="Not recorded: no snapshot has been taken and verified with python -m studio.backup")
     verification = entry.get("verification") if isinstance(entry.get("verification"), dict) else {}
-    result = verification.get("result") if verification.get("result") in ("ok", "failed") else "failed"
+    result = _result(entry)
     at = entry.get("at")
     try:
-        age = max(0.0, (time.time()-datetime.datetime.fromisoformat(at).timestamp())/86400)
+        age = max(0.0, (time.time()-datetime.datetime.fromisoformat(entry.get("takenAt") or at).timestamp())/86400)
     except (TypeError, ValueError):
         age = None
     status = "Failed" if result == "failed" else "Stale" if age is None or age > BACKUP_STALE_DAYS else "OK"
     when = at if age is None else f"{at} ({age:.1f} days ago)"
     detail = (f"{'Verified' if result == 'ok' else 'Verification failed'} {when} · {entry.get('destination')}"
-              + (f" · {str(verification.get('detail'))[:160]}" if verification.get("detail") else ""))
+              + (f" · {str(verification.get('detail'))[:160]}" if verification.get("detail") else "")
+              + (f" · A later check of {later_failure.get('destination')} failed." if later_failure else ""))
     return dict(takenAt=entry.get("takenAt"), verifiedAt=at, destination=entry.get("destination"), result=result,
                 event=entry.get("event"), ageDays=None if age is None else round(age, 1), status=status, detail=detail)
 
