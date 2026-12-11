@@ -1,6 +1,6 @@
 # Sprint 32: YouTube Discover module (DSC-001 to DSC-009)
 
-December 11, 2026. Owner-requested. **Implemented, unit tested and verified in the sandbox and the isolated dev Studio with sample data only. Not live, and no request has been sent to YouTube.** The v0.1.1 release candidate stays `3e543f7`; Discover is built on top of it and is not part of it.
+December 11, 2026. Owner-requested. **Implemented and verified in the sandbox and the isolated dev Studio. One owner-approved live check was run (see Follow-up). Not live in the Studio.** The v0.1.1 release candidate stays `3e543f7`; Discover is built on top of it and is not part of it.
 
 ## What it does
 
@@ -73,16 +73,12 @@ Every check below used sample data or a fake transport, and provider usage was n
 
 ## Known limitations and open decisions
 
-- **Live use needs the owner (DSC-008).** It needs a key in `.env` and approval for live requests. The estimated cost of a first live check:
-  - 1 unit for the connection test;
-  - then 1 search call plus 1 unit per search page;
-  - 1 unit per 50 saved videos refreshed;
-  - 1 unit per channel lookup.
-- **IDs beyond 30 days (DSC-009):** the policy text read does not name IDs, so keeping a saved video's ID and the owner's note past 30 days is an interpretation. Owner decision needed.
-- **Own terms and privacy policy (DSC-009):** III.A asks API clients to have users agree to a privacy policy and terms. Whether that applies to a private single-user tool is a question for the owner or counsel.
-- **Official branding badge (DSC-007):** the "Developed with YouTube" logo file is not bundled, because downloading the asset needs approval. Text attribution is used instead.
+- **Live use (DSC-008):** one live check done (see Follow-up). Regular live use, and rolling `main` out to the live Studio, wait for DSC-010.
+- **IDs beyond 30 days (DSC-009):** resolved conservatively (deleted with the item after 30 days); see Follow-up.
+- **Own terms and privacy policy:** minimal pages added with local acceptance; see Follow-up.
+- **Official branding (DSC-007):** the official logo is now used; see Follow-up.
 - **Unverified API details:**
-  - The error reason strings are handled from the known response shape, but the errors reference was not fetched.
+  - The errors reference documents `quotaExceeded` (403) and `authError` (401), and both are handled. The "API key not valid" response (400) is handled from the known response shape.
   - The `videoDuration` bucket boundaries (4 and 20 minutes) were not confirmed, so the exact range is always applied to the returned details, and a bucket is requested only when the whole range sits inside one.
 - **Hard-coded lists:** categories and regions are built-in short lists. Assignable categories vary by region; `videoCategories.list` (1 unit) could replace the list later.
 - **Quota counting:** a request that fails on the network is still counted against the local budget (conservative).
@@ -92,3 +88,107 @@ Every check below used sample data or a fake transport, and provider usage was n
 ## Rollback
 
 Discover adds tables only to its own `discover.sqlite3`, and the Studio database is unchanged. Rolling back to `3e543f7` or `v0.1.0-mvp` ignores that file. Deleting it removes every Discover record, including the watchlist, channels, presets, quota counts and cache.
+
+## Follow-up (December 11, owner-approved): live check, branding, terms, retention and compliance review
+
+### First live check (DSC-008)
+
+**Approved scope:** one connection test, and one search page with one batched video-details request.
+
+**What ran:**
+- Done through the dev API (8020), with the key loaded from `.env`. Requests were sent with `curl`; nothing was clicked in the interface.
+- The dev API was returned to sample mode immediately afterwards.
+- There was no retry and no second page.
+- The terms acceptance step did not exist yet at the time of this check; it was added afterwards.
+
+**Search parameters:** "Malayalam lifestyle vlog"; region IN; relevance language ml; last 30 days; 5–60 min; Creative Commons; order viewCount; maxResults 50.
+
+| Measure | Result |
+|---|---|
+| Connection test | OK (`i18nLanguages.list` answered with 83 languages) |
+| Returned by YouTube on the page | **4** (maxResults was 50; YouTube's `totalResults` estimate said 798; no next page) |
+| Remaining after local filters | **2**. The other 2 were 1:13 and 2:27 long, correctly hidden by the 5–60 min range |
+| Relevance to Malayalam lifestyle content | Of the 2 kept, **1** is clearly a Malayalam lifestyle (travel) vlog. The other is a 45-minute Tamil-language chat video tagged #malayalam. Of the 4 returned, 3 are Malayalam family or lifestyle vlogs by title, and 2 of those 3 are shorts |
+| Licence metadata | All 4 `creativeCommon`; the filter worked |
+| Language metadata | Inconsistent. Declared audio: Tamil, none, none, Malayalam. Default language: Swahili (sic), Malayalam, English, Malayalam. **Not usable as evidence of spoken language**, as expected |
+| Publication dates | All within the last 30 days (28 Nov to 8 Dec) |
+| Sort order | Views in descending order |
+| Missing statistics | None in this sample: all 4 had views, likes and comments |
+| Thumbnails | All 5 sizes returned; the medium image rendered in the watchlist (headed Chrome) |
+| Watchlist | Saving, a note and "Already reviewed" worked with real data, with no API request (details reused from the local cache) |
+| Duplicate detection | A temporary dev-copy project given a returned video ID was matched in the watchlist; the project was then deleted |
+| Quota (local count) | **1 `search.list` call and 2 units** (1 connection test plus 1 `videos.list`), as documented. Not yet cross-checked against the Google Cloud console |
+| Key exposure | The key is not in the evidence files, the dev API or web logs, or `discover.sqlite3` (checked by comparison, never printed) |
+
+**Problems found:**
+- **Few results:** this filter combination returns very few videos. Creative Commons together with the last 30 days narrows hard, and `relevanceLanguage` ranks results rather than filtering them.
+- **Unreliable metadata:** declared language metadata is unreliable.
+- **Hashtag-heavy titles:** some results are tagged with unrelated hashtags.
+- **Thumbnail overlay, fixed:** the interface drew the duration over the thumbnail, so the duration was moved below it.
+- **Misleading sample label, fixed:** in sample mode the banner said all data was sample data, although saved items held real data. It now says so accurately.
+- **Key file permissions:** `.env` permissions are now `-rw-r--r--`; the release backup check had recorded 600. The owner may want to run `chmod 600 .env`.
+
+Evidence is in `storage/validation/sprint32/live/` (outside Git) and must be deleted by 2027-01-10 (DSC-011). Video titles and IDs are deliberately not written into Git.
+
+### Branding (DSC-007)
+
+The official "Developed with YouTube" PNGs (sentence case) were downloaded from developers.google.com (owner-approved) into `apps/web/public/branding/` and are used unaltered:
+- The dark logo is shown on the light theme and the white logo on the dark theme.
+- It sits in the Discover header next to the API results and links to youtube.com.
+- It is smaller than the page heading.
+- Its margins are trimmed visually by CSS; the file itself is not changed.
+
+The minimum size on the YouTube brand site was not checked.
+
+### Terms and privacy (III.A)
+
+- **Pages:**
+  - `/terms` states that by using Clipr users agree to be bound by the YouTube Terms of Service.
+  - `/privacy` covers what is sent to Google, what is stored locally and for how long, how to delete it, and the Google Privacy Policy link.
+  - Both are linked from every Studio page (sidebar) and from Settings.
+- **Acceptance:** Discover shows an acceptance step first. The version and time of acceptance are recorded in `discover.sqlite3`, and every YouTube request is refused (403) until the current version is accepted.
+- **Delete all Discover data:** added in Settings.
+- **No personal-use exemption is assumed.** These pages are minimal and have not been reviewed by a lawyer.
+
+### Retention of IDs (DSC-009)
+
+**Finding:** the policies define API Data as "data, content … and information provided to API Clients" and Non-Authorized Data as data "accessible by an API Client without User Credentials". **No text read names video or channel IDs** or allows keeping them beyond 30 days (III.E.4.d).
+
+**Conservative behaviour, now implemented:**
+- A saved video or channel not refreshed for 30 days is **deleted entirely, ID included**, and so is a saved video that YouTube no longer returns.
+- Cached answers last 6 h or 24 h.
+- Presets never store a channel ID.
+- The owner's notes are moved to a separate "Kept notes" list with no ID or YouTube data, and stay until the owner deletes them.
+
+**Unresolved:**
+- whether IDs alone may be kept longer;
+- whether the owner's free-text notes count as owner data even when they describe a video (treated as owner data);
+- whether a private single-user tool needs more than the minimal terms and privacy pages.
+
+### Discover and the YouTube downloader in one application (DSC-010)
+
+**Finding: separating the modules in the code is probably not enough.** Owner decision needed.
+
+**Why:**
+- The policies bind the "API Client", defined as "a website or software application … that accesses or uses the YouTube API Services". Once Discover holds a key, the API Client is Clipr as a whole, not only the Discover screen.
+- III.E.1: an API client must not "encourage, enable, or require others to … download … YouTube audiovisual content without YouTube's prior written approval". A rights holder's permission is not YouTube's approval.
+- III.I.14: an API client must not "use any technology other than YouTube API Services to access or retrieve API Data, including to access any portion of any YouTube audiovisual content".
+- Clipr already retrieves YouTube media and metadata with yt-dlp:
+  - the URL download;
+  - `/api/youtube/metadata`;
+  - the UIX-042 language lookup.
+- Separately from the API policies, the YouTube Terms of Service already restrict downloading to what is "expressly authorized by the Service" or done "with prior written permission from YouTube and, if applicable, the respective rights holders", and restrict automated access. That applies to the existing downloader whether or not Discover exists.
+
+**Options:**
+- **A:** a Clipr build with Discover is local-file-only. YouTube URL download and the yt-dlp lookups are disabled whenever a YouTube API key is configured (a hard server-side guard).
+- **B:** keep the downloader and do not enable Discover.
+- **C:** ask YouTube for written approval.
+- **D:** a separate discovery application with its own API project, with no handoff, kept fully apart from the downloading app. Whether that suffices is itself uncertain.
+
+**Interim:**
+- Discover stays out of the live Studio.
+- `main` should not be rolled out to live until this is decided. The v0.1.1 candidate `3e543f7` has no Discover code.
+- Nothing was changed in the downloader.
+
+This is an engineering reading of the policy text, not legal advice.
+

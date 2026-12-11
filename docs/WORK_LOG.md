@@ -12,6 +12,34 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 
+## December 11, 2026 · Sprint 32 follow-up: live check, branding, terms, retention, compliance review (owner-approved)
+
+- **Owner decisions:** Sprint 32 accepted. Approved:
+  - one connection test, and one live search page with one batched `videos.list`;
+  - downloading the official YouTube branding asset;
+  - minimal terms and privacy pages with local acceptance;
+  - resolving DSC-009 conservatively;
+  - a review of Discover alongside the downloader.
+- **Live check (DSC-008):**
+  - The key was configured by the owner in `.env`. Its presence was checked without printing it.
+  - The dev API (8020) was restarted without the blank-key and sample-mode overrides, and two `curl` requests were sent: the connection test and the specified search.
+  - The dev API was then restarted in sample mode again. No retry and no further page.
+  - Results: 4 returned by YouTube, 2 after the 5–60 min filter, 1 clearly Malayalam lifestyle. All Creative Commons. Language metadata unreliable. No missing statistics. Thumbnails rendered.
+  - Watchlist and duplicate detection were verified with real data, using a temporary dev-copy project, since deleted.
+  - Quota: 1 search call and 2 units by the local count.
+  - The key was found nowhere in the evidence, the logs or the database.
+- **Built:**
+  - Official "Developed with YouTube" logo (DSC-007).
+  - `/terms` and `/privacy`, sidebar links, and an acceptance step; requests return 403 until accepted.
+  - Delete all Discover data.
+  - Conservative retention: IDs are deleted after 30 days or when YouTube no longer returns the video; owner notes are kept apart; presets never store a channel ID (DSC-009).
+  - The `authError` reason is mapped.
+  - The duration was moved off the thumbnail, and the sample-mode wording corrected.
+- **Compliance review (DSC-010, P1, owner decision):** III.E.1 and III.I.14 bind the whole API Client, so Discover in the same application as the yt-dlp downloader and lookups is likely not made compliant by separating the modules. Options and the interim position are in the report. `main` should not go live until this is decided.
+- **New task:** DSC-011, delete the live evidence by 2027-01-10.
+- **Tests:** unit 680/680; browser 204/204 in 15 suites (sandbox provider usage none); Discover suite 10/10.
+- **Provider usage:** YouTube Data API 1 search call and 2 units, all approved. No Gemini request. Live Studio untouched.
+
 ## December 11, 2026 · Sprint 32: YouTube Discover module (owner request)
 
 - **Tasks:** DSC-001 to DSC-005 (in progress; sample data only, not live), DSC-006 (deferred), DSC-007 and DSC-009 (pending), DSC-008 (blocked on the owner's key and approval). Report: [SPRINT_32_DISCOVER.md](SPRINT_32_DISCOVER.md).

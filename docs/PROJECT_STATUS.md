@@ -23,6 +23,10 @@ Updated December 11, 2026 (autonomous development programme).
   - **Not done:** owner visual review; live rollout; EVL-022 owner decisions; Sprint 29 (deferred).
   - **Next:** owner review of http://127.0.0.1:3020, then one approved idle restart onto the latest commit. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md)
 
+- **Sprint 32 follow-up, December 11 (owner-approved):**
+  - One live check: 4 results, 2 after filters, 1 relevant, 1 search call plus 2 units.
+  - Built: official branding, terms and privacy pages with acceptance, and conservative ID retention (DSC-007 to DSC-009).
+  - **Open:** DSC-010 (P1). Discover beside the yt-dlp downloader is a likely policy conflict for the whole application. Do not roll `main` out to live until the owner decides. [Report](SPRINT_32_DISCOVER.md#follow-up-december-11-owner-approved-live-check-branding-terms-retention-and-compliance-review)
 - **Sprint 32, December 11: YouTube Discover (DSC-001 to DSC-009), built on top of the v0.1.1 candidate, not live.** Search, filters, presets, watchlist, channels and Settings › YouTube Data API; sample data only, with no request sent to YouTube. Discover never hands videos to the downloader (Developer Policies III.E.1). Unit 677/677, browser 203/203 in 15 suites (sandbox provider usage none). **Next:** owner visual review on 3020, then a key and approval for a live check (DSC-008) and the decisions in DSC-009. [Report](SPRINT_32_DISCOVER.md)
 
 - **Sprint 26, December 11: professional UI/UX refinement (UIX-042 to UIX-051), committed `1894b56`, not live.**
