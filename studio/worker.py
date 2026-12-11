@@ -672,7 +672,11 @@ def run_transcript_highlights(job):
     if built is not None:
         from engine import moments
         clips, stories = moments.studio_candidates(built,payload["video"])
-    if selector in ("editorial","smart"):
+    if selector=="smart":
+        # Captions are cut at the same phrases as the clips, with the transcript's language rules (EDT-022, EDT-034).
+        from engine import candidate_fusion
+        track = candidate_fusion.caption_track(info,config["language"])
+    elif selector=="editorial":
         # Clips may start or end at a pause inside a recogniser row (EDT-022): captions are cut at the same phrases.
         from engine import local_discovery
         track = local_discovery.caption_track(info,config["language"])

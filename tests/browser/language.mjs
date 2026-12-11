@@ -22,21 +22,27 @@ await suite('language',async t=>{
     t.equal([saved.config.language_choice,saved.config.language,saved.jobs.length],['mixed','ml',0],'saved choice, no job');
     t.assert(await t.evaluate("document.querySelector('[data-language-recognition]').textContent.length>20"),'recogniser explained');
   });
-  await t.test('smart offline is opt-in, offered for Malayalam and asks before it runs',async()=>{
+  await t.test('smart offline is opt-in, offered for Malayalam and English, refused for Hindi, and asks before it runs',async()=>{
     const english=await api.post('projects',{url:'https://youtu.be/OHOpb2fS-cM',duration:60,title:'Smart offline English '+Date.now(),config:{language_choice:'en'}});
+    const hindi=await api.post('projects',{url:'https://youtu.be/OHOpb2fS-cM',duration:60,title:'Smart offline Hindi '+Date.now(),config:{language_choice:'hi'}});
+    await api.post(`projects/${hindi.id}/candidates`,{videoId:hindi.video,
+      clips:[{title:'Hindi talk',summary:'A short talk',startSeconds:1,endSeconds:20}]});
     await api.post(`projects/${english.id}/candidates`,{videoId:english.video,
       clips:[{title:'English talk',summary:'A short talk',startSeconds:1,endSeconds:20}]});
     const subtitles=id=>{const form=new FormData(); form.set('kind','subtitles'); form.set('rights','true');
       form.set('file',new Blob(['1\n00:00:01,000 --> 00:00:04,000\nഇന്ന് ജിമ്മിൽ പോയി ഭാരം എടുത്തു\n']),'talk.srt');
       return fetch(`${API}/api/projects/${id}/assets`,{method:'POST',body:form});};
-    t.assert((await subtitles(project.id)).ok && (await subtitles(english.id)).ok,'subtitles attached');
+    t.assert((await subtitles(project.id)).ok && (await subtitles(english.id)).ok && (await subtitles(hindi.id)).ok,'subtitles attached');
     const menu=async name=>{await t.openProject(name);
       await t.waitFor("Boolean(document.querySelector('[data-smart-highlights]'))",10,'smart offline button');
       return t.evaluate("(() => { const b=document.querySelector('[data-smart-highlights]'); return [b.disabled,b.title,b.textContent.trim()]; })()");};
-    const [blocked,why]=await menu(english.title);
+    const [blocked,why]=await menu(hindi.title);
     // UIX-040: the tooltip is the API's own refusal, naming the applied language and where to change it.
-    t.assert(blocked && why.includes('Malayalam sentence endings only'),'refused plainly for English: '+why);
-    t.assert(why.includes('set to English') && why.includes('Source assets › Change language'),'names the language and the control: '+why);
+    t.assert(blocked && why.includes('Malayalam and English sentence endings only'),'refused plainly for Hindi: '+why);
+    t.assert(why.includes('set to Hindi') && why.includes('Source assets › Change language'),'names the language and the control: '+why);
+    // EDT-034: English has its own ending and context rules, so it is offered.
+    const [englishDisabled,,englishLabel]=await menu(english.title);
+    t.equal([englishDisabled,englishLabel],[false,'Smart offline highlights (opt-in)'],'offered for English');
     const [disabled,,label]=await menu(title);
     t.equal([disabled,label],[false,'Smart offline highlights (opt-in)'],'offered for Malayalam');
     await t.evaluate("document.querySelector('.workHead details.menu').open = true");

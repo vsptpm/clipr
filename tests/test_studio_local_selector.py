@@ -95,11 +95,15 @@ class StudioLocalSelectorTests(unittest.TestCase):
 
     def test_smart_offline_runs_on_the_computer_and_labels_its_picks(self):
         # Opt-in (EVD-035, EDT-033): both no-model selectors fused, refined and gated. No provider, no model.
-        # Its ending gate reads Malayalam sentence forms only (EDT-034), so an English project is refused plainly.
-        refused = self.client.post(self.route+"/transcript-highlights", json={"consent": True, "selector": "smart"})
+        # Its ending and context rules exist for Malayalam and English (EDT-034), so another language is refused plainly.
+        hindi = self.client.post("/api/projects", json=dict(url="https://youtu.be/OHOpb2fS-cM", duration=300,
+                                                            config={"count": 3, "language_choice": "hi"})).json()
+        self.client.post("/api/projects/"+hindi["id"]+"/assets", data={"kind": "subtitles", "rights": "true"},
+                         files={"file": ("talk.srt", CUES)})
+        refused = self.client.post("/api/projects/"+hindi["id"]+"/transcript-highlights", json={"consent": True, "selector": "smart"})
         self.assertEqual(refused.status_code, 409, refused.text)
-        self.assertIn("Malayalam sentence endings only", refused.json()["detail"])
-        self.assertIn("This project's spoken language is set to English", refused.json()["detail"])
+        self.assertIn("Malayalam and English sentence endings only", refused.json()["detail"])
+        self.assertIn("This project's spoken language is set to Hindi", refused.json()["detail"])
         self.assertIn("Source assets › Change language", refused.json()["detail"])
         project = self.client.post("/api/projects", json=dict(url="https://youtu.be/OHOpb2fS-cM", duration=300,
                                                               config={"count": 3, "language_choice": "ml"})).json()
@@ -121,6 +125,22 @@ class StudioLocalSelectorTests(unittest.TestCase):
         for clip in summary["clips"]:
             self.assertEqual(clip["candidate"]["selectionSource"], "smart-offline")
             self.assertTrue(clip["candidate"]["captions"], "captions come from the phrase track")
+            self.assertLessEqual(clip["candidate"]["endSeconds"]-clip["candidate"]["startSeconds"], 60.001)
+
+    def test_smart_offline_reads_an_english_project_with_the_english_rules(self):
+        # EDT-034: the English project from setUp (punctuated cues, half-second pauses) is judged by the English rules.
+        with patch("engine.routing.client", side_effect=AssertionError("provider reached")):
+            job = self.client.post(self.route+"/transcript-highlights", json={"consent": True, "selector": "smart"})
+            self.assertEqual(job.status_code, 202, job.text)
+            work(once=True)
+        summary = self.client.get(self.route).json()
+        status = summary["jobs"][0]
+        self.assertEqual((status["selector"], status["state"]), ("smart", "completed"), status)
+        self.assertTrue(status["detail"].startswith("Smart offline highlights (no model, opt-in)"), status["detail"])
+        self.assertTrue(summary["clips"])
+        for clip in summary["clips"]:
+            self.assertEqual(clip["candidate"]["selectionSource"], "smart-offline")
+            self.assertTrue(clip["candidate"]["captions"], "captions come from the English phrase track")
             self.assertLessEqual(clip["candidate"]["endSeconds"]-clip["candidate"]["startSeconds"], 60.001)
 
     def test_a_saved_heatmap_is_revalidated_and_only_a_usable_one_is_offered(self):

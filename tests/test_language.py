@@ -302,15 +302,16 @@ class StudioLanguageTests(unittest.TestCase):
         # UIX-040: the UI reads the supported list from the project detail; the refusal names the applied language.
         from studio.api import SMART_LANGUAGES
         with tempfile.TemporaryDirectory() as tmp, self.environment(tmp), TestClient(app) as client:
-            english = client.post("/api/projects", json=dict(url=VIDEO, duration=200, config=dict(language_choice="en"))).json()
-            malayalam = client.post("/api/projects", json=dict(url=VIDEO, duration=200, config=dict(language_choice="mixed"))).json()
-            refused = client.get("/api/projects/"+english["id"]).json()["language"]["smartOffline"]
+            hindi = client.post("/api/projects", json=dict(url=VIDEO, duration=200, config=dict(language_choice="hi"))).json()
+            refused = client.get("/api/projects/"+hindi["id"]).json()["language"]["smartOffline"]
             self.assertEqual((refused["languages"], refused["offered"]), (list(SMART_LANGUAGES), False))
-            self.assertIn("set to English", refused["reason"])
+            self.assertIn("set to Hindi", refused["reason"])
             self.assertIn("Source assets › Change language", refused["reason"])
-            offered = client.get("/api/projects/"+malayalam["id"]).json()["language"]["smartOffline"]
-            self.assertEqual((offered["offered"], offered["reason"]), (True, None))
-            changed = client.put(f"/api/projects/{english['id']}/language", json=dict(choice="hi")).json()["language"]
+            for choice in ("mixed", "ml", "en"):                    # EDT-034 adds English
+                project = client.post("/api/projects", json=dict(url=VIDEO, duration=200, config=dict(language_choice=choice))).json()
+                offered = client.get("/api/projects/"+project["id"]).json()["language"]["smartOffline"]
+                self.assertEqual((choice, offered["offered"], offered["reason"]), (choice, True, None))
+            changed = client.put(f"/api/projects/{project['id']}/language", json=dict(choice="hi")).json()["language"]
             self.assertIn("set to Hindi", changed["smartOffline"]["reason"])
 
 

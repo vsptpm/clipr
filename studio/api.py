@@ -114,12 +114,12 @@ class TranscriptRequest(Consent):
     buildClips: StrictBool = False
 
 
-# Smart offline's ending gate reads Malayalam sentence forms only (EDT-034): an English sentence never counts as finished,
-# so it would return no clips. Offered for Malayalam and mixed Malayalam-English projects until that is solved.
+# Smart offline judges endings and context with language rules: Malayalam sentence forms (engine.editorial_refine) and
+# English punctuation and pauses (engine.editorial_english, EDT-034). Other languages have no rules, so they are refused.
 # The UI reads this list from the project detail (UIX-040), so offering another language is a change here only.
-SMART_LANGUAGES = ("ml","mixed")
-SMART_LANGUAGE_REASON = ("Smart offline reads Malayalam sentence endings only for now, so it is offered for Malayalam and mixed "
-                         "Malayalam-English projects.")
+SMART_LANGUAGES = ("ml","mixed","en")
+SMART_LANGUAGE_REASON = ("Smart offline reads Malayalam and English sentence endings only for now, so it is offered for "
+                         "Malayalam, English and mixed Malayalam-English projects.")
 
 
 def smart_language_ok(language):
