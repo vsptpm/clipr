@@ -51,12 +51,18 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
   const crop = fitted ? undefined : cropPosition(timeline.framing?.keyframes?.length ? timeline.framing : undefined,at,aspect);
   useEffect(()=>{
     const canvas = backdrop.current, video = media.current;
-    if (!fitted || !canvas || !video || video.readyState<2 || !video.videoHeight) return;
-    const context = canvas.getContext("2d");
-    if (!context) return;
-    const scale = Math.max(canvas.width/video.videoWidth,canvas.height/video.videoHeight);
-    const width = video.videoWidth*scale, height = video.videoHeight*scale;
-    context.drawImage(video,(canvas.width-width)/2,(canvas.height-height)/2,width,height);
+    if (!fitted || !canvas || !video) return;
+    const draw = () => {
+      const context = canvas.getContext("2d");
+      if (!context || video.readyState<2 || !video.videoHeight) return;
+      const scale = Math.max(canvas.width/video.videoWidth,canvas.height/video.videoHeight);
+      const width = video.videoWidth*scale, height = video.videoHeight*scale;
+      context.drawImage(video,(canvas.width-width)/2,(canvas.height-height)/2,width,height);
+    };
+    draw();
+    // RFM-015: a paused seek changes the time before the frame is decoded, so draw again when the frame arrives.
+    video.addEventListener("seeked",draw); video.addEventListener("loadeddata",draw);
+    return () => { video.removeEventListener("seeked",draw); video.removeEventListener("loadeddata",draw); };
   },[fitted,at]);
   const shown = useRef(0);
   const {startSeconds,endSeconds} = timeline;

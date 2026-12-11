@@ -42,7 +42,13 @@ await suite('layout',async t=>{
     if (state.fit) t.assert(state.position==='relative' && state.top==='VIDEO','picture in front of the blurred copy: '+JSON.stringify(state));
     await rail(1);
     await t.waitFor(`${badge}==='Segment 2 of 3 · Manual crop (chosen)'`,10,'manual segment keeps its own badge',badge);
-    await rail(0);
+    // RFM-015: seeking while paused into a blurred-background segment paints the blurred copy once the frame arrives.
+    for (const index of [2,0]) {
+      await rail(index);
+      if (state.fit) await t.waitFor(`(() => { const c=document.querySelector('.sourceMonitor .fitBackdrop'); if (!c) return false;
+        const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let sum=0; for (let i=0;i<d.length;i+=4) sum+=d[i]; return sum>0; })()`,10,
+        'blurred copy painted after a paused seek to segment '+(index+1));
+    }
   });
 
   await t.test('one layout for every segment of a clip keeps hand-chosen layouts unless asked (RFM-013)',async()=>{

@@ -160,12 +160,18 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
   const fitted = showsWholePicture(segment?.framing,sourceTime);
   useEffect(()=>{
     const canvas = backdrop.current, media = video.current;
-    if (!fitted || !canvas || !media || media.readyState<2 || !media.videoHeight) return;
-    const context = canvas.getContext("2d");
-    if (!context) return;
-    const scale = Math.max(canvas.width/media.videoWidth,canvas.height/media.videoHeight);
-    const width = media.videoWidth*scale, height = media.videoHeight*scale;
-    context.drawImage(media,(canvas.width-width)/2,(canvas.height-height)/2,width,height);
+    if (!fitted || !canvas || !media) return;
+    const draw = () => {
+      const context = canvas.getContext("2d");
+      if (!context || media.readyState<2 || !media.videoHeight) return;
+      const scale = Math.max(canvas.width/media.videoWidth,canvas.height/media.videoHeight);
+      const width = media.videoWidth*scale, height = media.videoHeight*scale;
+      context.drawImage(media,(canvas.width-width)/2,(canvas.height-height)/2,width,height);
+    };
+    draw();
+    // RFM-015: a paused seek changes the time before the frame is decoded, so draw again when the frame arrives.
+    media.addEventListener("seeked",draw); media.addEventListener("loadeddata",draw);
+    return () => { media.removeEventListener("seeked",draw); media.removeEventListener("loadeddata",draw); };
   },[fitted,sourceTime,aspect]);
   const visible = segment && segment.captionsEnabled!==false ? segment.captions?.flatMap((cue,index)=>{
     const trimmed = trimCue(cue,segment.startSeconds,segment.endSeconds);
