@@ -150,7 +150,12 @@ def ending(items, first, last, audio):
     phrase belongs to the next topic. Complete needs both a closing form (a finite verb form, an answer, a reaction) and a
     boundary after the reaction tail: a heard reaction or untranscribed sound in a transcript gap, a long break, a settled
     pause that is heard as quiet. Word likeness with the next speech is reported but not used: with noisy recognition it is low everywhere.
-    Everything else is uncertain."""
+    Everything else is uncertain.
+
+    A phrase list made with other language rules (`editorial_english.phrases`) is judged by those rules instead."""
+    rules = getattr(items, "rules", None)
+    if rules is not None:
+        return rules.ending(items, first, last, audio)
     item = items[last]
     tail = item["words"]
     gap = item["pauseAfter"]
@@ -241,7 +246,11 @@ def ending(items, first, last, audio):
 
 
 def context(items, first, last):
-    """The standalone-context dimension: can the clip be followed without what came before? pass / concern / fail."""
+    """The standalone-context dimension: can the clip be followed without what came before? pass / concern / fail.
+    A phrase list made with other language rules is judged by those rules."""
+    rules = getattr(items, "rules", None)
+    if rules is not None:
+        return rules.context(items, first, last)
     item = items[first]
     head = item["words"]
     before = items[first-1] if first else None
@@ -458,7 +467,8 @@ def plain_flags(dimensions):
              "starts-on-connective": "starts on a connective", "starts-mid-flow": "starts while speech is running",
              "starts-on-reference": "starts on a reference to something earlier", "early-references": "several early references",
              "continues-earlier-topic": "continues the topic of the speech just before",
-             "starts-after-edit-mid-sentence": "starts after an edit, mid-sentence"}
+             "starts-after-edit-mid-sentence": "starts after an edit, mid-sentence",
+             "show-housekeeping": "talks about the show (credits, ratings, contact)"}
     found = list(dimensions["ending"]["cues"])+list(dimensions["context"]["cues"])
     flags = [text for name, text in names.items() if name in found]
     if dimensions["ending"]["verdict"] == "uncertain":

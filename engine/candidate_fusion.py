@@ -59,6 +59,36 @@ def run_baseline(transcript, *, count=5, minimum=15.0, maximum=60.0, excluded=()
             os.environ["CLIPR_HIGHLIGHT_PROMPT"] = previous
 
 
+def rules_for(transcript):
+    """The language rules for a transcript: English rules for an English transcript (EDT-034), otherwise the Malayalam
+    rules of Sprint 22, unchanged. Read from the requested language, never from the title."""
+    from .language import base
+    language = transcript.get("language") or {}
+    requested = language.get("requested") if isinstance(language, dict) else language
+    if base(requested) == "en":
+        from . import editorial_english
+        return editorial_english.RULES
+    return None
+
+
+def phrases_for(transcript):
+    """The phrase list the shared engine works on, made with the transcript's language rules."""
+    rules = rules_for(transcript)
+    return rules.phrases(transcript) if rules is not None else ld.phrases(transcript)
+
+
+def caption_track(transcript, language):
+    """Captions cut at the same phrases as the clips (as `local_discovery.caption_track`), for either language."""
+    if rules_for(transcript) is None:
+        return ld.caption_track(transcript, language)
+    from .captions import Track, cue
+    return Track("whole-source-transcript", language, True, [
+        cue(item["start"], item["end"], item["text"],
+            [(w["start"], w["end"], w["text"]) for w in transcript["segments"][item["row"]].get("words") or []
+             if item["start"]-1e-6 <= float(w["start"]) and float(w["end"]) <= item["end"]+1e-6] if item["timing"] == "word" else ())
+        for item in phrases_for(transcript)])
+
+
 def gather(items, transcript, baseline, editorial):
     """Every candidate from both selectors as phrase spans, with where it came from."""
     from . import highlights
@@ -78,10 +108,13 @@ def gather(items, transcript, baseline, editorial):
                 found.append(dict(span=span, source="density-v1", picked=False, sourceScore=item.get("score")))
     index = {p["id"]: i for i, p in enumerate(items)}
     picked = {(r["startPhrase"], r["endPhrase"]) for r in editorial.get("recommendations") or []}
+    own = getattr(items, "rules", None) is not None      # language rules phrase differently: map editorial-v1 by time
     for item in editorial.get("pool") or []:
-        found.append(dict(span=(index[item["startPhrase"]], index[item["endPhrase"]]), source="editorial-v1",
-                          picked=(item["startPhrase"], item["endPhrase"]) in picked, sourceRank=item["rank"],
-                          sourceScore=item.get("score")))
+        span = phrase_span(items, float(item["startSeconds"]), float(item["endSeconds"])) if own else \
+            (index[item["startPhrase"]], index[item["endPhrase"]])
+        if span:
+            found.append(dict(span=span, source="editorial-v1", picked=(item["startPhrase"], item["endPhrase"]) in picked,
+                              sourceRank=item["rank"], sourceScore=item.get("score")))
     return found
 
 
@@ -115,7 +148,7 @@ def fuse(transcript, baseline, editorial, *, audio=None, count=5, minimum=15.0, 
     report-only diagnostics (EDT-033), with `visual(start, seconds)` for the opening picture; `excluded` source intervals
     (already used or rejected) are never recommended. Without them the result is the frozen Sprint 22 one."""
     started = time.monotonic()
-    items = ld.phrases(transcript)
+    items = phrases_for(transcript)
     duration = float(transcript["source"]["durationSeconds"])
     weight = er.weight_for(items)
     found = gather(items, transcript, baseline, editorial)
@@ -221,6 +254,7 @@ def fuse(transcript, baseline, editorial, *, audio=None, count=5, minimum=15.0, 
         note="Rank values order candidates inside the gates; they are not calibrated confidence or predicted views. Visual payoff "
              "is not read (EDT-023).",
         **extra,
+        **({"editorialRules": items.rules.name} if getattr(items, "rules", None) is not None else {}),
         elapsedSeconds=round(time.monotonic()-started, 3))
 
 
@@ -273,7 +307,7 @@ SMART_SOURCE = "smart-offline"
 def smart_result(transcript, fused, items=None):
     """A fusion result in the shape Studio reads from the other selectors (`highlights.build`): one cut per clip, rows
     for captions, plain reasons, no request counts. `score` is the rank value: an order, not confidence or views."""
-    items = items or ld.phrases(transcript)
+    items = items or phrases_for(transcript)
     index = {p["id"]: p for p in items}
     recommendations = []
     for r in fused["recommendations"]:
