@@ -23,6 +23,8 @@ Updated December 11, 2026 (autonomous development programme).
   - **Not done:** owner visual review; live rollout; EVL-022 owner decisions; Sprint 29 (deferred).
   - **Next:** owner review of http://127.0.0.1:3020, then one approved idle restart onto the latest commit. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md)
 
+- **Sprint 32, December 11: YouTube Discover (DSC-001 to DSC-009), built on top of the v0.1.1 candidate, not live.** Search, filters, presets, watchlist, channels and Settings › YouTube Data API; sample data only, with no request sent to YouTube. Discover never hands videos to the downloader (Developer Policies III.E.1). Unit 677/677, browser 203/203 in 15 suites (sandbox provider usage none). **Next:** owner visual review on 3020, then a key and approval for a live check (DSC-008) and the decisions in DSC-009. [Report](SPRINT_32_DISCOVER.md)
+
 - **Sprint 26, December 11: professional UI/UX refinement (UIX-042 to UIX-051), committed `1894b56`, not live.**
   - Built in the dev copy on 3020/8020; the live Studio (8010/3011, `dc15cbc`) was not touched or restarted.
   - Find clips panel with every mode and where it runs; Create project as the primary; review from the preview (keys, filters, opt-in auto-advance, reasons); dashboard search, sort, filters and marked development checks; fill-height editor with resizable panels, timeline zoom, m:ss times, framing under Layout; UIX-042 early language suggestion (mocked in tests, not live checked, download reuse not built).

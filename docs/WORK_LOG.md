@@ -12,6 +12,24 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 
+## December 11, 2026 · Sprint 32: YouTube Discover module (owner request)
+
+- **Tasks:** DSC-001 to DSC-005 (in progress; sample data only, not live), DSC-006 (deferred), DSC-007 and DSC-009 (pending), DSC-008 (blocked on the owner's key and approval). Report: [SPRINT_32_DISCOVER.md](SPRINT_32_DISCOVER.md).
+- **Terms review first:** Developer Policies III.E.1 forbids an API client to enable downloading YouTube audiovisual content, so Discover never hands videos to the downloader. "Use in Clipr…" needs reuse and media permission, then opens only the local-file form. API data kept at most 30 days (III.E.4); no derived metrics (III.E.4.h); YouTube attribution and Terms and Privacy links (III.F, III.A).
+- **Built:**
+  - `studio/discover.py`: the Data API v3 through the standard library; key in the header only; two daily budgets; cache; deduplication; 30-day purge.
+  - `studio/discover_samples.py`: labelled sample mode.
+  - `/api/discover/*` routes, with cross-site GETs refused.
+  - `apps/web/app/discover.tsx`: Discover view and the Settings › YouTube Data API panel.
+  - Its own `discover.sqlite3`; the Studio schema is unchanged.
+- **Dev copy:** `serve.sh` now blanks `CLIPR_YOUTUBE_API_KEY` and sets `CLIPR_YOUTUBE_MOCK=1`; the regression sandbox does the same. The dev API was restarted and the dev web stopped, rebuilt and restarted (INF-019 guard respected). Live 3011/8010 untouched.
+- **Tests:**
+  - Unit 677/677 (`unit-s32b.log`), 26 new in `tests/test_discover.py`.
+  - Browser `discover` 9/9; full regression 203/203 in 15 suites (sandbox provider usage none) (`browser-s32.log`).
+  - tsc clean.
+  - Defects found by tests and fixed: the thumbnail link name lacked its visible duration (axe label-content-name-mismatch); the duration badge used raw colours (appearance token test).
+- **Provider usage:** none. No YouTube Data API request, no Gemini request; sandbox provider usage `[]`.
+
 ## December 11, 2026 · Autonomous development programme (owner away until 19:00)
 
 - **Scope:** owner-approved local autonomous work under the standing limits (no Gemini or paid request, no model or dependency, no infrastructure change, no live restart, no owner-data change). Consolidated report: [AUTONOMOUS_DEVELOPMENT_2026-12-11.md](AUTONOMOUS_DEVELOPMENT_2026-12-11.md).

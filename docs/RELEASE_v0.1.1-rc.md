@@ -6,6 +6,7 @@ Prepared December 11, 2026, at the end of the autonomous development programme. 
 
 - **Code candidate:** `3e543f7` (the final review fixes on top of `4395fef`). The docs commit after it changes documentation only (see [WORK_LOG.md](WORK_LOG.md)).
 - **Base:** `v0.1.0-mvp` (`7bc9cf8`).
+- **Later work on main is not part of the candidate:** Sprint 32 Discover (DSC-001 to DSC-009) is committed after it. Roll out by commit hash, not by `main`.
 - **Size:** 9 code and docs commits since the tag (`git diff --stat v0.1.0-mvp 3e543f7`).
 - **Proposed tag:** `v0.1.1`. Create it only after the owner's visual acceptance.
 
