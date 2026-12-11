@@ -143,12 +143,21 @@ def merge(items, found):
 
 
 def fuse(transcript, baseline, editorial, *, audio=None, count=5, minimum=15.0, maximum=60.0, spans_per_story=3,
-         allow_multicut=True, picks_first=True, replay=None, structure=False, visual=None, excluded=()):
+         allow_multicut=True, picks_first=True, replay=None, structure=False, visual=None, excluded=(),
+         experimental=False, subtitle_policy="provisional", durations=False):
     """`replay` (validated Most Replayed evidence, EVD-035) adds its peaks as nominations only; `structure` adds the
     report-only diagnostics (EDT-033), with `visual(start, seconds)` for the opening picture; `excluded` source intervals
-    (already used or rejected) are never recommended. Without them the result is the frozen Sprint 22 one."""
+    (already used or rejected) are never recommended. Without them the result is the frozen Sprint 22 one.
+
+    `experimental=True` (Sprints 27 and 28, evaluation only, never set by Studio) uses `editorial_experimental`: stricter
+    English story completion, an explainable rank and a spread over the source; `subtitle_policy` ("provisional" or
+    "strict") says whether a subtitle-only ending may be offered, and `durations` adds 15 to 90 s alternatives. With
+    `experimental=False` none of that code is imported and the result is unchanged."""
     started = time.monotonic()
-    items = phrases_for(transcript)
+    ex = None
+    if experimental:
+        from . import editorial_experimental as ex
+    items = ex.phrases_for(transcript) if ex else phrases_for(transcript)
     duration = float(transcript["source"]["durationSeconds"])
     weight = er.weight_for(items)
     found = gather(items, transcript, baseline, editorial)
@@ -169,7 +178,7 @@ def fuse(transcript, baseline, editorial, *, audio=None, count=5, minimum=15.0, 
         best = None
         tried = []
         for first, last in spans[:spans_per_story]:
-            choice, alternatives = er.refine(items, first, last, audio, maximum=maximum, minimum=minimum, limit=duration,
+            choice, alternatives = (ex.refine if ex else er.refine)(items, first, last, audio, maximum=maximum, minimum=minimum, limit=duration,
                                              allow_multicut=allow_multicut)
             if choice is None:
                 continue
@@ -191,7 +200,7 @@ def fuse(transcript, baseline, editorial, *, audio=None, count=5, minimum=15.0, 
         if peaks:
             # Kept for the report only: replay intensity never enters the rank value or the gates.
             best["replayPeaks"] = [dict(startSeconds=a, endSeconds=b, value=v) for a, b, v in peaks]
-        if structure:
+        if structure or ex:
             from . import structure as diagnostics
             best["structure"] = diagnostics.diagnose(items, best["cuts"], audio, visual)
         refined.append(best)
@@ -206,8 +215,15 @@ def fuse(transcript, baseline, editorial, *, audio=None, count=5, minimum=15.0, 
     for item in refined:
         item["rankValue"] = er.rank_value(item["dimensions"], item["content"])
         item["begin"], item["finish"] = item["cuts"][0][0], item["cuts"][-1][1]
+    report = ex.finish(items, refined, audio, duration=duration, subtitle_policy=subtitle_policy, picks_first=picks_first) if ex else None
     admissible = [x for x in refined if x["admissible"]]
     chosen, rest = [], sorted(admissible, key=lambda x: (-x["rankValue"], ld.neutral(x["begin"], x["finish"])))
+    if ex:
+        chosen, rest = ex.select(admissible, count, duration, picks_first=picks_first), []
+        for x in chosen:
+            x["experimental"]["selection"] = x.pop("selection")
+            if durations:
+                x["experimental"]["durations"] = ex.duration_alternatives(items, x, audio, duration)
     while rest and len(chosen) < count:
         scored = [(x["rankValue"]-ld.repetition(x, chosen, 25.0), x) for x in rest]
         scored = [(v, x) for v, x in scored if not any(ld.cosine(x["vector"], c["vector"]) >= SAME_STORY for c in chosen)]
@@ -237,6 +253,8 @@ def fuse(transcript, baseline, editorial, *, audio=None, count=5, minimum=15.0, 
         extra["excluded"] = [[float(x), float(y)] for x, y in excluded]
     if structure:
         extra["structure"] = dict(visual=visual is not None, note="report-only diagnostics (EDT-033); they never gate or rank")
+    if report:
+        extra["experimental"] = report
     return dict(
         version=VERSION, complete=True, origin=dict(kind="deterministic", model=MODEL_ID, prompt=f"{VERSION}+{er.VERSION}", rows=None),
         source=dict(transcript.get("source", {})),
@@ -275,10 +293,11 @@ def output(items, x, rank, duration):
                                     closing=dims["ending"]["closing"], boundary=dims["ending"]["boundary"],
                                     evidence=dims["ending"]["evidence"]),
                         **({"joins": dims["joins"]} if dims.get("joins") else {})),
-        narrativeFlags=er.plain_flags(dims), admissible=x["admissible"],
+        narrativeFlags=er.plain_flags(dims)+x.get("extraFlags", []), admissible=x["admissible"],
         text=" … ".join(" ".join(p["text"] for p in items[a:b+1]) for a, b in x["pieces"]),
         **({"replayPeaks": x["replayPeaks"]} if x.get("replayPeaks") else {}),
-        **({"structure": x["structure"]} if "structure" in x else {}))
+        **({"structure": x["structure"]} if "structure" in x else {}),
+        **({"experimental": x["experimental"]} if "experimental" in x else {}))
 
 def attach(items, stories, nominated):
     """Replay nominations join the existing story they overlap by more than `MERGE_OVERLAP`, or else form stories of their
