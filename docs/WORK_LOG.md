@@ -12,6 +12,28 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 
+## December 11, 2026 · UIX-057 built: original YouTube URL in the project header, copyable (candidate rc3)
+
+Task: UIX-057 (in progress). Owner request: "add the url functionality now" (pause lifted for this change only).
+
+- **Built** in the `isolation` worktree, commits `f4c5bb6` and `65957fb`:
+  - `original_url()` and `originalUrl` / `originalUrlFrom` on every project (from the video ID for YouTube projects; from the owner for local-file projects);
+  - `PUT /api/projects/{id}/original-url`: validated with the existing YouTube URL parser, stored canonically in the additive `project_links` table, refused for YouTube projects, and an empty value removes it;
+  - header link opening YouTube in a new tab, and a copy button (Clipboard API, selected-field fallback, toast);
+  - "Add YouTube link" for local projects, opening the field under Source assets.
+
+  Nothing is fetched from YouTube, and local projects stay local.
+- **Defect found and fixed before release:** the exact-candidate unit run of `f4c5bb6` showed a project with no video reference breaking the project list (`test_system_status`). Fixed in `65957fb`, with a test.
+- **Tests:** `tests/test_original_url.py` (5); `tests/browser/originalurl.mjs` (2, the clipboard checked through a recorded write).
+- **Exact candidate** `65957fb` (release `rc3-65957fbfd6c4`, code `2816b50b…`; pristine archive with a matching code hash, the release's interpreter, clean environment):
+  - unit 745/746 (TST-012);
+  - TypeScript clean;
+  - production build OK;
+  - browser 18 of 18 suites, 215 checks, sandbox provider usage none.
+- **Not deployed to the dev Studio.** The restart onto rc3 (snapshot, stop, switch, start) was blocked by the session's permission check, because this request did not approve a dev restart while the owner is testing there. Nothing ran: dev still runs rc2 and no snapshot was taken. Waiting for the owner's approval.
+- **Untouched:** the live Studio; the checkout at `~/Projects/clipr`.
+- **Provider usage:** none.
+
 ## December 11, 2026 · Owner request recorded: original YouTube URL in the project header (UIX-057)
 
 - **Request:** while testing the dev Studio, the owner asked to show the original YouTube URL in the project header, copyable. Recorded as UIX-057 (P2, M1, pending); to be built when development resumes, in the same candidate as the INF-021, INF-022 and TST-012 blockers. No code changed; the dev Studio keeps running unchanged.
