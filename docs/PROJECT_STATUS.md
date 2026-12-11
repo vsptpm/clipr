@@ -1,8 +1,26 @@
 # Clipr project status
 
-Updated December 11, 2026 (sprint 23).
+Updated December 11, 2026 (sprint 24).
 
 ## Current checkpoint
+
+- **Sprint 24, December 11: English smart offline support and language usability (EVL-020, EDT-034, UIX-038–UIX-041). Built and verified offline and in the sandbox; not live.**
+  - **EVL-020 closed:** the owner approved both smart offline clips on the unseen Kochi vlog (2 of 2, bounds unchanged). This is a small sample and not a reliability claim; hook, context and ending were not rated.
+  - **English rules (EDT-034):**
+    - Endings and context for English live in their own module (`engine/editorial_english.py`) and are chosen by the project language. Shared fusion and ranking are unchanged.
+    - Malayalam output on the Kochi vlog is identical to the saved run.
+  - **NASA HWHAP 418 (development evidence; the housekeeping cue was tuned on it):** with English rules, 22 of 55 stories pass and 5 are recommended; with the Malayalam rules, 0. No human has rated the picks.
+  - **Studio build:**
+    - Smart offline is offered for English (opt-in); Hindi and other languages are refused with the language named.
+    - Language suggestion from saved metadata, a conflict banner, a clearer tooltip, and the remembered last language (`f93b6f9`).
+  - **Verification:** unit tests 590/590, TypeScript clean, browser 189/189. No Gemini request, no model, no dependency.
+  - **Live:** still `52c19a7` (Malayalam and mixed only). Rollout needs approval.
+  - **Next:** the rollout decision, then EVL-022 (owner feedback on an unseen English podcast).
+  - **New:**
+    - EVL-022;
+    - EDT-035 (set-up endings, seen on NASA pick 2);
+    - UIX-042 (no suggestion before the first download).
+  - [SPRINT_24.md](SPRINT_24.md)
 
 - **EVL-020 run, December 11 (Kochi vlog, owner approved):**
   - **Language:** the project had been created as English (the form's default) against confident Malayalam metadata, so smart offline was correctly refused. It was corrected to Malayalam with approval.

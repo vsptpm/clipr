@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** EVL-020 run on the owner's Kochi vlog (December 11): language corrected to Malayalam with approval; smart offline and the frozen fusion both give 2 clips; waiting for owner feedback through normal Studio use, then EDT-034 and UIX-038–UIX-041. Live Studio on `52c19a7`. [SPRINT_23.md](SPRINT_23.md)
+- **Next checkpoint:** Sprint 24 (December 11): English smart offline (EDT-034) and UIX-038–UIX-041 built and verified, not live; EVL-020 closed at 2 of 2 approved. Waiting for the owner's rollout decision; then EVL-022. Live Studio on `52c19a7`. [SPRINT_24.md](SPRINT_24.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,33 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 11, 2026 · Sprint 24: English smart offline support and language usability
+
+- **EVL-020 closed:** the owner approved both smart offline clips on the Kochi vlog, checked in the database: 38.79–91.3 s and 151.138–182.908 s, bounds unchanged, not exported. Recorded as 2 of 2 on one source, with no reliability claim. The earlier English-language analysis clip is excluded.
+- **EDT-034 (in progress, not live):**
+  - New `engine/editorial_english.py`: English phrases, endings and context. `candidate_fusion.rules_for` chooses the rules by the requested language, and the phrase list carries them into `editorial_refine.ending` and `editorial_refine.context`.
+  - Shared fusion, hook, payoff, refinement and ranking are untouched.
+  - `studio/api.py` adds English to `SMART_LANGUAGES`; `studio/worker.py` builds smart offline captions from the same phrases.
+- **Validation:**
+  - Source: NASA HWHAP 418 (existing fixture, hash verified), wrapped into MOV without re-encoding.
+  - New local Whisper transcript: 664.7 s, 1.78 GB.
+  - Results: English rules 22 of 55 pass and 5 picks; Malayalam rules 0. Fusion took 14.6 s.
+  - The first run picked credits, intro and pleasantries, so the `show-housekeeping` cue was added. This is development evidence.
+- **Malayalam preserved:** the Kochi frozen run is identical apart from run IDs and timings, and the source hash is unchanged.
+- **UIX-038–UIX-041:** built by a sub-agent in a worktree and cherry-picked as `f93b6f9`; sandbox verified.
+- **Tests:**
+  - unit 590/590 (14 new English rule tests, an English Studio smart offline test, Hindi refusals);
+  - TypeScript clean;
+  - browser 189/189;
+  - sandbox provider usage `[]`, 0 YouTube seconds.
+- **Provider usage:** no request made, before or after.
+- **Roadmap:**
+  - EVL-020 completed;
+  - EDT-034 and UIX-038–UIX-041 in progress;
+  - EVL-022, EDT-035 and UIX-042 added;
+  - counts 243 tasks, 160 open; the table's pending total was corrected from 70 to 71.
+- **Not done:** no restart; the live Studio stays on `52c19a7`. Stopped for the rollout approval.
 
 ## December 11, 2026 · Kochi vlog language fix and EVL-020 run (owner approved)
 

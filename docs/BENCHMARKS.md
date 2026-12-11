@@ -836,3 +836,15 @@ Development diagnostic only (Paalukachal `Hd0DQzywopU`, 957.498 s file, saved tr
 | Most Replayed peaks | 8 of 100 markers (9.6 s each); 16 nominations, joining 11 stories; 0 replay-only picks; 2 of 5 picks hold a peak |
 | Frozen fusion check (fitness vlog, cached audio) | Result identical to `storage/validation/sprint22/fusion-60.json` apart from elapsed time |
 | Structural diagnostics on 16 owner-rated vlog clips (cached audio, picture from source) | 1 flag (late first word, owner 5/5); longest stretch without a change 4–10.5 s; trailing quiet ≤0.8 s |
+
+## Sprint 24 English smart offline — local, December 11, 2026
+
+NASA HWHAP 418 (65.6 min, existing fixture, MP3 hash verified, copied into MOV without re-encoding). Mac arm64, no provider, no model beyond the existing local Whisper.
+
+| Stage | Wall time | Peak memory | Result |
+| --- | ---: | ---: | --- |
+| Local Whisper transcript (English, word timings) | 664.7 s | 1.78 GB | 634 segments, all with words, 90 % coverage |
+| Fusion with audio evidence, English rules | 14.6 s (reactions 12.2 s, loudness 1.7 s) | not measured | 55 stories, 22 pass, 5 recommended (1 / 3 / 1 by third) |
+| Fusion, Malayalam rules (before EDT-034) | same run | not measured | 54 stories, 0 pass, 0 recommended |
+
+Development evidence: the `show-housekeeping` context cue was tuned on this episode. No human ratings. Kochi vlog (Malayalam) frozen run after the change: output identical apart from run IDs and timings. Evidence: `storage/validation/sprint24/`. [SPRINT_24.md](SPRINT_24.md)
