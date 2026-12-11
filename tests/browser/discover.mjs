@@ -61,27 +61,31 @@ await suite("discover", async t => {
     t.assert(view.links.includes("https://www.youtube.com/t/terms") && view.links.some(l => l.startsWith("https://policies.google.com/privacy")), "terms and privacy links: " + view.links);
     t.assert(/at most 30 days/.test(view.attribution), "retention stated");
     const brand = await t.evaluate(`(() => { const a = document.querySelector('a.ytBrand'); const img = [...a.querySelectorAll('img')].find(i => i.offsetParent!==null);
-      return {href: a.href, src: img?.getAttribute('src'), loaded: img?.complete && img.naturalWidth===700, height: img?.getBoundingClientRect().height,
+      return {href: a.href, src: img?.getAttribute('src'), loaded: img?.complete && img.naturalWidth===700, height: img?.getBoundingClientRect().height, margin: img && getComputedStyle(img).margin,
         heading: document.querySelector('[data-discover] h1').getBoundingClientRect().height}; })()`);
     t.equal(brand.href, "https://www.youtube.com/", "logo links to YouTube");
     t.assert(/developed-with-youtube-sentence-case-(dark|light)\.png$/.test(brand.src) && brand.loaded, "official logo shown: " + q(brand));
+    // The file's transparent border is its clear space: never cropped by negative margins. The artwork (61 of 250 px of
+    // the file's height) stays smaller than the page heading, so the logo is not the most prominent element.
+    t.equal(brand.margin, "0px", "clear space kept: " + q(brand));
+    t.assert(brand.height >= 60 && brand.height*61/250 < brand.heading, "logo size: " + q(brand));
     t.equal(view.results, 0, "no search runs automatically");
     t.assert(/Nothing is sent to YouTube until you press Search/.test(view.empty), "empty state: " + view.empty);
     t.equal((await api.get("discover/status")).cacheEntries, 0, "no request was made");
   });
 
-  await t.test("the default preset is Malayalam lifestyle vlogs: Creative Commons, last 30 days, 5 to 60 minutes; English and the other presets are offered", async () => {
+  await t.test("the default preset is Malayalam daily vlogs: Creative Commons, last year (365 days), 5 to 60 minutes; English and the other presets are offered", async () => {
     const state = await t.evaluate(`(() => ({
       presets: [...document.querySelectorAll('.discoverPresets .filterChip')].map(b => b.textContent.trim()),
       active: document.querySelector('.discoverPresets [aria-pressed=true]')?.textContent.trim(),
       query: document.querySelector('.discoverQuery input').value,
       fields: Object.fromEntries([...document.querySelectorAll('.discoverFilters label')].map(l => [[...l.childNodes].find(n => n.nodeType===3 && n.textContent.trim())?.textContent.trim(),
         l.querySelector('input[type=checkbox]') ? l.querySelector('input').checked : l.querySelector('select,input')?.value])) }))()`);
-    t.equal(state.active, "Malayalam lifestyle vlogs", "default preset");
-    for (const name of ["Malayalam fitness", "English podcasts", "English lifestyle vlogs", "English fitness"]) t.assert(state.presets.includes(name), "preset " + name);
-    t.equal(state.query, "malayalam vlog", "preset query");
+    t.equal(state.active, "Malayalam daily vlogs", "default preset");
+    for (const name of ["Malayalam family vlogs", "Kerala travel vlogs", "Malayalam fitness", "Malayalam podcasts", "English podcasts, full episodes", "English day in my life", "English gym workout vlogs"]) t.assert(state.presets.includes(name), "preset " + name);
+    t.equal(state.query, "malayalam daily vlog", "preset query");
     t.equal([state.fields["Language relevance"], state.fields["Uploaded"], state.fields["Shortest (min)"], state.fields["Longest (min)"], state.fields["Creative Commons only"]],
-      ["ml", "30", "5", "60", true], "owner defaults: " + q(state.fields));
+      ["ml", "365", "5", "60", true], "owner defaults: " + q(state.fields));
     t.assert(await t.evaluate(`/does not prove the spoken language/.test(document.querySelector('.discoverFilters').innerText)`), "language caveat shown");
   });
 

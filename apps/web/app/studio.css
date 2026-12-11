@@ -809,7 +809,10 @@ kbd { padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 4px
 @media (max-width: 760px) { .watchCard { grid-template-columns: 1fr; } .budgetForm { grid-template-columns: 1fr; } }
 .discoverHeadSide { display: grid; justify-items: end; gap: 4px; }
 .ytBrand { display: inline-block; line-height: 0; }
-.ytBrand img { height: 50px; width: auto; margin: -12px -14px; }          /* the files carry wide transparent margins */
+/* DSC-007: the official file is 700x250 with the artwork at 496x61 in the middle; its transparent border (104 px
+   each side, about 94 px above and below) is kept as clear space, so nothing is cropped or overlapped. At 64 px the
+   artwork is about 127x16 px. YouTube's brand site sets the minimum size; it could not be read (DSC-013). */
+.ytBrand img { height: 64px; width: auto; }
 .ytBrandDark, .dark .ytBrandLight { display: none; }
 .dark .ytBrandDark { display: inline; }
 .discoverAccept { display: grid; gap: 10px; max-width: 760px; }

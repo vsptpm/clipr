@@ -11,7 +11,7 @@ type Quota = {day: string; resetsAt: string; search: {used: number; budget: numb
   units: {used: number; budget: number; limit: number}};
 export type DiscoverStatus = {configured: boolean; sample: boolean; keyVariable: string; quota: Quota; retentionDays: number;
   cacheEntries: number; categories: Record<string, string>; languages: Record<string, string>; terms: string; privacy: string;
-  accepted: {version: string; at: string} | null; termsVersion: string};
+  accepted: {version: string; at: string} | null; termsVersion: string; live: boolean; liveVariable: string};
 type Note = {id: string; text: string; written: number; archived: number; reason: string};
 type Video = {id: string; url: string; title: string | null; channelId: string | null; channelTitle: string | null;
   channelUrl: string | null; thumbnail: {url: string; width?: number; height?: number} | null; publishedAt: string | null;
@@ -30,7 +30,7 @@ type Filters = {q: string; channelId: string; language: string; region: string; 
   order: "relevance" | "date" | "viewCount"};
 
 const DEFAULTS: Filters = {q: "", channelId: "", language: "ml", region: "", category: "", creativeCommons: true,
-  recentDays: 30, publishedAfter: "", publishedBefore: "", minMinutes: 5, maxMinutes: 60, order: "relevance"};
+  recentDays: 365, publishedAfter: "", publishedBefore: "", minMinutes: 5, maxMinutes: 60, order: "relevance"};
 const REGIONS: [string, string][] = [["", "Any region"], ["IN", "India"], ["AE", "United Arab Emirates"], ["US", "United States"],
   ["GB", "United Kingdom"], ["CA", "Canada"], ["AU", "Australia"]];
 
@@ -68,8 +68,8 @@ export function YouTubeAttribution({status}: {status: DiscoverStatus | null}) {
  *  logo on dark pages, smaller than the page heading (YouTube Branding Guidelines). */
 export function DevelopedWithYouTube() {
   return <a className="ytBrand" href="https://www.youtube.com" target="_blank" rel="noreferrer" aria-label="Developed with YouTube (opens YouTube)">
-    <img className="ytBrandLight" src="/branding/developed-with-youtube-sentence-case-dark.png" alt="" width={140} height={50}/>
-    <img className="ytBrandDark" src="/branding/developed-with-youtube-sentence-case-light.png" alt="" width={140} height={50}/>
+    <img className="ytBrandLight" src="/branding/developed-with-youtube-sentence-case-dark.png" alt="" width={179} height={64}/>
+    <img className="ytBrandDark" src="/branding/developed-with-youtube-sentence-case-light.png" alt="" width={179} height={64}/>
   </a>;
 }
 
@@ -147,7 +147,7 @@ export function Discover({onUseLocal, onOpenProject}: {onUseLocal: (title: strin
     } catch (problem) { setError(problem instanceof Error ? problem.message : String(problem)); }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
-  useEffect(() => { // start from the first preset (the owner's default: Malayalam lifestyle vlogs); never search automatically
+  useEffect(() => { // start from the first preset (the owner's default: Malayalam daily vlogs); never search automatically
     if (presets.length && !activePreset && !filters.q) applyPreset(presets[0]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [presets]);
@@ -180,7 +180,8 @@ export function Discover({onUseLocal, onOpenProject}: {onUseLocal: (title: strin
   const set = <K extends keyof Filters>(key: K, value: Filters[K]) => { setActivePreset(""); setFilters(current => ({...current, [key]: value})); };
   const number = (text: string): number | "" => text==="" ? "" : Number(text);
   const savedIds = new Set((watch ?? []).map(item => item.id));
-  const unconfigured = status && !status.configured && !status.sample;
+  const liveOff = !!status && status.configured && !status.sample && !status.live;
+  const unconfigured = (status && !status.configured && !status.sample) || liveOff;
 
   return <section className="discover" data-discover>
     <div className="sectionHead"><div><h1>Discover</h1>
@@ -199,7 +200,8 @@ export function Discover({onUseLocal, onOpenProject}: {onUseLocal: (title: strin
       <div className="actions"><button className="primary" disabled={!agree} onClick={() => void act(() => call("accept", "POST", {version: status.termsVersion}))}>Accept and continue</button></div>
     </div> : null}
     {status?.sample ? <p className="notice" data-discover-sample>Sample mode: results are made-up examples for development. No request is sent to YouTube.</p> : null}
-    {unconfigured ? <p className="notice" data-discover-unconfigured>YouTube search is not set up. Add <code>{status.keyVariable}</code> to <code>.env</code> and restart Studio. Saved videos, channels and presets still work.</p> : null}
+    {liveOff ? <p className="notice" data-discover-live-off>Live YouTube requests are turned off until the download policy question (DSC-010) is resolved. Saved videos, channels and presets still work.</p> : null}
+    {unconfigured && !liveOff ? <p className="notice" data-discover-unconfigured>YouTube search is not set up. Add <code>{status.keyVariable}</code> to <code>.env</code> and restart Studio. Saved videos, channels and presets still work.</p> : null}
     {error ? <div role="alert" className="error"><span>{error}</span><button className="iconButton" aria-label="Dismiss error" onClick={() => setError("")}><X size={16}/></button></div> : null}
     {status?.accepted ? <>
     <div className="projectTabs" role="group" aria-label="Discover views">
@@ -282,7 +284,7 @@ export function Discover({onUseLocal, onOpenProject}: {onUseLocal: (title: strin
     </> : null}
 
     {tab==="watchlist" ? watch==null ? <LoadingState label="Loading watchlist"/> : watch.length ? <>
-      <div className="actions"><button className="button" disabled={!status?.configured && !status?.sample} onClick={() => setConfirmation({
+      <div className="actions"><button className="button" disabled={!!unconfigured} onClick={() => setConfirmation({
         title: "Refresh saved videos?", action: "Refresh",
         description: `Fetches current YouTube details for ${watch.length} saved video${watch.length===1 ? "" : "s"} (${Math.ceil(watch.length/50)} request${watch.length>50 ? "s" : ""}, 1 unit each). Videos no longer available lose their stored details.`,
         run: () => void act(() => call("watchlist/refresh", "POST", {confirm: true}))})}>Refresh details</button>
@@ -357,7 +359,8 @@ export function YouTubeSettings() {
     } catch (problem) { setMessage(problem instanceof Error ? problem.message : String(problem)); }
   }, []);
   useEffect(() => { void load(); }, [load]);
-  const state = !status ? "" : status.configured ? "Configured" : status.sample ? "Sample mode" : "Not configured";
+  const state = !status ? "" : status.sample ? "Sample mode" : !status.configured ? "Not configured"
+    : status.live ? "Configured" : "Configured, live requests off";
   return <div className="panel" data-youtube-settings><h2>YouTube Data API</h2>
     {status ? <dl className="metrics">
       <div><dt>Discover search</dt><dd data-youtube-state={state}>{state}</dd></div>
@@ -366,6 +369,7 @@ export function YouTubeSettings() {
       <div><dt>Terms accepted</dt><dd>{status.accepted ? new Date(status.accepted.at).toLocaleDateString() : "Not yet (accept in Discover)"}</dd></div>
       <div><dt>Resets</dt><dd>{new Date(status.quota.resetsAt).toLocaleString(undefined, {hour: "numeric", minute: "2-digit", day: "numeric", month: "short"})} (midnight Pacific)</dd></div>
     </dl> : <LoadingState label="Loading YouTube settings"/>}
+    {status && status.configured && !status.sample && !status.live ? <p className="hint" data-youtube-live-off>Live requests stay off until DSC-010 is resolved; the owner turns them on with <code>{status.liveVariable}=1</code>.</p> : null}
     {status && !status.configured ? <p className="hint">Add <code>{status.keyVariable}</code> to <code>.env</code> and restart Studio. The key stays on this Mac and is never shown here.</p> : null}
     {status ? <form className="budgetForm" onSubmit={event => { event.preventDefault(); void (async () => {
       try { await call("settings", "POST", {searchBudget: Number(budget.search), unitBudget: Number(budget.units)}); setMessage("Budget saved."); await load(); }
@@ -373,7 +377,7 @@ export function YouTubeSettings() {
       <label>Daily search budget<input type="number" min={1} max={status.quota.search.limit} value={budget.search} onChange={event => setBudget({...budget, search: event.target.value})}/></label>
       <label>Daily unit budget<input type="number" min={1} max={status.quota.units.limit} value={budget.units} onChange={event => setBudget({...budget, units: event.target.value})}/></label>
       <div className="actions"><button className="button">Save budget</button>
-        <button type="button" className="button" disabled={!status.configured && !status.sample} onClick={() => setConfirmation({
+        <button type="button" className="button" disabled={status.sample ? false : !status.configured || !status.live} onClick={() => setConfirmation({
           title: "Test the YouTube connection?", action: "Send test request",
           description: "Sends one request to YouTube (1 quota unit) to check that the API key works. No video data is fetched.",
           run: () => void (async () => {

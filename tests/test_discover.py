@@ -74,7 +74,7 @@ class DiscoverTests(unittest.TestCase):
         self.root = Path(self.temp.name)/"studio"
         env = mock.patch.dict(os.environ, {"CLIPR_STUDIO_DIR": str(self.root), "CLIPR_STATE_DIR":
                                            str(Path(self.temp.name)/"state"), "CLIPR_YOUTUBE_API_KEY": KEY,
-                                           "CLIPR_YOUTUBE_MOCK": ""})
+                                           "CLIPR_YOUTUBE_MOCK": "", "CLIPR_DISCOVER_LIVE": "1"})
         env.start()
         self.addCleanup(env.stop)
         from studio import api, discover
@@ -337,15 +337,54 @@ class DiscoverTests(unittest.TestCase):
                                                                           "confirm": True}).status_code, 400)
         self.assertEqual(self.client.delete(f"/api/discover/channels/{saved['id']}").status_code, 200)
 
+    def test_preset_version_upgrade_replaces_builtins_and_keeps_owner_presets(self):
+        from studio import discover
+        with discover.closing(discover._db()) as db:                      # a store seeded by the first version
+            db.execute("INSERT INTO presets VALUES ('builtin-0', 'Old', ?, 1, 0)",
+                       (json.dumps(dict(q="malayalam vlog", recentDays=30)),))
+            db.execute("INSERT INTO presets VALUES ('builtin-7', 'Old 7', '{}', 1, 7)")
+            db.execute("INSERT INTO presets VALUES ('mine', 'Mine', ?, 0, 99)", (json.dumps(dict(q="x")),))
+            db.execute("INSERT INTO settings VALUES ('presetsSeeded', '1')")
+            db.commit()
+        presets = self.client.get("/api/discover/presets").json()
+        builtin = [p for p in presets if p["builtin"]]
+        self.assertEqual(len(builtin), len(discover.BUILTIN_PRESETS))
+        self.assertNotIn("Old", [p["name"] for p in presets])
+        self.assertTrue(all(p["params"]["recentDays"] == 365 for p in builtin))
+        self.assertIn("mine", [p["id"] for p in presets])                    # the owner's own preset survives
+        self.client.delete("/api/discover/presets/builtin-3")                # removing a built-in sticks
+        self.assertNotIn("builtin-3", [p["id"] for p in self.client.get("/api/discover/presets").json()])
+
+    def test_live_requests_refused_without_the_live_switch(self):
+        with mock.patch.dict(os.environ, {"CLIPR_DISCOVER_LIVE": ""}):
+            status = self.client.get("/api/discover/status").json()
+            self.assertTrue(status["configured"])
+            self.assertFalse(status["live"])
+            self.assertEqual(status["liveVariable"], "CLIPR_DISCOVER_LIVE")
+            for response in (self.client.post("/api/discover/search", json={"q": "malayalam vlog"}),
+                             self.client.post("/api/discover/test", json={"confirm": True})):
+                self.assertEqual(response.status_code, 403)
+                self.assertIn("DSC-010", response.text)
+                self.assertNotIn(KEY, response.text)
+            self.assertEqual(self.fake.calls, [])                             # nothing reached YouTube
+            with mock.patch.dict(os.environ, {"CLIPR_YOUTUBE_MOCK": "1"}):  # sample mode is unaffected
+                self.assertEqual(self.client.post("/api/discover/search", json={"q": "malayalam vlog"})
+                                 .status_code, 200)
+            self.assertEqual(self.fake.calls, [])
+
     def test_presets_default_to_owner_preferences(self):
         presets = self.client.get("/api/discover/presets").json()
         self.assertEqual({p["params"]["language"] for p in presets}, {"ml", "en"})
         for preset in presets:
             params = preset["params"]
             self.assertTrue(params["creativeCommons"])
-            self.assertEqual((params["minMinutes"], params["maxMinutes"], params["recentDays"]), (5, 60, 30))
+            self.assertEqual(params["recentDays"], 365)
+            long_form = any(word in preset["name"].lower() for word in ("podcast", "interview"))
+            self.assertEqual((params["minMinutes"], params["maxMinutes"]), (10, 120) if long_form else (5, 60))
+            self.assertNotIn("channelId", params)
+        self.assertGreaterEqual(len(presets), 15)
         names = " ".join(p["name"] for p in presets)
-        for word in ("vlogs", "fitness", "podcasts"):
+        for word in ("vlogs", "fitness", "podcasts", "travel", "family", "cooking", "gym", "interview"):
             self.assertIn(word, names)
         made = self.client.post("/api/discover/presets", json={"name": "Mine", "params": {"q": "kerala food",
                                 "order": "date", "channelId": "UC" + "d"*22}}).json()

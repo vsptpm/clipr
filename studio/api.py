@@ -29,6 +29,7 @@ from engine.media import INPUT, probe, run
 from engine.routing import Router, load_settings
 from engine.timeline import migrate_highlight, story_mapping, validate
 from engine.youtube import video_id
+from . import local_files
 from .external_processing import LOCAL_ONLY_REASON, LOCAL_ONLY_VIDEO
 from .store import REJECTION_REASONS, caption_baseline, caption_layout, caption_screens_for, caption_source, database, job_progress, root, enqueue, transition, record_candidates, selection_summary, source_title, speech_backend
 
@@ -187,8 +188,15 @@ def download_payload(row, height, rights):
                 height=height,rights=True)
 
 
+def refuse_in_local_files_mode():
+    """DSC-012: no YouTube access outside the official API while CLIPR_LOCAL_FILES_ONLY=1."""
+    if local_files.enabled():
+        raise HTTPException(403,local_files.REASON)
+
+
 @app.post("/api/projects/{key}/download",status_code=202)
 def download_source(key: str, body: DownloadRequest):
+    refuse_in_local_files_mode()
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
         payload = download_payload(required(db,"projects",key),body.height,body.rights)
@@ -218,6 +226,7 @@ def public_metadata(identifier):
 
 @app.get("/api/youtube/metadata")
 def youtube_metadata(url: str):
+    refuse_in_local_files_mode()
     try:
         identifier = video_id(url)
     except ValueError as exc:
@@ -338,6 +347,7 @@ def looked_up_language_evidence(identifier, deadline=None):
 @app.get("/api/youtube/language")
 def youtube_language(url: str):
     """An early spoken-language suggestion for a new URL (UIX-042). Only a suggestion: nothing is applied."""
+    refuse_in_local_files_mode()
     try:
         identifier = video_id(url)
     except ValueError as exc:
@@ -560,6 +570,8 @@ def projects():
 def create(body: ProjectInput):
     import time
     key = uuid4().hex
+    if body.url.strip():
+        refuse_in_local_files_mode()
     try:
         identifier = video_id(body.url) if body.url.strip() else "local-"+key
         config = configured_language(body.config.model_dump())
@@ -1331,6 +1343,7 @@ def visual_clip(key: str, body: ManualClip):
 
 @app.post("/api/projects/{key}/analysis",status_code=202)
 def analysis(key: str, body: Consent):
+    refuse_in_local_files_mode()
     with database() as db:
         row = required(db,"projects",key)
         if row["video"]==LOCAL_ONLY_VIDEO:
@@ -1431,6 +1444,8 @@ def retry(key: str, body: RetryInput | None = None):
             current = json.loads(required(db,"projects",row["project"])["config"])["language"]
             if (payload.get("config") or {}).get("language",current)!=current:
                 raise HTTPException(409,"The project's language changed after this job was queued. Start a new run instead of retrying.")
+        if row["kind"] in ("analysis","source-download"):
+            refuse_in_local_files_mode()
         if row["kind"]=="analysis":
             require_provider(payload["config"]["mode"])
         if row["kind"]=="source-download":

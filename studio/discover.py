@@ -44,6 +44,7 @@ from .store import root
 API_BASE = "https://www.googleapis.com/youtube/v3/"
 KEY_ENV = "CLIPR_YOUTUBE_API_KEY"
 MOCK_ENV = "CLIPR_YOUTUBE_MOCK"
+LIVE_ENV = "CLIPR_DISCOVER_LIVE"          # live requests stay off unless this is "1" (DSC-010, owner 2026-12-11)
 STORE = "discover.sqlite3"
 API_DATA_DAYS = 30                       # Developer Policies III.E.4.b and III.E.4.d
 SEARCH_TTL = 6*3600                      # cached search pages
@@ -66,14 +67,35 @@ ORDERS = ("relevance", "date", "viewCount")
 QUOTA_REASONS = {"quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded"}
 KEY_REASONS = {"keyInvalid", "keyExpired", "API_KEY_INVALID", "authError"}   # authError: documented 401 reason
 
+# Built-in presets, version 2 (owner request 2026-12-11): a 365-day publication window and more targeted keywords.
+# None of these keywords has been tried against the live API; treat them as starting points to refine. Podcasts and
+# interviews allow 10 to 120 minutes; vlogs keep 5 to 60. Raising PRESETS_VERSION replaces the built-in rows once and
+# leaves the owner's own presets alone.
+PRESETS_VERSION = "2"
+_ML = dict(language="ml", region="IN")
+_EN = dict(language="en")
+_LONG = dict(minMinutes=10, maxMinutes=120)
 BUILTIN_PRESETS = [
-    ("Malayalam lifestyle vlogs", dict(q="malayalam vlog", language="ml", region="IN")),
-    ("Malayalam fitness", dict(q="malayalam fitness workout", language="ml", region="IN")),
-    ("English podcasts", dict(q="podcast interview", language="en")),
-    ("English lifestyle vlogs", dict(q="day in my life vlog", language="en")),
-    ("English fitness", dict(q="fitness workout vlog", language="en")),
+    ("Malayalam daily vlogs", dict(q="malayalam daily vlog", **_ML)),
+    ("Malayalam family vlogs", dict(q="malayalam family vlog", **_ML)),
+    ("Malayalam day in my life", dict(q="malayalam day in my life", **_ML)),
+    ("Kerala travel vlogs", dict(q="kerala travel vlog malayalam", **_ML)),
+    ("Malayalam cooking vlogs", dict(q="malayalam cooking vlog", **_ML)),
+    ("Malayalam fitness", dict(q="malayalam fitness workout", **_ML)),
+    ("Malayalam gym vlogs", dict(q="malayalam gym vlog", **_ML)),
+    ("Malayalam vlogs (Malayalam script)", dict(q="മലയാളം വ്ലോഗ്", **_ML)),
+    ("Malayalam podcasts", dict(q="malayalam podcast", **_ML, **_LONG)),
+    ("Malayalam interviews", dict(q="malayalam interview podcast", **_ML, **_LONG)),
+    ("Malayalam podcasts (Malayalam script)", dict(q="മലയാളം പോഡ്കാസ്റ്റ്", **_ML, **_LONG)),
+    ("English podcasts, full episodes", dict(q="podcast full episode", **_EN, **_LONG)),
+    ("English interview podcasts", dict(q="interview podcast", **_EN, **_LONG)),
+    ("English day in my life", dict(q="day in my life vlog", **_EN)),
+    ("English travel vlogs", dict(q="travel vlog", **_EN)),
+    ("English fitness vlogs", dict(q="fitness vlog", **_EN)),
+    ("English gym workout vlogs", dict(q="gym workout vlog", **_EN)),
+    ("English healthy lifestyle vlogs", dict(q="healthy lifestyle vlog", **_EN)),
 ]
-PRESET_DEFAULTS = dict(creativeCommons=True, recentDays=30, minMinutes=5, maxMinutes=60, order="relevance")
+PRESET_DEFAULTS = dict(creativeCommons=True, recentDays=365, minMinutes=5, maxMinutes=60, order="relevance")
 
 
 class DiscoverError(Exception):
@@ -97,6 +119,14 @@ def mock():
 
 def configured():
     return bool(_key()) or mock()
+
+
+def live_enabled():
+    """Live YouTube requests are refused unless the owner sets CLIPR_DISCOVER_LIVE=1, even with a key in .env.
+    The owner kept Discover disabled for live use until DSC-010 (download coexistence) is resolved. Sample mode is
+    unaffected. Local-files-only mode (DSC-012) also keeps them off."""
+    from . import local_files
+    return os.environ.get(LIVE_ENV) == "1" and not local_files.enabled()
 
 
 def _scrub(text):
@@ -319,6 +349,9 @@ def fetch(method, params, kind="units", ttl=DETAILS_TTL, fresh=False):
     if not configured():
         raise DiscoverError("not_configured", f"YouTube discovery is not configured. Add {KEY_ENV} to .env and "
                                               "restart Studio.")
+    if not mock() and not live_enabled():
+        raise DiscoverError("disabled", "Live YouTube requests are turned off until the download policy question "
+                                        f"(DSC-010) is resolved. The owner can enable them with {LIVE_ENV}=1.")
     query = urllib.parse.urlencode(sorted((k, v) for k, v in params.items() if v not in (None, "")))
     key = hashlib.sha256(f"{'mock' if mock() else 'live'}:{method}?{query}".encode()).hexdigest()
     now = time.time()
@@ -748,11 +781,14 @@ def remove_channel(channel):
 
 def presets():
     with closing(_db()) as db:
-        if not db.execute("SELECT 1 FROM settings WHERE key='presetsSeeded'").fetchone():
+        seeded = db.execute("SELECT value FROM settings WHERE key='presetsVersion'").fetchone()
+        if not seeded or seeded["value"] != PRESETS_VERSION:
+            db.execute("DELETE FROM presets WHERE builtin=1")
             for index, (name, params) in enumerate(BUILTIN_PRESETS):
-                db.execute("INSERT OR IGNORE INTO presets VALUES (?, ?, ?, 1, ?)",
+                db.execute("INSERT OR REPLACE INTO presets VALUES (?, ?, ?, 1, ?)",
                            (f"builtin-{index}", name, json.dumps({**PRESET_DEFAULTS, **params}), index))
-            db.execute("INSERT INTO settings VALUES ('presetsSeeded', '1')")
+            db.execute("INSERT OR REPLACE INTO settings VALUES ('presetsVersion', ?)", (PRESETS_VERSION,))
+            db.execute("DELETE FROM settings WHERE key='presetsSeeded'")
             db.commit()
         rows = db.execute("SELECT * FROM presets ORDER BY builtin DESC, created").fetchall()
     return [dict(id=row["id"], name=row["name"], params=json.loads(row["params"]), builtin=bool(row["builtin"]))
@@ -786,7 +822,7 @@ def status():
     with closing(_db()) as db:
         purge(db)
         cache = db.execute("SELECT COUNT(*) FROM cache").fetchone()[0]
-        return dict(configured=bool(_key()), sample=mock(), keyVariable=KEY_ENV, quota=quota_status(db),
+        return dict(configured=bool(_key()), sample=mock(), keyVariable=KEY_ENV, live=live_enabled(), liveVariable=LIVE_ENV, quota=quota_status(db),
                     accepted=accepted(db), termsVersion=TERMS_VERSION,
                     retentionDays=API_DATA_DAYS, cacheEntries=cache, categories=CATEGORIES, languages=LANGUAGES,
                     terms=TERMS_URL, privacy=PRIVACY_URL)

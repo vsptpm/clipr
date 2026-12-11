@@ -20,6 +20,7 @@ from engine.story import source_annotations
 from engine.transcript import caption_track
 from engine.routing import Router, load_settings, slot
 from engine.workspace import ResourceLimit, check_disk, check_memory, sweep
+from . import expiry, local_files
 from .external_processing import LOCAL_ONLY_REASON, LOCAL_ONLY_VIDEO, restricted_transcript
 from .store import caption_screens_for, database, defer, root, record_candidates, selection_summary, source_title, speech_arguments, transition
 
@@ -182,6 +183,8 @@ def end_orphans(key):
 
 
 def execute(job):
+    if job["kind"] in ("source-download","analysis") and local_files.enabled():
+        raise ResourceLimit(local_files.REASON)       # queued before local-files-only mode was turned on (DSC-012)
     if job["kind"]=="source-download":
         return run_download(job)
     if job["kind"]=="transcript-highlights":
@@ -821,6 +824,8 @@ def work(once=False):
                 transition(db,row["id"],state,state,"Previous worker exited before completing the job")
         while True:
             heartbeat()
+            if not once:
+                expiry.run_quietly()            # DSC-011: hourly, deletes live API test evidence once it is due
             job = claim() if queued() else None
             if job:
                 try:
