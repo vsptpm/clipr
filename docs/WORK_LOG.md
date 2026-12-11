@@ -12,6 +12,11 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 
+## December 11, 2026 · Owner request recorded: original YouTube URL in the project header (UIX-057)
+
+- **Request:** while testing the dev Studio, the owner asked to show the original YouTube URL in the project header, copyable. Recorded as UIX-057 (P2, M1, pending); to be built when development resumes, in the same candidate as the INF-021, INF-022 and TST-012 blockers. No code changed; the dev Studio keeps running unchanged.
+- **Finding:** the header shows no URL for any project. YouTube projects store the video ID, so their link can be shown directly. Local-file projects store none and need an optional owner-entered URL, kept apart from the internal video ID. The "[Dev acceptance] Kochi excerpt" sample came from https://youtu.be/4Xm_oTR58Jo (uploaded as a local excerpt, so not recorded on the project).
+
 ## December 11, 2026 · Dev Studio restart and acceptance test; defects recorded; development paused
 
 Tasks: INF-021 and INF-022 (new, P1, M0, stable release blockers), TST-012 (raised to P1, M0, release blocker), UIX-056 (new, P2, M1). No code changed.
