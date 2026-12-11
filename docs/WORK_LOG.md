@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Sprint 24 rollout (December 11): the live Studio runs `dc15cbc`, with English smart offline and UIX-038 to UIX-041 live verified (conflict banner not exercised). Waiting for owner acceptance testing; EVL-022 when a fresh English podcast is added; UIX-042 after acceptance. [SPRINT_24.md](SPRINT_24.md)
+- **Next checkpoint:** Sprint 25 (December 11): final MVP acceptance prepared for the December 14 personal release. Owner review of [SPRINT_25.md](SPRINT_25.md) and [MVP_GUIDE.md](MVP_GUIDE.md) and approval of the EVL-022 source, then the EVL-022 run and the checklist. Live Studio on `dc15cbc`.
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,31 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 11, 2026 · Sprint 25: final MVP acceptance preparation
+
+- **Rollout:** sprint 24 rollout accepted; `dc15cbc` stays live. No restart, no code change, no Gemini request, no model or dependency.
+- **EVL-022 source search:**
+  - A research agent searched the web for CC BY or public-domain English video podcasts of 15–30 minutes.
+  - I confirmed the recommended one with one read of its public watch page: licence "Creative Commons Attribution license (reuse allowed)", The Linux Foundation, 1699 s, published May 16, 2025, English automatic captions.
+  - Two alternatives are recorded, checked by the agent only.
+  - Nothing was downloaded; waiting for owner approval.
+- **Verification on the live code:**
+  - unit tests 590/590 (`storage/validation/sprint25/unit.log`); browser 189/189, sandbox provider usage `[]` (`storage/validation/sprint25/browser.log`);
+  - live job table read-only: downloads, transcripts, Smart offline and renders completed;
+  - live logs: no error since the restart (the connection-refused lines are from startup order; the database-lock traceback is from December 9);
+  - 59 GB free.
+- **Found while writing the guide:** **Create & analyse** queues the Gemini analysis after a confirmation, so the guide and EVL-022 use **Create project**.
+- **Readiness classification:** 101 open M0/M1 tasks. A script checked that each one appears in exactly one group.
+- **Written:**
+  - `docs/MVP_GUIDE.md`: daily use, recommended settings, known limitations, backup with `studio.backup`, database restore that moves the old `-wal` and `-shm` aside, rollback to `52c19a7` (schema unchanged);
+  - `docs/SPRINT_25.md`: proposal, readiness, classification, checklist.
+- **Roadmap:**
+  - EVL-013 in progress;
+  - EDT-037 added (P3, M3, deferred);
+  - owner decisions recorded;
+  - counts 246 tasks, 163 open.
+- **Provider usage:** none.
 
 ## December 11, 2026 · Sprint 24 rollout onto `dc15cbc` (owner approved)
 

@@ -1,8 +1,21 @@
 # Clipr project status
 
-Updated December 11, 2026 (sprint 24).
+Updated December 11, 2026 (sprint 25).
 
 ## Current checkpoint
+
+- **Sprint 25, December 11: final MVP acceptance (target: personal release Monday December 14).**
+  - **Live:** `dc15cbc` stays live (sprint 24 rollout accepted). No restart, no code change.
+  - **EVL-022:** proposed source awaiting owner approval: The Linux Foundation interview (https://www.youtube.com/watch?v=6in8reiDPPg, 28:19, CC BY shown on the watch page).
+  - **Readiness:**
+    - unit tests 590/590 and browser 189/189 on the live code;
+    - live history shows downloads, transcripts, Smart offline and renders completing;
+    - no critical defect blocks regular personal use.
+    - Care points (each has a workaround): EDT-036 (use the downloaded source), Create & analyse uses Gemini, UIX-039 not seen live, no automatic backup.
+  - **Open M0/M1 tasks classified:** 2 MVP blockers (EVL-022, EVL-013), 38 in the live build to accept at sign-off, 28 post-MVP, 33 deferred research.
+  - **New:** EDT-037 (advanced hook and virality prediction, deferred).
+  - **Prepared:** owner guide ([MVP_GUIDE.md](MVP_GUIDE.md): daily use, settings, limitations, backup, recovery, rollback) and the acceptance checklist ([SPRINT_25.md](SPRINT_25.md)).
+  - **Next:** owner review and source approval, then EVL-022 and the checklist.
 
 - **Sprint 24 rollout, December 11 (owner approved): the live Studio runs `dc15cbc`.**
   - **Preservation:**
