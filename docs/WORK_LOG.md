@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
+- **Next checkpoint:** Editorial intelligence programme done (December 11): owner decisions on EVL-022 and a fresh vlog next (EVL-026). Earlier: Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,27 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 11, 2026 · Editorial intelligence programme (Sprints 33–37, autonomous, 20:06–22:20)
+
+Tasks: EVL-025, EVL-026, EDT-043, EVD-036, EDT-044 and EDT-045 (new). EDT-032 and EDT-027 updated.
+
+- **Built.**
+  - `engine/editorial_eval.py`: dataset from blind sheets and Studio decisions (read-only); Spearman or AUC with bootstrap intervals; baselines; consistency report; development checks excluded by default.
+  - `engine/hook_judge.py`: experimental local judge.
+  - 5 unit tests.
+  - Commit `0a5a03e`.
+- **Measured** (development data only):
+  - Gemma 3 4B judge: hook ρ −0.14, worth ρ −0.44 (n = 16), 575 s for 43 clips.
+  - Qwen3 4B: hook ρ 0.00, worth ρ 0.19, 915 s.
+  - Rule opening: hook ρ −0.24.
+  - Length: worth ρ 0.50 on blind clips but decision AUC 0.18.
+  - Shot index for Paalukachal: 21 s and 39 MB; not evaluable.
+  - Repeated decisions: 3 of 8 agree.
+- **Research survey.** Done by an agent from model knowledge, not web-verified; recorded as unverified.
+- **Verification.** Unit 694/694. Browser not run: there were no editor or frontend changes.
+- **Provider usage.** No Gemini or YouTube request (before 0, after 0). Local models only, already installed.
+- **Not touched.** The live Studio, `3e543f7`, Discover (off), and every default.
 
 ## December 11, 2026 · Sprint 32 closed: DSC-010 decided, roadmap counts reconciled
 

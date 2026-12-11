@@ -1,6 +1,6 @@
 # Clipr project status
 
-Updated December 11, 2026 (Sprint 32 closed).
+Updated December 11, 2026 (editorial intelligence programme).
 
 ## Current checkpoint
 
@@ -23,6 +23,14 @@ Updated December 11, 2026 (Sprint 32 closed).
   - **Not done:** owner visual review; live rollout; EVL-022 owner decisions; Sprint 29 (deferred).
   - **Next:** owner review of http://127.0.0.1:3020, then one approved idle restart onto the latest commit. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md)
 
+- **Editorial intelligence programme, December 11 (Sprints 33–37, evaluation only, not live).**
+  - Built an evaluation framework against owner labels (EVL-025, `0a5a03e`).
+  - The labels are too few to compare methods: 34, all Malayalam except one non-editorial English clip.
+  - Repeated decisions on the same clips disagree (3 of 8 agree).
+  - Local model judges (Gemma 3 4B, Qwen3 4B) are negative.
+  - Rule opening cues run against the owner's hook ratings (ρ −0.24).
+  - Unit tests: 694/694.
+  - **Next:** owner decisions on EVL-022 and one fresh vlog. [Report](EDITORIAL_INTELLIGENCE_2026-12-11.md)
 - **Sprint 32 (Discover) closed, December 11 (owner decision on DSC-010).**
   - Live Discover activation is deferred. The implementation stays in sample mode, with `CLIPR_DISCOVER_LIVE` off.
   - No further Discover development for now.
