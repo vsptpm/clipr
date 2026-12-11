@@ -136,7 +136,7 @@ The official "Developed with YouTube" PNGs (sentence case) were downloaded from 
 - The dark logo is shown on the light theme and the white logo on the dark theme.
 - It sits in the Discover header next to the API results and links to youtube.com.
 - It is smaller than the page heading.
-- Its margins are trimmed visually by CSS; the file itself is not changed.
+- Its margins were trimmed visually by CSS; the file itself is not changed. (Changed in the maintenance pass below: the margins are now kept as clear space.)
 
 The minimum size on the YouTube brand site was not checked.
 
@@ -192,3 +192,109 @@ The minimum size on the YouTube brand site was not checked.
 
 This is an engineering reading of the policy text, not legal advice.
 
+
+## Maintenance (December 11, after owner acceptance of Sprint 32 and the live test report)
+
+The owner accepted the implementation and the live test report. Discover stays disabled for live use until DSC-010 is resolved, and the code is kept. This pass made **no live API requests**, made no Gemini requests and added no dependency. The live Studio (`dc15cbc`) was not touched, and the v0.1.1 candidate stays `3e543f7`, which has no Discover code.
+
+### Credentials
+
+- `.env` was restored to mode 600 (`-rw-------`). It is ignored by Git, has never been tracked, and is absent from history.
+- Neither key value appears in:
+  - tracked files or Git history;
+  - the dev, validation, studio or regression storage files;
+  - Discover's database;
+  - logs.
+
+  The values were searched for without printing them.
+- The backup copy `config/.env` is also mode 600.
+
+### Live requests switched off (DSC-010 interim)
+
+- A new switch, `CLIPR_DISCOVER_LIVE`, is off unless set to `1`.
+- While it is off, every live call is refused with 403 before anything is sent, even when `CLIPR_YOUTUBE_API_KEY` is in `.env`. This covers the connection test, search, refresh and channel lookup.
+- Sample mode is unaffected.
+- Discover and Settings say "Configured, live requests off" and name DSC-010. The search, refresh, channel and test buttons are disabled.
+- Unit test: `test_live_requests_refused_without_the_live_switch` (status 403, message names DSC-010, key absent, no transport call).
+
+### Branding size and spacing (DSC-007, DSC-013)
+
+- **What the guidelines say.** YouTube's API Branding Guidelines say the logo "must meet the minimum size requirements provided on the YouTube brand site" (`https://www.youtube.com/yt/brand/using-logo.html`). They also say it must be:
+  - unaltered, and resized only proportionally;
+  - placed next to the API feature;
+  - not the most prominent element;
+  - linked to YouTube.
+- **What could not be read.** Every brand-site address now redirects to the brand.youtube gallery, and no figure for minimum size or clear space could be read from it. So the exact minimum is **not verified** (DSC-013). The owner should open that page in a browser.
+- **What changed.**
+  - The negative margins that trimmed the file's transparent border were removed. That border (104 px on each side and about 94 px above and below, in the 700×250 file) is now kept as clear space.
+  - The image is drawn 64 px tall, so the artwork itself is about 127×16 px, up from about 99×12 px.
+  - It is still smaller than the page heading.
+- The browser test checks that there is no margin, that the image is at least 60 px tall, and that the artwork is smaller than the heading.
+
+### Presets: 365-day window, targeted keywords (DSC-004)
+
+There are now 18 built-in presets, seeded by version: raising `PRESETS_VERSION` replaces the built-in rows once and leaves the owner's own presets alone. All have Creative Commons on and cover the last 365 days.
+
+- **Malayalam** (language `ml`, region `IN`):
+  - Malayalam daily vlogs (the default);
+  - family vlogs;
+  - day in my life;
+  - Kerala travel vlogs;
+  - cooking vlogs;
+  - fitness;
+  - gym vlogs;
+  - vlogs searched in Malayalam script;
+  - podcasts and interviews (10 to 120 minutes);
+  - podcasts searched in Malayalam script (10 to 120 minutes).
+- **English** (language `en`):
+  - podcasts, full episodes (10 to 120 minutes);
+  - interview podcasts (10 to 120 minutes);
+  - day in my life;
+  - travel vlogs;
+  - fitness vlogs;
+  - gym workout vlogs;
+  - healthy lifestyle vlogs.
+
+Vlogs keep the 5 to 60 minute range. **None of these keywords has been tried against the live API.** They are starting points to refine once live use is allowed. Each still costs one search call when used.
+
+### Automatic expiry of live test evidence (DSC-011)
+
+`studio/expiry.py` keeps a registry of the live-check evidence and deletes each item from 2027-01-09, a day before the 30-day deadline of 2027-01-10. The registry covers:
+- `storage/validation/sprint32/live`;
+- `storage/validation/sprint32/live-ui`;
+- `live-ui.log`.
+
+It also purges the dev copy's Discover store a day early. That store holds two saved videos and cache rows from the live check, last fetched on 2026-12-11.
+
+Deletion is guarded:
+- Only paths inside `storage/validation` are touched.
+- Symbolic links, and paths that pass through one, are refused.
+- `..` and absolute paths are refused.
+- Every deletion is appended to `storage/validation/expiry-log.txt`.
+
+**When it runs:**
+- The Studio worker runs it once an hour, but only in a Studio built from `main` at or after this commit. The live v0.1.0 Studio does not have it.
+- If no such Studio runs on or after January 9, the owner runs it by hand: `.venv/bin/python -m studio.expiry`. `--check` lists the entries without deleting anything.
+
+Tests cover:
+- keeping items until they are due, then deleting and logging them;
+- the registry dates against the deadline;
+- refusing paths outside `storage/validation`, links and escapes;
+- the store purge, which keeps the owner's notes.
+
+### Local-files-only configuration (DSC-012)
+
+[LOCAL_FILES_ONLY.md](LOCAL_FILES_ONLY.md) documents the configuration and lists every non-API YouTube access in Clipr.
+
+- **The switch.** `CLIPR_LOCAL_FILES_ONLY=1` is a new switch, off by default.
+- **What it refuses (403).** It refuses YouTube-link projects, source downloads (yt-dlp), the oEmbed title lookup, the yt-dlp language lookup, native analysis from a YouTube URL, and retries of these. The worker refuses jobs queued earlier. It also keeps Discover live requests off.
+- **What it does not cover.** Thumbnails and official embedded players for existing YouTube projects, the command-line tools, and the installed yt-dlp package are listed as not covered.
+- **Interface.** It is unchanged; refusals appear as error messages.
+
+### Written approval (DSC-014)
+
+[YOUTUBE_API_APPROVAL.md](YOUTUBE_API_APPROVAL.md) records the official process: the YouTube API Services Audit and Quota Extension Form, per Developer Policies III.G.1. It lists what the form asks for and what Clipr lacks. Clipr is missing a public website and privacy policy URL, the Cloud project number, and an end-to-end screencast. **Nothing was submitted.**
+
+### Verification
+
+See [WORK_LOG.md](WORK_LOG.md) for the December 11 maintenance entry and its test counts.

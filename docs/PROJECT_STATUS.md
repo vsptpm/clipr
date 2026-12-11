@@ -1,6 +1,6 @@
 # Clipr project status
 
-Updated December 11, 2026 (autonomous development programme).
+Updated December 11, 2026 (Discover maintenance).
 
 ## Current checkpoint
 
@@ -23,6 +23,17 @@ Updated December 11, 2026 (autonomous development programme).
   - **Not done:** owner visual review; live rollout; EVL-022 owner decisions; Sprint 29 (deferred).
   - **Next:** owner review of http://127.0.0.1:3020, then one approved idle restart onto the latest commit. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md)
 
+- **Discover maintenance, December 11 (owner accepted Sprint 32 and the live test report). Built on `main`, not live.**
+  - Discover is kept but disabled for live use until DSC-010 is decided. `CLIPR_DISCOVER_LIVE` is off by default and refuses live calls even with a key in `.env`.
+  - `.env` is back to mode 600, and the keys were rescanned: none found in Git, history, storage or logs.
+  - The logo keeps its clear space and is drawn larger. The brand-site minimum size could not be read (DSC-013).
+  - 18 presets cover the last 365 days. Their keywords have not been tried live.
+  - The live-check evidence expires automatically from 2027-01-09 (DSC-011). This works only while a `main`-based worker runs; otherwise run `.venv/bin/python -m studio.expiry` by hand on or after January 9.
+  - A local-files-only guard (DSC-012) is off by default. [LOCAL_FILES_ONLY.md](LOCAL_FILES_ONLY.md)
+  - YouTube's approval process was researched (DSC-014). Nothing was submitted. [YOUTUBE_API_APPROVAL.md](YOUTUBE_API_APPROVAL.md)
+  - Tests: unit 689/689, browser 204/204 in 15 suites, no sandbox provider usage, 0 YouTube seconds.
+  - No live API, Gemini or other provider request was made. The live Studio was untouched; the candidate stays `3e543f7`.
+  - **Next:** the owner's DSC-010 decision.
 - **Sprint 32 follow-up, December 11 (owner-approved):**
   - One live check: 4 results, 2 after filters, 1 relevant, 1 search call plus 2 units.
   - Built: official branding, terms and privacy pages with acceptance, and conservative ID retention (DSC-007 to DSC-009).

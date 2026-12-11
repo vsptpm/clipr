@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
+- **Next checkpoint:** Discover maintenance done (December 11); owner decision on DSC-010 next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,26 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 11, 2026 · Discover maintenance after owner acceptance (no live requests)
+
+The owner accepted the Sprint 32 implementation and the live test report, and kept Discover disabled for live use pending DSC-010. Tasks: DSC-004, DSC-007, DSC-010, DSC-011, plus new DSC-012, DSC-013 and DSC-014.
+
+- **Credentials.** `.env` was restored to mode 600. A scan for both key values, without printing them, found neither in tracked files, Git history, storage (dev, validation, studio, regression), Discover's database or logs. The backup `config/.env` is mode 600.
+- **Live switch.** `CLIPR_DISCOVER_LIVE` is off by default. Live calls are refused with 403 before sending. Sample mode is unchanged. The interface says "Configured, live requests off".
+- **Branding.** The negative margins are removed, so the file's transparent border is kept as clear space. The logo is drawn 64 px tall (artwork about 127×16 px). The minimum size on the YouTube brand site could not be read, because it redirects to the brand.youtube gallery (DSC-013, owner to check).
+- **Presets.** 18 built-in presets cover the last 365 days: 11 Malayalam, including 2 in Malayalam script, and 7 English. Podcasts run 10 to 120 minutes. Seeding is versioned, and the dev copy upgraded from 5 to 18. The keywords are untested live.
+- **Evidence expiry.** `studio/expiry.py` uses a guarded registry. It deletes the sprint32 `live`, `live-ui` and `live-ui.log` from 2027-01-09 and purges the dev Discover store a day early. The worker runs it hourly; the manual command is `python -m studio.expiry`. `--check` shows all three entries present and none due.
+- **Local-files-only.** The `CLIPR_LOCAL_FILES_ONLY` guard covers the API and the worker. [LOCAL_FILES_ONLY.md](LOCAL_FILES_ONLY.md) lists every non-API YouTube access.
+- **Approval process.** Researched in [YOUTUBE_API_APPROVAL.md](YOUTUBE_API_APPROVAL.md). Nothing submitted.
+- **Verification.**
+  - unit 689/689 (31 Discover tests, 7 new local-files and expiry tests);
+  - `npx tsc --noEmit` clean;
+  - browser 204/204 in 15 suites, including the `discover` clear-space check;
+  - sandbox provider usage `[]`, 0 YouTube seconds.
+- **Dev copy.** Rebuilt with the web stopped first. API, worker and web restarted on 8020/3020. Status shows sample mode, live off, and 18 presets.
+- **Provider usage.** YouTube Data API: before 0 calls in this pass, after 0. Gemini: none.
+- **Not touched.** The live Studio (PIDs 7943–7945, `dc15cbc`, running for about 5 h 11 min) and its data. The v0.1.1 candidate stays `3e543f7`. `main` is not deployed.
 
 ## December 11, 2026 · Sprint 32 follow-up: live check, branding, terms, retention, compliance review (owner-approved)
 
