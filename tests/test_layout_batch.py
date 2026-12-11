@@ -164,9 +164,15 @@ class LayoutBatchTests(unittest.TestCase):
         with self.database() as db:
             db.execute("UPDATE clips SET media='run-1/clip-01.mp4' WHERE id=?", (story["id"],))
         self.apply(layout="fit", dryRun=False)
+        with self.database() as db:            # INF-020: the engine identity recorded for the export
+            db.execute("INSERT INTO export_identity VALUES(?,?,?,?,?,?,?,?,?)",
+                       (story["id"], "run-1/clip-01.mp4", "dev", "rc", "abc", "c"*64, "/release", "/python", 0))
+        listed = {c["id"]: c for c in self.client.get(f"/api/projects/{self.project['id']}").json()["clips"]}
+        self.assertEqual(listed[story["id"]]["exportEngine"]["environment"], "dev")
         self.assertEqual(self.client.delete(f"/api/projects/{self.project['id']}").status_code, 200)
         with self.database() as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM export_outdated").fetchone()[0], 0)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM export_identity").fetchone()[0], 0)
 
 
 if __name__ == "__main__":

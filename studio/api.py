@@ -716,6 +716,7 @@ def delete_project(key: str):
                 db.execute(f"DELETE FROM {table} WHERE job=?",(job,))
         db.execute("DELETE FROM clip_feedback WHERE clip IN (SELECT id FROM clips WHERE project=?)",(key,))
         db.execute("DELETE FROM export_outdated WHERE clip IN (SELECT id FROM clips WHERE project=?)",(key,))
+        db.execute("DELETE FROM export_identity WHERE clip IN (SELECT id FROM clips WHERE project=?)",(key,))
         for table in ("jobs","clips","asset_metadata","layout_plans"):
             db.execute(f"DELETE FROM {table} WHERE project=?",(key,))
         db.execute("DELETE FROM projects WHERE id=?",(key,))

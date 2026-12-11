@@ -1,6 +1,16 @@
 # Runtime isolation plan: stable, development and experimental Studios (INF-020)
 
-December 11, 2026. Status: **investigation done, plan proposed, nothing changed.** The live Studio was not touched or restarted. Each phase below needs the owner's approval where marked.
+December 11, 2026.
+
+**Status, later the same day.** The owner accepted the plan with these decisions:
+- `~/Clipr` as the parent directory;
+- phase 3 dropped: no files are replaced under the running live Studio, and no live processing is done until a controlled migration is approved;
+- a Python environment per release from already installed packages, verified, with no new versions;
+- shared read-only models.
+
+Phases 1, 2 and 5 are done: the development Studio runs isolated, and the experiments passed. Phase 4 (live migration) waits for approval. Implementation, commands and results are in [RUNTIME_ENVIRONMENTS.md](RUNTIME_ENVIRONMENTS.md).
+
+Original investigation and plan below.
 
 ## The problem
 
