@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Mannan production fixes done in a reproduction copy (December 11, RFM-011 to RFM-013, CAP-020): owner review, then an approved dev Studio restart. Before that: editorial intelligence programme done (December 11): owner decisions on EVL-022 and a fresh vlog next (EVL-026). Earlier: Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
+- **Next checkpoint:** Dev Studio (3020/8020) runs `f8d62cd` with the Mannan fixes (December 11): owner verification, the Malayalam font decision (CAP-022), and approval to restart the dev Studio onto the RFM-015 commit. Before that: editorial intelligence programme done (December 11): owner decisions on EVL-022 and a fresh vlog next (EVL-026). Earlier: Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,24 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 11, 2026 · Dev Studio rollout onto `f8d62cd`, Noto Sans Malayalam comparison, RFM-015
+
+Tasks: RFM-011, RFM-012, RFM-013, CAP-020 (owner accepted, on the dev Studio), CAP-022 (blocked to in progress), RFM-015 (new), RFM-014 and CAP-021 (recorded as future improvements). [Report](MANNAN_PRODUCTION_FIXES_2026-12-11.md#dev-rollout-and-font-comparison-december-11)
+
+- **Approvals used.** Dev Studio restart onto `f8d62cd`; downloading and installing Noto Sans Malayalam SemiBold for local testing. Nothing else.
+- **Restart.**
+  - Before: queue idle (4 completed jobs); snapshot in `storage/dev/sprint26/backups/pre-f8d62cd-20261211-213226/` (integrity ok, table counts equal) with a manifest of the Mannan clip and export hashes.
+  - Web stopped before the rebuild; then worker and API; all three started.
+  - After, in a real browser and read-only: all assets 200; the Mannan project and editor open; the export is served; batch layout and recalculation controls present.
+  - Clip (approved, revision 7), edit, candidate and both exports hash-identical; no outdated mark.
+- **Font.** Noto from the Noto project's GitHub (OFL 1.1), installed in `~/Library/Fonts`. Default unchanged; reference renders hash-identical before and after. Same clip exported in both fonts in the reproduction copy: Noto heavier, 24% wider (912 against 738 px on the widest line; safe area 795 px), easier to read at 390 px; the text repair is still needed with Noto.
+- **RFM-015.** Blurred background black after a paused seek (2 of 2 probe runs); both editors now redraw when the frame arrives (2 of 2 painted). Reproduction copy only.
+- **Mistake caught.** One shell wait loop never ended because a process-name match missed the reproduction web server; it was stopped after its 10-minute limit and redone by PID. No Studio was affected.
+- **Tests.** TypeScript clean. Browser: 16 of 16 suites, 209 checks, with the paused-seek check added to `layout`. Unit suite not rerun: no Python changed since 710/710.
+- **Provider usage.** None before or after: no Gemini, YouTube API or model. One download: the font file and its licence from GitHub.
+- **Live Studio.** 8010/3011 (`dc15cbc`, PIDs 7943 to 7945) untouched. Discover live requests stay off.
+- **Next.** Owner verification on http://127.0.0.1:3020; the font decision (CAP-022); approval to move the dev Studio onto the RFM-015 commit.
 
 ## December 11, 2026 · Mannan production fixes: reframing, Malayalam captions, batch layout (owner production blockers)
 

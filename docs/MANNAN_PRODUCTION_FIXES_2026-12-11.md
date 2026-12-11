@@ -7,7 +7,7 @@ Owner-reported blockers on the Mannan Tribe documentary clip:
 
 Roadmap: RFM-011, RFM-012, RFM-013 and CAP-020, with the new limits CAP-021, CAP-022 and RFM-014.
 
-**State: implemented and verified in a reproduction copy against the exported MP4. Not live.** The live Studio (8010/3011, `dc15cbc`) and the owner's dev Studio (3020/8020) were not restarted or modified, so neither shows these fixes yet. Each needs an owner-approved restart onto the commit.
+**State: accepted by the owner on December 11. Running on the dev Studio (3020/8020, `f8d62cd`) after an approved restart; not on the live Studio (8010/3011, `dc15cbc`), which was not touched.** See [Dev rollout and font comparison](#dev-rollout-and-font-comparison-december-11) for the restart, the Noto Sans Malayalam comparison and one further preview fix (RFM-015) that is not on the dev Studio yet.
 
 ## How it was reproduced without touching the owner's project
 
@@ -87,7 +87,7 @@ Checked and found correct:
   Valid text, chillus, conjuncts, spacing, Latin, numbers and punctuation are unchanged. **The saved cue, including manual corrections, is never modified.**
 - **Export.** Every Malayalam run is drawn in one named font through override tags, outside any existing override block: Malayalam Sangam MN, Bold, so strokes survive the outline at phone size. `CLIPR_MALAYALAM_CAPTION_FONT` overrides the font, and a Malayalam font chosen in the caption style is kept.
 - **Preview.** The caption face lists the same font by PostScript name first, with one face for weight 400 and one for 700, both the Bold font. The preview now matches the export's weight.
-- **Noto Sans Malayalam SemiBold.** Evaluated but **not installed**; installing it needs owner approval (CAP-022). The CSS and the environment variable already accept it.
+- **Noto Sans Malayalam SemiBold.** Installed later with owner approval and compared; not the default (CAP-022, see the comparison below). The CSS and the environment variable already accept it.
 
 ### Verification
 
@@ -145,11 +145,65 @@ Checked and found correct:
   - the Settings default.
 - **Results.** Unit 710/710; TypeScript clean; browser 16 of 16 suites (209 checks); sandbox provider usage none, 0 YouTube seconds.
 
+## Dev rollout and font comparison (December 11)
+
+### Dev Studio restart onto `f8d62cd` (owner approved)
+
+- **Before.**
+  - Queue idle: 4 jobs, all completed.
+  - Database snapshot through the SQLite backup API to `storage/dev/sprint26/backups/pre-f8d62cd-20261211-213226/`: integrity ok, every table count equal to the source.
+  - A manifest records the Mannan clip (approved, revision 7), its edit and candidate hashes, and the SHA-256 of both export files.
+- **Restart.** Web server stopped first, frontend rebuilt, then worker and API stopped and all three started from the working tree at `f8d62cd`.
+- **After, in a real browser (read-only probe, nothing saved or recalculated).**
+  - Dashboard and every frontend asset answered 200.
+  - The Mannan project opens: approved, exported, not marked outdated.
+  - The export is served (206, `video/mp4`, 26,033,458 bytes).
+  - "Layout for all clips" is present and counts "1 of 1 clips will change (6 segments)" for Blurred background; "Recalculate automatic framing for 1 clip" is offered.
+  - The editor opens with 6 segments, the badge "Segment 5 of 6 · Automatic · Blurred background", and "Recalculate segment 5" and "Recalculate all automatic segments".
+- **Unchanged.** Clip decision, revision 7, edit, candidate and both export files are hash-identical to the manifest; no outdated mark; integrity ok.
+- **Live Studio.** PIDs 7943 to 7945 on 8010/3011 untouched.
+
+### Noto Sans Malayalam SemiBold against Malayalam Sangam MN Bold (CAP-022)
+
+- **Font.** `NotoSansMalayalam-SemiBold.ttf` from the Noto project's GitHub repository (`notofonts/notofonts.github.io`), SIL OFL 1.1, SHA-256 `707a349aa9340fa87911b5af43713857c4390c50d1e84f4bd05c3ae5dc015f5e`. Kept in `storage/dev/fonts/` and installed for the user in `~/Library/Fonts`.
+- **Default unchanged.** Malayalam Sangam MN Bold stays the default in export and preview. Two reference renders (system fallback and the named Sangam font) are hash-identical before and after the install, so installing the font changed no other output.
+- **Method.** The same clip was exported twice in the reproduction copy, the second time with `CLIPR_MALAYALAM_CAPTION_FONT="Noto Sans Malayalam"` on that copy's worker only. Frames at the same times were compared; the preview was compared by loading Noto into the reproduction page for the probe, with no code change.
+
+| | Malayalam Sangam MN Bold (default) | Noto Sans Malayalam SemiBold |
+| --- | --- | --- |
+| Dotted circles on repaired text | none | none |
+| ൻ്റ spelling without the repair | dotted circle | drawn correctly |
+| Orphan vowel sign without the repair | dotted circle | dotted circle, so the repair is still needed |
+| Widest line of the clip (1080 px frame) | 738 px | 912 px, 24% wider |
+| Caption safe area (795 px between the margins) | inside | passes both margins on that line |
+| At 390 px wide | legible, thin | clearly easier to read |
+| Preview matches export | yes | yes, with a size adjustment of 80.7% |
+
+- **Reading.** Noto is the more readable face at phone size, but at the current size its lines are about a quarter wider, and the line-fitting measure is tuned for the narrower font. Adopting it needs either the measure recalibrated or a smaller size, then the two-line checks rerun. No default was changed; the choice is the owner's.
+- **Evidence** in `storage/dev/mannan/font-compare/`:
+  - `export-captions-sangam-over-noto.png`: three caption pairs from the two exports at full resolution;
+  - `export-phone-390-sangam-noto.png`: exported frames at 390 px;
+  - `preview-sangam-noto-vs-export-noto-s4.png`: preview in each font beside the Noto export;
+  - `preview-phone-sangam-noto-s6.png`: the editor at a phone viewport;
+  - `noto-raw.png`: Noto on the unrepaired text.
+
+### Blurred background black after a paused seek (RFM-015)
+
+- **Found** during the font comparison: the preview's blurred copy was black in 2 of 2 probe runs that seeked while paused. The picture was correct; only the blurred copy behind it was missing. The export is not affected.
+- **Cause.** The blurred copy was drawn only when the playhead time changed, and the draw was skipped while the frame was still decoding.
+- **Fix.** Both editors also draw when the frame arrives (`seeked`, `loadeddata`). Painted in 2 of 2 runs after; a browser check seeks while paused and reads the canvas.
+- **Not on the dev Studio.** It runs `f8d62cd`, as approved. Picking this up needs another approved restart.
+
+### Future improvements recorded at the owner's request
+
+- **Batch framing progress feedback (RFM-014):** project-wide recalculation as a worker job with progress.
+- **Malayalam word segmentation (CAP-021):** joined words from the recogniser.
+
 ## Not done or not verified
 
-- Not live. The owner's dev Studio and the live Studio need an owner-approved restart onto the commit.
+- Not on the live Studio. The dev Studio runs `f8d62cd` without the RFM-015 fix.
 - Joined Malayalam words from the recogniser are not repaired (CAP-021).
-- Noto Sans Malayalam is not installed (CAP-022).
+- Noto Sans Malayalam is installed and compared but not adopted; no line-measure recalibration was done (CAP-022).
 - The export used for frame checks was made before two small follow-ups:
   - keeping a caption style's own Malayalam font: inactive for this clip's Arial style;
   - the preview weight fix: preview only.

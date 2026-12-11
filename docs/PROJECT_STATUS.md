@@ -1,16 +1,21 @@
 # Clipr project status
 
-Updated December 11, 2026 (Mannan production fixes).
+Updated December 11, 2026 (dev rollout of the Mannan fixes and font comparison).
 
 ## Current checkpoint
 
-- **Mannan production fixes, December 11 (owner production blockers). Implemented and verified in a reproduction copy against the exported MP4; not live.**
+- **Dev rollout and font comparison, December 11 (owner approved).**
+  - **Dev Studio (3020/8020) runs `f8d62cd`:** queue idle and a verified database snapshot first; every asset loads in a real browser; the Mannan project is unchanged (approved, revision 7, exports hash-identical) and ready for editing and re-export.
+  - **Noto Sans Malayalam SemiBold (CAP-022):** installed and compared on real exports. More readable at phone size but 24% wider, so its widest line passes the caption margins. Default unchanged; owner decision pending.
+  - **RFM-015:** the blurred background could stay black after a paused seek; fixed in the reproduction copy, not on the dev Studio yet.
+  - **Live Studio (8010/3011, `dc15cbc`):** untouched.
+
+- **Mannan production fixes, December 11 (owner production blockers). Accepted by the owner; verified in a reproduction copy against the exported MP4.**
   - **Reframing (RFM-011):** fixed the preview stacking bug that hid the picture behind the blurred background; the preview now names the segment at the playhead and its layout.
   - **Recalculate (RFM-012):** per segment or whole clip, without transcription, analysis or Gemini.
   - **Batch layout (RFM-013):** clip and project scope with counts first; hand-chosen layouts kept by default; exports kept and marked outdated; default layout for new clips in Settings.
   - **Malayalam captions (CAP-020):** drawn text repaired with saved cues unchanged; one Bold Malayalam font in export and preview. No dotted circles at full resolution or at 390 px.
-  - **Open:** joined words from the recogniser (CAP-021); Noto Sans Malayalam needs owner approval (CAP-022); project recalculation is not a job yet (RFM-014).
-  - **Not touched:** the owner's dev Studio (3020/8020) and the live Studio (8010/3011, `dc15cbc`). Each needs an owner-approved restart to pick the fixes up.
+  - **Open:** joined words from the recogniser (CAP-021); the font decision (CAP-022); project recalculation is not a job yet (RFM-014).
   - [Report](MANNAN_PRODUCTION_FIXES_2026-12-11.md)
 
 - **Autonomous development programme, December 11. Nothing new is live; the live Studio still runs `dc15cbc`.**
