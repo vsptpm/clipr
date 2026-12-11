@@ -187,6 +187,8 @@ export type Framing = { mode: string; centre?: number; left?: number; right?: nu
   keyframes?: [number, number][]; fitRanges?: [number, number][]; planned?: boolean };
 export type LayoutPlan = { framing: Framing; startSeconds: number; endSeconds: number; note?: string | null };
 export type PlanLayout = (timeline: object) => Promise<{ plans: Record<string, LayoutPlan>; elapsedSeconds: number }>;
+/** Reads Automatic plans saved when they were calculated; never tracks faces (RFM-010). */
+export type SavedLayout = (timeline: object) => Promise<{ plans: Record<string, LayoutPlan> }>;
 
 /** Horizontal crop position of a 9:16 window for a centre or keyframed crop, as an object-position value. */
 export function cropPosition(framing: Framing | undefined, time: number, aspect: number) {
@@ -226,9 +228,41 @@ export function describePlan(framing: Framing) {
   return "Centre crop";
 }
 
-/** Asks the API what Automatic will do for the draft's cuts (UIX-029). Plans are kept per cut and times. */
-export function useLayoutPlan(planLayout?: PlanLayout) {
-  const [plans,setPlans] = useState<Record<string, LayoutPlan>>({});
+type AutomaticCuts = { framing?: { mode: string }; segments?: { framing?: { mode: string } }[] };
+
+/** True when a highlight, or any cut of a story, is saved as Automatic. */
+export function hasAutomatic(timeline: AutomaticCuts) {
+  return timeline.segments ? timeline.segments.some(segment => segment.framing?.mode==="auto") : timeline.framing?.mode==="auto";
+}
+
+/** The saved Automatic plans that still match this timeline's cuts (RFM-010), read once per timeline. Nothing is calculated:
+ *  a cut without a matching saved plan stays "not calculated". */
+export function useSavedLayout(savedLayout: SavedLayout | undefined, timeline: AutomaticCuts | undefined) {
+  const [loaded,setLoaded] = useState<{key: string; plans: Record<string, LayoutPlan>}>();
+  const key = savedLayout && timeline && hasAutomatic(timeline) ? JSON.stringify(timeline) : "";
+  useEffect(() => {
+    if (!key || !savedLayout) return;
+    let live = true;
+    savedLayout(JSON.parse(key)).then(result => { if (live) setLoaded({key,plans:result.plans}); }, () => {});
+    return () => { live = false; };
+  },[key,savedLayout]);
+  return key && loaded?.key===key ? loaded.plans : {};
+}
+
+/** A highlight or story cut with its Automatic plan drawn in place, while the plan matches its times. Preview only. */
+export function withPlan<T extends { framing?: object; startSeconds: number; endSeconds: number }>(item: T,
+  plans: Record<string, LayoutPlan>, key: string): T {
+  const plan = (item.framing as Framing | undefined)?.mode==="auto" ? planFor(plans,key,item.startSeconds,item.endSeconds) : undefined;
+  return plan ? {...item,framing:{...plan.framing,planned:true}} : item;
+}
+
+/** Asks the API what Automatic will do for the draft's cuts (UIX-029). Plans are kept per cut and times. Plans saved for
+ *  the opened timeline are shown as well (RFM-010); a new calculation takes their place. */
+export function useLayoutPlan(planLayout?: PlanLayout, savedLayout?: SavedLayout, initial?: AutomaticCuts) {
+  const [calculated,setPlans] = useState<Record<string, LayoutPlan>>({});
+  const [opened] = useState(initial);
+  const saved = useSavedLayout(savedLayout,opened);
+  const plans = {...saved,...calculated};
   const [state,setState] = useState<"idle" | "loading" | "error">("idle");
   const [error,setError] = useState("");
   const run = useCallback(async (timeline: object) => {

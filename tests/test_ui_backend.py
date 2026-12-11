@@ -273,6 +273,52 @@ class ProjectFactsTests(unittest.TestCase):
         with self.database() as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM clips").fetchone()[0], 0, "nothing is saved")
 
+    def test_calculated_layout_is_saved_and_shown_only_while_it_matches(self):
+        """RFM-010: a calculated plan is kept with its cut times, source file and engine revision; reading it never
+        tracks, and any change to those leaves the cut not calculated."""
+        key = self.project["id"]
+        folder = self.root()/"assets"/key
+        folder.mkdir(parents=True)
+        (folder/"s.mp4").write_bytes(b"x")
+        with self.database() as db:
+            db.execute("UPDATE projects SET source='s.mp4' WHERE id=?", (key,))
+        story = {"title": "s", "segments": [
+            {"id": "a", "sourceVideoId": "local", "startSeconds": 10, "endSeconds": 14, "framing": {"mode": "auto"}},
+            {"id": "b", "sourceVideoId": "local", "startSeconds": 20, "endSeconds": 24, "framing": {"mode": "fit"}}]}
+        highlight = {"title": "h", "startSeconds": 40, "endSeconds": 46, "framing": {"mode": "auto"}}
+        saved = f"/api/projects/{key}/layout-plan/saved"
+        tracking = patch("engine.project.automatic_framing", side_effect=AssertionError("opening must not track"))
+        with patch("studio.api.validate"), tracking:
+            self.assertEqual(self.client.post(saved, json=story).json(), {"plans": {}}, "nothing saved yet: as before")
+        decision = ({"mode": "split", "left": .3, "right": .7}, None, {})
+        with patch("studio.api.probe", return_value={"duration": 60}), patch("studio.api.validate"), \
+             patch("engine.project.automatic_framing", return_value=decision):
+            calculated = self.client.post(f"/api/projects/{key}/layout-plan", json=story).json()["plans"]
+            self.client.post(f"/api/projects/{key}/layout-plan", json=highlight)
+        with patch("studio.api.validate"), tracking:
+            self.assertEqual(self.client.post(saved, json=story).json(), {"plans": calculated})
+            self.assertEqual(self.client.post(saved, json=highlight).json()["plans"]["highlight"]["framing"]["mode"], "split")
+            moved = {**story, "segments": [{**story["segments"][0], "endSeconds": 15}, story["segments"][1]]}
+            self.assertEqual(self.client.post(saved, json=moved).json(), {"plans": {}}, "new cut times")
+            self.assertEqual(self.client.post(saved, json={**highlight, "startSeconds": 41}).json(), {"plans": {}})
+            with patch("studio.api.layout_revision", return_value="engine-changed"):
+                self.assertEqual(self.client.post(saved, json=story).json(), {"plans": {}}, "new engine revision")
+            (folder/"s.mp4").write_bytes(b"another source")
+            self.assertEqual(self.client.post(saved, json=story).json(), {"plans": {}}, "different source file")
+        with self.database() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM clips").fetchone()[0], 0, "no clip made or changed")
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM layout_plans").fetchone()[0], 2)
+        self.assertEqual(self.client.delete(f"/api/projects/{key}").status_code, 200)
+        with self.database() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM layout_plans").fetchone()[0], 0, "removed with the project")
+
+    def test_saved_layout_without_a_source_is_empty(self):
+        with patch("engine.project.automatic_framing", side_effect=AssertionError("must not track")):
+            result = self.client.post(f"/api/projects/{self.project['id']}/layout-plan/saved",
+                                      json={"title": "h", "startSeconds": 1, "endSeconds": 5, "framing": {"mode": "auto"}})
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json(), {"plans": {}})
+
     def test_clip_poster_is_a_cached_frame_of_the_first_cut(self):
         import shutil
         import subprocess

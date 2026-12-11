@@ -56,6 +56,11 @@ def database():
         CREATE TABLE IF NOT EXISTS job_schedule (
           job TEXT PRIMARY KEY REFERENCES jobs(id), due REAL NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS layout_plans (
+          project TEXT NOT NULL REFERENCES projects(id), source TEXT NOT NULL, revision TEXT NOT NULL,
+          story INTEGER NOT NULL, start_seconds REAL NOT NULL, end_seconds REAL NOT NULL, plan TEXT NOT NULL, at REAL NOT NULL,
+          PRIMARY KEY (project, source, revision, story, start_seconds, end_seconds)
+        );
         CREATE UNIQUE INDEX IF NOT EXISTS one_live_job
           ON jobs(project,kind) WHERE state IN ('queued','running','cancelling');
         """)

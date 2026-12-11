@@ -3,7 +3,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { PanelLeft, PanelRight, Pause, Play, Plus, Redo2, RefreshCw, Scissors, Undo2 } from "lucide-react";
 import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, layoutHint, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
-  useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions } from "./editor-tools";
+  useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions, type SavedLayout } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
   type Cue, type CaptionReview, type PlaceCaptions, CaptionScreen, CaptionLayoutNotice, CaptionToggle } from "./caption-review";
@@ -141,8 +141,8 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
   </div>;
 }
 
-export function HighlightEditor({ initial, generatedCaptions, duration, source, videoId, review, warning, busy, onDirty, onSave, onStory, onShots, placeCaptions, rebuild, planLayout }: {
-  placeCaptions?: PlaceCaptions; rebuild?: RebuildCaptions; planLayout?: PlanLayout;
+export function HighlightEditor({ initial, generatedCaptions, duration, source, videoId, review, warning, busy, onDirty, onSave, onStory, onShots, placeCaptions, rebuild, planLayout, savedLayout }: {
+  placeCaptions?: PlaceCaptions; rebuild?: RebuildCaptions; planLayout?: PlanLayout; savedLayout?: SavedLayout;
   initial: Timeline; generatedCaptions: Cue[]; duration: number; busy: boolean;
   source?: string; videoId: string; review?: CaptionReview | null; warning?: string;
   onDirty: () => void;
@@ -183,7 +183,7 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
   const span = draft.endSeconds-draft.startSeconds;
   const shown = cuesInCut(draft.captions,Math.max(0,span));
   // Only what placement depends on is sent, so unrelated edits do not measure again.
-  const layoutPlan = useLayoutPlan(planLayout);
+  const layoutPlan = useLayoutPlan(planLayout,savedLayout,initial);
   const placement = useCaptionPlacement(appearance.position==="auto" && Boolean(source) && Boolean(shown?.length) && span>=MINIMUM_CUT,
     {title:draft.title,startSeconds:draft.startSeconds,endSeconds:draft.endSeconds,framing:draft.framing,
       captionAppearance:appearance,captions:shown?.map(({start,end,text,textMode}) => ({start,end,text,textMode}))},placeCaptions);

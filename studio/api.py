@@ -492,7 +492,7 @@ def delete_project(key: str):
             for table in ("events","analysis_runs","job_schedule"):
                 db.execute(f"DELETE FROM {table} WHERE job=?",(job,))
         db.execute("DELETE FROM clip_feedback WHERE clip IN (SELECT id FROM clips WHERE project=?)",(key,))
-        for table in ("jobs","clips","asset_metadata"):
+        for table in ("jobs","clips","asset_metadata","layout_plans"):
             db.execute(f"DELETE FROM {table} WHERE project=?",(key,))
         db.execute("DELETE FROM projects WHERE id=?",(key,))
     folders = [root()/"assets"/key,*(root()/"jobs"/job for job in jobs)]
@@ -946,26 +946,82 @@ def planned_layout(path, modified, cuts):
     return plans
 
 
+LAYOUT_PLAN_VERSION = 1
+
+
+@lru_cache(maxsize=1)
+def layout_revision():
+    """The engine revision a saved Automatic plan was made with (RFM-010). Any change to the code that decides the layout
+    gives a new revision, so plans saved before it are ignored rather than shown."""
+    import hashlib
+    engine = Path(__file__).resolve().parents[1]/"engine"
+    digest = hashlib.sha256()
+    for name in ("project.py","reframe.py","group_framing.py"):
+        digest.update((engine/name).read_bytes())
+    return f"{LAYOUT_PLAN_VERSION}:{digest.hexdigest()[:16]}"
+
+
+def layout_source(path):
+    """The source file a plan was made from: its name, size and modification time."""
+    found = path.stat()
+    return f"{path.name}:{found.st_size}:{found.st_mtime_ns}"
+
+
+def layout_cuts(row, timeline):
+    """[key, start, end, story] for each cut Automatic must plan, after the same validation the export applies."""
+    story = "segments" in timeline
+    validate({"version":3 if story else 2,"youtubeId":row["video"],"clips":[timeline]},row["duration"],1,180)
+    return [[segment["id"],float(segment["startSeconds"]),float(segment["endSeconds"]),True] for segment in timeline["segments"]
+            if (segment.get("framing") or {}).get("mode")=="auto"] if story else \
+           [["highlight",float(timeline["startSeconds"]),float(timeline["endSeconds"]),False]]
+
+
 @app.post("/api/projects/{key}/layout-plan")
 def layout_plan(key: str, timeline: dict):
-    """Read-only: the layout Automatic will use for each cut of this draft, so the editor can preview it. Nothing is
-    saved; the export plans again from the saved timeline."""
+    """The layout Automatic will use for each cut of this draft, so the editor can preview it. Clips and timelines are not
+    changed; each plan is saved with its cut times, source file and engine revision so the quick preview can show it
+    later without tracking again (RFM-010). The export still plans again from the saved timeline."""
     with database() as db:
         row = required(db,"projects",key)
     if not row["source"]:
         raise HTTPException(404,"Attach the matching local video")
     path = root()/"assets"/key/row["source"]
     try:
-        story = "segments" in timeline
-        validate({"version":3 if story else 2,"youtubeId":row["video"],"clips":[timeline]},row["duration"],1,180)
-        cuts = [[segment["id"],float(segment["startSeconds"]),float(segment["endSeconds"]),True] for segment in timeline["segments"]
-                if (segment.get("framing") or {}).get("mode")=="auto"] if story else \
-               [["highlight",float(timeline["startSeconds"]),float(timeline["endSeconds"]),False]]
+        cuts = layout_cuts(row,timeline)
         started = time.monotonic()
         plans = planned_layout(str(path),path.stat().st_mtime_ns,json.dumps(cuts))
+        source = layout_source(path)
     except (KeyError,TypeError,ValueError,OSError) as exc:
         raise HTTPException(422,str(exc) or "The automatic layout could not be planned") from exc
-    return {"plans":plans,"elapsedSeconds":round(time.monotonic()-started,2)}
+    elapsed = round(time.monotonic()-started,2)
+    with database() as db:
+        db.executemany("INSERT OR REPLACE INTO layout_plans VALUES(?,?,?,?,?,?,?,?)",
+                       [(key,source,layout_revision(),int(story),start,end,json.dumps(plans[cut]),time.time())
+                        for cut,start,end,story in cuts if cut in plans])
+    return {"plans":plans,"elapsedSeconds":elapsed}
+
+
+@app.post("/api/projects/{key}/layout-plan/saved")
+def saved_layout_plan(key: str, timeline: dict):
+    """Read-only: the saved Automatic plans that still match this timeline's cut times, source file and engine revision
+    (RFM-010). Never tracks faces; a cut without a matching saved plan is simply absent."""
+    with database() as db:
+        row = required(db,"projects",key)
+        if not row["source"]:
+            return {"plans":{}}
+        path = root()/"assets"/key/row["source"]
+        try:
+            cuts = layout_cuts(row,timeline)
+            source = layout_source(path)
+        except (KeyError,TypeError,ValueError,OSError):
+            return {"plans":{}}
+        plans = {}
+        for cut,start,end,story in cuts:
+            found = db.execute("SELECT plan FROM layout_plans WHERE project=? AND source=? AND revision=? AND story=? "
+                               "AND start_seconds=? AND end_seconds=?",(key,source,layout_revision(),int(story),start,end)).fetchone()
+            if found:
+                plans[cut] = json.loads(found["plan"])
+    return {"plans":plans}
 
 
 @lru_cache(maxsize=32)

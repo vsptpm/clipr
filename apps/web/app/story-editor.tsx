@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { ArrowDown, ArrowUp, Copy, PanelLeft, PanelRight, Pause, Play, Plus, Redo2, RefreshCw, Trash2, Undo2 } from "lucide-react";
 import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, layoutHint, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
-  useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions } from "./editor-tools";
+  useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions, type SavedLayout } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
   type CaptionReview, type Cue, type PlaceCaptions, CaptionScreen, CaptionLayoutNotice, CaptionToggle } from "./caption-review";
@@ -203,8 +203,8 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
   </div>;
 }
 
-export function StoryEditor({ initial, duration, source, existingCaptions, mapStory, review, warning, onDirty, onSave, busy, placeCaptions, rebuild, planLayout }: {
-  placeCaptions?: PlaceCaptions; rebuild?: RebuildCaptions; planLayout?: PlanLayout;
+export function StoryEditor({ initial, duration, source, existingCaptions, mapStory, review, warning, onDirty, onSave, busy, placeCaptions, rebuild, planLayout, savedLayout }: {
+  placeCaptions?: PlaceCaptions; rebuild?: RebuildCaptions; planLayout?: PlanLayout; savedLayout?: SavedLayout;
   initial: StoryTimeline; duration: number; source?: string; existingCaptions: Record<string,Cue[]>;
   mapStory: (story: StoryTimeline, signal?: AbortSignal) => Promise<StoryTimeline>;
   review?: CaptionReview | null; warning?: string;
@@ -225,7 +225,7 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
   const segmentIndex = draft.segments.indexOf(segment);
   const mapping = mapped?.draft===draft ? mapped.mapping : draft.mapping;
   // Only what placement depends on is sent, so unrelated edits do not measure again.
-  const layoutPlan = useLayoutPlan(planLayout);
+  const layoutPlan = useLayoutPlan(planLayout,savedLayout,initial);
   const placement = useCaptionPlacement(Boolean(source) && Boolean(mapping) && draft.segments.some(item =>
     item.captionAppearance?.position==="auto" && item.captionsEnabled!==false && item.captions?.length),
     {title:draft.title,output:draft.output,segments:draft.segments.map(item => ({id:item.id,sourceVideoId:item.sourceVideoId,

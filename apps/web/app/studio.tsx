@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Activity, ArrowLeft, ArrowRight, ChevronRight, CirclePlay, Download, Film, FolderOpen,
   PanelsTopLeft, Link2, Plus, Scissors, Settings, Trash2, X } from "lucide-react";
 import { StoryEditor, StoryPlayback, type StoryTimeline } from "./story-editor";
-import type { LayoutPlan } from "./editor-tools";
+import { useSavedLayout, withPlan, type LayoutPlan, type SavedLayout } from "./editor-tools";
 import { CaptionReviewNotice, type CaptionPlacement, type Cue, type CaptionReview } from "./caption-review";
 import { AppearanceSwitcher, clock, ConfirmDialog, EmptyState, JobProgress, LoadingState, megabytes, StatusPill,
   type Confirmation, type Progress } from "./studio-ui";
@@ -213,6 +213,8 @@ export default function Studio() {
     request<StoryTimeline>("projects/"+projectId+"/story-map","POST",story,signal),[projectId]);
   const planLayout = useCallback((timeline: object) =>
     request<{plans: Record<string,LayoutPlan>; elapsedSeconds: number}>("projects/"+projectId+"/layout-plan","POST",timeline),[projectId]);
+  const savedLayout = useCallback((timeline: object) =>
+    request<{plans: Record<string,LayoutPlan>}>("projects/"+projectId+"/layout-plan/saved","POST",timeline),[projectId]);
   const placeCaptions = useCallback((timeline: object, signal: AbortSignal) =>
     request<CaptionPlacement>("projects/"+projectId+"/caption-placement","POST",timeline,signal),[projectId]);
 
@@ -620,11 +622,11 @@ export default function Studio() {
             <StoryEditor key={editing.id+editing.revision} initial={editing.timeline} duration={detail.duration}
               source={source} existingCaptions={editing.generatedSegmentCaptions} mapStory={mapStory} placeCaptions={placeCaptions}
               review={editing.captionFidelity} warning={editing.editorialCompleteness?.reason} onDirty={() => setDraftDirty(true)}
-              rebuild={rebuildOption} planLayout={planLayout} onSave={saveTimeline} busy={working}/>
+              rebuild={rebuildOption} planLayout={planLayout} savedLayout={savedLayout} onSave={saveTimeline} busy={working}/>
             : <HighlightEditor key={editing.id+editing.revision} initial={editing.timeline} generatedCaptions={editing.generatedCaptions}
               source={source} videoId={detail.video} review={editing.captionFidelity} warning={editing.editorialCompleteness?.reason}
               placeCaptions={placeCaptions} duration={detail.duration} busy={working} onDirty={() => setDraftDirty(true)}
-              rebuild={rebuildOption} planLayout={planLayout} onSave={saveTimeline} onStory={draft => act(async () => {
+              rebuild={rebuildOption} planLayout={planLayout} savedLayout={savedLayout} onSave={saveTimeline} onStory={draft => act(async () => {
                 const timeline = await mapStory(draft);
                 setDraftDirty(true);
                 setEditing({...editing,timeline});
@@ -836,7 +838,7 @@ export default function Studio() {
                 <>Download the video or attach a matching file first; then analyse it or mark moments yourself. Local work needs no Gemini.{" "}
                   <button className="linkButton" type="button" onClick={() => setProjectTab("source")}>Go to Source assets</button></>}</EmptyState>}
             </section>
-            {preview ? <ExportPreview clip={preview} project={detail} source={source} rendering={!!renderPending} job={detail.jobs.find(job => job.kind==="render" && isActive(job))} wasExported={exportedIds.has(preview.id)}
+            {preview ? <ExportPreview clip={preview} project={detail} source={source} savedLayout={savedLayout} rendering={!!renderPending} job={detail.jobs.find(job => job.kind==="render" && isActive(job))} wasExported={exportedIds.has(preview.id)}
               busy={working} close={() => setPreview(null)} onExport={() => {
                 setConfirmation({title:exportedIds.has(preview.id) ? "Re-export this clip?" : "Export this clip?",
                   description:"Render the approved edit using the attached local video. Confirm that you have permission to export it."+
@@ -875,13 +877,15 @@ function RejectionReasons({clip,busy,save}: {clip: Clip; busy: boolean; save: (r
   </fieldset>;
 }
 
-function ExportPreview({clip,project,source,rendering,job,wasExported,busy,close,onExport}: {
-  clip: Clip; project: Project; source?: string; rendering: boolean; job?: Job; wasExported: boolean; busy: boolean;
+function ExportPreview({clip,project,source,savedLayout,rendering,job,wasExported,busy,close,onExport}: {
+  clip: Clip; project: Project; source?: string; savedLayout?: SavedLayout; rendering: boolean; job?: Job; wasExported: boolean; busy: boolean;
   close: () => void; onExport: () => void;
 }) {
   const [loaded,setLoaded] = useState<{version: string | null; width: number; height: number; seconds: number}>();
   const [failed,setFailed] = useState<string | null>();
   const timeline = clip.timeline;
+  // An Automatic layout saved when it was last calculated is shown while it matches the cuts (RFM-010); nothing is tracked here.
+  const saved = useSavedLayout(clip.hasMedia || !source ? undefined : savedLayout,timeline);
   const metadata = loaded?.version===clip.mediaVersion ? loaded : undefined;
   const length = metadata?.seconds ?? clipDuration(timeline);
   const levelled = "segments" in timeline ? timeline.segments.map(segment => !!segment.normaliseAudio) : [!!timeline.normaliseAudio];
@@ -899,9 +903,10 @@ function ExportPreview({clip,project,source,rendering,job,wasExported,busy,close
           setLoaded({version:clip.mediaVersion,width:video.videoWidth,height:video.videoHeight,seconds:video.duration});
         }} onError={() => setFailed(clip.mediaVersion)}/> :
         "segments" in timeline ? (source && timeline.mapping ?
-          <StoryPlayback key={clip.id+clip.revision} source={source} mapping={timeline.mapping} segments={timeline.segments}/> :
+          <StoryPlayback key={clip.id+clip.revision} source={source} mapping={timeline.mapping}
+            segments={timeline.segments.map(segment => withPlan(segment,saved,segment.id))}/> :
           <EmptyState title="Local video required">Attach the matching file to play the story sequence.</EmptyState>) :
-          source ? <HighlightPlayback source={source} timeline={timeline}/> :
+          source ? <HighlightPlayback source={source} timeline={withPlan(timeline,saved,"highlight")}/> :
             <iframe title="YouTube segment preview" allowFullScreen src={`https://www.youtube.com/embed/${project.video}?start=${Math.floor(timeline.startSeconds)}&end=${Math.ceil(timeline.endSeconds)}`}/>}
     </div>
     {clip.hasMedia && failed===clip.mediaVersion ? <p role="alert" className="error">The export could not be played. Download it to open it locally.</p> : null}

@@ -100,4 +100,15 @@ await suite('polish',async t=>{
     t.assert(/^Automatic · /.test(text.badge||'') && !text.unplanned,'preview labelled with the plan: '+JSON.stringify(text));
     t.assert(/Planned for export: /.test(text.hint),'plan described: '+text.hint);
   });
+  await t.test('the quick preview shows the saved Automatic layout without calculating it again (RFM-010)',async()=>{
+    // Requests from here on: saving and opening the preview must read the saved plan only, never calculate one.
+    await t.evaluate("performance.setResourceTimingBufferSize(10000); performance.clearResourceTimings()");
+    await t.click('Save changes','button');
+    await t.waitFor("!document.querySelector('.editorPanels') && document.querySelectorAll('.candidate').length>0",15,'saved and back to clips');
+    await t.evaluate("[...document.querySelector('.candidate').querySelectorAll('button')].find(b=>b.textContent.trim()==='Preview').click()");
+    await t.waitFor("Boolean(document.querySelector('.preview [data-layout-planned]'))",15,'saved plan on the quick preview');
+    const state=await t.evaluate("({badge:document.querySelector('.preview [data-layout-planned]').innerText,unplanned:Boolean(document.querySelector('.preview [data-layout-unplanned]')),requests:performance.getEntriesByType('resource').map(e=>e.name).filter(n=>n.includes('/layout-plan'))})");
+    t.assert(/^Automatic · /.test(state.badge) && !state.unplanned,'planned badge: '+JSON.stringify(state));
+    t.assert(state.requests.length>0 && state.requests.every(url=>url.endsWith('/layout-plan/saved')),'only the saved plan is read, nothing is tracked: '+JSON.stringify(state.requests));
+  });
 });
