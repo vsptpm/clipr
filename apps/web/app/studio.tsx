@@ -145,7 +145,7 @@ const languageNames: Record<string,string> = {en:"English",ml:"Malayalam",hi:"Hi
 const INTERNAL = /^\[Internal evaluation\]\s*/;
 /** Which person or method chose a clip. Owner-made clips carry no AI wording (UIX-020). */
 const methodNames: Record<string,string> = {"local-ai":"Local AI","deterministic":"Rule, no model","gemini":"Gemini","saved-answers":"Saved answers",
-  "owner":"You","local-visual":"Local vision"};
+  "owner":"You","local-visual":"Local vision","smart-offline":"Smart offline, no model"};
 const ownerMade = (clip: Clip) => clip.candidate.selectionSource==="owner" || ["manual","manual-visual"].includes(clip.candidate.generationOrigin ?? "");
 /** A clip the engine made before clips were stamped with when and by which revision they were built (UIX-032).
  * Decisions on these clips describe that earlier version, not the current engine. */
@@ -161,7 +161,8 @@ function sourceSpan(timeline: Clip["timeline"]) {
 }
 const jobName = (job: Job) => job.kind==="source-download" ? "Download YouTube source" : job.kind==="render" ? "Export MP4" :
   job.kind==="transcript-highlights" ? (job.localOnly ? "Build local transcript" : job.selector==="local" ? "Highlights with local AI" :
-    job.selector==="deterministic" ? "Rule-based highlights" : job.selector==="editorial" ? "Local editorial highlights" : "Highlights from transcript") : "Analyse source";
+    job.selector==="deterministic" ? "Rule-based highlights" : job.selector==="editorial" ? "Local editorial highlights" :
+    job.selector==="smart" ? "Smart offline highlights" : "Highlights from transcript") : "Analyse source";
 
 function ClipPoster({clip,fallback}: {clip: Clip; fallback: React.ReactNode}) {
   const [failed,setFailed] = useState(false);
@@ -178,6 +179,12 @@ function ProjectPoster({project}: {project: Project}) {
 }
 
 // EDT-015: the approved local selector model is English-only; the API refuses other languages too.
+/** Smart offline reads Malayalam sentence endings only for now (EDT-034); the API refuses other languages too. */
+function smartLanguageOk(project: { language?: LanguageState }) {
+  const applied = project.language?.applied?.toLowerCase().split(/[-_]/)[0];
+  return applied==="ml" || applied==="mixed";
+}
+
 function localLanguageOk(project: { language?: LanguageState }) {
   const applied = project.language?.applied;
   return !applied || applied.toLowerCase().split(/[-_]/)[0]==="en";
@@ -413,6 +420,20 @@ export default function Studio() {
         "No language model checks these picks, so with clip building on they appear under Needs review.",
       action:"Find highlights locally",run:() => {
         void act(() => request("projects/"+project.id+"/transcript-highlights","POST",{consent:true,selector:"deterministic",buildClips}),"Rule-based highlights queued");
+        setProjectTab("activity");
+      }});
+  }
+
+  // Smart offline (opt-in, EVD-035 and EDT-033): both no-model selectors fused, boundaries refined, only clips whose ending and
+  // context pass are suggested. YouTube Most Replayed, when saved with the download, only adds places to look.
+  function askSmartHighlights(project: Project) {
+    setConfirmation({title:"Find highlights with smart offline?",
+      description:"Opt-in. Clipr builds a timed transcript on this computer, runs both no-model pickers, tidies each clip's start and end, "+
+        "and suggests only clips that end on a finished thought and make sense on their own. Fewer clips come back when fewer pass. "+
+        "If YouTube's Most Replayed data came with the download, those parts are also looked at; replays never score or approve a clip. "+
+        "Nothing is sent anywhere, and no language model is used.",
+      action:"Find highlights offline",run:() => {
+        void act(() => request("projects/"+project.id+"/transcript-highlights","POST",{consent:true,selector:"smart",buildClips}),"Smart offline highlights queued");
         setProjectTab("activity");
       }});
   }
@@ -665,6 +686,10 @@ export default function Studio() {
                   <button className="button" data-rule-highlights disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles)}
                     title="Works offline in every language: rule-based picks from the local transcript, checked by no model"
                     onClick={() => askRuleHighlights(detail)}><Scissors size={15}/> Highlights without AI (offline)</button>
+                  <button className="button" data-smart-highlights disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles) || !smartLanguageOk(detail)}
+                    title={smartLanguageOk(detail) ? "Opt-in, offline, no model: both rule pickers combined, clip edges tidied, only finished, self-contained clips suggested" :
+                      "Smart offline reads Malayalam sentence endings only for now. Use Highlights without AI (offline) for this project."}
+                    onClick={() => askSmartHighlights(detail)}><Scissors size={15}/> Smart offline highlights (opt-in)</button>
                   <button className="button danger" disabled={working} onClick={() => setConfirmation({
                   title:"Delete project?",description:"This permanently deletes the project and its local uploads and exports.",
                   action:"Delete project",danger:true,run:() => void act(async () => {
@@ -773,10 +798,10 @@ export default function Studio() {
               {isActive(job) && job.state!=="cancelling" ? <button className="button" disabled={working}
                 onClick={() => void act(() => request("jobs/"+job.id+"/cancel","POST"),"Cancellation requested")}>Cancel</button> : null}
               {["cancelled","failed"].includes(job.state) ? <button className="button" disabled={working ||
-                (job.kind==="analysis" && status?.gemini.ready===false || job.kind==="transcript-highlights" && !job.localOnly && !job.selector?.match(/^(local|deterministic|editorial)$/) &&
+                (job.kind==="analysis" && status?.gemini.ready===false || job.kind==="transcript-highlights" && !job.localOnly && !job.selector?.match(/^(local|deterministic|editorial|smart)$/) &&
                   (status?.gemini.transcriptReady ?? status?.gemini.ready)===false)}
                 onClick={() => void act(() => request("jobs/"+job.id+"/retry","POST"),"Retry queued")}>Retry</button> : null}
-              {job.kind==="transcript-highlights" && job.state==="completed" && job.detail.includes("could not be read") ? <button className="button" disabled={working || !job.localOnly && !job.selector?.match(/^(local|deterministic|editorial)$/) && (status?.gemini.transcriptReady ?? status?.gemini.ready)===false}
+              {job.kind==="transcript-highlights" && job.state==="completed" && job.detail.includes("could not be read") ? <button className="button" disabled={working || !job.localOnly && !job.selector?.match(/^(local|deterministic|editorial|smart)$/) && (status?.gemini.transcriptReady ?? status?.gemini.ready)===false}
                 onClick={() => void act(() => request("jobs/"+job.id+"/retry","POST",{failedParts:"retry"}),"Unread parts queued")}>Retry unread parts</button> : null}
               {job.kind==="transcript-highlights" && job.state==="failed" && job.detail.includes("Recognition failed") ? <button className="button" disabled={working}
                 onClick={() => void act(() => request("jobs/"+job.id+"/retry","POST",{failedParts:"skip"}),"Continuing without the failed parts")}>Continue without failed parts</button> : null}

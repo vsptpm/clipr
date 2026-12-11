@@ -107,10 +107,18 @@ class TranscriptRequest(Consent):
     localOnly: StrictBool = False
     externalProcessing: StrictBool = False
     # Who chooses the highlights (EDT-014): Gemini (needs permission to send the transcript), the experimental local
-    # model on this computer, or the no-model rule. Local choices send nothing anywhere.
-    selector: Literal["gemini","local","deterministic","editorial"] = "gemini"
+    # model on this computer, or the no-model rule. Local choices send nothing anywhere. "smart" is smart offline (EVD-035,
+    # EDT-033, opt-in): both no-model selectors fused with boundary refinement and the context and ending gates.
+    selector: Literal["gemini","local","deterministic","editorial","smart"] = "gemini"
     # Sprint 13 hybrid route: build complete clips locally from the chosen nominations (off unless asked for).
     buildClips: StrictBool = False
+
+
+# Smart offline's ending gate reads Malayalam sentence forms only (EDT-034): an English sentence never counts as finished,
+# so it would return no clips. Offered for Malayalam and mixed Malayalam-English projects until that is solved.
+SMART_LANGUAGES = ("ml","mixed")
+SMART_LANGUAGE_REASON = ("Smart offline reads Malayalam sentence endings only for now, so it is offered for Malayalam and mixed "
+                         "Malayalam-English projects. Use Highlights without AI (offline) for this project.")
 
 
 def local_language_refusal(config):
@@ -304,7 +312,7 @@ def summary(db,row):
     # A failed optional Gemini run does not undo the project's clips. With clips on file the project keeps the
     # state of its latest completed job and the provider failure is reported apart. Without clips it stays Failed.
     provider = latest is not None and latest["state"]=="failed" and (latest["kind"]=="analysis" or
-        latest["kind"]=="transcript-highlights" and not latest["localOnly"] and (latest["selector"] or "gemini") not in ("local","deterministic","editorial"))
+        latest["kind"]=="transcript-highlights" and not latest["localOnly"] and (latest["selector"] or "gemini") not in ("local","deterministic","editorial","smart"))
     if provider and value["clipCount"]:
         done = db.execute("SELECT state,stage FROM jobs WHERE project=? AND state='completed' ORDER BY created DESC LIMIT 1",
                           (row["id"],)).fetchone()
@@ -1144,6 +1152,8 @@ def transcript_highlights(key: str, body: TranscriptRequest):
             refusal = local_language_refusal(config)
             if refusal:
                 raise HTTPException(409,refusal)
+        if body.selector=="smart" and not body.localOnly and languages.base(config.get("language")) not in SMART_LANGUAGES:
+            raise HTTPException(409,SMART_LANGUAGE_REASON)
         if not body.localOnly and body.selector=="gemini" and not os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS"):
             if row["video"]==LOCAL_ONLY_VIDEO:
                 raise HTTPException(403,LOCAL_ONLY_REASON)

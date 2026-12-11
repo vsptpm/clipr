@@ -400,6 +400,34 @@ def supervise(key, command, log_path, stage, progress, timeout_seconds=None):
     return process.returncode
 
 
+def replay_metadata(report, duration):
+    """Most Replayed evidence from the download report (EVD-035), checked again against the published media. A missing or
+    mismatched heatmap is kept as `available: False` with its reason: that is normal and changes nothing else."""
+    from engine import replay
+    try:
+        saved = json.loads(report.read_text(encoding="utf-8")).get("replayHeatmap") if report.is_file() else None
+    except (ValueError,AttributeError,OSError):
+        saved = None
+    if not isinstance(saved,dict) or saved.get("source")!=replay.SOURCE:
+        return {}
+    checked = replay.revalidate(saved,duration)
+    if checked:
+        return {"replayHeatmap":checked}
+    return {"replayHeatmap":dict(saved,available=False,markers=[],
+                                 reason=saved.get("reason") or "Most Replayed data does not match the downloaded media")}
+
+
+def saved_heatmap(project, source):
+    """The usable Most Replayed evidence saved with this project's source, or None (reads the database only)."""
+    with database() as db:
+        row = db.execute("SELECT metadata FROM asset_metadata WHERE project=? AND name=?",(project,source)).fetchone()
+    try:
+        heat = json.loads(row["metadata"]).get("replayHeatmap") if row else None
+    except (ValueError,TypeError,AttributeError):
+        return None
+    return heat if isinstance(heat,dict) and heat.get("available") else None
+
+
 def run_download(job):
     """Acquire in a subprocess, then attach only to the unchanged, uncancelled project."""
     from engine.download import byte_limit, identifier
@@ -464,6 +492,7 @@ def run_download(job):
                     evidence = None
                 if isinstance(evidence,dict):
                     meta["languageEvidence"] = evidence
+                meta.update(replay_metadata(report,meta["duration"]))
             if abs(meta["duration"]-row["duration"])>2 or target.stat().st_size>byte_limit():
                 raise ResourceLimit("Downloaded media does not match this project or its size limit")
             assets = root()/"assets"/job["project"]
@@ -500,7 +529,7 @@ def run_transcript_highlights(job):
     local_only = payload.get("localOnly") is True
     answers = os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS")
     selector = payload.get("selector","gemini")
-    on_device = selector in ("local","deterministic","editorial")      # EDT-014: nothing leaves the computer
+    on_device = selector in ("local","deterministic","editorial","smart")      # EDT-014: nothing leaves the computer
 
     def finish(state, detail=""):
         with database() as db:
@@ -574,6 +603,16 @@ def run_transcript_highlights(job):
         command.append("--editorial")
         if payload.get("source"):
             command.extend(["--source",str(assets/payload["source"])])
+    elif selector=="smart":
+        # Smart offline (opt-in): both no-model selectors fused, refined and gated, one cut per clip. A saved Most Replayed
+        # heatmap that still matches the source adds nominations only (EVD-035); it never scores or approves a clip.
+        command.append("--smart")
+        if payload.get("source"):
+            command.extend(["--source",str(assets/payload["source"])])
+            heat = saved_heatmap(project,payload["source"])
+            if heat:
+                (folder/"replay-heatmap.json").write_text(json.dumps(heat),encoding="utf-8")
+                command.extend(["--heatmap",str(folder/"replay-heatmap.json")])
     elif on_device:
         command.append("--local" if selector=="local" else "--deterministic")
     elif answers:
@@ -624,13 +663,16 @@ def run_transcript_highlights(job):
                   selectionSource=item.get("source") or found["origin"].get("kind"),
                   transcriptGrounding=dict(startRow=item["startRow"],endRow=item["endRow"],measuredEdges=item["measuredEdges"],
                                            topic=item["topic"],rank=item["rank"],text=item["text"],
-                                           narrativeFlags=item.get("narrativeFlags",[])))
+                                           narrativeFlags=item.get("narrativeFlags",[]),
+                                           # Smart offline only, report-only: where viewers replayed (never a score) and
+                                           # the structural diagnostics (EVD-035, EDT-033).
+                                           **{k:item[k] for k in ("replayPeaks","structure") if item.get(k)}))
              for item in sorted(recommendations,key=lambda item: item["rank"])]
     stories = []
     if built is not None:
         from engine import moments
         clips, stories = moments.studio_candidates(built,payload["video"])
-    if selector=="editorial":
+    if selector in ("editorial","smart"):
         # Clips may start or end at a pause inside a recogniser row (EDT-022): captions are cut at the same phrases.
         from engine import local_discovery
         track = local_discovery.caption_track(info,config["language"])
@@ -650,7 +692,8 @@ def run_transcript_highlights(job):
             return
         record_candidates(db,project,dict(videoId=payload["video"],clips=clips,stories=stories))
         label = {"local":"Local AI highlights (experimental)","deterministic":"Rule-based highlights (no model)",
-                 "editorial":"Local editorial discovery (no model, evaluation)"}.get(selector,"Transcript highlights")
+                 "editorial":"Local editorial discovery (no model, evaluation)",
+                 "smart":"Smart offline highlights (no model, opt-in)"}.get(selector,"Transcript highlights")
         if built is not None:
             label += " with local clip building"
             detail = (f"{warning}{label} · {len(built['recommendations'])} of {found['limits']['count']} recommended, "
@@ -659,6 +702,11 @@ def run_transcript_highlights(job):
         elif selector=="editorial":
             detail = (f"{warning}{label} · {len(clips)} of {found['limits']['count']} recommended · "
                       f"{found['coverage']['candidates']} candidates across the whole source, best {len(found.get('pool') or [])} compared")
+        elif selector=="smart":
+            coverage = found.get("coverage") or {}
+            detail = (f"{warning}{label} · {len(clips)} of {found['limits']['count']} recommended · "
+                      f"{coverage.get('refined',0)} stories refined, {coverage.get('admissible',0)} pass the ending and context checks"
+                      +(" · YouTube Most Replayed peaks used as extra places to look" if found.get("replayHeatmapUsed") else ""))
         else:
             detail = (f"{warning}{label} · {len(clips)} of {found['limits']['count']} recommended · "
                       f"{len(found['windows'])} parts read, {requests['reused']} reused")

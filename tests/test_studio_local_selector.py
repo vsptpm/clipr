@@ -15,6 +15,12 @@ stamp = lambda t: f"00:{int(t)//60:02d}:{int(t)%60:02d},{int(t*1000)%1000:03d}"
 CUES = "".join(f"{n+1}\n{stamp(n*5)} --> {stamp(n*5+4.5)}\nSentence number {n} talks about topic {n % 7} here.\n\n" for n in range(60))
 
 
+LINES_ML = ["ഇന്ന് രാവിലെ ജിമ്മിൽ പോയി ഒരുപാട് ഭാരം എടുത്തു", "ഷുഗർ മൂന്ന് മാസം തൊട്ടിട്ടില്ല ആദ്യമായി ഹണി കഴിച്ചപ്പോൾ ഞാൻ കരഞ്ഞു",
+            "പത്ത് ദിവസം സീറോ കാർബ് കഴിഞ്ഞ് ചോറ് കഴിക്കുമ്പോൾ റഷ് കിട്ടും", "ട്രെയിനർ പറഞ്ഞു റെക്കോർഡ് ആണ് അടിപൊളി",
+            "ഹോട്ടലുകാർ ഞെട്ടിപ്പോയി ബിരിയാണി ഒറ്റയ്ക്ക് തീർത്തു", "ഡോക്ടർ പോലും ഷോക്ക് ആയി പത്ത് കിലോ കുറഞ്ഞു"]
+CUES_ML = "".join(f"{n+1}\n{stamp(n*5)} --> {stamp(n*5+3.5)}\n{LINES_ML[n % len(LINES_ML)]}\n\n" for n in range(60))
+
+
 class StudioLocalSelectorTests(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
@@ -86,6 +92,59 @@ class StudioLocalSelectorTests(unittest.TestCase):
             self.assertEqual(clip["candidate"]["selectionSource"], "deterministic")
             self.assertTrue(clip["candidate"]["captions"], "captions come from the phrase track")
             self.assertTrue(15 <= clip["candidate"]["endSeconds"]-clip["candidate"]["startSeconds"] <= 60)
+
+    def test_smart_offline_runs_on_the_computer_and_labels_its_picks(self):
+        # Opt-in (EVD-035, EDT-033): both no-model selectors fused, refined and gated. No provider, no model.
+        # Its ending gate reads Malayalam sentence forms only (EDT-034), so an English project is refused plainly.
+        refused = self.client.post(self.route+"/transcript-highlights", json={"consent": True, "selector": "smart"})
+        self.assertEqual(refused.status_code, 409, refused.text)
+        self.assertIn("Malayalam sentence endings only", refused.json()["detail"])
+        project = self.client.post("/api/projects", json=dict(url="https://youtu.be/OHOpb2fS-cM", duration=300,
+                                                              config={"count": 3, "language_choice": "ml"})).json()
+        route = "/api/projects/"+project["id"]
+        self.assertEqual(self.client.post(route+"/assets", data={"kind": "subtitles", "rights": "true"},
+                                          files={"file": ("talk.srt", CUES_ML)}).status_code, 200)
+        with patch("engine.routing.client", side_effect=AssertionError("provider reached")):
+            job = self.client.post(route+"/transcript-highlights", json={"consent": True, "selector": "smart"})
+            self.assertEqual(job.status_code, 202, job.text)
+            work(once=True)
+        summary = self.client.get(route).json()
+        status = summary["jobs"][0]
+        self.assertEqual(status["selector"], "smart")
+        self.assertEqual(status["state"], "completed", status)
+        self.assertTrue(status["detail"].startswith("Smart offline highlights (no model, opt-in)"), status["detail"])
+        self.assertIn("pass the ending and context checks", status["detail"])
+        self.assertNotIn("Most Replayed", status["detail"])            # subtitles only: no source, no heatmap
+        self.assertTrue(summary["clips"])
+        for clip in summary["clips"]:
+            self.assertEqual(clip["candidate"]["selectionSource"], "smart-offline")
+            self.assertTrue(clip["candidate"]["captions"], "captions come from the phrase track")
+            self.assertLessEqual(clip["candidate"]["endSeconds"]-clip["candidate"]["startSeconds"], 60.001)
+
+    def test_a_saved_heatmap_is_revalidated_and_only_a_usable_one_is_offered(self):
+        from engine import replay
+        from studio import worker
+        from studio.store import database
+        heat = replay.evidence(dict(id="OHOpb2fS-cM", heatmap=[dict(start_time=i*30.0, end_time=(i+1)*30.0, value=0.2+0.08*(i == 4))
+                                                               for i in range(10)]), 300.0)
+        self.assertTrue(heat["available"])
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp)/"source.json"
+            report.write_text(json.dumps(dict(replayHeatmap=heat)), encoding="utf-8")
+            self.assertTrue(worker.replay_metadata(report, 300.2)["replayHeatmap"]["available"])
+            mismatch = worker.replay_metadata(report, 400.0)["replayHeatmap"]
+            self.assertFalse(mismatch["available"])
+            self.assertEqual(mismatch["markers"], [])
+            self.assertEqual(worker.replay_metadata(Path(tmp)/"missing.json", 300.0), {})
+            report.write_text(json.dumps(dict(languageEvidence={})), encoding="utf-8")
+            self.assertEqual(worker.replay_metadata(report, 300.0), {})   # older downloads: nothing to add
+        key = self.route.rsplit("/", 1)[1]
+        with database() as db:
+            db.execute("INSERT INTO asset_metadata VALUES(?,?,?)", ("a.mp4", key, json.dumps(dict(duration=300.0, replayHeatmap=heat))))
+            db.execute("INSERT INTO asset_metadata VALUES(?,?,?)", ("b.mp4", key, json.dumps(dict(duration=300.0, replayHeatmap=mismatch))))
+        self.assertEqual(worker.saved_heatmap(key, "a.mp4")["markers"], heat["markers"])
+        self.assertIsNone(worker.saved_heatmap(key, "b.mp4"))
+        self.assertIsNone(worker.saved_heatmap(key, "c.mp4"))
 
     def test_the_local_route_asks_the_local_model_and_never_gemini(self):
         commands = []
