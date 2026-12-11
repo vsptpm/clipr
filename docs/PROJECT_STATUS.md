@@ -1,8 +1,15 @@
 # Clipr project status
 
-Updated December 11, 2026 (dev rollout of the Mannan fixes and font comparison).
+Updated December 11, 2026 (font-aware caption fitting).
 
 ## Current checkpoint
+
+- **Caption fitting, December 11 (CAP-023, owner decision on Noto Sans Malayalam). Built and verified in the reproduction copy against exported frames; not on the dev or live Studio's running code.**
+  - **Dev Studio (3020/8020):** restarted onto `7bca151` with approval; the Mannan project is unchanged (approved, revision 7, exports hash-identical).
+  - **Fitting:** caption lines are wrapped by widths measured from the real fonts, inside the 795 px safe area, two lines at most; longer captions become successive timed screens; only a single over-wide word is drawn smaller.
+  - **Fonts:** Noto Sans Malayalam SemiBold and Malayalam Sangam MN Bold are both in the caption settings; Noto is the default for new Malayalam clips when installed. Existing clips are laid out exactly as before; saved text is never changed.
+  - **Verified:** Mannan clip exported with Noto in the copy; every line inside the margins; preview and export agree within 3 px at 1080×1920 and at 390 px.
+  - **Open:** owner verification; a dev Studio restart to show the setting there; exports use the engine code in the repository folder (INF-020).
 
 - **Dev rollout and font comparison, December 11 (owner approved).**
   - **Dev Studio (3020/8020) runs `f8d62cd`:** queue idle and a verified database snapshot first; every asset loads in a real browser; the Mannan project is unchanged (approved, revision 7, exports hash-identical) and ready for editing and re-export.

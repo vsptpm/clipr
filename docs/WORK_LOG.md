@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Dev Studio (3020/8020) runs `f8d62cd` with the Mannan fixes (December 11): owner verification, the Malayalam font decision (CAP-022), and approval to restart the dev Studio onto the RFM-015 commit. Before that: editorial intelligence programme done (December 11): owner decisions on EVL-022 and a fresh vlog next (EVL-026). Earlier: Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
+- **Next checkpoint:** Font-aware caption fitting built (December 11, CAP-023); dev Studio (3020/8020) runs `7bca151`: owner verification on the reproduction copy, then an approved dev Studio restart onto the commit. Before that: editorial intelligence programme done (December 11): owner decisions on EVL-022 and a fresh vlog next (EVL-026). Earlier: Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,25 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 11, 2026 · Font-aware caption fitting (CAP-023), Noto default for new Malayalam clips, dev Studio on `7bca151`
+
+Tasks: CAP-023 (new, P1, M0), CAP-022 (owner decision), INF-020 (new limitation). [Report](MANNAN_PRODUCTION_FIXES_2026-12-11.md#font-aware-caption-fitting-and-the-noto-default-cap-023-december-11)
+
+- **Approvals used.** Dev Studio restart onto `7bca151`; Noto Sans Malayalam SemiBold as the preferred font subject to line fitting. Nothing else.
+- **Restart.** Queue idle; snapshot `pre-7bca151-20261211-215321` verified; web stopped before the rebuild; read-only browser check passed; clip and exports hash-identical. A first comparison reported a change because my check script read the older manifest; the direct comparison showed every field identical, and the script was fixed.
+- **Worked in a separate worktree** (`.claude/worktrees/captions-fit`): both Studios launch exports from the repository folder (INF-020), so unfinished engine code there could have reached an export.
+- **Built.**
+  - `engine/caption_metrics_build.py` measures advances through libass; `engine/caption_metrics.json` (copied to the web app) holds them.
+  - `engine/caption_metrics.py`: width, fit, font resolution, scale. `caption-lines.ts` repeats it.
+  - Fitting applies to styles that name `malayalamFont`; others are unchanged. `engine/project.py` untouched so saved layout plans stay valid.
+  - Malayalam font choice in both editors; `GET /api/settings/caption-fonts`; new Malayalam and mixed clips start with Noto when installed.
+  - Preview line pitch corrected (upper line of two-line captions was about 15 px high).
+- **Verified.** Table within 0.6% of rendered lines. Mannan clip exported with Noto in the copy: all lines inside 115–910 px; preview within 3 px of the export at 1080×1920 and at 390 px; mixed-script captions rendered in both fonts.
+- **Tests.** Unit: 727/727 on `main` (17 new in `test_caption_metrics.py`). TypeScript clean. Browser: 17 of 17 suites, 213 checks, with the new `captionfit` suite (4). Sandbox provider usage none, 0 YouTube seconds.
+- **Provider usage.** None before or after. No model, dependency or font added in this step (Noto was installed earlier with approval).
+- **Live Studio.** 8010/3011 untouched. Discover live requests stay off.
+- **Next.** Owner verification on http://127.0.0.1:3030; then an approved dev Studio restart onto the commit.
 
 ## December 11, 2026 · Dev Studio rollout onto `f8d62cd`, Noto Sans Malayalam comparison, RFM-015
 

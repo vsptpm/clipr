@@ -199,11 +199,75 @@ Checked and found correct:
 - **Batch framing progress feedback (RFM-014):** project-wide recalculation as a worker job with progress.
 - **Malayalam word segmentation (CAP-021):** joined words from the recogniser.
 
+## Font-aware caption fitting and the Noto default (CAP-023, December 11)
+
+Owner decisions: restart the dev Studio onto `7bca151`; Noto Sans Malayalam SemiBold is the preferred Malayalam caption font, subject to fixing line fitting.
+
+### Dev Studio restart onto `7bca151`
+
+Same procedure as before:
+- queue idle (4 completed jobs);
+- snapshot `storage/dev/sprint26/backups/pre-7bca151-20261211-215321/` (integrity ok, table counts equal, manifest of the clip and export hashes);
+- web stopped before the rebuild, then worker and API, then all three started;
+- read-only browser check passed: assets, project, export, editor and controls;
+- clip (approved, revision 7) and both exports hash-identical afterwards. The live Studio was not touched.
+
+### What was built
+
+- **Measured widths.** `engine/caption_metrics.json` holds the advance of every Malayalam consonant, every two-consonant conjunct, the ligating vowel signs, the other signs, chillus, vowels and the word space, for both Malayalam fonts, and the ASCII advances of Arial regular and bold. They are measured by drawing each item with libass (the export's renderer) between two marker bars: 1,627 clusters per font. `python -m engine.caption_metrics_build` rebuilds the table; `--check` compares whole lines with the renderer.
+- **Accuracy.** 60 whole lines (Malayalam, English and mixed, both fonts, regular and bold templates) are within 0.6% of the drawn width, and never narrower than drawn.
+- **One table for export and preview.** `engine/caption_metrics.py` and `apps/web/app/caption-lines.ts` compute the same widths from the same table. Tests compare widths, line breaks, screens and scaling between Python and TypeScript.
+- **Fitting.** A caption style that names a Malayalam font (`malayalamFont`: `noto` or `sangam`) is fitted to the caption safe area, 795 px between the 115 and 170 px margins:
+  - one line when it fits, else two lines at the best word boundary;
+  - a caption too long for two lines becomes successive two-line screens with the existing timing rules;
+  - breaks fall only on spaces of the saved text, never inside a word or a grapheme cluster;
+  - the font size is reduced only for a screen holding a single word wider than the safe area, only for that screen, and never below 60%.
+- **Existing clips.** A style without `malayalamFont` is laid out exactly as before, byte for byte. `engine/project.py` is unchanged, so saved Automatic layout plans stay valid.
+- **Settings.** The Captions tab of both editors has a "Malayalam font" choice: Noto Sans Malayalam SemiBold or Malayalam Sangam MN Bold. In a story it applies to every segment of the clip. A font that is not installed cannot be chosen, and a clip that names a missing font is drawn and measured in the installed one. Choosing a font changes only the appearance: cues, times and text are kept.
+- **Default.** New clips of Malayalam and mixed projects start with Noto when it is installed, otherwise with Sangam. English projects and existing clips are unchanged. Rebuilding captions keeps the clip's own setting.
+- **Saved text.** Recognised words and manual corrections are never rewritten: the drawn-text repair and the fitting both work on a copy.
+- **Preview line pitch.** The preview drew the upper line of every two-line caption about 15 px too high (at 1080×1920), in any language: its line height was 1.22 against the export's measured pitch. Fixed in the preview CSS; one-line captions stay where they were.
+
+### Verification on the Mannan clip (reproduction copy, Noto chosen on the copy only)
+
+Choosing Noto on the copied clip left all 23 cues identical. The clip was exported (job `cfc5a464…`, 1080×1920, 63.6 s) and the longest captions compared with the preview at the same moments.
+
+| Caption (output time) | Lines | Export text extent (px) | Preview text extent (px) |
+| --- | --- | --- | --- |
+| മന്നാൻ ഒൻപത് കാണിമാ പിതാ / അദ്ദേഹത്തോടൊപ്പം ഉണ്ടേ (46.3 s) | 2 | 126–898 | 123–901 |
+| നാല് മന്നാന ഒമ്പത് കാണി / പത്തൊൻപത്രി പത്തൊൻപത്രി (20.3 s) | 2 | 130–892 | 127–895 |
+| വിവിധ ജില്ലകളിലേക്ക് / പ്രവേശിക്കുകയാണ് ചെയ്തത് (10.0 s) | 2 | 138–892 | 134–895 |
+| ദേവിദേവന്മാർക്ക് നിങ്ങൾക്ക് (33.3 s) | 1 | 156–874 | 153–876 |
+| സമൂഹമാണ്ത്തശ്മാണ്ടായിരുന്നില്ലോ (62.8 s), one joined word | 1, size 51 instead of 60 | 125–899 | 122–901 |
+
+- **Safe area.** Every exported line is inside 115–910 px. Before the fitting, the joined word ran 56–968 px in Noto.
+- **Preview against export.** Same text, same line breaks, same reduced size for the joined word. Horizontal extents agree within 3 px on each side (outline thickness); vertical positions within 1–2 px.
+- **Phone width.** At a 390×844 viewport the preview agrees with the export within 3 px at 1080 scale, under one device pixel. The exported frames scaled to 390 px are legible.
+- **Mixed English and Malayalam.** Rendered through the export's caption path in both fonts: Latin in Arial, Malayalam in the chosen font, every line inside the margins, long captions as successive two-line screens.
+- **Evidence** in `storage/dev/mannan/fit-compare/`:
+  - `preview-left-export-right-1080.png`: five captions, preview beside export;
+  - `phone-390-preview-export-pairs.png`: preview and export at 390 px;
+  - `mixed-script-noto.png` and `mixed-script-sangam.png`: mixed captions with the margins marked;
+  - `export-*.png`: the exported frames.
+
+### Tests and safety check
+
+- Unit 727/727 on `main` (17 new in `tests/test_caption_metrics.py`); TypeScript clean; browser 17 of 17 suites, 213 checks, with the new `captionfit` suite; sandbox provider usage none.
+- The owner's Mannan clip (dev store, read-only) gives byte-identical caption output with the engine at `7bca151` and with this change, so an export of it from either Studio is unaffected.
+
+### Limits
+
+- The table covers Arial for Latin text. A clip with another caption font is measured as Arial.
+- Clusters of three or more consonants are built from the measured pairs (within 0.6% on the lines checked).
+- The fonts are found by file name in the system font folders. Noto Sans Malayalam is not in the repository.
+- **Exports use the engine code in this repository folder (INF-020).** Both Studios launch `python -m engine` from here, so engine changes on `main` apply to their next export without a restart. For this change that is safe: clips without the new setting render exactly as before. The work itself was done in a separate worktree so no unfinished code could reach an export.
+- The font setting and the preview changes appear in the dev Studio only after an approved restart onto the commit.
+
 ## Not done or not verified
 
 - Not on the live Studio. The dev Studio runs `f8d62cd` without the RFM-015 fix.
 - Joined Malayalam words from the recogniser are not repaired (CAP-021).
-- Noto Sans Malayalam is installed and compared but not adopted; no line-measure recalibration was done (CAP-022).
+- The dev Studio runs `7bca151`: it does not show the Malayalam font setting or the new fitting yet.
 - The export used for frame checks was made before two small follow-ups:
   - keeping a caption style's own Malayalam font: inactive for this clip's Arial style;
   - the preview weight fix: preview only.
