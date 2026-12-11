@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { Activity, ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight, ChevronUp, CirclePlay, CloudUpload, Download, Ellipsis, Film, FolderOpen,
-  PanelsTopLeft, Pencil, Link2, Plus, Scissors, Search, Settings, Sparkles, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
+  PanelsTopLeft, Pencil, Compass, Link2, Plus, Scissors, Search, Settings, Sparkles, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
 import { StoryEditor, StoryPlayback, type StoryTimeline } from "./story-editor";
 import { useSavedLayout, withPlan, type LayoutPlan, type SavedLayout } from "./editor-tools";
 import { CaptionReviewNotice, type CaptionPlacement, type Cue, type CaptionReview } from "./caption-review";
 import { AppearanceSwitcher, clock, ConfirmDialog, EmptyState, JobProgress, LoadingState, megabytes, parseTime, StatusPill, TimeInput,
   WhereBadge, type Confirmation, type Progress } from "./studio-ui";
 import { SystemPanel } from "./system-panel";
+import { Discover, YouTubeSettings } from "./discover";
 import { HighlightEditor, HighlightPlayback, styles, type Timeline } from "./highlight-editor";
 
 type Clip = {
@@ -231,12 +232,13 @@ export default function Studio() {
   const [working, setWorking] = useState(false);
   const [buildClips, setBuildClips] = useState(false);
   const [starterUrl, setStarterUrl] = useState("");
+  const [starterTitle, setStarterTitle] = useState("");
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Clip | null>(null);
   const [draftDirty,setDraftDirty] = useState(false);
   const [previewId, setPreview] = useState<string | null>(null);
   const [exportedIds,setExportedIds] = useState<Set<string>>(() => new Set());
-  const [view,setView] = useState<"projects"|"settings">("projects");
+  const [view,setView] = useState<"projects"|"settings"|"discover">("projects");
   const [projectTab,setProjectTab] = useState<"clips"|"source"|"activity">("clips");
   /** The Find clips panel (UIX-044): open on request, otherwise open while the project has no clips. */
   const [modesOpen,setModesOpen] = useState<boolean | null>(null);
@@ -754,6 +756,9 @@ export default function Studio() {
         <button className="nav" aria-current={view==="projects" ? "page" : undefined} onClick={() => leaveEditor(() => navigate(null))}>
           <PanelsTopLeft size={18}/> Projects
         </button>
+        <button className="nav" aria-current={view==="discover" ? "page" : undefined} onClick={() => leaveEditor(() => { navigate(null); setView("discover"); })}>
+          <Compass size={18}/> Discover
+        </button>
         <button className="nav" aria-current={view==="settings" ? "page" : undefined} onClick={() => leaveEditor(openUsage)}>
           <Settings size={18}/> Settings
         </button>
@@ -769,10 +774,10 @@ export default function Studio() {
           {selected ? <><button onClick={() => leaveEditor(() => navigate(null))}>Projects</button><ChevronRight size={14}/>
             {editing ? <><button className="crumbTitle" onClick={() => leaveEditor(() => setEditing(null))}>{detail?.title.replace(BRACKETED,"") || "Project"}</button>
               <ChevronRight size={14}/><strong>Editor</strong></> : <strong className="crumbTitle">{detail?.title.replace(BRACKETED,"") || "Project"}</strong>}</> :
-            <strong>{view==="settings" ? "Settings" : "Projects"}</strong>}
+            <strong>{view==="settings" ? "Settings" : view==="discover" ? "Discover" : "Projects"}</strong>}
         </nav>
         {editing ? <button className="button" onClick={() => leaveEditor(() => setEditing(null))}><ArrowLeft size={16}/> Back to clips</button> :
-          <button className="primary" onClick={() => { navigate(null); setAdding(true); }}><Plus size={17}/> New project</button>}
+          <button className="primary" onClick={() => { navigate(null); setStarterTitle(""); setAdding(true); }}><Plus size={17}/> New project</button>}
       </header>
       <div className={editing ? "content editingContent" : "content"}>
         {error ? <div role="alert" className="error"><span>{error}</span><button className="iconButton" aria-label="Dismiss error"
@@ -801,17 +806,19 @@ export default function Studio() {
               <div><dt>Gemini-assisted: Analyse video</dt><dd><WhereBadge where="video"/></dd></div>
               <div><dt>Gemini-assisted: Highlights from transcript</dt><dd><WhereBadge where="transcript"/></dd></div></dl>
               <p className="hint">Gemini runs only after you confirm each request.</p></div>
+            <YouTubeSettings/>
           </div>
           <SystemPanel/>
-        </section> : !selected ? <>
-          {adding ? <ProjectForm starterUrl={starterUrl} working={working} canAnalyse={status?.gemini.ready!==false} limits={status?.limits}
+        </section> : view==="discover" && !selected ? <Discover onOpenProject={id => navigate(id)}
+          onUseLocal={title => { navigate(null); setStarterUrl(""); setStarterTitle(title); setAdding(true); }}/> : !selected ? <>
+          {adding ? <ProjectForm starterUrl={starterUrl} starterTitle={starterTitle} working={working} canAnalyse={status?.gemini.ready!==false} limits={status?.limits}
             onCreate={create} onCancel={() => setAdding(false)}/> :
             <section className="intro">
               <div><h1>Start a new edit</h1>
               <p>Turn a podcast or vlog into vertical highlights or a multi-cut story. Everything runs on this Mac unless you choose Gemini.</p></div>
               <form className="urlbar" onSubmit={event => {
                 event.preventDefault();
-                setStarterUrl(String(new FormData(event.currentTarget).get("starter") ?? starterUrl));
+                setStarterUrl(String(new FormData(event.currentTarget).get("starter") ?? starterUrl)); setStarterTitle("");
                 setAdding(true);
               }}>
                 <Link2 size={20}/><input name="starter" placeholder="Paste a public YouTube URL" aria-label="Public YouTube URL"
@@ -819,7 +826,7 @@ export default function Studio() {
                 <button className="primary" type="submit">Set up project <ArrowRight size={17}/></button>
               </form>
               <p className="introAlt">Have the video on this computer?
-                <button className="linkButton" onClick={()=>{setStarterUrl("");setAdding(true);}}>Use a local video</button></p>
+                <button className="linkButton" onClick={()=>{setStarterUrl("");setStarterTitle("");setAdding(true);}}>Use a local video</button></p>
             </section>}
           <section aria-labelledby="recent-projects">
             {(() => {
@@ -1231,14 +1238,14 @@ function ExportPreview({clip,project,source,savedLayout,rendering,job,wasExporte
   </aside>;
 }
 
-function ProjectForm({ starterUrl, working, canAnalyse, limits, onCreate, onCancel }: {
-  starterUrl: string; working: boolean; canAnalyse: boolean;
+function ProjectForm({ starterUrl, starterTitle = "", working, canAnalyse, limits, onCreate, onCancel }: {
+  starterUrl: string; starterTitle?: string; working: boolean; canAnalyse: boolean;
   limits?: Status["limits"];
   onCreate: (form: FormData, duration: number, source: File | null, generate: boolean) => void; onCancel: () => void;
 }) {
   const [url, setUrl] = useState(starterUrl);
-  const [title, setTitle] = useState("");
-  const [titleEdited, setTitleEdited] = useState(false);
+  const [title, setTitle] = useState(starterTitle);
+  const [titleEdited, setTitleEdited] = useState(!!starterTitle);
   const [metadata, setMetadata] = useState<Metadata | null>(null);
   const [lookup, setLookup] = useState("");
   const [duration, setDuration] = useState("");

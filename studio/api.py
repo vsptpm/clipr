@@ -50,7 +50,8 @@ async def local_mutations(request: Request, call_next):
             return JSONResponse({"detail":"Local Studio origin required"},403)
     # Two GETs have side effects: the language lookup contacts YouTube and a System refresh walks the store. A page on
     # another site could trigger them with an <img> or fetch; browsers label such requests cross-site (final review).
-    if (request.method=="GET" and request.url.path in ("/api/youtube/language","/api/system")
+    if (request.method=="GET" and (request.url.path in ("/api/youtube/language","/api/system")
+            or request.url.path.startswith("/api/discover/"))
             and request.headers.get("sec-fetch-site")=="cross-site"):
         return JSONResponse({"detail":"Local Studio origin required"},403)
     return await call_next(request)
@@ -1562,3 +1563,153 @@ def usage():
         job_retries = db.execute("SELECT count(*) FROM jobs WHERE attempt>1 AND created>=?",(midnight,)).fetchone()[0]
     return dict(calls=calls,youtubeSecondsReserved=video,youtubeSecondsLimit=limit,
                 cacheHits=cache_hits,providerRetries=retries,jobRetries=job_retries)
+
+
+# YouTube Discover (DSC-001 to DSC-006). Search and metadata only: no route here downloads media, creates a project or
+# starts analysis (YouTube API Services Developer Policies III.E.1). See studio/discover.py.
+class DiscoverSearch(BaseModel):
+    q: str = ""
+    channelId: str = ""
+    publishedAfter: str = ""
+    publishedBefore: str = ""
+    recentDays: int | None = None
+    minMinutes: float | None = None
+    maxMinutes: float | None = None
+    language: str = ""
+    region: str = ""
+    category: str = ""
+    creativeCommons: StrictBool = False
+    order: str = "relevance"
+    pageToken: str = ""
+    pageSize: int = 24
+
+
+class DiscoverConfirm(BaseModel):
+    confirm: StrictBool = False
+
+
+class DiscoverBudget(BaseModel):
+    searchBudget: int | None = None
+    unitBudget: int | None = None
+
+
+class DiscoverItem(BaseModel):
+    note: str | None = None
+    reviewed: StrictBool | None = None
+
+
+class DiscoverChannel(BaseModel):
+    query: str
+    confirm: StrictBool = False
+
+
+class DiscoverPreset(BaseModel):
+    name: str
+    params: dict
+
+
+def _discover(call, *args, **kwargs):
+    from .discover import DiscoverError
+    try:
+        return call(*args, **kwargs)
+    except DiscoverError as error:
+        raise HTTPException(error.status, str(error)) from None
+
+
+def _youtube_projects():
+    """YouTube IDs already used by Clipr projects (read-only), for duplicate detection."""
+    with database() as db:
+        return {row["video"]: dict(id=row["id"], title=row["title"]) for row in
+                db.execute("SELECT id, title, video FROM projects WHERE video IS NOT NULL")}
+
+
+@app.get("/api/discover/status")
+def discover_status():
+    from . import discover
+    return discover.status()
+
+
+@app.post("/api/discover/settings")
+def discover_settings(body: DiscoverBudget):
+    from . import discover
+    return _discover(discover.save_settings, body.searchBudget, body.unitBudget)
+
+
+@app.post("/api/discover/test")
+def discover_test(body: DiscoverConfirm):
+    from . import discover
+    return _discover(discover.test_connection, body.confirm)
+
+
+@app.post("/api/discover/search")
+def discover_search(body: DiscoverSearch):
+    from . import discover
+    return _discover(discover.search, body.model_dump(), _youtube_projects())
+
+
+@app.get("/api/discover/watchlist")
+def discover_watchlist():
+    from . import discover
+    return discover.watchlist(_youtube_projects())
+
+
+@app.post("/api/discover/watchlist/refresh")
+def discover_watchlist_refresh(body: DiscoverConfirm):
+    from . import discover
+    return _discover(discover.refresh_watchlist, body.confirm)
+
+
+@app.post("/api/discover/watchlist/{video}")
+def discover_watch_save(video: str, body: DiscoverItem | None = None):
+    from . import discover
+    if body is None or (body.note is None and body.reviewed is None):
+        return _discover(discover.save_video, video)
+    return _discover(discover.update_video, video, body.note, body.reviewed)
+
+
+@app.delete("/api/discover/watchlist/{video}")
+def discover_watch_remove(video: str):
+    from . import discover
+    return discover.remove_video(video)
+
+
+@app.get("/api/discover/channels")
+def discover_channels():
+    from . import discover
+    return discover.channels()
+
+
+@app.post("/api/discover/channels")
+def discover_channel_save(body: DiscoverChannel):
+    from . import discover
+    return _discover(discover.save_channel, body.query, body.confirm)
+
+
+@app.post("/api/discover/channels/{channel}")
+def discover_channel_note(channel: str, body: DiscoverItem):
+    from . import discover
+    return _discover(discover.update_channel, channel, body.note)
+
+
+@app.delete("/api/discover/channels/{channel}")
+def discover_channel_remove(channel: str):
+    from . import discover
+    return discover.remove_channel(channel)
+
+
+@app.get("/api/discover/presets")
+def discover_presets():
+    from . import discover
+    return discover.presets()
+
+
+@app.post("/api/discover/presets")
+def discover_preset_save(body: DiscoverPreset):
+    from . import discover
+    return _discover(discover.save_preset, body.name, body.params)
+
+
+@app.delete("/api/discover/presets/{preset}")
+def discover_preset_remove(preset: str):
+    from . import discover
+    return discover.remove_preset(preset)

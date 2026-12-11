@@ -42,6 +42,7 @@ SUITES = {
     "visual":"browser/visual.mjs",
     "polish":"browser/polish.mjs",
     "decisions":"browser/decisions.mjs",
+    "discover":"browser/discover.mjs",
 }
 
 
@@ -136,6 +137,7 @@ def main():
         GEMINI_API_KEY="",CLIPR_GEMINI_FREE_PROJECT="",
         CLIPR_LONG_FORM="1",
         CLIPR_LANGUAGE_LOOKUP="0",              # UIX-042: no YouTube metadata request from the sandbox
+        CLIPR_YOUTUBE_API_KEY="",CLIPR_YOUTUBE_MOCK="1",   # DSC-001: Discover serves labelled samples; never YouTube
         CLIPR_TEST_API=f"http://127.0.0.1:{API_PORT}",CLIPR_TEST_WEB=f"http://127.0.0.1:{WEB_PORT}",
         CLIPR_TEST_BROWSER_PORT=str(CHROME_PORT),CLIPR_TEST_FIXTURE=str(out/"fixture.mp4"),
         CLIPR_TEST_FIXTURE_SECONDS=str(FIXTURE_SECONDS),CLIPR_TEST_ARTIFACTS=str(out/"artifacts"),
