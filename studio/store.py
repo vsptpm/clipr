@@ -61,6 +61,9 @@ def database():
           story INTEGER NOT NULL, start_seconds REAL NOT NULL, end_seconds REAL NOT NULL, plan TEXT NOT NULL, at REAL NOT NULL,
           PRIMARY KEY (project, source, revision, story, start_seconds, end_seconds)
         );
+        CREATE TABLE IF NOT EXISTS export_outdated (
+          clip TEXT PRIMARY KEY, media TEXT NOT NULL, reason TEXT NOT NULL, at REAL NOT NULL
+        );
         CREATE UNIQUE INDEX IF NOT EXISTS one_live_job
           ON jobs(project,kind) WHERE state IN ('queued','running','cancelling');
         """)
@@ -424,7 +427,7 @@ def record_candidates(db, project, report):
         if "segments" in candidate:
             edit = dict(title=candidate["title"],output=candidate.get("output",{}),segments=[
                 dict(segment,captionAppearance={"template":template,**segment.get("captionAppearance",{})},
-                     framing=segment.get("framing") or {"mode":"auto"},
+                     framing=segment.get("framing") or {"mode":default_layout()},
                      **({"normaliseAudio":True} if normalised else {}))
                 for segment in candidate["segments"]])
             edit["mapping"] = story_mapping(edit,row["duration"],row["video"]).describe()
@@ -436,6 +439,12 @@ def record_candidates(db, project, report):
             if normalised:
                 edit["normaliseAudio"] = True
             # A planner's layout suggestion stays in the candidate for reference; the clip starts on Automatic.
-            edit["framing"] = candidate.get("framing") if isinstance(candidate.get("framing"),dict) else {"mode":"auto"}
+            edit["framing"] = candidate.get("framing") if isinstance(candidate.get("framing"),dict) else {"mode":default_layout()}
         db.execute("INSERT INTO clips VALUES(?,?,?,?,'pending',1,NULL)",
                    (identifier,project,json.dumps(candidate),json.dumps(edit)))
+
+
+def default_layout():
+    """The layout new clips start on: Automatic unless another is chosen in Settings (RFM-013)."""
+    from .layout_batch import default_layout as chosen
+    return chosen()

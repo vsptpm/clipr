@@ -13,6 +13,7 @@ from .caption_screens import LINE_BREAK, display_screens, with_break
 from .captions import WORD_TIMINGS, trim_cue
 from .duration import media_limit
 from .timeline import story_mapping
+from .malayalam_text import display as malayalam_display, is_malayalam
 
 INPUT = ["-protocol_whitelist", "file", "-f", "mov"]
 
@@ -403,8 +404,40 @@ def caption_lines(caption, style=None, position=None):
     for two lines is drawn as consecutive two-line screens (caption_screens.display_screens); the saved cue is unchanged.
     """
     style = style or settings(None)
+    caption = drawn(caption)
     for screen in display_screens(caption,style["size"]):
         yield from screen_lines(screen,style,position)
+
+
+# CAP-020: Malayalam is drawn in one named font with HarfBuzz shaping, in preview and export alike, instead of whatever
+# libass falls back to for the Latin caption font. Malayalam Sangam MN is installed with macOS; the browser preview's
+# "Clipr Caption" face lists the same font first (studio.css). Bold, because the regular weight thins out under the
+# outline at phone size. Override with CLIPR_MALAYALAM_CAPTION_FONT (for example "Noto Sans Malayalam" once installed).
+MALAYALAM_FONT = os.getenv("CLIPR_MALAYALAM_CAPTION_FONT","Malayalam Sangam MN")
+_RUN = re.compile(r"[\u0d00-\u0d7f\u200c\u200d]+(?:[ ]+[\u0d00-\u0d7f\u200c\u200d]+)*")
+
+
+def drawn(caption):
+    """The cue as it is drawn: Malayalam text repaired for shaping (engine.malayalam_text). The saved cue is unchanged."""
+    text = caption.get("text")
+    fixed = malayalam_display(text)
+    if fixed==text:
+        return caption
+    words = [dict(word,text=malayalam_display(word["text"])) if isinstance(word,dict) and isinstance(word.get("text"),str) else word
+             for word in caption.get("words") or []]
+    return dict(caption,text=fixed,**({"words":words} if caption.get("words") else {}))
+
+
+def script_runs(text, style):
+    """Put each Malayalam run of an ASS line in the Malayalam font, outside any override block, then return to the style."""
+    if not any(is_malayalam(ch) for ch in text):
+        return text
+    base = "\\fn%s\\b%d" % (style["font"],1 if style["template"] in ("bold","dynamic") else 0)
+    # A caption font the owner chose that is itself a Malayalam font is kept; otherwise the Malayalam font is used.
+    font = style["font"] if "malayalam" in str(style["font"]).lower() else MALAYALAM_FONT
+    pieces = re.split(r"(\{[^}]*\})",text)
+    return "".join(piece if piece.startswith("{") else
+                   _RUN.sub(lambda run: "{\\fn%s\\b1}%s{%s}" % (font,run[0],base),piece) for piece in pieces)
 
 
 def screen_lines(caption, style, position=None):
@@ -414,14 +447,14 @@ def screen_lines(caption, style, position=None):
     def line(start, end, text):
         if LINE_BREAK in text:              # the screen's own two lines, unwrapped by the renderer
             text = "{\\q2}"+text.replace(LINE_BREAK,"\\N")
-        return f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Clipr,,0,0,{margin},,{place}{text}"
+        return f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Clipr,,0,0,{margin},,{place}{script_runs(text,style)}"
 
     text = caption["text"]
     mode = caption.get("textMode","verbatim")
     if mode!="overlay" and "\n" not in text and "\\N" not in text:
         text = with_break(text,style["size"])
     if mode=="overlay":
-        yield f"Dialogue: 1,{ass_time(caption['start'])},{ass_time(caption['end'])},Clipr,,0,0,0,,{{\\an8}}{text}"
+        yield f"Dialogue: 1,{ass_time(caption['start'])},{ass_time(caption['end'])},Clipr,,0,0,0,,{{\\an8}}{script_runs(text,style)}"
         return
     if mode=="condensed":
         yield line(caption["start"],caption["end"],text)

@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { ArrowDown, ArrowUp, Copy, PanelLeft, PanelRight, Pause, Play, Plus, Redo2, RefreshCw, Trash2, TriangleAlert, Undo2 } from "lucide-react";
-import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, layoutHint, PANEL_LIMITS, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
+import { applyLayoutToCuts, AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, layoutHint, PANEL_LIMITS, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
   Splitter, useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions, type SavedLayout } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
@@ -180,7 +180,7 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
     <div className="monitorStage"><div className={`sourceMonitor framing-${segment?.framing?.mode ?? "full-frame"}`}>
       {fitted ? <canvas ref={backdrop} className="fitBackdrop" width={90} height={160} aria-hidden="true"/> : null}
       {segment?.framing?.mode==="split" ? <SplitPreview media={video} framing={segment.framing}/> : null}
-      <LayoutBadge framing={segment?.framing}/>
+      <LayoutBadge framing={segment?.framing} cut={segment ? `Segment ${index.current+1} of ${cuts.length}` : undefined}/>
       <video ref={video} src={source} preload="metadata" playsInline aria-label="Source sequence preview"
       style={{objectPosition:fitted ? undefined : cropPosition(segment?.framing,sourceTime,aspect),
         objectFit:fitted ? "contain" : segment?.framing?.keyframes?.length ? "cover" : undefined}}
@@ -226,6 +226,7 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
   const [seek,setSeek] = useState<Seek>();
   const [playhead,setPlayhead] = useState(0);
   const [selectedCue,setSelectedCue] = useState<number | null>(null);
+  const [replaceManual,setReplaceManual] = useState(false);
   const segment = draft.segments.find((item) => item.id===selected) ?? draft.segments[0];
   const segmentIndex = draft.segments.indexOf(segment);
   const mapping = mapped?.draft===draft ? mapped.mapping : draft.mapping;
@@ -371,8 +372,23 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
       <label>Bottom subject<input type="range" min="0" max="1" step=".01" data-split-bottom
         value={segment.framing.right ?? .75} onChange={event => edit({framing:{mode:"split",left:segment.framing?.left,right:event.target.valueAsNumber}},`split-bottom:${segment.id}`)}/></label></> : null}
     <p className="hint" data-layout-hint>{layoutHint(segment.framing?.mode ?? "full-frame")}</p>
+    {draft.segments.length>1 ? (() => {
+      // RFM-013: this cut's layout for every cut of the clip. One undo step; times, captions and edits are unchanged.
+      const batch = applyLayoutToCuts(draft.segments,segment.framing ?? {mode:"full-frame"},replaceManual);
+      return <div className="layoutBatch" data-layout-apply-clip>
+        <button className="button" type="button" data-layout-apply-all disabled={!batch.changed}
+          onClick={() => change({...draft,segments:batch.cuts})}>
+          {batch.changed ? `Use this layout for ${batch.changed} other ${batch.changed===1 ? "segment" : "segments"}` : "All segments use this layout"}</button>
+        <label className="check"><input type="checkbox" data-layout-replace-manual checked={replaceManual}
+          onChange={event => setReplaceManual(event.target.checked)}/> Also replace layouts chosen by hand</label>
+        {batch.kept ? <p className="hint" data-layout-kept={batch.kept}>{batch.kept} {batch.kept===1 ? "segment keeps its" : "segments keep their"} hand-chosen layout.</p> : null}
+        {segment.framing?.mode==="auto" ? <p className="hint">Automatic is worked out for each segment from its own shots.</p> : null}
+      </div>;
+    })() : null}
     {segment.framing?.mode==="auto" && source ? <AutoLayoutPlan planned={planFor(layoutPlan.plans,segment.id,segment.startSeconds,segment.endSeconds)}
-      state={layoutPlan.state} error={layoutPlan.error} available={layoutPlan.available} onPlan={() => void layoutPlan.run(draft)}/> : null}</>;
+      subject={`Segment ${draft.segments.findIndex(item => item.id===segment.id)+1}`}
+      state={layoutPlan.state} error={layoutPlan.error} available={layoutPlan.available}
+      onPlan={() => void layoutPlan.run({...draft,segments:[segment]},true)} onPlanAll={() => void layoutPlan.run(draft,true)}/> : null}</>;
   const captions = <>
     <CaptionReviewNotice review={review}/>
     <CaptionLayoutNotice cues={segment.captions} appearance={segment.captionAppearance}/>

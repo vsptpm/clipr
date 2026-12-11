@@ -98,7 +98,7 @@ await suite('polish',async t=>{
     await t.waitFor("document.querySelector('[data-auto-plan]')?.dataset.autoPlan==='planned'",90,'plan calculated');
     const text=await t.evaluate("({badge:document.querySelector('[data-layout-planned]')?.innerText, hint:document.querySelector('[data-auto-plan]').innerText, unplanned:Boolean(document.querySelector('[data-layout-unplanned]'))})");
     t.assert(/^Automatic · /.test(text.badge||'') && !text.unplanned,'preview labelled with the plan: '+JSON.stringify(text));
-    t.assert(/Planned for export: /.test(text.hint),'plan described: '+text.hint);
+    t.assert(/lanned for export as /.test(text.hint),'plan described: '+text.hint);
   });
   await t.test('the quick preview shows the saved Automatic layout without calculating it again (RFM-010)',async()=>{
     // Requests from here on: saving and opening the preview must read the saved plan only, never calculate one.

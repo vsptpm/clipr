@@ -1,3 +1,4 @@
+import { malayalamDisplay } from "./malayalam";
 import { captionLines, needsMoreThanTwoLines, displayLinesAt } from "./caption-lines";
 import { type CSSProperties, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, LocateFixed, Trash2 } from "lucide-react";
@@ -125,7 +126,7 @@ export function CaptionScreen({ text, appearance, position, cue, at }: { text: s
   const stroke = typeof appearance?.stroke==="number" ? appearance.stroke : own.stroke;
   const shadow = typeof appearance?.shadow==="number" ? appearance.shadow : own.shadow;
   // A cue too long for two lines is shown as the export shows it: consecutive two-line screens (CAP-018).
-  const lines = (cue && at!==undefined ? displayLinesAt(cue,at,size) : null) ?? captionLines(text,size);
+  const lines = ((cue && at!==undefined ? displayLinesAt(cue,at,size) : null) ?? captionLines(text,size)).map(malayalamDisplay);
   return <p className={`sourceCaption caption-${position}`} data-caption-lines={lines.length}
     style={{"--caption-size":String(size),"--caption-stroke":String(stroke),"--caption-shadow":String(shadow),fontWeight:own.bold ? 700 : undefined} as CSSProperties}>
     {lines.join("\n")}</p>;

@@ -229,7 +229,7 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
       !draft.framing || draft.framing.mode==="center" ? <label>Horizontal crop centre<input type="range" min="0" max="1" step=".01"
         value={draft.framing?.centre ?? .5} onChange={event => change({framing:{mode:"center",centre:event.target.valueAsNumber}},"crop-centre")}/></label> : null}
     {draft.framing?.mode==="auto" && source ? <AutoLayoutPlan planned={planFor(layoutPlan.plans,"highlight",draft.startSeconds,draft.endSeconds)}
-      state={layoutPlan.state} error={layoutPlan.error} available={layoutPlan.available} onPlan={() => void layoutPlan.run(draft)}/> :
+      state={layoutPlan.state} error={layoutPlan.error} available={layoutPlan.available} onPlan={() => void layoutPlan.run(draft,true)}/> :
       <p className="hint">Following a face is worked out during export. Split screen and blurred background are previewed as they will be exported.</p>}
     {source && onShots ? <details className="formDisclosure" data-advanced-framing>
       <summary>Advanced framing</summary>

@@ -198,6 +198,23 @@ export const LAYOUT_CHOICES: [string, string, string][] = [
   ["center","Manual crop","A fixed portrait crop at the position you choose. People outside it are cut out."],
   ["track","Follow one face","The crop follows the main face. Others may be cut out."],
 ];
+/** RFM-013: the clip's cuts with `framing` applied to each. Cuts on a layout chosen by hand (anything but Automatic)
+ *  keep it unless `replaceManual`. Automatic is applied as `{mode: "auto"}` only, so every cut is planned from its own
+ *  shots and nothing is copied as coordinates. Returns the new cuts and how many changed. */
+export function applyLayoutToCuts<T extends {framing?: Framing}>(cuts: T[], framing: Framing, replaceManual: boolean): {cuts: T[]; changed: number; kept: number} {
+  const {planned: _shown, ...chosen} = framing;
+  const target: Framing = framing.mode==="auto" ? {mode:"auto"} : chosen;
+  let changed = 0, kept = 0;
+  const next = cuts.map(cut => {
+    const mode = cut.framing?.mode;
+    const same = JSON.stringify(cut.framing ?? {})===JSON.stringify(target);
+    if (same) return cut;
+    if (mode && mode!=="auto" && !replaceManual) { kept += 1; return cut; }
+    changed += 1;
+    return {...cut, framing:{...target}};
+  });
+  return {cuts:next, changed, kept};
+}
 export const layoutHint = (mode: string) => LAYOUT_CHOICES.find(([id]) => id===mode)?.[2] ?? "";
 
 /** The split-screen layout as the export builds it (UIX-027): each half scales the source to cover a 1080 × 960
@@ -247,7 +264,7 @@ export type RebuildCaptions = {blocked: boolean; run: () => void};
 export type Framing = { mode: string; centre?: number; left?: number; right?: number; headroom?: number;
   keyframes?: [number, number][]; fitRanges?: [number, number][]; planned?: boolean };
 export type LayoutPlan = { framing: Framing; startSeconds: number; endSeconds: number; note?: string | null };
-export type PlanLayout = (timeline: object) => Promise<{ plans: Record<string, LayoutPlan>; elapsedSeconds: number }>;
+export type PlanLayout = (timeline: object, refresh?: boolean) => Promise<{ plans: Record<string, LayoutPlan>; elapsedSeconds: number }>;
 /** Reads Automatic plans saved when they were calculated; never tracks faces (RFM-010). */
 export type SavedLayout = (timeline: object) => Promise<{ plans: Record<string, LayoutPlan> }>;
 
@@ -326,11 +343,11 @@ export function useLayoutPlan(planLayout?: PlanLayout, savedLayout?: SavedLayout
   const plans = {...saved,...calculated};
   const [state,setState] = useState<"idle" | "loading" | "error">("idle");
   const [error,setError] = useState("");
-  const run = useCallback(async (timeline: object) => {
+  const run = useCallback(async (timeline: object, refresh = false) => {
     if (!planLayout) return;
     setState("loading"); setError("");
     try {
-      const result = await planLayout(timeline);
+      const result = await planLayout(timeline,refresh);
       setPlans(previous => ({...previous,...result.plans}));
       setState("idle");
     } catch (failure) {
@@ -342,21 +359,35 @@ export function useLayoutPlan(planLayout?: PlanLayout, savedLayout?: SavedLayout
 }
 
 /** Under the Layout choice when it is Automatic: calculate the plan, or say what it will be. */
-export function AutoLayoutPlan({planned, state, error, available, onPlan}: {planned?: LayoutPlan; state: "idle" | "loading" | "error";
-  error: string; available: boolean; onPlan: () => void}) {
+export function AutoLayoutPlan({planned, state, error, available, onPlan, onPlanAll, subject}: {planned?: LayoutPlan;
+  state: "idle" | "loading" | "error"; error: string; available: boolean; onPlan: () => void;
+  /** Story editors: recalculate every Automatic segment of the clip (RFM-012). */ onPlanAll?: () => void;
+  /** Which cut this describes, e.g. "Segment 5". The panel follows the selected cut, not the playhead (RFM-011). */ subject?: string}) {
   return <div className="autoPlan" data-auto-plan={planned ? "planned" : state==="loading" ? "loading" : "not-planned"}>
-    <p className="hint">{planned ? <>Planned for export: <strong>{describePlan(planned.framing)}</strong>.
+    <p className="hint">{subject ? <strong data-auto-plan-subject>{subject}: </strong> : null}{planned ? <>{subject ? "planned" : "Planned"} for export as <strong>{describePlan(planned.framing)}</strong>.
       The preview shows it. Change the cut and it is planned again.</> :
       "Automatic layout is worked out from the faces in each shot. It has not been calculated for this cut yet, so the preview shows the whole picture."}</p>
-    {available && !planned ? <button className="button" type="button" data-plan-layout disabled={state==="loading"} onClick={onPlan}>
-      {state==="loading" ? "Calculating layout…" : "Preview automatic layout"}</button> : null}
+    {available ? <div className="actions">
+      <button className="button" type="button" data-plan-layout disabled={state==="loading"} onClick={onPlan}>
+        {state==="loading" ? "Calculating layout…" : planned ? `Recalculate ${subject ? subject.toLowerCase() : "layout"}` : "Preview automatic layout"}</button>
+      {onPlanAll ? <button className="button" type="button" data-plan-layout-all disabled={state==="loading"} onClick={onPlanAll}>
+        Recalculate all automatic segments</button> : null}
+    </div> : null}
+    {planned || onPlanAll ? <p className="hint">Recalculating only re-reads the faces in the video. Captions, cut times, edits and approval stay as they are.</p> : null}
     {state==="error" ? <p className="error" role="alert">{error}</p> : null}
   </div>;
 }
 
-/** A label on the preview saying whether an Automatic layout is shown as planned or not calculated. */
-export function LayoutBadge({framing}: {framing?: Framing}) {
-  if (framing?.mode==="auto") return <p className="layoutBadge" data-layout-unplanned title="Automatic layout has not been calculated for this cut. The preview shows the whole picture; calculate it under Layout.">Automatic · not calculated</p>;
-  if (framing?.planned) return <p className="layoutBadge" data-layout-planned>Automatic · {describePlan(framing).split(":")[0]}</p>;
-  return null;
+/** Badge names for layouts chosen by hand: the same words as the Layout choice. */
+const MANUAL_LAYOUT: Record<string,string> = Object.fromEntries(LAYOUT_CHOICES.map(([id,label]) => [id,label]));
+
+/** The layout shown at the playhead (RFM-011): which cut it belongs to and whether it is Automatic (planned or not
+ *  calculated) or chosen by hand. `cut` names the segment at the playhead in a story, e.g. "Segment 6 of 6". */
+export function LayoutBadge({framing, cut}: {framing?: Framing; cut?: string}) {
+  const where = cut ? `${cut} · ` : "";
+  if (framing?.mode==="auto") return <p className="layoutBadge" data-layout-unplanned data-playhead-layout="auto" title="Automatic layout has not been calculated for this cut. The preview shows the whole picture; calculate it under Layout.">{where}Automatic · not calculated</p>;
+  if (framing?.planned) return <p className="layoutBadge" data-layout-planned data-playhead-layout={framing.mode}>{where}Automatic · {describePlan(framing).split(":")[0]}</p>;
+  if (!cut) return null;
+  const mode = framing?.mode ?? "full-frame";
+  return <p className="layoutBadge" data-playhead-layout={mode}>{where}{MANUAL_LAYOUT[mode] ?? mode} (chosen)</p>;
 }

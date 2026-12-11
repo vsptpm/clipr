@@ -2,6 +2,7 @@
 walls found and rebuilt only where nobody edited them, two-line screens burned in as two lines, and clip endings that
 stop where speech pauses."""
 import json
+import re
 import unittest
 
 from engine import caption_screens as cs
@@ -92,9 +93,10 @@ class TwoLineBurnInTests(unittest.TestCase):
         style = settings({"template": "minimal"})
         [line] = list(caption_lines(dict(start=0.0, end=2.0, text=text), style))
         self.assertIn("{\\q2}", line)
-        first, second = line.split("{\\q2}")[1].split("\\N")
-        self.assertEqual((first+" "+second), text)
-        self.assertEqual([first, second], cs.lines(text.split(), cs.per_line(60)))
+        first, second = re.sub(r"\{[^}]*\}", "", line.split("{\\q2}")[1]).split("\\N")    # CAP-020 font runs are tags
+        # The recogniser's orphan vowel sign after a virama (ത്ൈ) is left out of the drawing; the saved text keeps it.
+        self.assertEqual((first+" "+second), text.replace("ത്ൈ", "ത്"))
+        self.assertEqual([first, second], cs.lines(text.replace("ത്ൈ", "ത്").split(), cs.per_line(60)))
 
     def test_a_word_wider_than_a_line_is_left_to_the_renderer(self):
         self.assertEqual(cs.with_break("ok "+"x"*30, 66), "ok "+"x"*30)

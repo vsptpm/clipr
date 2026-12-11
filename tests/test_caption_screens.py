@@ -1,3 +1,4 @@
+import re
 import unittest
 
 from engine import caption_screens as cs
@@ -104,8 +105,10 @@ class CaptionScreenTests(unittest.TestCase):
             for piece in shaped:
                 events = list(caption_lines(piece, style))
                 self.assertTrue(events)
+                plain = [re.sub(r"\{[^}]*\}", "", event) for event in events]     # CAP-020 font runs are override tags
                 for token in piece["text"].split():
-                    self.assertTrue(any(token in event for event in events))
+                    self.assertTrue(any(token in event for event in plain), token)
+                self.assertTrue(all("\\fnNoto Sans Malayalam\\b1}" in event for event in events), "the chosen Malayalam font is kept")
                 self.assertEqual(any(r"\1c" in event for event in events), name in ("karaoke", "dynamic"))
 
     def test_a_sentence_split_across_cues_is_rejoined_and_cut_at_its_clause(self):

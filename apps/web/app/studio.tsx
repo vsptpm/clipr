@@ -10,6 +10,7 @@ import { AppearanceSwitcher, clock, ConfirmDialog, EmptyState, JobProgress, Load
   WhereBadge, type Confirmation, type Progress } from "./studio-ui";
 import { SystemPanel } from "./system-panel";
 import { Discover, YouTubeSettings } from "./discover";
+import { DefaultLayoutSettings, ProjectLayoutBatch } from "./layout-batch";
 import { HighlightEditor, HighlightPlayback, styles, type Timeline } from "./highlight-editor";
 
 type Clip = {
@@ -28,6 +29,7 @@ type Clip = {
   editorialRefinement?: { strategy: string; timeline: Timeline | StoryTimeline } | null;
   descriptionGrounding?: { status: string; verified: boolean; label: string } | null;
   exportLanguageStale?: boolean;
+  /** RFM-013: the linked export was made before a batch layout change. */ exportLayoutStale?: boolean;
 };
 type LanguageState = {
   choice: string; selected: string; applied: string; detected: string | null; status: string; evidenceStatus?: string;
@@ -267,8 +269,8 @@ export default function Studio() {
   const projectId = detail?.id;
   const mapStory = useCallback((story: Timeline | StoryTimeline, signal?: AbortSignal) =>
     request<StoryTimeline>("projects/"+projectId+"/story-map","POST",story,signal),[projectId]);
-  const planLayout = useCallback((timeline: object) =>
-    request<{plans: Record<string,LayoutPlan>; elapsedSeconds: number}>("projects/"+projectId+"/layout-plan","POST",timeline),[projectId]);
+  const planLayout = useCallback((timeline: object, refresh = false) =>
+    request<{plans: Record<string,LayoutPlan>; elapsedSeconds: number}>("projects/"+projectId+"/layout-plan"+(refresh ? "?refresh=true" : ""),"POST",timeline),[projectId]);
   const savedLayout = useCallback((timeline: object) =>
     request<{plans: Record<string,LayoutPlan>}>("projects/"+projectId+"/layout-plan/saved","POST",timeline),[projectId]);
   const placeCaptions = useCallback((timeline: object, signal: AbortSignal) =>
@@ -707,6 +709,8 @@ export default function Studio() {
             <ul className="concerns"><li>{clip.editorialCompleteness.reason}</li></ul></details> : null}
         {clip.exportLanguageStale ? <p className="hint" data-export-language-stale>Exported before the language was changed.
           Re-export to refresh its captions.</p> : null}
+        {clip.exportLayoutStale ? <p className="hint" data-export-layout-stale>Exported before its layout was changed.
+          The exported video is kept; export again to use the new layout.</p> : null}
         {checkerReview ? null : <CaptionReviewNotice review={clip.captionFidelity}/>}
         {hasDetails || checkerReview ? <details className="cardDetails"><summary>Details</summary>
           {checkerReview ? <CaptionReviewNotice review={clip.captionFidelity}/> : null}
@@ -807,6 +811,7 @@ export default function Studio() {
               <div><dt>Gemini-assisted: Analyse video</dt><dd><WhereBadge where="video"/></dd></div>
               <div><dt>Gemini-assisted: Highlights from transcript</dt><dd><WhereBadge where="transcript"/></dd></div></dl>
               <p className="hint">Gemini runs only after you confirm each request.</p></div>
+            <DefaultLayoutSettings request={request}/>
             <YouTubeSettings/>
           </div>
           <SystemPanel/>
@@ -1080,6 +1085,9 @@ export default function Studio() {
                     return result;
                   },"Old captions rebuilt as two-line screens")}>Rebuild old captions</button>
                   <small>Edited captions and exported clips are left alone. Decisions are kept.</small></div> : null}
+                <ProjectLayoutBatch project={detail.id} request={request} act={act} disabled={working}
+                  automaticClips={detail.clips.filter(clip => ("segments" in clip.timeline ? clip.timeline.segments : [clip.timeline])
+                    .some(cut => cut.framing?.mode==="auto")).length}/>
                 {filtered ? filtered.length ? <div className="cardList" data-filtered={reviewFilter}>{filtered.map(card)}</div> :
                   <p className="hint" data-filter-empty>No {reviewFilter==="pending" ? "undecided" : reviewFilter} clips. <button className="linkButton" type="button"
                     onClick={() => setReviewFilter("all")}>Show all clips</button></p> : <>

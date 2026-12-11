@@ -43,6 +43,7 @@ SUITES = {
     "polish":"browser/polish.mjs",
     "decisions":"browser/decisions.mjs",
     "discover":"browser/discover.mjs",
+    "layout":"browser/layout.mjs",
 }
 
 

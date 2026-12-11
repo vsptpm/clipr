@@ -29,7 +29,7 @@ from engine.media import INPUT, probe, run
 from engine.routing import Router, load_settings
 from engine.timeline import migrate_highlight, story_mapping, validate
 from engine.youtube import video_id
-from . import local_files
+from . import layout_batch, local_files
 from .external_processing import LOCAL_ONLY_REASON, LOCAL_ONLY_VIDEO
 from .store import REJECTION_REASONS, caption_baseline, caption_layout, caption_screens_for, caption_source, database, job_progress, root, enqueue, transition, record_candidates, selection_summary, source_title, speech_backend
 
@@ -673,6 +673,7 @@ def project(key: str):
                                       descriptionGrounding=description_grounding(candidate)
                                       if candidate.get("generationOrigin")!="manual" else None,
                                       exportLanguageStale=bool(exported_language and exported_language!=info["config"]["language"]),
+                                      exportLayoutStale=layout_batch.outdated(db,clip),
                                       decision=clip["decision"],revision=clip["revision"],hasMedia=bool(clip["media"]),
                                       # Changes with every export so browsers never replay an earlier render.
                                       mediaVersion=clip["media"].split("/")[0] if clip["media"] else None,
@@ -711,6 +712,7 @@ def delete_project(key: str):
             for table in ("events","analysis_runs","job_schedule"):
                 db.execute(f"DELETE FROM {table} WHERE job=?",(job,))
         db.execute("DELETE FROM clip_feedback WHERE clip IN (SELECT id FROM clips WHERE project=?)",(key,))
+        db.execute("DELETE FROM export_outdated WHERE clip IN (SELECT id FROM clips WHERE project=?)",(key,))
         for table in ("jobs","clips","asset_metadata","layout_plans"):
             db.execute(f"DELETE FROM {table} WHERE project=?",(key,))
         db.execute("DELETE FROM projects WHERE id=?",(key,))
@@ -1212,19 +1214,26 @@ def layout_cuts(row, timeline):
 
 
 @app.post("/api/projects/{key}/layout-plan")
-def layout_plan(key: str, timeline: dict):
+def layout_plan(key: str, timeline: dict, refresh: bool = False):
     """The layout Automatic will use for each cut of this draft, so the editor can preview it. Clips and timelines are not
     changed; each plan is saved with its cut times, source file and engine revision so the quick preview can show it
     later without tracking again (RFM-010). The export still plans again from the saved timeline."""
     with database() as db:
         row = required(db,"projects",key)
+    return plan_and_save(key,row,timeline,refresh)
+
+
+def plan_and_save(key, row, timeline, refresh=False):
     if not row["source"]:
         raise HTTPException(404,"Attach the matching local video")
     path = root()/"assets"/key/row["source"]
     try:
         cuts = layout_cuts(row,timeline)
         started = time.monotonic()
-        plans = planned_layout(str(path),path.stat().st_mtime_ns,json.dumps(cuts))
+        # `refresh` (RFM-012, "Recalculate"): read the faces again instead of the in-memory result. Only the layout is
+        # recalculated; no transcript, analysis or provider request is involved, and the timeline is not changed.
+        plan = planned_layout.__wrapped__ if refresh else planned_layout
+        plans = plan(str(path),path.stat().st_mtime_ns,json.dumps(cuts))
         source = layout_source(path)
     except (KeyError,TypeError,ValueError,OSError) as exc:
         raise HTTPException(422,str(exc) or "The automatic layout could not be planned") from exc
@@ -1234,6 +1243,65 @@ def layout_plan(key: str, timeline: dict):
                        [(key,source,layout_revision(),int(story),start,end,json.dumps(plans[cut]),time.time())
                         for cut,start,end,story in cuts if cut in plans])
     return {"plans":plans,"elapsedSeconds":elapsed}
+
+
+class LayoutBatch(BaseModel):
+    layout: Literal["auto","fit","center","split","track","full-frame"]
+    clip: str | None = None
+    replaceManual: StrictBool = False
+    dryRun: StrictBool = True
+
+
+@app.post("/api/projects/{key}/layout/apply")
+def apply_layout(key: str, body: LayoutBatch):
+    """RFM-013: one layout for every cut of one clip (`clip`) or of every clip in the project. `dryRun` (the default)
+    only counts. Manual layouts are kept unless `replaceManual`. Cut times, captions and decisions are kept; an existing
+    export stays linked and is marked outdated. Automatic cuts are planned per clip and shot, never copied."""
+    with database() as db:
+        required(db,"projects",key)
+        if body.clip and required(db,"clips",body.clip)["project"]!=key:
+            raise HTTPException(404,"Clip not found in this project")
+        db.execute("BEGIN IMMEDIATE")
+        return layout_batch.apply(db,key,body.layout,clip=body.clip,replace_manual=body.replaceManual,dry_run=body.dryRun)
+
+
+@app.post("/api/projects/{key}/layout/recalculate")
+def recalculate_layout(key: str):
+    """RFM-013: recalculate Automatic framing for every clip of the project, each clip and cut on its own. Only the
+    saved layout plans change; no transcript, analysis or provider request; timelines are not changed."""
+    with database() as db:
+        row = required(db,"projects",key)
+        clips = [(clip["id"],json.loads(clip["edit"])) for clip in db.execute("SELECT id,edit FROM clips WHERE project=?",(key,))]
+    started, planned, skipped, failed = time.monotonic(), 0, 0, []
+    for clip,timeline in clips:
+        automatic = [segment for segment in timeline.get("segments",[]) if (segment.get("framing") or {}).get("mode")=="auto"] \
+            if "segments" in timeline else ([timeline] if (timeline.get("framing") or {}).get("mode")=="auto" else [])
+        if not automatic:
+            skipped += 1
+            continue
+        try:
+            planned += len(plan_and_save(key,row,timeline,refresh=True)["plans"])
+        except HTTPException as exc:
+            # One clip that cannot be planned (e.g. no local video) does not stop the others.
+            failed.append({"clip":clip,"error":str(exc.detail)})
+    return {"clips":len(clips)-skipped-len(failed),"cuts":planned,"skipped":skipped,"failed":failed,
+            "elapsedSeconds":round(time.monotonic()-started,2)}
+
+
+class DefaultLayout(BaseModel):
+    layout: Literal["auto","fit","center","split","track","full-frame"]
+
+
+@app.get("/api/settings/layout")
+def get_default_layout():
+    return {"defaultLayout":layout_batch.default_layout()}
+
+
+@app.put("/api/settings/layout")
+def put_default_layout(body: DefaultLayout):
+    """The layout new clips start on (RFM-013). Existing clips are not changed."""
+    layout_batch.save_default_layout(body.layout)
+    return {"defaultLayout":layout_batch.default_layout()}
 
 
 @app.post("/api/projects/{key}/layout-plan/saved")

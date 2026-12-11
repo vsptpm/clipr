@@ -1,4 +1,5 @@
 """Split-screen captions sit on the seam between the two panels unless the owner chose a position (RFM-008)."""
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -19,7 +20,7 @@ class SplitCaptionTests(unittest.TestCase):
     def test_split_captions_default_to_the_seam(self):
         line = dialogue({"framing": {"mode": "split"}, "captions": [CUE], "captionAppearance": {"template": "minimal"}})
         self.assertIn(",0,0,885,,{\\an2}", line)
-        self.assertTrue(line.endswith("ഒന്ന് രണ്ട്"), "Malayalam text unchanged")
+        self.assertTrue(re.sub(r"\{[^}]*\}", "", line).endswith("ഒന്ന് രണ്ട്"), "Malayalam text unchanged")
 
     def test_owner_position_and_other_layouts_are_unchanged(self):
         chosen = dialogue({"framing": {"mode": "split"}, "captions": [CUE],

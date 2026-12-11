@@ -312,7 +312,9 @@ textarea { min-height: 59px; resize: vertical; }
   overflow: hidden; background: var(--canvas-deep); border-radius: 7px; box-shadow: 0 0 0 1px var(--line); }
 .sourceMonitor video { width: 100%; height: 100%; object-fit: contain; }
 .sourceMonitor .fitBackdrop { position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(12px); transform: scale(1.13); }
-.sourceMonitor .fitBackdrop+video { position: relative; }
+/* RFM-011: the clear picture must sit above the blurred copy even when a layout badge or split panel is rendered
+   between them (`+` missed that case, so a planned blurred background showed only the blur). */
+.sourceMonitor .fitBackdrop ~ video { position: relative; z-index: 1; }
 .sourceMonitor .splitPreview { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
 .sourceMonitor .splitPreview+video { opacity: 0; }
 .sourceMonitor .sourceCaption { z-index: 2; }
@@ -329,8 +331,13 @@ textarea { min-height: 59px; resize: vertical; }
    the em. These scale each script's glyphs to the export's: Arial by 1/1.117, the macOS Malayalam fonts by 0.847
    (measured against libass renders at 1080 px). Elsewhere local() misses and the plain stack below applies. */
 @font-face { font-family: "Clipr Caption"; src: local("Arial"), local("ArialMT"); size-adjust: 89.5%; unicode-range: U+0000-0CFF, U+0D80-10FFFF; }
-@font-face { font-family: "Clipr Caption"; src: local("Malayalam Sangam MN"), local("MalayalamSangamMN"), local("Noto Sans Malayalam"); size-adjust: 84.7%;
-  unicode-range: U+0D00-0D7F, U+200C-200D, U+25CC; }
+/* CAP-020: Malayalam is always drawn in the Bold face, as the export draws it (engine/media.py MALAYALAM_FONT). One face
+   per weight, both the Bold font: a weight range (100 900) makes Chrome draw the Regular instance of a local font, and a
+   single normal face would get synthetic bold on top in the bold templates. PostScript name first. */
+@font-face { font-family: "Clipr Caption"; src: local("MalayalamSangamMN-Bold"), local("Malayalam Sangam MN Bold"), local("NotoSansMalayalam-SemiBold"), local("Noto Sans Malayalam SemiBold");
+  size-adjust: 84.7%; font-weight: 400; unicode-range: U+0D00-0D7F, U+200C-200D, U+25CC; }
+@font-face { font-family: "Clipr Caption"; src: local("MalayalamSangamMN-Bold"), local("Malayalam Sangam MN Bold"), local("NotoSansMalayalam-SemiBold"), local("Noto Sans Malayalam SemiBold");
+  size-adjust: 84.7%; font-weight: 700; unicode-range: U+0D00-0D7F, U+200C-200D, U+25CC; }
 .sourceCaption { --caption-size: 66; --caption-stroke: 4; --caption-shadow: 2; position: absolute; left: 10.65cqw; right: 15.74cqw; bottom: 27.78cqw; margin: 0;
   font-family: "Clipr Caption", Arial, "Noto Sans Malayalam", "Nirmala UI", sans-serif; font-size: calc(var(--caption-size) / 10.8 * 1cqw); line-height: 1.22;
   white-space: pre-line; text-align: center; color: var(--canvas-ink); -webkit-text-stroke: calc(var(--caption-stroke) / 5.4 * 1cqw) var(--canvas-deep);
@@ -824,3 +831,10 @@ kbd { padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 4px
 .legalPage { max-width: 760px; margin: 0 auto; padding: 32px 24px 48px; line-height: 1.55; }
 .legalPage h1 { margin: 12px 0 4px; }
 .legalPage h2 { margin: 24px 0 6px; font-size: 1.05rem; }
+
+/* RFM-013: batch layout controls. */
+.layoutBatch { display: grid; gap: 6px; margin-top: 8px; }
+.layoutBatchProject { margin: 8px 0 12px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.layoutBatchProject > summary { cursor: pointer; font-weight: 600; }
+.layoutBatchBody { display: grid; gap: 8px; padding: 8px 0 4px; }
+.layoutBatchBody hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
