@@ -35,6 +35,107 @@ export function perLine(size = 66): number {
   return Math.max(8, Math.floor(USABLE_WIDTH / (size * ADVANCE)));
 }
 
+/* Font-aware fitting (CAP-023, engine/caption_metrics.py). A caption style that names a Malayalam font is fitted by
+   advances measured through the export's renderer (caption-metrics.json, the same table the export reads) against the
+   caption safe area. A style without it keeps the estimate above. The table is passed in: this file has no imports. */
+
+type MalayalamMetrics = { stacks: Record<string, number>; signs: Record<string, number>; virama: number; space: number; default: number };
+type LatinMetrics = { advance: Record<string, number>; space: number; default: number };
+export type CaptionMetrics = { malayalam: Record<string, MalayalamMetrics>; latin: Record<string, LatinMetrics> };
+/** How a style's lines are fitted: `width(text)` and the widest line allowed, in the same units. */
+export type CaptionFit = { width: (text: string) => number; limit: number; id: string };
+
+const VIRAMA = "\u0d4d";
+const U_SIGNS = "\u0d41\u0d42\u0d43";
+const VOWEL_SIGNS = /^[\u0d3e-\u0d44\u0d46-\u0d48\u0d4a-\u0d4c\u0d57\u0d62\u0d63]$/u;
+const isMalayalam = (char: string | undefined) => char !== undefined && char >= "\u0d00" && char <= "\u0d7f";
+const isConsonant = (char: string | undefined) => char !== undefined && char >= "\u0d15" && char <= "\u0d3a";
+
+function stackAdvance(stack: string, font: MalayalamMetrics): number {
+  const known = font.stacks[stack];
+  if (known !== undefined) return known;
+  const consonants = stack.split(VIRAMA);
+  const single = (char: string) => font.stacks[char] ?? font.default;
+  let total = single(consonants[0]);
+  for (let i = 1; i < consonants.length; i++) {
+    const pair = font.stacks[consonants[i - 1] + VIRAMA + consonants[i]];
+    total += pair !== undefined ? Math.max(0, pair - single(consonants[i - 1])) : single(consonants[i]);
+  }
+  return total;
+}
+
+/** The drawn width of `text` per unit of font size, as Python's `caption_metrics.advance`. */
+export function metricAdvance(text: string, metrics: CaptionMetrics, malayalam: string, latin: string): number {
+  const ml = metrics.malayalam[malayalam], la = metrics.latin[latin];
+  const chars = [...text.replaceAll("\u0d7b\u0d4d\u0d31", "\u0d28\u0d4d\u0d31")];
+  const count = chars.length;
+  let total = 0, at = 0;
+  while (at < count) {
+    const char = chars[at];
+    if (isConsonant(char)) {
+      let stack = char;
+      at++;
+      while (at + 1 < count && chars[at] === VIRAMA && isConsonant(chars[at + 1])) {
+        stack += VIRAMA + chars[at + 1];
+        at += 2;
+      }
+      if (at < count && chars[at] === VIRAMA) {
+        total += stackAdvance(stack, ml) + ml.virama;
+        at++;
+      } else if (at < count && U_SIGNS.includes(chars[at])) {
+        total += ml.stacks[stack + chars[at]] ?? (stackAdvance(stack, ml) + ml.signs[chars[at]]);
+        at++;
+      } else if (at < count && VOWEL_SIGNS.test(chars[at])) {
+        total += stackAdvance(stack, ml) + (ml.signs[chars[at]] ?? 0.3);
+        at++;
+      } else total += stackAdvance(stack, ml);
+    } else if (char === "\u0d02" || char === "\u0d03") {
+      total += ml.signs[char];
+      at++;
+    } else if (VOWEL_SIGNS.test(char) || char === VIRAMA || char === "\u200c" || char === "\u200d") {
+      at++;
+    } else if (isMalayalam(char)) {
+      total += ml.stacks[char] ?? ml.default;
+      at++;
+    } else if (char === " ") {
+      let before = at - 1, after = at + 1;
+      while (before >= 0 && chars[before] === " ") before--;
+      while (after < count && chars[after] === " ") after++;
+      total += before >= 0 && after < count && isMalayalam(chars[before]) && isMalayalam(chars[after]) ? ml.space : la.space;
+      at++;
+    } else {
+      const known = la.advance[char];
+      total += known !== undefined ? known : captionWidth(char) * ADVANCE;
+      at++;
+    }
+  }
+  return total;
+}
+
+/** The fitting rule of a style that names a Malayalam font (`malayalam`: "noto" or "sangam"), as Python's `fit`. */
+export function captionFit(metrics: CaptionMetrics, size: number, malayalam: string, boldTemplate: boolean): CaptionFit {
+  const latin = boldTemplate ? "arial-bold" : "arial";
+  const cache = new Map<string, number>();
+  const width = (text: string) => {
+    let value = cache.get(text);
+    if (value === undefined) {
+      value = metricAdvance(text, metrics, malayalam, latin) / ADVANCE;
+      if (cache.size > 20000) cache.clear();
+      cache.set(text, value);
+    }
+    return value;
+  };
+  return { width, limit: USABLE_WIDTH / (size * ADVANCE), id: `${malayalam}:${latin}:${size}` };
+}
+
+/** Font scale for a screen whose lines hold a word wider than the safe area (Python's `scale`): 1, or down to 0.6. */
+export function captionScale(lines: string[], fit?: CaptionFit): number {
+  if (!fit) return 1;
+  const widest = Math.max(0, ...lines.map(line => fit.width(line)));
+  if (widest <= fit.limit) return 1;
+  return Math.max(0.6, Math.trunc(100 * fit.limit / widest) / 100);
+}
+
 function strip(word: string) {
   return word.toLowerCase().replace(/^["'“‘(]+|["'“‘(]+$/gu, "");
 }
@@ -50,8 +151,9 @@ function boundaryCost(tokens: string[], cut: number): number {
 }
 
 /** The screen's lines: one when it fits one line, two at the export's break when it fits two, else the text unbroken. */
-export function captionLines(text: string, size = 66): string[] {
-  const limit = perLine(size);
+export function captionLines(text: string, size = 66, fit?: CaptionFit): string[] {
+  const limit = fit ? fit.limit : perLine(size);
+  const captionWidth = fit ? fit.width : estimatedWidth;
   const tokens = text.trim().split(/\s+/u).filter(Boolean);
   if (tokens.length < 2 || captionWidth(tokens.join(" ")) <= limit) return [text];
   let best: [number, string[]] | null = null;
@@ -62,12 +164,20 @@ export function captionLines(text: string, size = 66): string[] {
     const cost = Math.abs(a - b) + boundaryCost(tokens, cut) * 2;
     if (!best || cost < best[0]) best = [cost, [first, second]];
   }
-  return best ? best[1] : [text];
+  if (best) return best[1];
+  // Measured fitting keeps two lines even when one holds a word wider than the line (drawn smaller, captionScale).
+  const rows = fit ? layout(tokens, limit, captionWidth) : [];
+  return rows.length === 2 ? rows : [text];
 }
 
+const estimatedWidth = captionWidth;
+
 /** Whether a screen needs more than two lines at this size: such a screen covers the picture. */
-export function needsMoreThanTwoLines(text: string, size = 66): boolean {
-  return captionLines(text,size).length===1 && captionWidth(text.trim().split(/\s+/u).join(" "))>perLine(size);
+export function needsMoreThanTwoLines(text: string, size = 66, fit?: CaptionFit): boolean {
+  const tokens = text.trim().split(/\s+/u);
+  // With measured widths, one unbreakable word is drawn smaller instead of wrapping (captionScale).
+  if (fit) return captionLines(text,size,fit).length===1 && tokens.length>1 && fit.width(tokens.join(" "))>fit.limit;
+  return captionLines(text,size).length===1 && captionWidth(tokens.join(" "))>perLine(size);
 }
 
 /* Display screens (engine/caption_screens.py `display_screens`): a verbatim or condensed cue too long for two lines is
@@ -125,7 +235,9 @@ function cost(tokens: string[], cut: number, gaps: number[] | null): number {
   return total;
 }
 
-function layout(tokens: string[], limit: number): string[] {
+type Width = (text: string) => number;
+
+function layout(tokens: string[], limit: number, captionWidth: Width): string[] {
   const text = tokens.join(" ");
   if (captionWidth(text) <= limit || tokens.length === 1) return [text];
   let best: [number, string[]] | null = null;
@@ -148,20 +260,20 @@ function layout(tokens: string[], limit: number): string[] {
   return [...out, row.join(" ")];
 }
 
-function fits(tokens: string[], limit: number): boolean {
-  const rows = layout(tokens, limit);
+function fits(tokens: string[], limit: number, captionWidth: Width): boolean {
+  const rows = layout(tokens, limit, captionWidth);
   return rows.length <= 2 && rows.every(row => captionWidth(row) <= limit);
 }
 
-function screenStarts(tokens: string[], limit: number, gaps: number[] | null, seconds: number[]): number[] {
+function screenStarts(tokens: string[], limit: number, gaps: number[] | null, seconds: number[], captionWidth: Width): number[] {
   const count = tokens.length;
-  if (fits(tokens, limit)) return [0];
+  if (fits(tokens, limit, captionWidth)) return [0];
   const best: [number, number | null][] = Array.from({ length: count + 1 }, () => [Infinity, null]);
   best[0] = [0, null];
   for (let end = 1; end <= count; end++) {
     for (let start = end - 1; start >= 0; start--) {
       const piece = tokens.slice(start, end);
-      if (!fits(piece, limit) && end - start > 1) break;
+      if (!fits(piece, limit, captionWidth) && end - start > 1) break;
       if (best[start][0] === Infinity) continue;
       let total = best[start][0] + (end < count ? cost(tokens, end, gaps) : 0);
       total += 3 * piece.slice(0, -1).filter(token => SENTENCE_END.test(token)).length;
@@ -182,7 +294,7 @@ function screenStarts(tokens: string[], limit: number, gaps: number[] | null, se
 
 type Timed = { start: number; end: number };
 
-function tokenTimes(cue: DisplayCue, tokens: string[]): [[number, number][], boolean] {
+function tokenTimes(cue: DisplayCue, tokens: string[], captionWidth: Width): [[number, number][], boolean] {
   const words = cue.words || [];
   const number = (value: unknown) => typeof value === "number" || typeof value === "boolean";
   let usable = words.length > 0 && words.every(word => word !== null && typeof word === "object" && !Array.isArray(word)
@@ -222,17 +334,18 @@ function tokenTimes(cue: DisplayCue, tokens: string[]): [[number, number][], boo
 }
 
 /** The screens a cue is drawn as in the export, in order. One screen, the cue itself, when it fits two lines or cannot be cut. */
-export function displayScreens(cue: DisplayCue, size = 66): DisplayScreen[] {
+export function displayScreens(cue: DisplayCue, size = 66, fit?: CaptionFit): DisplayScreen[] {
   const whole = [{ start: cue.start, end: cue.end, text: cue.text }];
   const mode = cue.textMode === undefined ? "verbatim" : cue.textMode;
   const text = cue.text ?? "";
   if ((mode !== "verbatim" && mode !== "condensed") || text.includes("\n") || text.includes("\\N")) return whole;
-  const limit = perLine(size);
+  const limit = fit ? fit.limit : perLine(size);
+  const width = fit ? fit.width : captionWidth;
   const tokens = pySplit(text);
-  if (tokens.length < 2 || fits(tokens, limit)) return whole;
-  const [times, measured] = tokenTimes(cue, tokens);
+  if (tokens.length < 2 || fits(tokens, limit, width)) return whole;
+  const [times, measured] = tokenTimes(cue, tokens, width);
   const gaps = measured ? tokens.slice(0, -1).map((_, i) => times[i + 1][0] - times[i][1]) : null;
-  const starts = screenStarts(tokens, limit, gaps, [...times.map(([start]) => start), cue.end]);
+  const starts = screenStarts(tokens, limit, gaps, [...times.map(([start]) => start), cue.end], width);
   if (cue.end - cue.start < 0.1 * starts.length) return whole;
   return starts.map((first, index) => {
     const last = index + 1 < starts.length ? starts[index + 1] : tokens.length;
@@ -251,18 +364,18 @@ const screenCache = new Map<string, DisplayScreen[]>();
  * Each screen breaks as `captionLines` breaks it, so this is one or two lines except for a single word too wide for a line.
  * Overlay cues and text with its own line breaks are not cut and come back as written.
  */
-export function displayLinesAt(cue: DisplayCue, t: number, size = 66): string[] | null {
+export function displayLinesAt(cue: DisplayCue, t: number, size = 66, fit?: CaptionFit): string[] | null {
   const mode = cue.textMode === undefined ? "verbatim" : cue.textMode;
   if (mode === "overlay" || cue.text.includes("\n") || cue.text.includes("\\N"))
     return cue.start <= t && t < cue.end ? [cue.text] : null;
   if (t < cue.start - 1 || t > cue.end + 1) return null;            // screens never leave the cue's interval
-  const key = JSON.stringify([size, cue.start, cue.end, mode, cue.text, cue.words ?? null]);
+  const key = JSON.stringify([size, fit?.id ?? null, cue.start, cue.end, mode, cue.text, cue.words ?? null]);
   let screens = screenCache.get(key);
   if (!screens) {
-    screens = displayScreens(cue, size);
+    screens = displayScreens(cue, size, fit);
     if (screenCache.size >= 500) screenCache.delete(screenCache.keys().next().value as string);
     screenCache.set(key, screens);
   }
   const screen = screens.find(item => item.start <= t && t < item.end);
-  return screen ? captionLines(screen.text, size) : null;
+  return screen ? captionLines(screen.text, size, fit) : null;
 }

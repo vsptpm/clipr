@@ -53,7 +53,7 @@ def per_line(size=66):
     return max(8, int(USABLE_WIDTH/(size*ADVANCE)))
 
 
-def lines(tokens, limit):
+def lines(tokens, limit, width=width):
     """The tokens laid out as lines no wider than `limit`, breaking at the best point when two lines are needed."""
     text = " ".join(tokens)
     if width(text) <= limit or len(tokens) == 1:
@@ -80,19 +80,21 @@ def lines(tokens, limit):
 LINE_BREAK = "\u2028"      # stands for the chosen line break inside a cue's text; one character, so offsets stay valid
 
 
-def with_break(text, size=66, limit=None):
+def with_break(text, size=66, limit=None, fit=None):
     """The text with LINE_BREAK where its two lines divide, when it fits two lines and needs both; else the text as it is.
 
     The renderer wraps by its own font measure, which can differ from this estimate by a few glyphs, and then a screen
     cut to two lines burns in as three (2 of 116 Malayalam screens measured in sprint 19). Writing the break and turning
     the renderer's wrapping off for that cue keeps exactly these two lines; a line a little wider than the estimate
     still has the right-hand margin to spread into."""
-    limit = limit or per_line(size)
+    limit, measure = (fit.limit, fit.width) if fit else (limit or per_line(size), width)
     tokens = text.split()
     if len(tokens) < 2:
         return text
-    rows = lines(tokens, limit)
-    if len(rows) != 2 or any(width(row) > limit for row in rows):
+    rows = lines(tokens, limit, measure)
+    # Measured fitting (CAP-023) keeps the two lines even when one holds a word wider than the line: that screen is
+    # drawn smaller (caption_metrics.scale) instead of being left to the renderer's wrapping.
+    if len(rows) != 2 or (not fit and any(measure(row) > limit for row in rows)):
         return text                                   # one word wider than a line: the renderer wraps it
     # The first whitespace character after the first line's last word becomes the break; other spacing is kept.
     words = len(rows[0].split())
@@ -101,8 +103,9 @@ def with_break(text, size=66, limit=None):
     return text[:cut]+LINE_BREAK+text[cut+1:]
 
 
-def fits(tokens, limit):
-    return len(lines(tokens, limit)) <= 2 and all(width(row) <= limit for row in lines(tokens, limit))
+def fits(tokens, limit, width=width):
+    rows = lines(tokens, limit, width)
+    return len(rows) <= 2 and all(width(row) <= limit for row in rows)
 
 
 def boundary_cost(tokens, cut, gaps):
@@ -122,17 +125,17 @@ def boundary_cost(tokens, cut, gaps):
     return cost
 
 
-def split(tokens, limit, gaps=None, seconds=None):
+def split(tokens, limit, gaps=None, seconds=None, width=width):
     """Indexes where new screens start, chosen so every screen fits two lines and the breaks cost least."""
     count = len(tokens)
-    if fits(tokens, limit):
+    if fits(tokens, limit, width):
         return [0]
     best = [(float("inf"), None)]*(count+1)
     best[0] = (0.0, None)
     for end in range(1, count+1):
         for start in range(end-1, -1, -1):
             piece = tokens[start:end]
-            if not fits(piece, limit):
+            if not fits(piece, limit, width):
                 if end-start > 1:
                     break
             if best[start][0] == float("inf"):
@@ -155,7 +158,7 @@ def split(tokens, limit, gaps=None, seconds=None):
     return starts[::-1]
 
 
-def token_times(cue, tokens):
+def token_times(cue, tokens, width=width):
     """(start, end) per token, whether they were measured, and the cue's word entries grouped by token.
 
     Measured word times are used only when the words spell the text in order and each starts after the one
@@ -214,22 +217,22 @@ def join(cues, gap=0.5):
     return [{key: value for key, value in cue.items() if key != "joinable"} for cue in out]
 
 
-def shape(cues, size=66, limit=None):
+def shape(cues, size=66, limit=None, fit=None):
     """Cues cut into screens of at most two lines. Overlay and condensed cues, and cues that already fit, are returned as they are.
 
     A cue whose word times do not spell its text is still cut, with the time shared out by length and its word
     times dropped: the renderer could not have highlighted those words either.
     """
-    limit = limit or per_line(size)
+    limit, measure = (fit.limit, fit.width) if fit else (limit or per_line(size), width)
     out = []
     for cue in cues:
         tokens = cue.get("text", "").split()
-        if cue.get("textMode", "verbatim") != "verbatim" or len(tokens) < 2 or fits(tokens, limit):
+        if cue.get("textMode", "verbatim") != "verbatim" or len(tokens) < 2 or fits(tokens, limit, measure):
             out.append(cue)
             continue
-        times, measured, groups = token_times(cue, tokens)
+        times, measured, groups = token_times(cue, tokens, measure)
         gaps = [times[i+1][0]-times[i][1] for i in range(len(tokens)-1)] if measured else None
-        starts = split(tokens, limit, gaps, [start for start, _ in times]+[cue["end"]])
+        starts = split(tokens, limit, gaps, [start for start, _ in times]+[cue["end"]], measure)
         if cue["end"]-cue["start"] < 0.1*len(starts):         # a cue with no time to share: screens would overlap
             out.append(cue)
             continue
@@ -251,7 +254,7 @@ def shape(cues, size=66, limit=None):
     return out
 
 
-def display_screens(cue, size=66, limit=None):
+def display_screens(cue, size=66, limit=None, fit=None):
     """The screens a verbatim or condensed cue is drawn as, so that none needs more than two lines. The cue is not changed.
 
     A cue that fits two lines is one screen. A longer one, such as a cue written by hand or saved before screens were
@@ -264,7 +267,7 @@ def display_screens(cue, size=66, limit=None):
     text = cue.get("text", "")
     if mode not in ("verbatim", "condensed") or "\n" in text or "\\N" in text:
         return [cue]
-    pieces = shape([dict(cue, textMode="verbatim")], size, limit)
+    pieces = shape([dict(cue, textMode="verbatim")], size, limit, fit)
     if len(pieces) < 2:
         return [cue]
     out = []
@@ -295,14 +298,14 @@ def hold(cues, minimum=MINIMUM_SECONDS):
     return out
 
 
-def report(cues, size=66, limit=None):
+def report(cues, size=66, limit=None, fit=None):
     """Layout facts about a list of cues, for measurement: line counts, break quality and reading speed."""
-    limit = limit or per_line(size)
-    rows = [lines(cue["text"].split(), limit) for cue in cues if cue.get("text")]
+    limit, measure = (fit.limit, fit.width) if fit else (limit or per_line(size), width)
+    rows = [lines(cue["text"].split(), limit, measure) for cue in cues if cue.get("text")]
     lengths = [cue["end"]-cue["start"] for cue in cues if cue.get("text")]
     speeds = [width(cue["text"])/max(0.05, length) for cue, length in zip([c for c in cues if c.get("text")], lengths)]
     last = [cue["text"].split()[-1] for cue in cues if cue.get("text")]
-    return dict(screens=len(rows), overTwoLines=sum(len(row) > 2 for row in rows), overWidth=sum(any(width(line) > limit for line in row) for row in rows),
+    return dict(screens=len(rows), overTwoLines=sum(len(row) > 2 for row in rows), overWidth=sum(any(measure(line) > limit for line in row) for row in rows),
                 endOnSentence=sum(bool(SENTENCE_END.search(word)) for word in last), endOnClause=sum(bool(CLAUSE_END.search(word)) for word in last),
                 endOnDanglingWord=sum(word.lower() in DANGLING for word in last),
                 fasterThanReadingSpeed=sum(speed > READING_SPEED for speed in speeds), shorterThanMinimum=sum(length < MINIMUM_SECONDS for length in lengths),

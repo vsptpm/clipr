@@ -16,7 +16,10 @@ POSITIONS = {"lower":(2,300), "middle":(2,655), "upper":(8,245)}
 # "seam" centres two lines on the join of a two-person split (y = 960), between the upper subject and the lower one.
 PLACEMENTS = dict(POSITIONS,**{"lower-edge":(2,220), "upper-edge":(8,150), "raised":(2,480), "dropped":(8,420),
                                "seam":(2,885)})
-STYLE_FIELDS = {"template","font","size","stroke","shadow","position","color","activeColor","wrap"}
+# `malayalamFont` (CAP-023): the font Malayalam is drawn in ("noto" or "sangam", engine/caption_metrics.py). A style that
+# has it is fitted by measured widths; a style without it is laid out as before.
+STYLE_FIELDS = {"template","font","size","stroke","shadow","position","color","activeColor","wrap","malayalamFont"}
+MALAYALAM_FONTS = ("noto","sangam")
 
 
 def settings(value):
@@ -32,6 +35,8 @@ def settings(value):
         raise ValueError("Invalid caption font family")
     if style["position"] not in (*POSITIONS,"auto") or style["wrap"] not in ("smart","even"):
         raise ValueError("Invalid caption position or wrapping")
+    if "malayalamFont" in style and style["malayalamFont"] not in MALAYALAM_FONTS:
+        raise ValueError("Unknown Malayalam caption font")
     for name,lo,hi in (("size",24,105),("stroke",0,12),("shadow",0,10)):
         if type(style[name]) is not int or not lo<=style[name]<=hi:
             raise ValueError(f"Invalid caption {name}")

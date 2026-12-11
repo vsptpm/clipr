@@ -14,6 +14,7 @@ from .captions import WORD_TIMINGS, trim_cue
 from .duration import media_limit
 from .timeline import story_mapping
 from .malayalam_text import display as malayalam_display, is_malayalam
+from . import caption_metrics
 
 INPUT = ["-protocol_whitelist", "file", "-f", "mov"]
 
@@ -405,7 +406,7 @@ def caption_lines(caption, style=None, position=None):
     """
     style = style or settings(None)
     caption = drawn(caption)
-    for screen in display_screens(caption,style["size"]):
+    for screen in display_screens(caption,style["size"],fit=caption_metrics.fit(style)):
         yield from screen_lines(screen,style,position)
 
 
@@ -433,8 +434,11 @@ def script_runs(text, style):
     if not any(is_malayalam(ch) for ch in text):
         return text
     base = "\\fn%s\\b%d" % (style["font"],1 if style["template"] in ("bold","dynamic") else 0)
-    # A caption font the owner chose that is itself a Malayalam font is kept; otherwise the Malayalam font is used.
-    font = style["font"] if "malayalam" in str(style["font"]).lower() else MALAYALAM_FONT
+    # The style's Malayalam font when it names one (CAP-023). Otherwise, as before: a caption font the owner chose
+    # that is itself a Malayalam font is kept, else the default Malayalam font.
+    chosen = caption_metrics.resolve(style)
+    font = caption_metrics.FONTS[chosen]["family"] if chosen else (
+        style["font"] if "malayalam" in str(style["font"]).lower() else MALAYALAM_FONT)
     pieces = re.split(r"(\{[^}]*\})",text)
     return "".join(piece if piece.startswith("{") else
                    _RUN.sub(lambda run: "{\\fn%s\\b1}%s{%s}" % (font,run[0],base),piece) for piece in pieces)
@@ -447,12 +451,17 @@ def screen_lines(caption, style, position=None):
     def line(start, end, text):
         if LINE_BREAK in text:              # the screen's own two lines, unwrapped by the renderer
             text = "{\\q2}"+text.replace(LINE_BREAK,"\\N")
+        # One word wider than the safe area cannot be broken: only that screen is drawn smaller (CAP-023).
+        scale = caption_metrics.scale(re.sub(r"\{[^}]*\}","",text),style)
+        if scale<1:
+            size = "\\fs%d" % int(style["size"]*scale)
+            text = "{%s}" % size + text.replace("{\\r}","{\\r%s}" % size)
         return f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Clipr,,0,0,{margin},,{place}{script_runs(text,style)}"
 
     text = caption["text"]
     mode = caption.get("textMode","verbatim")
     if mode!="overlay" and "\n" not in text and "\\N" not in text:
-        text = with_break(text,style["size"])
+        text = with_break(text,style["size"],fit=caption_metrics.fit(style))
     if mode=="overlay":
         yield f"Dialogue: 1,{ass_time(caption['start'])},{ass_time(caption['end'])},Clipr,,0,0,0,,{{\\an8}}{script_runs(text,style)}"
         return

@@ -22,7 +22,7 @@ from engine.routing import Router, load_settings, slot
 from engine.workspace import ResourceLimit, check_disk, check_memory, sweep
 from . import expiry, local_files
 from .external_processing import LOCAL_ONLY_REASON, LOCAL_ONLY_VIDEO, restricted_transcript
-from .store import caption_screens_for, database, defer, root, record_candidates, selection_summary, source_title, speech_arguments, transition
+from .store import caption_appearance, caption_screens_for, database, defer, root, record_candidates, selection_summary, source_title, speech_arguments, transition
 
 
 def heartbeat():
@@ -717,7 +717,7 @@ def run_transcript_highlights(job):
         track = local_discovery.caption_track(info,config["language"])
     else:
         track = caption_track(info,config["language"])
-    template = config.get("caption","karaoke")
+    template = caption_appearance(config)        # the appearance the new clips are saved with: its font decides the fitting
     for clip in clips:
         clip["captions"] = caption_screens_for(project_captions(track,clip["startSeconds"],clip["endSeconds"]),template)
     for story in stories:

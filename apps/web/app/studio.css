@@ -338,12 +338,23 @@ textarea { min-height: 59px; resize: vertical; }
   size-adjust: 84.7%; font-weight: 400; unicode-range: U+0D00-0D7F, U+200C-200D, U+25CC; }
 @font-face { font-family: "Clipr Caption"; src: local("MalayalamSangamMN-Bold"), local("Malayalam Sangam MN Bold"), local("NotoSansMalayalam-SemiBold"), local("Noto Sans Malayalam SemiBold");
   size-adjust: 84.7%; font-weight: 700; unicode-range: U+0D00-0D7F, U+200C-200D, U+25CC; }
+/* CAP-023: the same faces with Noto Sans Malayalam SemiBold for Malayalam, for clips that choose it. Its size adjustment
+   (80.7%) is the font's em over its ascent plus descent, as libass sizes it, scaled as measured for the Apple fonts. */
+@font-face { font-family: "Clipr Caption Noto"; src: local("Arial"), local("ArialMT"); size-adjust: 89.5%; unicode-range: U+0000-0CFF, U+0D80-10FFFF; }
+@font-face { font-family: "Clipr Caption Noto"; src: local("NotoSansMalayalam-SemiBold"), local("Noto Sans Malayalam SemiBold"), local("MalayalamSangamMN-Bold");
+  size-adjust: 80.7%; font-weight: 400; unicode-range: U+0D00-0D7F, U+200C-200D, U+25CC; }
+@font-face { font-family: "Clipr Caption Noto"; src: local("NotoSansMalayalam-SemiBold"), local("Noto Sans Malayalam SemiBold"), local("MalayalamSangamMN-Bold");
+  size-adjust: 80.7%; font-weight: 700; unicode-range: U+0D00-0D7F, U+200C-200D, U+25CC; }
+.sourceCaption.caption-ml-noto { font-family: "Clipr Caption Noto", Arial, "Noto Sans Malayalam", "Nirmala UI", sans-serif; }
 .sourceCaption { --caption-size: 66; --caption-stroke: 4; --caption-shadow: 2; position: absolute; left: 10.65cqw; right: 15.74cqw; bottom: 27.78cqw; margin: 0;
-  font-family: "Clipr Caption", Arial, "Noto Sans Malayalam", "Nirmala UI", sans-serif; font-size: calc(var(--caption-size) / 10.8 * 1cqw); line-height: 1.22;
+  font-family: "Clipr Caption", Arial, "Noto Sans Malayalam", "Nirmala UI", sans-serif; font-size: calc(var(--caption-size) / 10.8 * 1cqw);
+  /* The export's two lines are closer together than the 73 px (at size 60) of a 1.22 line height, which drew the upper line of every two-line caption about 15 px too high. The padding keeps one-line
+     captions and both lines where the export draws them, within a pixel or two (CAP-023). */
+  line-height: 1.0333; padding-block: calc(var(--caption-size) * 0.0933 / 10.8 * 1cqw) calc(var(--caption-size) * 0.0267 / 10.8 * 1cqw);
   white-space: pre-line; text-align: center; color: var(--canvas-ink); -webkit-text-stroke: calc(var(--caption-stroke) / 5.4 * 1cqw) var(--canvas-deep);
   paint-order: stroke fill;
   text-shadow: calc(var(--caption-shadow) / 10.8 * 1cqw) calc(var(--caption-shadow) / 10.8 * 1cqw) 0 var(--canvas-caption-drop); }
-.sourceOverlay { inset: 7% 6% auto; font-size: clamp(.63rem,1vw,.86rem); padding: 4px 5px; border-radius: 4px; background: var(--canvas-chip);
+.sourceOverlay { inset: 7% 6% auto; font-size: clamp(.63rem,1vw,.86rem); line-height: 1.22; padding: 4px 5px; border-radius: 4px; background: var(--canvas-chip);
   color: var(--canvas-ink); -webkit-text-stroke: 0; white-space: normal; }
 .caption-upper { top: 22.69cqw; bottom: auto; }
 .caption-middle { bottom: 60.65cqw; }

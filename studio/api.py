@@ -1051,13 +1051,13 @@ def rebuild_clip_captions(db, clip, row, track):
         for segment in timeline["segments"]:
             if segment.get("captionsEnabled",True) is False:
                 continue
-            style = (segment.get("captionAppearance") or {}).get("template",template)
+            style = {"template":template,**(segment.get("captionAppearance") or {})}
             segment["captions"] = source_annotations(caption_screens_for(
                 project_captions(track,segment["startSeconds"],segment["endSeconds"]),style),segment["startSeconds"])
             changed += 1
         version = 3
     else:
-        style = (timeline.get("captionAppearance") or {}).get("template",template)
+        style = {"template":template,**(timeline.get("captionAppearance") or {})}
         timeline["captions"] = caption_screens_for(project_captions(track,timeline["startSeconds"],timeline["endSeconds"]),style)
         changed, version = 1, 2
     try:
@@ -1290,6 +1290,14 @@ def recalculate_layout(key: str):
 
 class DefaultLayout(BaseModel):
     layout: Literal["auto","fit","center","split","track","full-frame"]
+
+
+@app.get("/api/settings/caption-fonts")
+def caption_fonts():
+    """The Malayalam caption fonts on offer and which are installed on this computer (CAP-023)."""
+    from engine import caption_metrics
+    return {"installed":caption_metrics.available(),"default":caption_metrics.default_font(),
+            "fonts":[dict(id=key,label=font["label"]) for key,font in caption_metrics.FONTS.items()]}
 
 
 @app.get("/api/settings/layout")

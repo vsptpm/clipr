@@ -272,16 +272,30 @@ def defer(db, job, due, reason):
 
 
 
+def caption_appearance(config):
+    """The caption appearance new clips start with. Malayalam and mixed projects name the Malayalam caption font
+    (CAP-023): Noto Sans Malayalam SemiBold when installed, and their lines are fitted by measured widths."""
+    from engine import caption_metrics
+    look = {"template":config.get("caption","karaoke")}
+    if str(config.get("language") or "").split("-")[0]=="ml" or config.get("language_choice")=="mixed":
+        look["malayalamFont"] = caption_metrics.default_font()
+    return look
+
+
 def caption_screens_for(cues, template="karaoke"):
     """Recognised cues cut into two-line screens before they are saved with a candidate. Saved captions count as the
     user's and are rendered exactly, so a long recogniser cue (Sherpa rows run to 12 s) would otherwise burn in as a
     wall of text. Every word is kept in order. Each screen says how its time was found: `estimated` when it is shared
     out by length (no word times), `recognised` when it comes from the recogniser's word times. Neither is a verified
     forced alignment."""
-    from engine import caption_screens
+    from engine import caption_metrics, caption_screens
     from engine.caption_styles import settings as caption_settings
-    size = caption_settings({"template":template})["size"]
-    screens = caption_screens.hold(caption_screens.shape(caption_screens.join(cues),size))
+    # `template` is a template name or a whole caption appearance (its size and Malayalam font decide the fitting).
+    try:
+        style = caption_settings(dict(template) if isinstance(template,dict) else {"template":template})
+    except ValueError:
+        style = caption_settings({"template":template.get("template","karaoke") if isinstance(template,dict) else "karaoke"})
+    screens = caption_screens.hold(caption_screens.shape(caption_screens.join(cues),style["size"],fit=caption_metrics.fit(style)))
     return [dict(cue,timing=(cue["words"][0].get("timing") or "recognised") if cue.get("words") else "estimated") for cue in screens]
 
 
@@ -297,7 +311,7 @@ def caption_layout(timeline, candidate, template="karaoke"):
     Malayalam vlog). They render exactly as saved, so such a cue burns in as a block of five or more lines. `edited`
     says whether the captions differ from the ones the clip was created with: those are the user's and are only
     replaced on explicit confirmation."""
-    from engine import caption_screens
+    from engine import caption_metrics, caption_screens
     from engine.caption_styles import settings as caption_settings
     screens = over = 0
     longest = 0.0
@@ -307,11 +321,11 @@ def caption_layout(timeline, candidate, template="karaoke"):
         # As the export does: a cut without a saved appearance is drawn with the karaoke template.
         style = (cut.get("captionAppearance") or {}).get("template","karaoke")
         try:
-            size = caption_settings({**(cut.get("captionAppearance") or {}),"template":style})["size"]
+            look = caption_settings({**(cut.get("captionAppearance") or {}),"template":style})
         except ValueError:
-            size = caption_settings({"template":style})["size"]
+            look = caption_settings({"template":style})
         cues = [cue for cue in cut.get("captions") or [] if cue.get("text") and cue.get("textMode","verbatim")!="overlay"]
-        facts = caption_screens.report(cues,size)
+        facts = caption_screens.report(cues,look["size"],fit=caption_metrics.fit(look))
         screens += facts["screens"]
         over += facts["overTwoLines"]
         longest = max([longest]+[float(cue["end"])-float(cue["start"]) for cue in cues if "end" in cue and "start" in cue])
@@ -401,6 +415,7 @@ def record_candidates(db, project, report):
         item = json.loads(entry["candidate"])
         old[signature(item)] = (entry["id"],item)
     template = json.loads(row["config"])["caption"]
+    look = caption_appearance(json.loads(row["config"]))
     # New clips of a project set to normalised audio start with the engine's loudness normalisation on. The editor's
     # Audio control turns it off per clip. A project saved before the setting has no value: its clips keep the source level.
     normalised = json.loads(row["config"]).get("audio")=="normalised"
@@ -426,7 +441,7 @@ def record_candidates(db, project, report):
         # Layout control overrides it per clip or cut. Clips saved before this are never changed.
         if "segments" in candidate:
             edit = dict(title=candidate["title"],output=candidate.get("output",{}),segments=[
-                dict(segment,captionAppearance={"template":template,**segment.get("captionAppearance",{})},
+                dict(segment,captionAppearance={**look,**segment.get("captionAppearance",{})},
                      framing=segment.get("framing") or {"mode":default_layout()},
                      **({"normaliseAudio":True} if normalised else {}))
                 for segment in candidate["segments"]])
@@ -435,7 +450,7 @@ def record_candidates(db, project, report):
             edit = {field:candidate[field] for field in ("title","startSeconds","endSeconds")}
             if candidate.get("transcriptGrounding") and "captions" in candidate:
                 edit["captions"] = candidate["captions"]
-            edit["captionAppearance"] = {"template":template}
+            edit["captionAppearance"] = dict(look)
             if normalised:
                 edit["normaliseAudio"] = True
             # A planner's layout suggestion stays in the candidate for reference; the clip starts on Automatic.

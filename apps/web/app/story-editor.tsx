@@ -6,7 +6,7 @@ import { applyLayoutToCuts, AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHO
   Splitter, useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions, type SavedLayout } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
-  type CaptionReview, type Cue, type PlaceCaptions, CaptionScreen, CaptionLayoutNotice, CaptionToggle } from "./caption-review";
+  type CaptionReview, type Cue, type PlaceCaptions, CaptionScreen, CaptionLayoutNotice, CaptionToggle, MalayalamFontSelect } from "./caption-review";
 import { clock, EmptyState, InspectorTabs, LoadingState, TimeInput, TimeRuler } from "./studio-ui";
 
 type Layout = "center" | "full-frame" | "fit" | "split" | "track" | "auto";
@@ -14,7 +14,7 @@ type Template = "minimal" | "karaoke" | "bold" | "dynamic";
 type Segment = {
   id: string; sourceVideoId: string; startSeconds: number; endSeconds: number; playbackSpeed?: number;
   framing?: { mode: Layout; centre?: number; left?: number; right?: number; headroom?: number; keyframes?: [number, number][]; fitRanges?: [number, number][]; planned?: boolean };
-  captions?: Cue[]; captionsEnabled?: boolean; captionAppearance?: { template: Template; position?: string };
+  captions?: Cue[]; captionsEnabled?: boolean; captionAppearance?: { template: Template; position?: string; malayalamFont?: string };
   normaliseAudio?: boolean; audioFadeMs?: number; purpose?: string;
   directorDecision?: { subject?: string; regionOfInterest?: string };
   evidence?: Partial<Record<"speech" | "visual" | "audioEvent",string>>;
@@ -413,6 +413,10 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
       </select></label>
       <CaptionPositionSelect value={segment.captionAppearance?.position}
         onChange={position => edit({captionAppearance:{...segment.captionAppearance,template:segment.captionAppearance?.template ?? "karaoke",position}})}/>
+      {/* CAP-023: one Malayalam font for the whole clip. Only the appearance changes: cues, times and text stay. */}
+      <MalayalamFontSelect value={segment.captionAppearance?.malayalamFont}
+        onChange={malayalamFont => change({...draft,segments:draft.segments.map(item => ({...item,
+          captionAppearance:{...item.captionAppearance,template:item.captionAppearance?.template ?? "karaoke",malayalamFont}}))},false)}/>
       {segment.captionAppearance?.position==="auto" ? <CaptionPlacementNote state={placement} positions={placement.placement?.segments?.[segment.id]}/> : null}
       <p className="hint">Cue times refer to the source video.</p>
       <CaptionCueList cues={segment.captions} max={duration} now={source && cutAt?.id===segment.id ? sourceAt : undefined} selected={selectedCue} current={currentCue<0 ? null : currentCue} change={editCue} remove={index => {

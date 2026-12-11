@@ -1,5 +1,6 @@
 import { malayalamDisplay } from "./malayalam";
-import { captionLines, needsMoreThanTwoLines, displayLinesAt } from "./caption-lines";
+import { captionLines, needsMoreThanTwoLines, displayLinesAt, captionFit, captionScale, type CaptionFit, type CaptionMetrics } from "./caption-lines";
+import metrics from "./caption-metrics.json";
 import { type CSSProperties, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, LocateFixed, Trash2 } from "lucide-react";
 import { TimeInput } from "./studio-ui";
@@ -109,7 +110,53 @@ export type CaptionPlacement = {
   cues?: (string | null)[]; segments?: Record<string,(string | null)[]>; approximate?: boolean;
 };
 export type PlaceCaptions = (timeline: object, signal: AbortSignal) => Promise<CaptionPlacement>;
-export type CaptionAppearance = { template?: string; position?: string; size?: number; stroke?: number; shadow?: number };
+export type CaptionAppearance = { template?: string; position?: string; size?: number; stroke?: number; shadow?: number;
+  /** CAP-023: the font Malayalam is drawn in. A clip that has it is fitted by measured widths; one without is laid out as before. */
+  malayalamFont?: string };
+
+/* The Malayalam caption fonts (engine/caption_metrics.py FONTS) and which are installed on this computer. A chosen font
+   that is not installed is drawn, and measured, as the installed one: the export does the same. */
+export const MALAYALAM_FONTS: [string, string][] = [["noto","Noto Sans Malayalam SemiBold"], ["sangam","Malayalam Sangam MN Bold"]];
+type FontState = { installed: Record<string, boolean>; default: string };
+let fontState: FontState = { installed: {noto: true, sangam: true}, default: "noto" };
+let fontRequest: Promise<FontState> | null = null;
+/** Which Malayalam caption fonts are installed here, asked once from the local API. */
+export function useCaptionFonts(): FontState {
+  const [state, setState] = useState(fontState);
+  useEffect(() => {
+    fontRequest ??= fetch("/api/settings/caption-fonts", {cache: "no-store"}).then(response => response.ok ? response.json() : fontState)
+      .then((value: FontState) => (fontState = value)).catch(() => fontState);
+    let current = true;
+    void fontRequest.then(value => { if (current) setState(value); });
+    return () => { current = false; };
+  }, []);
+  return state;
+}
+function resolvedFont(appearance: CaptionAppearance | undefined, fonts: FontState): string | null {
+  const chosen = appearance?.malayalamFont;
+  if (chosen!=="noto" && chosen!=="sangam") return null;
+  if (fonts.installed[chosen]) return chosen;
+  return ["sangam","noto"].find(other => fonts.installed[other]) ?? chosen;
+}
+const fitCache = new Map<string, CaptionFit>();
+function fitFor(font: string | null, size: number, bold: boolean): CaptionFit | undefined {
+  if (!font) return undefined;
+  const key = `${font}:${size}:${bold}`;
+  let fit = fitCache.get(key);
+  if (!fit) fitCache.set(key, fit = captionFit(metrics as unknown as CaptionMetrics, size, font, bold));
+  return fit;
+}
+
+/** Caption settings: the Malayalam font. Choosing one also turns on fitting by measured widths for the clip. */
+export function MalayalamFontSelect({ value, onChange }: { value?: string; onChange: (font: string) => void }) {
+  const fonts = useCaptionFonts();
+  return <label>Malayalam font<select data-malayalam-font value={value ?? ""} onChange={event => { if (event.target.value) onChange(event.target.value); }}>
+    {value ? null : <option value="">Malayalam Sangam MN Bold · earlier line fitting</option>}
+    {MALAYALAM_FONTS.map(([id,label]) => <option key={id} value={id} disabled={!fonts.installed[id]}>
+      {label}{fonts.installed[id] ? "" : " (not installed)"}</option>)}
+  </select>
+  <small className="hint">Lines are fitted to the real width of the chosen font, inside the caption margins. Caption text is not changed.</small></label>;
+}
 
 // Mirrors engine/caption_styles.py TEMPLATES (size, outline, shadow), so the preview draws what the export burns in.
 const TEMPLATE_STYLE: Record<string,{size:number,stroke:number,shadow:number,bold:boolean}> = {
@@ -126,9 +173,15 @@ export function CaptionScreen({ text, appearance, position, cue, at }: { text: s
   const stroke = typeof appearance?.stroke==="number" ? appearance.stroke : own.stroke;
   const shadow = typeof appearance?.shadow==="number" ? appearance.shadow : own.shadow;
   // A cue too long for two lines is shown as the export shows it: consecutive two-line screens (CAP-018).
-  const lines = ((cue && at!==undefined ? displayLinesAt(cue,at,size) : null) ?? captionLines(text,size)).map(malayalamDisplay);
-  return <p className={`sourceCaption caption-${position}`} data-caption-lines={lines.length}
-    style={{"--caption-size":String(size),"--caption-stroke":String(stroke),"--caption-shadow":String(shadow),fontWeight:own.bold ? 700 : undefined} as CSSProperties}>
+  const fonts = useCaptionFonts();
+  const font = resolvedFont(appearance,fonts);
+  const fit = fitFor(font,size,own.bold);
+  const lines = ((cue && at!==undefined ? displayLinesAt(cue,at,size,fit) : null) ?? captionLines(text,size,fit)).map(malayalamDisplay);
+  // One word wider than the safe area cannot be broken: only that screen is drawn smaller, as the export does (CAP-023).
+  const drawn = Math.trunc(size*captionScale(lines,fit));
+  return <p className={`sourceCaption caption-${position}${font ? ` caption-ml-${font}` : ""}`} data-caption-lines={lines.length}
+    data-caption-font={font ?? "earlier"} data-caption-drawn-size={drawn}
+    style={{"--caption-size":String(drawn),"--caption-stroke":String(stroke),"--caption-shadow":String(shadow),fontWeight:own.bold ? 700 : undefined} as CSSProperties}>
     {lines.join("\n")}</p>;
 }
 /** CC on the preview monitor (UIX-034). Hides captions in this preview only: nothing is saved, and the export still
@@ -191,7 +244,9 @@ export function CaptionLayoutNotice({ cues, appearance }: { cues?: Cue[]; appear
   const own = TEMPLATE_STYLE[appearance?.template ?? "karaoke"] ?? TEMPLATE_STYLE.karaoke;
   const size = typeof appearance?.size==="number" ? appearance.size : own.size;
   const spoken = (cues ?? []).filter(cue => cue.text && cue.textMode!=="overlay");
-  const walls = spoken.filter(cue => needsMoreThanTwoLines(cue.text,size)).length;
+  const fonts = useCaptionFonts();
+  const fit = fitFor(resolvedFont(appearance,fonts),size,own.bold);
+  const walls = spoken.filter(cue => needsMoreThanTwoLines(cue.text,size,fit)).length;
   const estimated = spoken.some(cue => (cue as Cue & {timing?: string}).timing==="estimated");
   if (!walls && !estimated) return null;
   return <div className="captionLayoutNotice">

@@ -6,13 +6,13 @@ import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, 
   Splitter, useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions, type SavedLayout } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
-  type Cue, type CaptionReview, type PlaceCaptions, CaptionScreen, CaptionLayoutNotice, CaptionToggle } from "./caption-review";
+  type Cue, type CaptionReview, type PlaceCaptions, CaptionScreen, CaptionLayoutNotice, CaptionToggle, MalayalamFontSelect } from "./caption-review";
 import { clock, InspectorTabs, TimeInput, TimeRuler } from "./studio-ui";
 
 type Style = "minimal" | "karaoke" | "bold" | "dynamic";
 export type Timeline = {
   title: string; startSeconds: number; endSeconds: number; captions?: Cue[];
-  captionAppearance?: { template: Style; size?: number; position?: string; font?: string; color?: string; activeColor?: string; stroke?: number; shadow?: number; wrap?: string };
+  captionAppearance?: { template: Style; size?: number; position?: string; font?: string; malayalamFont?: string; color?: string; activeColor?: string; stroke?: number; shadow?: number; wrap?: string };
   framing?: { mode: "center" | "fit" | "split" | "track" | "auto" | "full-frame"; centre?: number; left?: number; right?: number;
     headroom?: number; keyframes?: [number, number][]; fitRanges?: [number, number][]; planned?: boolean };
   output?: { width: number; height: number; fps: number; crf?: number };
@@ -255,6 +255,7 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
       {styles.map(([id,name]) => <option key={id} value={id}>{name}</option>)}</select></label>
     <CaptionPositionSelect value={appearance.position} onChange={position => setAppearance({position})}/>
     {appearance.position==="auto" ? <CaptionPlacementNote state={placement} positions={placement.placement?.cues}/> : null}
+    <MalayalamFontSelect value={appearance.malayalamFont} onChange={malayalamFont => setAppearance({malayalamFont})}/>
     <details className="formDisclosure">
       <summary>Advanced caption styling</summary><div className="formGrid">
         <label>Font family<input value={appearance.font ?? ""} placeholder="Default"

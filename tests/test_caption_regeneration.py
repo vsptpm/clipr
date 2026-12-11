@@ -56,8 +56,12 @@ class CaptionRegenerationTests(unittest.TestCase):
         first, silent = clip["timeline"]["segments"]
         self.assertGreater(len(first["captions"]), 2)
         self.assertEqual([w for cue in first["captions"] for w in cue["text"].split()], TEXT.split())
-        limit = cs.per_line(settings({"template": "minimal"})["size"])
-        self.assertTrue(all(cs.fits(cue["text"].split(), limit) for cue in first["captions"]))
+        # A Malayalam project's clips name their Malayalam font (CAP-023), so screens are fitted by measured widths.
+        from engine import caption_metrics
+        self.assertIn(first["captionAppearance"].get("malayalamFont"), ("noto", "sangam"))
+        rule = caption_metrics.fit(settings(first["captionAppearance"]))
+        self.assertTrue(rule.measured)
+        self.assertTrue(all(cs.fits(cue["text"].split(), rule.limit, rule.width) for cue in first["captions"]))
         self.assertTrue(all(10.0 <= cue["start"] < cue["end"] <= 22.0 for cue in first["captions"]), "inside the cut's source interval")
         self.assertNotIn("captions", silent, "a cut with captions off stays without captions")
         self.assertGreater(clip["revision"], self.clip["revision"])
