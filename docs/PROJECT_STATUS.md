@@ -1,8 +1,15 @@
 # Clipr project status
 
-Updated December 11, 2026 (font-aware caption fitting).
+Updated December 11, 2026 (runtime isolation plan).
 
 ## Current checkpoint
+
+- **Runtime isolation, December 11 (INF-020, release blocker). Investigated and planned; nothing changed.**
+  - **Finding:** every Studio launches exports from the repository folder, so engine changes there apply to the next export of the live and the development Studio without a restart.
+  - **Live impact so far:** none. The newest live export is from December 10; today's three live jobs ran before any code change.
+  - **Live impact if exported now:** the 23 of 44 live clips with Malayalam captions would be drawn with the newer caption code; the other 21 are identical.
+  - **Plan:** one self-contained directory per environment with its own code, build, configuration, storage and Python environment, shared read-only models, and guards that refuse a job when the code changed since start. [RUNTIME_ISOLATION_PLAN.md](RUNTIME_ISOLATION_PLAN.md)
+  - **Dev Studio (3020/8020):** runs `9643640` with the Malayalam font setting; the Mannan clip is unchanged and ready for the owner to set Noto and re-export.
 
 - **Caption fitting, December 11 (CAP-023, owner decision on Noto Sans Malayalam). Built and verified in the reproduction copy against exported frames; not on the dev or live Studio's running code.**
   - **Dev Studio (3020/8020):** restarted onto `7bca151` with approval; the Mannan project is unchanged (approved, revision 7, exports hash-identical).

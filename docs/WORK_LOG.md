@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Font-aware caption fitting built (December 11, CAP-023); dev Studio (3020/8020) runs `7bca151`: owner verification on the reproduction copy, then an approved dev Studio restart onto the commit. Before that: editorial intelligence programme done (December 11): owner decisions on EVL-022 and a fresh vlog next (EVL-026). Earlier: Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
+- **Next checkpoint:** Runtime isolation is a release blocker (INF-020): owner decisions in [RUNTIME_ISOLATION_PLAN.md](RUNTIME_ISOLATION_PLAN.md), then phase 1 in a worktree. Dev Studio (3020/8020) runs `9643640`; the owner sets Noto on the Mannan clip and re-exports. Before that: editorial intelligence programme done (December 11): owner decisions on EVL-022 and a fresh vlog next (EVL-026). Earlier: Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,23 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 11, 2026 · Dev Studio on `9643640`; runtime isolation investigated and planned (INF-020, release blocker)
+
+Tasks: INF-020 (raised to P1, M0), CAP-023 and CAP-022 (owner accepted; on the dev Studio). [Plan](RUNTIME_ISOLATION_PLAN.md)
+
+- **Approvals used.** Dev Studio restart onto `9643640`. Nothing else; the live Studio was not touched.
+- **Restart.** Queue idle; snapshot `pre-9643640-20261211-222511` verified; web stopped before the rebuild; all three processes restarted.
+- **Browser check (read-only).** Assets load; the Mannan project opens with its export; the Malayalam font selector offers both fonts; the saved clip is on the earlier fitting. On the unsaved draft, Noto fitted the joined word (size 51, 120–905 px) and a long two-line caption (120–905 px); the draft was undone and nothing saved. Clip (approved, revision 7) and exports hash-identical afterwards.
+- **Isolation investigation (read-only on live).**
+  - Live processes run from the repository folder with the default storage, `.next` and the shared `.venv`; exports start `python -m engine` from the folder.
+  - No live export since December 10 17:08; three live jobs today, all before 15:17, with no code change before 15:29.
+  - Caption output of 44 live clips, engine at `dc15cbc` against the folder: 21 identical, 23 different (all Malayalam).
+  - Live web build untouched since 14:37:23; live database has no newer tables; `.venv` unchanged since December 7; `.env` modified at 18:56.
+- **Plan.** Per-environment directories, pinned code and builds, per-environment configuration and storage, shared read-only models, guards, five phases, four owner decisions.
+- **Tests.** No code changed in this step; unit 727/727 and browser 17 of 17 suites stand from the previous entry.
+- **Provider usage.** None. No Gemini, model or dependency.
+- **Next.** Owner decisions in the plan; then phase 1 in a worktree.
 
 ## December 11, 2026 · Font-aware caption fitting (CAP-023), Noto default for new Malayalam clips, dev Studio on `7bca151`
 
