@@ -175,23 +175,41 @@ def build_release(revision, repo, label=None):
         with tarfile.open(archive) as tar:
             tar.extractall(stage, filter="data")
         archive.unlink()
-        environment = build_venv(stage/".venv", repo/".venv", stage)
         lock_file = "apps/web/package-lock.json"
         if sha256_file(stage/lock_file) != sha256_file(repo/lock_file) or not (repo/"apps/web/node_modules/.package-lock.json").is_file():
             raise EnvironmentError_("The checkout's installed Node packages are not the ones this revision locks")
-        clone(repo/"apps/web/node_modules", stage/"apps/web/node_modules")
-        record = dict(release=name, revision=full, short=short, tree=tree, label=label, code=runtime.code_hash(stage),
-                      built=time.strftime("%Y-%m-%dT%H:%M:%S%z"), source=str(repo), node=shutil.which("node"),
-                      packageLock=sha256_file(stage/lock_file), **environment)
-        (stage/runtime.RELEASE_FILE).write_text(json.dumps(record, indent=1)+"\n", encoding="utf-8")
-        for part in ("engine", "studio", runtime.RELEASE_FILE):
-            lock(stage/part)
+        # The folder gets its final name before the Python environment is made, so the environment names its own
+        # location. Until RELEASE.json is written the folder is not a release: nothing starts from it.
         stage.rename(final)
     except BaseException:
-        unlock(stage)
         shutil.rmtree(stage, ignore_errors=True)
         raise
+    try:
+        environment = build_venv(final/".venv", repo/".venv", final)
+        clone(repo/"apps/web/node_modules", final/"apps/web/node_modules")
+        record = dict(release=name, revision=full, short=short, tree=tree, label=label, code=runtime.code_hash(final),
+                      built=time.strftime("%Y-%m-%dT%H:%M:%S%z"), source=str(repo), node=shutil.which("node"),
+                      packageLock=sha256_file(final/lock_file), **environment)
+        (final/runtime.RELEASE_FILE).write_text(json.dumps(record, indent=1)+"\n", encoding="utf-8")
+        for part in ("engine", "studio", runtime.RELEASE_FILE):
+            lock(final/part)
+    except BaseException:
+        unlock(final)
+        shutil.rmtree(final, ignore_errors=True)
+        raise
     return record
+
+
+def remove_release(name):
+    """Delete a release that no environment uses."""
+    if not name or "/" in name or name.startswith("."):
+        raise EnvironmentError_(f"Invalid release {name!r}")
+    used = [path.parent.name for path in ENVIRONMENTS.glob("*/current") if path.resolve() == (RELEASES/name).resolve()] if ENVIRONMENTS.exists() else []
+    if used:
+        raise EnvironmentError_(f"Release {name} is used by {used}")
+    unlock(RELEASES/name)
+    shutil.rmtree(RELEASES/name)
+    return name
 
 
 def setup_models(repo):
@@ -564,6 +582,7 @@ def main(argv=None):
     moved = commands.add_parser("switch")
     moved.add_argument("name")
     moved.add_argument("--release", required=True)
+    commands.add_parser("remove-release").add_argument("release")
     commands.add_parser("status")
     commands.add_parser("install")
     args = parser.parse_args(argv)
@@ -586,6 +605,8 @@ def main(argv=None):
             result = switch(args.name, args.release)
         elif args.command == "install":
             result = install()
+        elif args.command == "remove-release":
+            result = remove_release(args.release)
         else:
             result = status()
     except EnvironmentError_ as exc:
