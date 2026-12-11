@@ -12,6 +12,18 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 
+## December 11, 2026 · Hook and engagement detection research
+
+- **Scope:** research only. Four external projects were checked by parallel research agents (repositories, model cards, papers); the yt-dlp heatmap was checked locally. No model downloaded, nothing installed, no Gemini call, no production code changed, EVL-020 untouched.
+- **Heatmap:**
+  - yt-dlp 2026.12.06 returns `heatmap` in the metadata `engine/download.py` already fetches but discards; none of our saved metadata has it.
+  - One metadata-only request per existing project video (2–3 s each, no media): Paalukachal and Singapore have 100 markers; the fitness vlog (33k views) has none.
+  - Diagnostic on 20 decided Paalukachal clips: no separation. Kept at `storage/validation/heatmap-research/`.
+- **Verdicts:** Most Replayed recommended as an optional fusion proposal source (EVD-035); Reel Runbook ideas only (EDT-033); Acliptic evaluation only for English (no licence, deletes Malayalam); SnapUGC rejected (CUDA-era stack, no licence, ignores speech); Lighthouse rejected for now (unchanged since our pin).
+- **Tasks:** EVD-035 and EDT-033 added (pending).
+- **Provider usage:** none.
+
+
 ## December 11, 2026 · Activation of `ddec42b` (owner approved)
 
 - **Scope:** the app fixes only: UIX-036, UIX-037 and RFM-010. No selector, default or editorial rule change.
