@@ -298,3 +298,20 @@ Tests cover:
 ### Verification
 
 See [WORK_LOG.md](WORK_LOG.md) for the December 11 maintenance entry and its test counts.
+
+## Sprint closed (December 11, owner decision)
+
+The owner accepted the maintenance report and closed the sprint with these decisions:
+
+- **DSC-010 decision:** live Discover activation is deferred.
+  - The implementation stays in sample mode, and `CLIPR_DISCOVER_LIVE` stays off.
+  - There will be no further Discover development for now.
+  - The local-files-only configuration ([LOCAL_FILES_ONLY.md](LOCAL_FILES_ONLY.md)) stays available for a future compliant deployment.
+- **Branding, as recorded by the owner** (not independently verified in this sprint):
+  - Google's API branding guidelines suggest the standard YouTube logo is more appropriate for a feature inside an independently useful application such as Clipr. The current Discover header uses the "Developed with YouTube" badge, which is unchanged because there is no further Discover development.
+  - Archived YouTube branding guidelines specify a 20 dp minimum digital height for the standard logo.
+  - The current minimum could not be verified from the official brand site. DSC-013 stays open.
+- **Evidence expiry:** the live API evidence still expires from 2027-01-09 (DSC-011). Use `studio/expiry.py`, or run `.venv/bin/python -m studio.expiry` by hand if no `main`-based worker is running.
+- **Constraints:** no further live API requests, Gemini requests, dependencies, infrastructure changes or production restarts.
+- **Release candidate:** the v0.1.1 candidate `3e543f7` is preserved and has no Discover code.
+- **Roadmap status:** DSC-001 to DSC-005, DSC-007 to DSC-010, DSC-012 and DSC-014 are deferred. DSC-011 is in progress and DSC-013 is pending.

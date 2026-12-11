@@ -1,6 +1,6 @@
 # Clipr project status
 
-Updated December 11, 2026 (Discover maintenance).
+Updated December 11, 2026 (Sprint 32 closed).
 
 ## Current checkpoint
 
@@ -23,6 +23,18 @@ Updated December 11, 2026 (Discover maintenance).
   - **Not done:** owner visual review; live rollout; EVL-022 owner decisions; Sprint 29 (deferred).
   - **Next:** owner review of http://127.0.0.1:3020, then one approved idle restart onto the latest commit. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md)
 
+- **Sprint 32 (Discover) closed, December 11 (owner decision on DSC-010).**
+  - Live Discover activation is deferred. The implementation stays in sample mode, with `CLIPR_DISCOVER_LIVE` off.
+  - No further Discover development for now.
+  - Local-files-only mode stays available for a future compliant deployment.
+  - Branding, as recorded by the owner:
+    - the standard YouTube logo suits a feature inside an independently useful application better;
+    - archived guidelines give a 20 dp minimum height;
+    - the current minimum is not verified, so DSC-013 stays open.
+  - The January 9 evidence expiry stays required (DSC-011).
+  - Roadmap counts reconciled: 287 tasks, 186 open.
+  - The candidate stays `3e543f7`.
+  - **Next:** owner visual acceptance of the v0.1.1 candidate, then an approved rollout by hash.
 - **Discover maintenance, December 11 (owner accepted Sprint 32 and the live test report). Built on `main`, not live.**
   - Discover is kept but disabled for live use until DSC-010 is decided. `CLIPR_DISCOVER_LIVE` is off by default and refuses live calls even with a key in `.env`.
   - `.env` is back to mode 600, and the keys were rescanned: none found in Git, history, storage or logs.

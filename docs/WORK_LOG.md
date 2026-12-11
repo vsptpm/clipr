@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Discover maintenance done (December 11); owner decision on DSC-010 next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
+- **Next checkpoint:** Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,24 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 11, 2026 · Sprint 32 closed: DSC-010 decided, roadmap counts reconciled
+
+The owner accepted the maintenance report and decided DSC-010: live Discover activation is deferred, and the implementation is kept in sample mode with `CLIPR_DISCOVER_LIVE` off. There will be no further Discover development for now.
+
+- **Recorded from the owner, not verified here.** Google's API branding guidelines suggest the standard YouTube logo is more appropriate for a feature within an independently useful application such as Clipr. Archived guidelines specify a 20 dp minimum digital height for the standard logo. The current minimum could not be verified from the official brand site, so DSC-013 stays open.
+- **Kept:**
+  - local-files-only configuration (DSC-012);
+  - January 9 evidence expiry (DSC-011);
+  - candidate `3e543f7`.
+- **Roadmap reconciled from the task rows.** There are 287 unique IDs, each with one detail row.
+  - The SRC-003 detail row was misplaced in the M2 list; it moved to Deferred features.
+  - The EVL-012 milestone row now says in progress, matching its detail row.
+  - The stale count table (271) was replaced.
+  - Totals: 101 completed, 80 in progress, 72 pending, 6 blocked, 28 deferred. 186 open: P0 6, P1 58, P2 81, P3 41; M0 60, M1 46, M2 57, M3 23.
+  - DSC-001 to DSC-005, DSC-007 to DSC-010, DSC-012 and DSC-014 moved to deferred.
+- **What this pass did.** Documentation only. No code change, test run, live API, Gemini or provider request, dependency, infrastructure change or restart.
+- **Next:** owner visual acceptance of `3e543f7`, then an approved rollout by hash.
 
 ## December 11, 2026 · Discover maintenance after owner acceptance (no live requests)
 
