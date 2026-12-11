@@ -49,6 +49,8 @@ Evidence: `storage/validation/autonomous/` (outside Git).
 
 ## Known limitations
 
+- **Rebuilding the web build while it is served breaks the page (INF-019):** stop the web server before any build. The rollout below already stops Studio first; the dev script now refuses to build while 3020 is running.
+
 - **No owner review yet:** the owner has not visually reviewed or accepted any part of this candidate. Nothing has run live.
 - **UIX-042 not checked live (UIX-052):** it has never been run against YouTube, and the download does not reuse its answer.
 - **Backup registry:** it records database snapshots only. Media, models and configuration still need the full backup procedure in [MVP_GUIDE.md](MVP_GUIDE.md). The release backup predates the registry, so the panel shows "Not recorded" until the first snapshot.

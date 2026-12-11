@@ -17,6 +17,7 @@ Updated December 11, 2026 (autonomous development programme).
     - Show in Finder for exports (UIX-055);
     - backup registry with the last verified backup shown (INF-017);
     - final independent review: six defects confirmed and fixed in `3e543f7` (INF-018): orphan cleanup scope, cross-site side-effect GETs, System refresh throttle, staged snapshots, `compare` with a folder, last good backup.
+  - **Dev Studio load failure fixed (INF-019):** stale build after an in-place rebuild, not a code defect; verified in headed Chrome.
   - **Proposed v0.1.1:** candidate `3e543f7`, not tagged; unit 651/651, browser 194/194 checks in 14 suites, sandbox provider usage none, 0 YouTube seconds. [RELEASE_v0.1.1-rc.md](RELEASE_v0.1.1-rc.md)
   - **Verified in the dev copy:** English and Malayalam exports, cancel, retry, crash recovery and persistence. Release backup verified unmodified. 4.0 GB of unreferenced failed test sandboxes removed (owner approved).
   - **Not done:** owner visual review; live rollout; EVL-022 owner decisions; Sprint 29 (deferred).
