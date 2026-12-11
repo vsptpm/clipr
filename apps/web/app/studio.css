@@ -849,3 +849,11 @@ kbd { padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 4px
 .layoutBatchProject > summary { cursor: pointer; font-weight: 600; }
 .layoutBatchBody { display: grid; gap: 8px; padding: 8px 0 4px; }
 .layoutBatchBody hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 4px 0; }
+
+/* UIX-057: the original YouTube address in the project header, and its field under Source assets. */
+.originalLink { display: inline-flex; align-items: center; gap: 2px; }
+.originalLink a { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; }
+.originalLink a:hover { text-decoration-color: currentColor; }
+.originalUrlForm { display: grid; gap: 6px; margin: 12px 0; }
+.originalUrlForm .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.originalUrlForm input { flex: 1 1 280px; min-width: 0; }

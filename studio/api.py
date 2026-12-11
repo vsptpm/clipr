@@ -491,8 +491,22 @@ def require_language(config, action):
                                 "evidence on file; the video title is not used.")
 
 
+def youtube_url(video):
+    return "https://www.youtube.com/watch?v="+video
+
+
+def original_url(db, row):
+    """UIX-057: the original YouTube address of a project and where it comes from. A YouTube project's is built from its
+    video ID; a project made from a local file has one only when the owner added it (project_links)."""
+    if not row["video"].startswith("local-"):
+        return youtube_url(row["video"]), "source"
+    found = db.execute("SELECT url FROM project_links WHERE project=?",(row["id"],)).fetchone()
+    return (found["url"], "owner") if found else (None, None)
+
+
 def summary(db,row):
     value = {k:row[k] for k in ("id","title","video","duration","created")}
+    value["originalUrl"], value["originalUrlFrom"] = original_url(db,row)
     value["config"] = json.loads(row["config"])
     value["hasSource"] = bool(row["source"])
     value["hasSubtitles"] = bool(row["subtitles"])
@@ -717,6 +731,7 @@ def delete_project(key: str):
         db.execute("DELETE FROM clip_feedback WHERE clip IN (SELECT id FROM clips WHERE project=?)",(key,))
         db.execute("DELETE FROM export_outdated WHERE clip IN (SELECT id FROM clips WHERE project=?)",(key,))
         db.execute("DELETE FROM export_identity WHERE clip IN (SELECT id FROM clips WHERE project=?)",(key,))
+        db.execute("DELETE FROM project_links WHERE project=?",(key,))
         for table in ("jobs","clips","asset_metadata","layout_plans"):
             db.execute(f"DELETE FROM {table} WHERE project=?",(key,))
         db.execute("DELETE FROM projects WHERE id=?",(key,))
@@ -1303,6 +1318,32 @@ def export_engine(db, clip):
     row = db.execute("SELECT * FROM export_identity WHERE clip=? AND media=?",(clip["id"],clip["media"])).fetchone()
     return None if row is None else dict(environment=row["environment"],release=row["release"],revision=row["revision"],
                                          code=row["code"][:12],at=row["at"])
+
+
+class OriginalUrl(BaseModel):
+    url: str = Field("",max_length=400)
+
+
+@app.put("/api/projects/{key}/original-url")
+def set_original_url(key: str, body: OriginalUrl):
+    """UIX-057: record (or, with an empty value, remove) the original YouTube address of a project made from a local
+    file. Only the link is stored: the project stays local, so its analysis routes, source and clips are unchanged, and
+    nothing is fetched from YouTube."""
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = required(db,"projects",key)
+        if not row["video"].startswith("local-"):
+            raise HTTPException(409,"This project's YouTube link comes from its source and cannot be changed here")
+        text = body.url.strip()
+        if not text:
+            db.execute("DELETE FROM project_links WHERE project=?",(key,))
+            return {"originalUrl":None,"originalUrlFrom":None}
+        try:
+            url = youtube_url(video_id(text))
+        except ValueError as exc:
+            raise HTTPException(422,"Enter a public YouTube address, such as https://youtu.be/… or https://www.youtube.com/watch?v=…") from exc
+        db.execute("INSERT OR REPLACE INTO project_links VALUES(?,?,?)",(key,url,time.time()))
+    return {"originalUrl":url,"originalUrlFrom":"owner"}
 
 
 @app.get("/api/runtime")

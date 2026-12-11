@@ -64,6 +64,9 @@ def database():
         CREATE TABLE IF NOT EXISTS export_outdated (
           clip TEXT PRIMARY KEY, media TEXT NOT NULL, reason TEXT NOT NULL, at REAL NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS project_links (
+          project TEXT PRIMARY KEY, url TEXT NOT NULL, at REAL NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS export_identity (
           clip TEXT PRIMARY KEY, media TEXT NOT NULL, environment TEXT, release TEXT, revision TEXT, code TEXT NOT NULL,
           root TEXT NOT NULL, python TEXT NOT NULL, at REAL NOT NULL

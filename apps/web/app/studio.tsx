@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
-import { Activity, ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight, ChevronUp, CirclePlay, CloudUpload, Download, Ellipsis, Film, FolderOpen,
+import { Activity, ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight, ChevronUp, CirclePlay, CloudUpload, Copy, Download, Ellipsis, ExternalLink, Film, FolderOpen,
   PanelsTopLeft, Pencil, Compass, Link2, Plus, Scissors, Search, Settings, Sparkles, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
 import { StoryEditor, StoryPlayback, type StoryTimeline } from "./story-editor";
 import { useSavedLayout, withPlan, type LayoutPlan, type SavedLayout } from "./editor-tools";
@@ -44,6 +44,9 @@ type Project = {
   id: string; title: string; video: string; duration: number; clipCount: number; created: number;
   hasSource: boolean; hasSubtitles: boolean; clips: Clip[]; jobs: Job[];
   hasTranscript?: boolean; externalAnalysisAllowed?: boolean;
+  /** UIX-057: the original YouTube address. From the video ID for a YouTube project ("source"); added by the owner for a
+   *  project made from a local file ("owner"); null when there is none. */
+  originalUrl?: string | null; originalUrlFrom?: "source" | "owner" | null;
   captions?: { source: string; note: string; backend?: string; experimental?: boolean };
   language?: LanguageState;
   selectionSummary?: { requested: number; nominated: number; rejected: number; shown: number; shortfall: number; sentence: string } | null;
@@ -204,6 +207,47 @@ function ClipPoster({clip,fallback}: {clip: Clip; fallback: React.ReactNode}) {
   const cut = "segments" in clip.timeline ? clip.timeline.segments[0] : clip.timeline;
   return failed || !cut ? <>{fallback}</> : <img src={`/api/clips/${clip.id}/poster?at=${cut.startSeconds}`} alt="" width={320} height={180}
     loading="lazy" onError={() => setFailed(true)}/>;
+}
+
+/** Puts text on the clipboard: the Clipboard API where the page may use it, else a selected hidden field. */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const field = document.createElement("textarea");
+    field.value = text;
+    field.setAttribute("readonly", "");
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    document.body.appendChild(field);
+    field.select();
+    try { return document.execCommand("copy"); } catch { return false; } finally { field.remove(); }
+  }
+}
+
+/** UIX-057: the original YouTube address in the project header: a link that opens in a new tab, and a copy button. */
+function OriginalLink({url, onCopied}: {url: string; onCopied: (copied: boolean) => void}) {
+  const shown = url.replace(/^https:\/\/(www\.)?/u, "");
+  return <span className="originalLink" data-original-url={url}>
+    <a href={url} target="_blank" rel="noopener noreferrer" title={`Open ${url} on YouTube`}><ExternalLink size={13} aria-hidden="true"/>{shown}</a>
+    <button type="button" className="iconButton small" data-copy-original-url aria-label="Copy YouTube link" title="Copy YouTube link"
+      onClick={() => void copyText(url).then(onCopied)}><Copy size={13}/></button>
+  </span>;
+}
+
+/** UIX-057: the original YouTube address of a project made from a local file. Only the link is saved: the project stays
+ *  local, and nothing is fetched from YouTube. */
+function OriginalUrlField({value, working, onSave}: {value: string; working: boolean; onSave: (url: string) => void}) {
+  const [url, setUrl] = useState(value);
+  return <form className="originalUrlForm" data-original-url-form onSubmit={event => { event.preventDefault(); onSave(url.trim()); }}>
+    <label htmlFor="original-url">Original YouTube URL <small className="hint">Optional. Shown in the project header with a copy button. The video stays the local file.</small></label>
+    <div className="actions">
+      <input id="original-url" type="url" value={url} placeholder="https://youtu.be/…" onChange={event => setUrl(event.target.value)}/>
+      <button className="button" disabled={working || url.trim()===value}>Save link</button>
+      {value ? <button type="button" className="button" disabled={working} onClick={() => onSave("")}>Remove</button> : null}
+    </div>
+  </form>;
 }
 
 function ProjectPoster({project}: {project: Project}) {
@@ -912,7 +956,12 @@ export default function Studio() {
               <div><div className="projectMeta"><span>{timestamp(detail.duration)} source</span><StatusPill state={detail.status?.state}
                 stage={detail.status?.stage}/>{BRACKETED.test(detail.title) ? <span className="tag" data-development>{BRACKETED.exec(detail.title)?.[1]}</span> : null}
                 {detail.sourceFile ? <span>Source on this computer</span> : null}
-                {detail.language ? <span>{languageNames[detail.language.choice] ?? detail.language.names[detail.language.applied] ?? detail.language.applied}</span> : null}</div>
+                {detail.language ? <span>{languageNames[detail.language.choice] ?? detail.language.names[detail.language.applied] ?? detail.language.applied}</span> : null}
+                {detail.originalUrl ? <OriginalLink url={detail.originalUrl} onCopied={copied => setToast(copied ? "YouTube link copied" : "Copy failed: select the link and copy it")}/> :
+                  detail.video.startsWith("local-") ? <button type="button" className="linkButton" data-add-original-url onClick={() => {
+                    setProjectTab("source");
+                    setTimeout(() => document.getElementById("original-url")?.focus(),50);
+                  }}>Add YouTube link</button> : null}</div>
                 <h1 title={detail.title}>{detail.title.replace(BRACKETED,"")}</h1></div></div>
             <div className="actions">
               <details className="menu"><summary className="iconButton" aria-label="Project actions" title="Project actions"><Ellipsis size={18}/></summary>
@@ -972,6 +1021,8 @@ export default function Studio() {
               },kind==="visual" ? "Visual moment added" : "Manual clip created")}/> : <div className="sourceEmpty" data-source-empty>
                 <Film size={22}/><div><strong>No local video yet</strong><p className="hint">Download the YouTube video below or attach
                 a matching file to watch it here, mark moments and export.</p></div></div>}
+            {detail.video.startsWith("local-") ? <OriginalUrlField key={detail.originalUrl ?? ""} value={detail.originalUrl ?? ""} working={working}
+              onSave={url => act(() => request(`projects/${detail.id}/original-url`,"PUT",{url}),url ? "YouTube link saved" : "YouTube link removed")}/> : null}
             {!detail.hasSource && !detail.video.startsWith("local-") ? <YouTubeDownload working={working}
               job={detail.jobs.find(job => job.kind==="source-download" && isActive(job))}
               onDownload={(height,rights) => act(() => request(`projects/${detail.id}/download`,"POST",{height,rights}),"Source download queued")}/> : null}

@@ -45,6 +45,7 @@ SUITES = {
     "discover":"browser/discover.mjs",
     "layout":"browser/layout.mjs",
     "captionfit":"browser/captionfit.mjs",
+    "originalurl":"browser/originalurl.mjs",
 }
 
 
