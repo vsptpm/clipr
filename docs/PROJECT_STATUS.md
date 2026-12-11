@@ -1,8 +1,19 @@
 # Clipr project status
 
-Updated December 10, 2026 (sprint 20).
+Updated December 11, 2026 (sprint 22).
 
 ## Current checkpoint
+
+- **Sprint 22, December 11: editorial refinement and candidate fusion (EVL-019, EDT-028, EDT-029, EDT-030, EVL-021, EDT-031, EDT-032, RFM-010; M0). Committed, not active; the live Studio still runs `1c8d833`.**
+  - **Owner ratings (human, blind):** density-v1 publishability 3.6/5, hook 4.2/5, alone 5/5, finished 4/5. Editorial-v1: 2.6/5, 3.6/5, 2/5, 2/5. Coverage improved, editorial quality did not. One baseline rating changed between sessions; not over-weighted.
+  - **Clip 9** (2453 s, 5/5, ends mid-dialogue): the finished thought and reaction end 13 s later (69.7 s whole). A pause alone was misleading, and so was a transcript gap: it was full of sound. No clean 60 s version by the rules.
+  - **Built, offline and evaluation only:**
+    - `engine/editorial_refine.py`: opening, context, payoff and ending judged apart; ending and context are gates. An ending is complete only with a closing form and a boundary after the reaction tail.
+    - `engine/candidate_fusion.py`: both selectors intact, proposals merged and refined. On the vlog, 23 of 68 refined stories pass, 5 picks by third 3/1/1; 12.7 s from source, peak 1.1 GB.
+  - **Diagnostic on the 10 rated clips** (development data): no unfinished clip marked complete. Context is too strict for 2 understood clips. Rule hook and density do not track owner ratings (EDT-032).
+  - **RFM-010:** saved Automatic layout in the quick preview (commit `af3dcfa`), sandbox only.
+  - **Waiting for the owner:** ratings of the 6-clip pack (`storage/validation/sprint22/blind-review/review.html`); a decision on the length limit for moments like clip 9; approval of an idle restart for UIX-036, UIX-037 and RFM-010.
+  - **Tests:** backend 545/545, TypeScript clean, browser 186/186 in 14 suites. No provider request, no model download. [SPRINT_22.md](SPRINT_22.md)
 
 - **Sprint 21, December 10: local editorial intelligence (EVL-018, EDT-025, EDT-026, EDT-022, EDT-024, EDT-027, UIX-036, UIX-037, RFM-010, EVL-019, EVL-020; M0). Committed, not active; the live Studio still runs `1c8d833`.**
   - **Owner evidence:** fitness vlog, 3 of 5 approved; rejections for weak hooks and bad endings; all 5 from the first 40 %. One test only.

@@ -1,5 +1,16 @@
 # Benchmark record
 
+## Sprint 22 · candidate fusion on the fitness vlog — December 11, 2026
+
+The source was the owner's 49 m 52 s Malayalam fitness vlog (development data). The machine was an M4 MacBook Air, measured with `/usr/bin/time -l`. These runs are evaluation only and never part of the production route. [SPRINT_22.md](SPRINT_22.md)
+
+| Run | Audio evidence | density-v1 | editorial-v1 | Fusion | Total | Peak memory |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cached transcript, audio and selector results | cached | saved | saved | 0.58 s | 0.62 s | 34 MB |
+| From the source, nothing cached | 11.6 s (loudness 50 ms + chunked YAMNet) | 0.27 s | 0.20 s | 0.56 s | 12.7 s | 1.10 GB |
+
+The owner's measured download (53 s) and transcription (54 s) bring the whole route to about 2 minutes. That figure is a sum of parts, not an end-to-end Studio run. Coverage: 140 proposals made 69 stories; 23 of the 68 refined stories passed the gates, by third 10/5/8; the 5 picks fell 3/1/1 by third.
+
 ## Sprint 12 local multimodal measurements — December 10, 2026
 
 MacBook Air M4, 16 GB; private Ollama 0.40.21 child; one model resident at a time; temperature 0. About 2.7–2.8 GB of swap was already in use before the runs; "swap added" is the change during a run. AI readings are the developer agent's, not human ratings. Details: [SPRINT_12.md](SPRINT_12.md).

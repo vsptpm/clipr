@@ -3,13 +3,35 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Sprint 21 (December 10): local editorial discovery `deterministic:editorial-v1` committed opt-in and not active (default density-v1); UIX-036/UIX-037 committed, not live; live Studio still `1c8d833`. Next: owner blind ratings of baseline vs new fitness clips (EVL-019), then an activation decision. [SPRINT_21.md](SPRINT_21.md)
+- **Next checkpoint:** Sprint 22 (December 11): boundary refinement (`engine/editorial_refine.py`) and candidate fusion (`engine/candidate_fusion.py`) committed, evaluation only; RFM-010, UIX-036 and UIX-037 committed, not live; live Studio still `1c8d833`; production default density-v1. Next: owner ratings of the 6-clip pack (EVL-021) and a clip-length decision, then the unseen vlog (EVL-020). [SPRINT_22.md](SPRINT_22.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
 - **Last verification:** The live Travel request, offline replay and cache-only repeat passed on December 4, 2026. All 68 Windows backend tests passed again. The preceding code checkpoint passed 129 isolated browser checks, TypeScript and the isolated Next.js production build. [How to run the browser suite](STUDIO.md#browser-regression-suite)
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
+
+
+## December 11, 2026 · Sprint 22: editorial refinement and candidate fusion
+
+- **Tasks:**
+  - EVL-019: completed (owner blind ratings recorded).
+  - EDT-028 (P0), EDT-029, EDT-030: added, in progress (offline, evaluation only).
+  - EVL-021: added, blocked on owner ratings.
+  - EDT-031, EDT-032: added, pending.
+  - RFM-010: in progress (sandbox, not live).
+  - EDT-022, EDT-024: notes added.
+- **Owner evidence:** sheet `rating-sheet-filled.json` (reviewer vs, December 11), kept at `storage/validation/sprint22/owner-ratings-sprint21-blind.json`. A 3.6/4.2/5 of 5/4 of 5; B 2.6/3.6/2 of 5/2 of 5. Clip 9 5/5 but ends mid-dialogue. The 174 s baseline clip, rejected before, was rated 5/5.
+- **Clip 9 diagnosis:** the original end is followed by a bridging phrase. The payoff ("…ഹണി … ഞാൻ കരഞ്ഞു") ends at 2518.85 s, then an answer and 3.5 s of untranscribed sound. 69.7 s whole; no clean 60 s version by the rules.
+- **Built:**
+  - `engine/editorial_refine.py`: spelling-tolerant Malayalam keys, sentence-form ending cues, reaction tail, audio quiet share, context gate, refinement order.
+  - `engine/candidate_fusion.py`: density-v1 in-process without a stage store, plus the editorial-v1 pool. 140 proposals, 69 stories, 23 pass, 5 picks. Cached audio evidence: `storage/validation/sprint22/loudness.npy`, `reaction-events.json`.
+- **RFM-010** (commit `af3dcfa`, delegated agent in a worktree, reviewed and cherry-picked): saved layout plans in a new `layout_plans` table and a read-only `/layout-plan/saved` endpoint.
+- **Blind pack:** `storage/validation/sprint22/blind-review/` (6 clips, seed 22).
+- **Timing:** fusion 0.6 s cached, 12.7 s from source, peak 1.10 GB (YAMNet). About 2 minutes with the owner's measured download and transcription, as a sum of parts.
+- **Tests:** backend 545/545, TypeScript clean, browser 186/186 in 14 suites (sandbox provider usage none).
+- **Provider usage:** none before or after; no Gemini request, no model download, no Gemma or Qwen run.
+- **Not done:** no live restart; no production default changed; no owner project, clip, decision or export modified; source SHA-256 unchanged.
 
 
 ## December 10, 2026 · Sprint 21: local editorial intelligence
