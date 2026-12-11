@@ -1,8 +1,10 @@
 # Clipr project status
 
-Updated December 11, 2026 (dev acceptance test; development paused).
+Updated December 11, 2026 (dev Studio on rc3 with UIX-057; development paused).
 
 ## Current checkpoint
+
+- **Dev Studio on rc3, December 11 (owner approved).** http://127.0.0.1:3020 runs release `rc3-65957fbfd6c4`: rc2 plus the original YouTube URL in the project header, copyable (UIX-057). The restart followed the usual procedure (snapshot `pre-rc3-65957fbfd6c4-20261211-233458`, verified; unchanged after the stop). Projects, clips, captions, decisions and exports are unchanged. The Kochi excerpt sample now links to https://youtu.be/4Xm_oTR58Jo. INF-021, INF-022 and TST-012 stay pending. The live Studio is untouched.
 
 - **Development paused; dev Studio in owner production testing, December 11.**
   - **Dev Studio:** http://127.0.0.1:3020 restarted on candidate `5c4ea9c` with the safe procedure (snapshot `pre-restart-20261211-230856`, verified). It passed the acceptance test on the owner's Kochi vlog: fresh Malayalam transcription, Fast and Smart offline, automatic framing and batch layout, Noto captions, editing and playback, a 1080×1920 MP4 export, the System panel and runtime isolation.

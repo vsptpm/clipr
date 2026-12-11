@@ -12,6 +12,31 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 
+## December 11, 2026 · Dev Studio restarted on rc3; UIX-057 verified there (owner approved)
+
+- **Restart** (owner approved):
+  - idle check;
+  - snapshot `~/Clipr/environments/dev/backups/pre-rc3-65957fbfd6c4-20261211-233458` (integrity ok, 12 table hashes), verified;
+  - `clipr stop dev`, then `compare` (unchanged);
+  - `clipr switch dev --release rc3-65957fbfd6c4` (web rebuilt for the release);
+  - `clipr start dev`.
+
+  Identity: dev, rc3, code `2816b50b…`, unchanged. Projects, clips (edits with captions, decisions, revisions, media), export files and jobs are identical to the baseline taken before the restart.
+- **UIX-057 on dev, real browser 5/5** (Kochi excerpt sample, link added with owner approval):
+  - "Add YouTube link" opens the field under Source assets;
+  - `https://youtu.be/4Xm_oTR58Jo` is saved as `https://www.youtube.com/watch?v=4Xm_oTR58Jo` and shown in the header;
+  - the link opens that address in a new tab (`noopener noreferrer`), checked at the click without loading YouTube;
+  - copy puts the complete address on the clipboard, recorded through the page, with the "YouTube link copied" confirmation;
+  - remove, then add again.
+- **No side effects:**
+  - the only writes were three `PUT /original-url`, plus the batch panel's read-only dry-run counts;
+  - jobs unchanged (6), no new job folders, no download, transcription or analysis;
+  - both projects still local;
+  - everything else identical.
+- **Pending:** INF-021, INF-022 and TST-012, as instructed. No further development.
+- **Untouched:** the live Studio (no jobs; no new tables) and the checkout. Discover live off.
+- Evidence: `storage/dev/acceptance-2026-12-11/url/`.
+
 ## December 11, 2026 · UIX-057 built: original YouTube URL in the project header, copyable (candidate rc3)
 
 Task: UIX-057 (in progress). Owner request: "add the url functionality now" (pause lifted for this change only).
