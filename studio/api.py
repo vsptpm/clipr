@@ -10,7 +10,7 @@ from typing import Literal
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field, StrictBool, field_validator
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -681,6 +681,15 @@ def delete_project(key: str):
     return {"deleted":True,"freedBytes":freed}
 
 
+def poster_response(target, headers=None):
+    # Posters are small; reading them here turns a project deleted mid-request into a 404, not a 500 (TST-011).
+    try:
+        data = target.read_bytes()
+    except OSError as exc:
+        raise HTTPException(404,"Poster unavailable") from exc
+    return Response(data,media_type="image/jpeg",headers=headers)
+
+
 @app.get("/api/projects/{key}/poster")
 def poster(key: str):
     with database() as db:
@@ -700,7 +709,7 @@ def poster(key: str):
             raise HTTPException(404,"Poster unavailable") from exc
         finally:
             temporary.unlink(missing_ok=True)
-    return FileResponse(target,media_type="image/jpeg")
+    return poster_response(target)
 
 
 @app.get("/api/clips/{key}/poster")
@@ -723,9 +732,9 @@ def clip_poster(key: str):
     folder = source.parent/"posters"
     target = folder/f"{key}-{round(offset*1000)}.jpg"
     if not target.is_file():
-        folder.mkdir(exist_ok=True)
         temporary = folder/(uuid4().hex+".jpg")
         try:
+            folder.mkdir(exist_ok=True)
             run(["ffmpeg","-nostdin","-v","error","-ss",f"{offset:.3f}",*INPUT,"-i",str(source),
                  "-map","0:v:0","-frames:v","1","-vf","scale=320:-2","-q:v","5",str(temporary)])
             temporary.replace(target)
@@ -733,7 +742,7 @@ def clip_poster(key: str):
             raise HTTPException(404,"Poster unavailable") from exc
         finally:
             temporary.unlink(missing_ok=True)
-    return FileResponse(target,media_type="image/jpeg",headers={"Cache-Control":"max-age=3600"})
+    return poster_response(target,{"Cache-Control":"max-age=3600"})
 
 
 @app.get("/api/projects/{key}/source")

@@ -99,7 +99,10 @@ async function request<T>(path: string, method = "GET", body?: object, signal?: 
   });
   if (!response.ok) {
     const result = await response.json().catch(() => ({}));
-    throw new Error(typeof result.detail === "string" ? result.detail : "Check the submitted fields and try again.");
+    // A server or proxy failure has no field to check (TST-011: a reset connection surfaced as a field error).
+    throw new Error(typeof result.detail === "string" ? result.detail : response.status >= 500
+      ? `The local Studio could not finish the request (error ${response.status}). Try again.`
+      : "Check the submitted fields and try again.");
   }
   return response.json() as Promise<T>;
 }

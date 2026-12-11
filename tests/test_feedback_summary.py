@@ -60,7 +60,7 @@ class FeedbackSummaryTests(unittest.TestCase):
                 clip("frame", "p1", single, dict(startSeconds=10, endSeconds=40, framing=dict(mode="fit")), decision="rejected")
                 story = dict(selectionSource="gemini", segments=[seg("s1", 0, 10, "a"), seg("s2", 20, 30, "b")], **stamp)
                 clip("story", "p1", story, dict(segments=[seg("s1", 0, 10, "a"), seg("s2", 20, 30, "b"), seg("s3", 50, 60, "c")]))
-                clip("plain", "p1", single, dict(startSeconds=10, endSeconds=40, framing=dict(mode="auto")))
+                clip("plain", "p1", single, dict(startSeconds=10, endSeconds=40, framing=dict(mode="auto")), revision=2)   # decided twice, never edited
                 clip("old", "p1", dict(selectionSource="deterministic", startSeconds=0, endSeconds=9), dict(startSeconds=0, endSeconds=9))
                 clip("dev", "p2", single, dict(startSeconds=10, endSeconds=40))
                 db.execute("INSERT INTO jobs VALUES('j1','p1','render',?, 'completed','done','',1,0)", (json.dumps(dict(clip="fix")),))
@@ -77,7 +77,9 @@ class FeedbackSummaryTests(unittest.TestCase):
         self.assertEqual((edits["segmentsAdded"], edits["segmentsRemoved"], edits["storiesWithSegmentsAdded"]), (1, 0, 1))
         self.assertEqual(edits["captionsCorrected"], 1)
         self.assertEqual(edits["framingChanged"], 1)       # automatic framing on "plain" is not a change
-        self.assertEqual((edits["revisedBeyondFirst"], edits["exported"], edits["rendered"]), (1, 1, 1))
+        # EVL-024: "trim" was edited and saved three times; "plain" was saved again with only a decision change.
+        self.assertEqual((edits["savedBeyondFirst"], edits["resavedWithoutEdit"]), (2, 1))
+        self.assertEqual((edits["exported"], edits["rendered"]), (1, 1))
         self.assertEqual(summary["population"]["fresh"]["clips"], 6)
         self.assertEqual(summary["population"]["historical"]["clips"], 1)
         self.assertNotIn("development", summary["population"])
@@ -91,6 +93,14 @@ class FeedbackSummaryTests(unittest.TestCase):
         self.assertEqual(summary["groups"]["engineRevision"]["unstamped"]["edited"], 0)
         self.assertIn("not that it was published", summary["note"])
         self.assertEqual(summary["methods"]["smart-offline"]["clips"], 5)   # existing fields unchanged
+
+
+    def test_development_prefixes_match_the_dashboard_rule(self):
+        # EVL-024: the same prefixes the dashboard marks (UIX-051); other bracketed titles are owner projects.
+        for title in ("[Sprint 24 live check] x", "[Internal evaluation] NASA", "[Dev] a", "[Check] b", "[test run] c"):
+            self.assertTrue(feedback_summary.DEVELOPMENT.match(title), title)
+        for title in ("[4K] Kochi vlog", "[Vlog] Day 3", "Owner vlog", "Sprint 24 [check]"):
+            self.assertFalse(feedback_summary.DEVELOPMENT.match(title), title)
 
 
 if __name__ == "__main__":

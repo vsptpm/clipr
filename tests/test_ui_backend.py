@@ -342,6 +342,23 @@ class ProjectFactsTests(unittest.TestCase):
         self.assertEqual(self.client.get(f"/api/clips/{clip}/poster").content, first.content, "cached")
         self.assertEqual((folder/"s.mp4").read_bytes(), before, "source unchanged")
 
+    def test_a_poster_whose_project_folder_vanished_is_a_404_not_a_500(self):
+        # TST-011: the project was deleted while its poster was being made.
+        key = self.project["id"]
+        folder = self.root()/"assets"/key
+        folder.mkdir(parents=True)
+        (folder/"s.mp4").write_bytes(b"not a video")
+        with self.database() as db:
+            db.execute("UPDATE projects SET source='s.mp4', duration=20 WHERE id=?", (key,))
+        self.assertEqual(self.client.post(f"/api/projects/{key}/manual-clips",
+                                          json={"title": "c", "startSeconds": 4, "endSeconds": 10}).status_code, 201)
+        clip = self.client.get(f"/api/projects/{key}").json()["clips"][0]["id"]
+        import shutil
+        shutil.rmtree(folder)
+        with patch("studio.api.run", return_value=None):
+            self.assertEqual(self.client.get(f"/api/clips/{clip}/poster").status_code, 404)
+            self.assertEqual(self.client.get(f"/api/projects/{key}/poster").status_code, 404)
+
 
 if __name__ == "__main__":
     unittest.main()

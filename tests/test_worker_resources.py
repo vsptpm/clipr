@@ -12,7 +12,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from studio.api import app
 from studio.store import database, enqueue
-from studio.worker import claim, supervise, work
+from studio.worker import claim, end_orphans, supervise, work
 from studio.__main__ import port_free
 
 
@@ -102,3 +102,48 @@ class WorkerResourceTests(unittest.TestCase):
                         child.kill()
                         child.wait()
                     child.stderr.close()
+
+    def test_restart_ends_a_stage_process_left_by_a_killed_worker_and_only_that_one(self):
+        # INF-014: a worker killed outright leaves its stage command running; the next worker ends it.
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"CLIPR_STUDIO_DIR":str(Path(tmp)/"studio"),
+                "CLIPR_STATE_DIR":str(Path(tmp)/"state")}), TestClient(app) as client:
+            project = client.post("/api/projects",json={"duration":60,"title":"Orphan","local":True}).json()["id"]
+            with database() as db:
+                job = enqueue(db,project,"render",{})
+            other = "0"*32   # a job folder this restart is not recovering
+            claim()
+            from studio.store import root
+            folder = root()/"jobs"/job   # stage commands name the resolved root (macOS: /private/var/…)
+            folder.mkdir(parents=True)
+            sleeper = [sys.executable,"-c","import time; time.sleep(60)"]
+            orphan = subprocess.Popen([*sleeper,str(folder/"clip-01.mp4")])
+            bystander = subprocess.Popen([*sleeper,str(root()/"jobs"/other/"clip-01.mp4")])
+            try:
+                with patch("studio.worker.queued",return_value=False):
+                    work(once=True)
+                self.assertIsNotNone(orphan.wait(timeout=5),"the killed worker's stage process was ended")
+                self.assertIsNone(bystander.poll(),"a process for a job not being recovered is left alone")
+                self.assertEqual(end_orphans(job),0)
+                with database() as db:
+                    self.assertEqual(db.execute("SELECT state FROM jobs WHERE id=?",(job,)).fetchone()[0],"failed")
+            finally:
+                for process in (orphan,bystander):
+                    if process.poll() is None:
+                        process.kill()
+                        process.wait()
+
+    def test_render_first_is_opt_in_and_only_changes_which_queued_job_is_claimed(self):
+        # INF-013/INF-015: by default jobs are claimed in creation order; with the flag a queued render goes first.
+        for flag, expected in (("", "transcript-highlights"), ("1", "render")):
+            with self.subTest(flag=flag), tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {
+                    "CLIPR_STUDIO_DIR":str(Path(tmp)/"studio"), "CLIPR_STATE_DIR":str(Path(tmp)/"state"),
+                    "CLIPR_STUDIO_RENDER_FIRST":flag}), TestClient(app) as client:
+                project = client.post("/api/projects",json={"duration":60,"title":"Order","local":True}).json()["id"]
+                with database() as db:
+                    first = enqueue(db,project,"transcript-highlights",{})
+                    db.execute("UPDATE jobs SET created=created-10 WHERE id=?",(first,))
+                    enqueue(db,project,"render",{})
+                self.assertEqual(claim()["kind"],expected)
+                self.assertIsNotNone(claim(),"the other job is still claimed next")
+                self.assertIsNone(claim())
+

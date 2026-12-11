@@ -4,7 +4,7 @@ Read-only: the Studio database is opened with `mode=ro`, so nothing is written, 
 the owner's own decisions (approved, rejected, undecided) and rejection reasons for each method that proposed a clip
 (`selectionSource`: smart-offline, deterministic, local-ai, gemini, owner ...), and for smart offline clips whether a
 Most Replayed peak was among their nominations. These are human decisions; no AI score is mixed in. Development
-projects whose title starts with "[" are left out unless `--include-development` is given.
+projects whose title starts with a development prefix ("[Sprint N", "[Internal evaluation", "[Dev", "[Check", "[Test") are left out unless `--include-development` is given.
 
 Sections added in Sprint 31 (all derived from the saved candidate, timeline, feedback and render-job rows; nothing is
 captured as events and the schema is untouched): `provenance` (engine revision, recordedAt range, selection source,
@@ -24,7 +24,9 @@ import sqlite3
 from collections import Counter, defaultdict
 from pathlib import Path
 
-DEVELOPMENT = re.compile(r"^\[")   # "[Sprint 18 acceptance check]", "[Internal evaluation] ...", "[Sprint 24 live check] ..."
+# The same prefixes the dashboard marks as development checks (UIX-051, `studio.tsx` BRACKETED), so "[4K] Kochi vlog"
+# stays an owner project (EVL-024).
+DEVELOPMENT = re.compile(r"^\[(?:Sprint \d+|Internal evaluation|Dev|Development|Check|Test)\b[^\]]{0,60}\]", re.I)
 TOLERANCE = 0.05   # seconds; smaller differences are rounding, not an edit
 REASONS = ("poor-opening", "poor-ending", "missing-context", "caption-issue", "framing-issue", "uninteresting", "other")
 
@@ -84,7 +86,7 @@ def _blank():
     return dict(clips=0, approved=0, rejected=0, undecided=0, exported=0, rendered=0, edited=0, openingTrimmed=0,
                 openingExtended=0, endingExtended=0, endingTrimmed=0, trimSeconds=0.0, extensionSeconds=0.0,
                 storiesWithSegmentsAdded=0, storiesWithSegmentsRemoved=0, segmentsAdded=0, segmentsRemoved=0,
-                captionsCorrected=0, framingChanged=0, revisedBeyondFirst=0, revisionTotal=0)
+                captionsCorrected=0, framingChanged=0, savedBeyondFirst=0, resavedWithoutEdit=0, saveTotal=0)
 
 
 def _add(entry, decision, exported, rendered, edits, revision):
@@ -110,8 +112,12 @@ def _add(entry, decision, exported, rendered, edits, revision):
     entry["storiesWithSegmentsRemoved"] += bool(edits["segmentsRemoved"])
     entry["captionsCorrected"] += edits["captionCorrected"]
     entry["framingChanged"] += edits["framingChanged"]
-    entry["revisedBeyondFirst"] += revision > 1
-    entry["revisionTotal"] += revision
+    # The clip revision rises on every save, a decision alone included (EVL-024). "edited" (above) compares the saved
+    # timeline with the candidate and is the editorial figure; a clip saved again with its timeline unchanged is a
+    # decision-only change (or an edit that was undone).
+    entry["savedBeyondFirst"] += revision > 1
+    entry["resavedWithoutEdit"] += revision > 1 and not edits["edited"]
+    entry["saveTotal"] += revision
 
 
 def _render(entry):
@@ -120,8 +126,8 @@ def _render(entry):
     out["approvalShareOfDecided"] = round(entry["approved"]/decided, 3) if decided else None
     out["meanOpeningTrimSeconds"] = round(entry["trimSeconds"]/entry["openingTrimmed"], 2) if entry["openingTrimmed"] else None
     out["meanEndingExtensionSeconds"] = round(entry["extensionSeconds"]/entry["endingExtended"], 2) if entry["endingExtended"] else None
-    out["meanRevision"] = round(entry["revisionTotal"]/entry["clips"], 2) if entry["clips"] else None
-    for field in ("trimSeconds", "extensionSeconds", "revisionTotal"):
+    out["meanSaves"] = round(entry["saveTotal"]/entry["clips"], 2) if entry["clips"] else None
+    for field in ("trimSeconds", "extensionSeconds", "saveTotal"):
         del out[field]
     return out
 
@@ -205,9 +211,10 @@ def summarise(database, include_development=False):
             **({"replayPeak": dict(entry["replayPeak"])} if method == "smart-offline" else {}))
     return dict(note="Owner decisions from normal Studio use, read-only. Human decisions only; small counts are not evidence "
                      "of quality. Clips decided before a method changed describe the earlier method. Edits compare only the "
-                     "saved timeline with the candidate, so intermediate or undone edits are not seen. An export (media file "
+                     "saved timeline with the candidate, so intermediate or undone edits are not seen. Saves count every "
+                     "save, decisions included; resavedWithoutEdit counts clips saved again with an unchanged timeline. An export (media file "
                      "or completed render job) shows the owner rendered the clip, not that it was published or went viral. "
-                     "Development clips (titles starting \"[\") and historical clips (no engine stamp) are reported apart "
+                     "Development clips (titles starting \"[Sprint N\", \"[Internal evaluation\", \"[Dev\", \"[Check\" or \"[Test\") and historical clips (no engine stamp) are reported apart "
                      "from fresh owner clips.",
                 developmentProjectsLeftOut=not include_development, developmentClipsLeftOut=skipped, methods=result,
                 provenance=dict(engineRevisions=dict(provenance["engineRevisions"]), selectionSources=dict(provenance["selectionSources"]),

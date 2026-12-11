@@ -114,8 +114,12 @@ def queued():
 def claim():
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
-        job = db.execute("""SELECT jobs.* FROM jobs LEFT JOIN job_schedule ON job_schedule.job=jobs.id
-                            WHERE state='queued' AND (due IS NULL OR due<=?) ORDER BY created LIMIT 1""",
+        # INF-013/INF-015 (experimental, off by default): CLIPR_STUDIO_RENDER_FIRST=1 claims a queued render before a
+        # queued analysis or download, so a short export does not wait behind a long transcription. Jobs still run
+        # one at a time, so heavy work never overlaps; a running job is never interrupted.
+        order = "(kind='render') DESC, created" if os.getenv("CLIPR_STUDIO_RENDER_FIRST")=="1" else "created"
+        job = db.execute(f"""SELECT jobs.* FROM jobs LEFT JOIN job_schedule ON job_schedule.job=jobs.id
+                            WHERE state='queued' AND (due IS NULL OR due<=?) ORDER BY {order} LIMIT 1""",
                          (time.time(),)).fetchone()
         if job:
             stage = {"analysis":"selecting-clips","transcript-highlights":"building-transcript",
@@ -147,6 +151,27 @@ def stop(process):
     except subprocess.TimeoutExpired:
         process.kill()
         process.wait()
+
+
+def end_orphans(key):
+    """End processes left running by a worker that was killed outright (INF-014). A stage command writes into its
+    job's folder, so its arguments name that folder; the folder name is a unique job ID under this Studio's root, so
+    another Studio or sandbox on the same Mac is never matched. Returns the number of processes ended."""
+    folder = str(root()/"jobs"/key)
+    found = []
+    for process in psutil.process_iter(["pid","cmdline"]):
+        try:
+            if process.pid!=os.getpid() and any(folder in part for part in process.info["cmdline"] or ()):
+                found.append(process)
+        except (psutil.NoSuchProcess,psutil.AccessDenied,psutil.ZombieProcess):
+            continue
+    for process in found:
+        try:
+            process.kill()
+        except (psutil.NoSuchProcess,psutil.AccessDenied):
+            pass
+    psutil.wait_procs(found,timeout=3)
+    return len(found)
 
 
 def execute(job):
@@ -774,6 +799,7 @@ def work(once=False):
                 sweep(folder)
         with database() as db:
             for row in db.execute("SELECT id,state,kind FROM jobs WHERE state IN ('running','cancelling')").fetchall():
+                end_orphans(row["id"])
                 if row["kind"]=="source-download":
                     # A killed worker may leave the validated file between
                     # subprocess completion and attachment. It is still staging.
