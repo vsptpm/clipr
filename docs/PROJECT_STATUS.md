@@ -1,8 +1,15 @@
 # Clipr project status
 
-Updated December 11, 2026 (runtime isolation plan).
+Updated December 11, 2026 (runtime isolation implemented, release candidate v0.1.1-rc2).
 
 ## Current checkpoint
+
+- **Runtime isolation implemented and release candidate v0.1.1-rc2, December 11 (INF-020). The live Studio was not touched.**
+  - **Environments:** `~/Clipr` with immutable releases, dev, stable and experimental environments, and shared read-only models; launcher `~/Clipr/bin/clipr`. [RUNTIME_ENVIRONMENTS.md](RUNTIME_ENVIRONMENTS.md)
+  - **Dev Studio (8020/3020):** isolated, running `rc2-5c4ea9c30e50`. Its project list is empty: the Mannan project was deleted through the Studio's Delete action at about 22:30, and the owner chose to leave it deleted.
+  - **Verified:** a disposable code change rendered only in the experimental environment, while dev and stable stayed byte-identical. Also verified: tampered code refused, cross-environment storage refused, no configuration leak, shared models read-only, and rollback.
+  - **Candidate tests:** unit 740/741 (TST-012), TypeScript clean, production build OK, browser 17 of 17 suites (213 checks), real-browser check 4 of 4. [RELEASE_v0.1.1-rc2.md](RELEASE_v0.1.1-rc2.md)
+  - **Not done:** the live migration, which needs approval. The checkout the live Studio runs from stays on `8312b56`.
 
 - **Runtime isolation, December 11 (INF-020, release blocker). Investigated and planned; nothing changed.**
   - **Finding:** every Studio launches exports from the repository folder, so engine changes there apply to the next export of the live and the development Studio without a restart.

@@ -4,7 +4,8 @@
     python tests/isolation_check.py identity <environment>    the running Studio's identity and its processes
 
 The test project uses generated footage only (a test pattern and a tone, made here with FFmpeg), with English and
-Malayalam captions, one story cut on the earlier caption fitting and one on Noto Sans Malayalam. Nothing is sent to any
+Malayalam captions in a Malayalam project, so both story cuts use the default Malayalam font for new clips (Noto Sans
+Malayalam when installed; the second cut also names it). Nothing is sent to any
 provider. The fingerprint is the SHA-256 of the decoded video frames and audio samples (FFmpeg framemd5), so two
 renders by identical code match, and the engine identity the export recorded.
 """

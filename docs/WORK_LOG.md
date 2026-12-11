@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Runtime isolation is a release blocker (INF-020): owner decisions in [RUNTIME_ISOLATION_PLAN.md](RUNTIME_ISOLATION_PLAN.md), then phase 1 in a worktree. Dev Studio (3020/8020) runs `9643640`; the owner sets Noto on the Mannan clip and re-exports. Before that: editorial intelligence programme done (December 11): owner decisions on EVL-022 and a fresh vlog next (EVL-026). Earlier: Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
+- **Next checkpoint:** Runtime isolation implemented (December 11, INF-020). The dev Studio runs isolated from `~/Clipr/environments/dev` on release candidate v0.1.1-rc2 (`5c4ea9c`); start and stop with `~/Clipr/bin/clipr`. Owner review, then approval of the live migration. Do not update the checkout at `~/Projects/clipr` while the live Studio runs from it. Before that: editorial intelligence programme done (December 11): owner decisions on EVL-022 and a fresh vlog next (EVL-026). Earlier: Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,51 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 11, 2026 · Runtime isolation implemented (INF-020), dev Studio isolated, release candidate v0.1.1-rc2
+
+Tasks: INF-020 (in progress: dev isolated, live pending), TST-012 (new). [Guide](RUNTIME_ENVIRONMENTS.md) · [Candidate](RELEASE_v0.1.1-rc2.md)
+
+- **Owner decisions used.**
+  - `~/Clipr` as the parent folder.
+  - No files replaced under the live Studio (phase 3 dropped); no live processing.
+  - Python environments from existing packages, verified, with no new versions.
+  - Shared read-only models.
+  - Dev migrated first with the backup procedure.
+- **The Mannan project was deleted from the dev Studio before the migration.** At about 22:30, a `DELETE /api/projects/447f0fed…` came through the web proxy after a sequence of editor actions (Recalculate, story map, layout). My read-only probe had finished by 22:27 and made none of these requests. The owner chose to leave it deleted. A verified restore set is kept in `storage/dev/restore-mannan-staged/`: the database from the 22:25 snapshot (approved, revision 7), the source, the transcripts, and the export, hash-identical.
+- **Disk audit before copying:** 47 GB free (228 GB APFS). Sizes: `.venv` 444 MB, `node_modules` 463 MB, models 8.8 GB, live storage 1.0 GB, dev storage 14 MB. Copies are APFS clones. Measured use: a release 19 MB, the models 11 MB, dev with its web build 60 MB. Free space fell 0.8 GB over the hour including other activity.
+- **Built** (commits `282d8bf`, `2c9fac6`, `a9138a4`, `5c4ea9c` on branch `isolation`):
+  - `engine/runtime.py`: code identity, verification before jobs, the engine self-check, storage markers, configuration checks.
+  - `studio/environment.py`: build-release, setup-models, create, build-web, start, stop, verify, switch, status, install, remove-release.
+  - `export_identity` table; `/api/runtime`; `exportEngine` on clips.
+  - `tests/test_runtime_isolation.py` (14 tests); `tests/isolation_check.py`.
+- **Python environments.** A new `.venv` per release from the same Homebrew Python 3.13.18, with `site-packages` cloned from the checkout. Verified for each release:
+  - the interpreter reports the release's prefix;
+  - `pip freeze --all` is identical (58 packages);
+  - nothing in `site-packages` names the source environment.
+
+  The first build recorded the staging path as the prefix; fixed by creating the environment at its final location (`2c9fac6`).
+- **Dev migration.** Queue idle; snapshot `pre-isolation-20261211-224836`; web, worker and API stopped. Storage copied through the SQLite backup API and file clones, with integrity and row counts checked. Started from the release on 8020/3020; `/api/runtime` reports environment dev, the release, its code hash and `unchanged: true`. The old dev storage still matches its snapshot.
+- **Isolation experiments** (evidence in `storage/dev/isolation-evidence/`):
+  - **A change in a disposable worktree:** a red caption outline, built as an experimental release. Only the experimental environment rendered it (video `b9d4eb90…`). Dev and stable renders before and after were byte-identical: video `e64961ab…`, file `2034c3ca…`.
+  - **Paths:** every job log starts with the engine's root, interpreter, code, release, environment and configuration file. Services run from the release folder.
+  - **Tampered release:** the next job was refused ("changed after this worker started … not run"), `/api/runtime` reported `unchanged: false`, and `clipr start` refused the release.
+  - **Storage:** dev configuration on stable storage, stable on dev, an unnamed launch on dev storage, and dev on the live storage: all refused.
+  - **Configuration:** all `config.env` mode 600; no live-only setting in any environment process; keys empty; Discover live and render-first off.
+  - **Models:** Sherpa, Whisper and the face model resolve to `~/Clipr/models`; a Sherpa transcription ran from it; writes are refused.
+  - **Rollback:** switching the experimental environment back to the candidate reproduced the baseline exactly; the `dc15cbc` code opened a database written by the new code.
+- **The exact candidate** (`5c4ea9c`, release `rc2-5c4ea9c30e50`, code `7a17de1f…`). Tests ran in a pristine `git archive` whose code hash equals the release's, with the release's interpreter and a clean environment:
+  - unit 740/741; the one error is `test_validation`, which needs the local Gemini key and model catalogue (TST-012; no request is sent; not run with the real key);
+  - TypeScript clean;
+  - production build OK;
+  - browser 17 of 17 suites, 213 checks, sandbox provider usage none;
+  - real browser on dev 4 of 4: assets, project and export, font selector and Layout, Settings and `/api/runtime`. A first probe expected the "earlier fitting" option, which a new Malayalam clip correctly lacks.
+  - Dev and stable renders on rc2 were byte-identical to the rc1 baseline.
+- **Clean-up.** Test projects deleted through the Studios: all three environments have 0 projects and 0 export records. The experimental release, worktree and branch were removed. Stable and experimental are stopped; dev runs.
+- **Pushed from the branch** (`git push origin isolation:main`). The checkout at `~/Projects/clipr`, which the live Studio runs from, stays on `8312b56`, so no file changes under it.
+- **After the candidate:** this docs commit, and a corrected description in `tests/isolation_check.py`. No engine or Studio code changed.
+- **Provider usage.** None: no Gemini, YouTube API, model download or new dependency. The live Studio ran no job (last 15:16) and its database is unchanged. `~/CliprBackups/v0.1.0-mvp-20261211` and the `v0.1.0-mvp` tag untouched.
+- **Next.** Owner review on http://127.0.0.1:3020; approval of the live migration.
 
 ## December 11, 2026 · Dev Studio on `9643640`; runtime isolation investigated and planned (INF-020, release blocker)
 
