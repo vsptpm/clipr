@@ -4,6 +4,13 @@ Updated December 11, 2026 (sprint 23).
 
 ## Current checkpoint
 
+- **EVL-020 run, December 11 (Kochi vlog, owner approved):**
+  - **Language:** the project had been created as English (the form's default) against confident Malayalam metadata, so smart offline was correctly refused. It was corrected to Malayalam with approval.
+  - **Results:** smart offline recommended 2 of 5 clips, and the frozen fusion at 60 and 90 s gives the same 2. Only 3 stories pass the gates, and one repeats another.
+  - **Preserved:** source and earlier clip.
+  - **Waiting for:** owner feedback through normal use.
+  - **Added:** UIX-038–UIX-041 (language recommendation, conflict warning, clearer tooltip, remembered language).
+
 - **Sprint 23 rollout, December 11 (owner approved): the live Studio runs `52c19a7`.**
   - **Active:** smart offline (opt-in, Malayalam and mixed only), Most Replayed preservation and nominations, report-only structural diagnostics, the read-only feedback summary. density-v1 stays the offline default.
   - **Preservation:** idle graceful stop; the database is identical before and after (10 tables, integrity ok); 31 clips and 82 owner files unchanged; no job created by the checks.

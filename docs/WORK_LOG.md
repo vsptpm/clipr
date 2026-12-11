@@ -3,13 +3,32 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Sprint 23 is live on `52c19a7` (December 11, approved restart, data preserved): smart offline as an opt-in for Malayalam and mixed projects, Most Replayed nominations, report-only diagnostics and the feedback summary; density-v1 stays the offline default. Next: EVL-020 on the owner's fresh Malayalam vlog with the frozen engines, then EDT-034. [SPRINT_23.md](SPRINT_23.md)
+- **Next checkpoint:** EVL-020 run on the owner's Kochi vlog (December 11): language corrected to Malayalam with approval; smart offline and the frozen fusion both give 2 clips; waiting for owner feedback through normal Studio use, then EDT-034 and UIX-038–UIX-041. Live Studio on `52c19a7`. [SPRINT_23.md](SPRINT_23.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
 - **Last verification:** The live Travel request, offline replay and cache-only repeat passed on December 4, 2026. All 68 Windows backend tests passed again. The preceding code checkpoint passed 129 isolated browser checks, TypeScript and the isolated Next.js production build. [How to run the browser suite](STUDIO.md#browser-regression-suite)
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
+
+
+## December 11, 2026 · Kochi vlog language fix and EVL-020 run (owner approved)
+
+- **Root cause:** the project was created with the English default although the metadata shows Malayalam (uploader, original captions). The explicit choice was kept, so smart offline correctly refused it. The conflict showed only in Source assets.
+- **Fix:** with owner approval, the language was corrected to Malayalam through the existing control. The source and the earlier clip are kept; nothing was downloaded again.
+- **Roadmap:** UIX-038–UIX-041 added.
+- **EVL-020:**
+  - fresh Malayalam transcript;
+  - smart offline job: 2 of 5 clips (38.8–91.3 s, 151.1–182.9 s);
+  - frozen fusion at 60 and 90 s gives the same 2 clips; 1.5 s, 0.85 GB;
+  - the English-language analysis is excluded;
+  - owner feedback pending through normal use.
+- **Preserved:**
+  - source checksum unchanged;
+  - only the project's language and 2 new clips changed in the database;
+  - integrity ok.
+- **Evidence:** `storage/validation/evl020/`, `storage/validation/sprint23/kochi-language/`.
+- **Provider usage:** none. No restart, no rule change.
 
 
 ## December 11, 2026 · Activation of `52c19a7`: smart offline, Most Replayed, diagnostics (owner approved)

@@ -186,6 +186,32 @@ EVL-006 stays untouched.
   - screenshots.
 - **Next:** EVL-020 on the owner's fresh Malayalam vlog, supplied through normal use, comparing the frozen engines before any rule change; then EDT-034.
 
+## 9. Kochi vlog: language fix and the EVL-020 run (December 11)
+
+**Eligibility issue (root cause).**
+- "A Day in My Life in Kochi" (`4Xm_oTR58Jo`, 295.2 s, 480p) was created with the form's English default (`language_choice: en`).
+- The download's metadata is confident evidence of Malayalam: the uploader declared Malayalam, and YouTube's original-language captions are Malayalam.
+- An explicit choice is never overridden, so the project kept English and showed the conflict only in Source assets. Smart offline correctly refused English, but its tooltip did not say why.
+- With the owner's approval the language was corrected to Malayalam through the existing control. That keeps the source and the earlier clip; old-language results are not reused. No download, Gemini request or rule change was made.
+- Four usability tasks were added: UIX-038 (recommend the language from metadata at creation), UIX-039 (prominent conflict warning), UIX-040 (explain the language in the smart offline tooltip), UIX-041 (remember the last language).
+
+**EVL-020 run (frozen engines; the English-language analysis and its clip are excluded):**
+
+| | Result |
+| --- | --- |
+| Transcript | Fresh local Malayalam (Sherpa IndicConformer), 23 segments, 84 % speech, no unread interval |
+| Live smart offline (Studio job, 60 s) | 2 of 5: 38.8–91.3 s (52.5 s, ending extended) and 151.1–182.9 s (31.8 s, flagged "starts on a connective"); 7 stories, 3 pass the gates; no structural flag; no Most Replayed data offered |
+| Frozen fusion, 60 s and 90 s (offline, same transcript) | The same 2 clips; the third passing story (124.2–182.9 s) repeats the second |
+| density-v1 picks | 0–36, 99.9–141, 269–295.5, 60–91, 151.1–182.5 s |
+| editorial-v1 picks | 269–295.3, 112.4–141.5, 231.3–266.4, 38.8–84.2, 151.1–182.9 s |
+| Time and memory | 1.5 s total from source (audio 1.2 s), peak 0.85 GB |
+
+- Fewer clips came back because few pass the ending and context gates. On a 5-minute vlog, two distinct clips is the frozen rules' answer; nothing was forced.
+- The source checksum (`d2538570…`) is unchanged.
+- In the database, only the project's language and the 2 new clips changed.
+- Owner feedback comes through normal approvals, rejections, edits and exports; no review pack. EVL-020 stays in progress until then.
+- Evidence: `storage/validation/evl020/`.
+
 ## Constraints kept
 
 - No Gemini request, and no metadata or media request: the replay work used saved research data.
