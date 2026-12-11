@@ -824,3 +824,15 @@ Development diagnostic only (`Hd0DQzywopU`, 854×480 by owner choice, 957.498 s 
 | Framing in `fit` | Picture fills 31.6% of output height; median face 7.5% of output height against 23.8% in a 9:16 crop |
 | Haar faces (diagnosis only), 2 samples/s | Faces in 47 of 116 samples, ≥2 faces in 16; all faces within one 9:16 window in 35 of 47; per-shot median-face crop keeps all faces in 18 of 47, 0 of 16 multi-face |
 | Malayalam caption rendering | libass burn-in with the default Arial style shapes conjuncts correctly via macOS fallback fonts (visual check, one frame) |
+
+## Sprint 23 smart offline and replay nominations — local, December 11, 2026
+
+Development diagnostic only (Paalukachal `Hd0DQzywopU`, 957.498 s file, saved transcript and saved Most Replayed research data; Mac arm64). No provider, metadata or media request. Details: [SPRINT_23.md](SPRINT_23.md).
+
+| Measurement | Result |
+| --- | --- |
+| `engine highlights --smart`, transcript only | 0.32–0.40 s wall clock; 5 picks; 35 stories refined, 20 pass the gates |
+| `engine highlights --smart --source`, loudness, reactions and opening-picture checks | 4.6 s (loudness 0.8 s, reactions 3.1 s, 0 events); the same 5 picks with or without the heatmap |
+| Most Replayed peaks | 8 of 100 markers (9.6 s each); 16 nominations, joining 11 stories; 0 replay-only picks; 2 of 5 picks hold a peak |
+| Frozen fusion check (fitness vlog, cached audio) | Result identical to `storage/validation/sprint22/fusion-60.json` apart from elapsed time |
+| Structural diagnostics on 16 owner-rated vlog clips (cached audio, picture from source) | 1 flag (late first word, owner 5/5); longest stretch without a change 4–10.5 s; trailing quiet ≤0.8 s |

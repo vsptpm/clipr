@@ -1,8 +1,29 @@
 # Clipr project status
 
-Updated December 11, 2026 (sprint 22).
+Updated December 11, 2026 (sprint 23).
 
 ## Current checkpoint
+
+- **Sprint 23, December 11 (owner approved): replay nominations, structural diagnostics and smart offline (EVL-021, EVD-035, EDT-033, EDT-034; M0/M1). Committed, not active; the live Studio still runs `ddec42b`.**
+  - **Sprint 22 ratings (human, blind):**
+    - worth 4.33/5, first 3 s 3.67/5, understood alone 5/6, finished 5/6;
+    - clip 9's moment rated 5/5 at both 49 s and 69.7 s;
+    - refined clip 1 went from 2 to 4; refined clip 10 lost "understood alone".
+  - **Frozen baseline:** the Sprint 22 engines are unchanged or changed only additively; fusion with defaults matches the saved run exactly. EVL-020 must run against them first.
+  - **Most Replayed (EVD-035):**
+    - kept from the download's own metadata, with no extra request;
+    - validated against the media and stored with provenance; missing is normal;
+    - its peaks only nominate places to look, which then pass the same gates; intensity is never a score;
+    - on Paalukachal the same five picks come back, two of them marked as replayed.
+  - **Structural diagnostics (EDT-033, report-only):**
+    - late first word (picture and sound aware), silence at the end, a long stretch without a change, and an opening promise not kept (only with evidence);
+    - 1 flag on 16 rated clips, on an owner 5/5 clip, recorded as a disagreement.
+  - **Smart offline:** an opt-in Studio action for Malayalam and mixed projects (sandbox verified). English endings are not read (EDT-034).
+  - **Feedback:** a read-only summary of owner decisions per method, from normal use.
+  - **Waiting for the owner:**
+    - a fresh vlog for EVL-020;
+    - approval of an idle restart to make smart offline available.
+  - **Tests:** backend 572/572, TypeScript clean, browser 187/187 in 14 suites. No provider request. [SPRINT_23.md](SPRINT_23.md)
 
 - **Hook and engagement research, December 11 (research only):** YouTube Most Replayed (via the installed yt-dlp) and Reel Runbook's structural checks recommended (EVD-035, EDT-033, both pending). Acliptic: English only, no licence. SnapUGC and Lighthouse: not feasible locally or not relevant to speech. No download, no install, no production change; EVL-020 untouched. [HOOK_ENGAGEMENT_RESEARCH.md](HOOK_ENGAGEMENT_RESEARCH.md)
 

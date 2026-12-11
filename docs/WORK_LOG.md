@@ -3,13 +3,40 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Sprint 22 rollout (December 11): live Studio on `ddec42b` with UIX-036, UIX-037 and RFM-010; selector unchanged; editorial rules frozen until the owner's EVL-021 ratings. Sprint 22 (December 11): boundary refinement (`engine/editorial_refine.py`) and candidate fusion (`engine/candidate_fusion.py`) committed, evaluation only; RFM-010, UIX-036 and UIX-037 committed, not live; live Studio still `1c8d833`; production default density-v1. Next: owner ratings of the 6-clip pack (EVL-021) and a clip-length decision, then the unseen vlog (EVL-020). [SPRINT_22.md](SPRINT_22.md)
+- **Next checkpoint:** Sprint 23 (December 11): Sprint 22 ratings recorded (EVL-021); Most Replayed nominations (EVD-035), report-only structural diagnostics (EDT-033) and opt-in smart offline in Studio, committed and not live (live Studio still `ddec42b`). Next: EVL-020 on the owner's next fresh vlog with the frozen engines; restart approval for smart offline. [SPRINT_23.md](SPRINT_23.md) Sprint 22 rollout (December 11): live Studio on `ddec42b` with UIX-036, UIX-037 and RFM-010; selector unchanged; editorial rules frozen until the owner's EVL-021 ratings. Sprint 22 (December 11): boundary refinement (`engine/editorial_refine.py`) and candidate fusion (`engine/candidate_fusion.py`) committed, evaluation only; RFM-010, UIX-036 and UIX-037 committed, not live; live Studio still `1c8d833`; production default density-v1. Next: owner ratings of the 6-clip pack (EVL-021) and a clip-length decision, then the unseen vlog (EVL-020). [SPRINT_22.md](SPRINT_22.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
 - **Last verification:** The live Travel request, offline replay and cache-only repeat passed on December 4, 2026. All 68 Windows backend tests passed again. The preceding code checkpoint passed 129 isolated browser checks, TypeScript and the isolated Next.js production build. [How to run the browser suite](STUDIO.md#browser-regression-suite)
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
+
+
+## December 11, 2026 · Sprint 23: replay nominations, structural diagnostics and smart offline (owner approved)
+
+- **Scope:** EVL-021 ratings; EVD-035 and EDT-033 as approved; smart offline as an opt-in; feedback from normal use; frozen baseline for EVL-020. No new model, Gemini request, dependency, broad benchmark, infrastructure change or restart.
+- **Ratings (EVL-021, completed):**
+  - worth 4.33/5, first 3 s 3.67/5, understood alone 5/6, finished 5/6;
+  - clip 9's moment rated 5/5 at 49 s and at 69.7 s;
+  - the same end time was judged unfinished from an earlier start.
+  - Sheet `storage/validation/sprint22/owner-ratings-sprint22-blind.json`.
+- **Frozen baseline:** the three Sprint 22 engines are byte-identical to `8aad11c`. Fusion with defaults gives a result identical to `fusion-60.json`. Manifest at `storage/validation/evd035/frozen-baseline.json`.
+- **EVD-035 (offline and sandbox verified):**
+  - `engine/replay.py` keeps the heatmap from the download's own metadata, still two calls, and validates it;
+  - it is stored with provenance; a missing heatmap is normal;
+  - peaks become fusion nominations with no score or credit;
+  - the worker stores the record revalidated and passes it to smart offline.
+  - Paalukachal: same five picks, two marked as replayed, no replay-only pick.
+- **EDT-033 (offline verified, report-only):**
+  - `engine/structure.py` has four checks;
+  - the "കൊണ്ട്" bug is fixed;
+  - on 16 rated clips there is 1 flag, on an owner 5/5 clip, recorded as a disagreement; no separation.
+- **Smart offline:** an opt-in Studio selector (`smart`) and a menu action for Malayalam and mixed projects. English endings are not read: EDT-034 added.
+- **Feedback:** `python -m studio.feedback_summary` (read-only). Live: density-v1 4 approved and 9 rejected, no reasons given.
+- **EVL-020:** pending; no fresh vlog supplied.
+- **Tests:** backend 572/572; TypeScript clean; browser 187/187 in 14 suites. The new language check first failed on its own test data (a title prefix, then an English project without clips); it was fixed and the suite re-run 5/5. Logs: `storage/validation/evd035/`.
+- **Provider usage:** none before or after.
+- **Commits:** `3d19f64` (engine), plus the Studio and documentation commits that follow it. [SPRINT_23.md](SPRINT_23.md)
 
 
 ## December 11, 2026 · Hook and engagement detection research
