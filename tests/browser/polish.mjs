@@ -196,6 +196,15 @@ await suite('polish',async t=>{
     await t.evaluate(`[...document.querySelectorAll('.preview fieldset[data-rejection-reasons] button')].find(b=>b.textContent.trim()==='Save reason').click()`);
     await t.waitFor("document.querySelector('.preview fieldset[data-rejection-reasons] button')?.textContent.trim()==='Saved'",10,'reason saved from the preview');
     t.equal((await clip('Uncertain pick')).feedback?.reasons,['poor-ending'],'the reason is stored');
+    // Typing in the rejection note never decides: A and R stay in the text field.
+    await t.evaluate(`[...document.querySelectorAll('.preview fieldset[data-rejection-reasons] label.check')].find(l=>l.textContent.trim()==='Other').querySelector('input').click()`);
+    await t.waitFor("Boolean(document.querySelector('.preview fieldset[data-rejection-reasons] label:not(.check) input'))",5,'note field shown');
+    await t.evaluate("document.querySelector('.preview fieldset[data-rejection-reasons] label:not(.check) input').focus()");
+    await press('a',65,'a'); await press('r',82,'r'); await delay(300);
+    t.equal((await clip('Uncertain pick')).decision,'rejected','A typed in the note does not approve');
+    t.equal((await clip('Scored pick')).decision,'approved','R typed in the note does not reject another clip');
+    t.assert(await t.evaluate("/ar$/.test(document.activeElement.value)"),'the letters went into the note');
+    await t.blur();
     const filter=async value=>{ await t.evaluate(`document.querySelector('[data-review-filter] [data-filter="${value}"]').click()`); await delay(150);
       return t.evaluate("[...document.querySelectorAll('.clipsList .candidate')].map(c=>c.querySelector('h3')?.textContent ?? c.innerText.split('\\n')[0])"); };
     t.assert((await filter('rejected')).length===1 && (await t.evaluate("document.querySelector('.clipsList .candidate').innerText.includes('Uncertain pick')")),'Rejected shows only the rejected clip');

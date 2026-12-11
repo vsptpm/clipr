@@ -3,6 +3,13 @@
     python -m studio.backup check                  # is the queue idle? (read-only)
     python -m studio.backup snapshot DEST.sqlite3  # consistent copy plus a manifest of table hashes
     python -m studio.backup compare DEST.sqlite3   # does the live database still match the snapshot?
+    python -m studio.backup verify DEST.sqlite3    # re-check a snapshot without changing it; records the result
+
+DEST may also be a folder (existing, or a path without a suffix): the copy is then DEST/studio.sqlite3. A snapshot is
+verified as soon as it is written (SQLite integrity_check plus the copy's table hashes against its manifest) and the
+result is appended to the backup registry, `<Studio folder>/backups.jsonl`, which the System panel reads. The registry
+holds only times, the destination path, file counts and sizes, the result and the Clipr commit: never configuration,
+credentials or anything from .env.
 
 On December 9 a backup was taken on the same connection that held `BEGIN IMMEDIATE` to keep the queue still. The
 backup waited on that connection's own lock, the worker timed out with "database is locked" and the launcher stopped
@@ -11,9 +18,12 @@ while other connections write and needs no lock from the caller. Nothing here pa
 Studio gracefully, then compare, so any change made between the snapshot and the stop is seen.
 """
 import argparse
+import datetime
 import hashlib
 import json
+import os
 import sqlite3
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -21,19 +31,24 @@ from pathlib import Path
 from .store import root
 
 LIVE_STATES = ("queued", "running", "cancelling")
+REGISTRY = "backups.jsonl"
+REPO = Path(__file__).resolve().parents[1]
 
 
-def reader(path):
-    return sqlite3.connect(f"file:{Path(path).resolve()}?mode=ro", uri=True, timeout=5, isolation_level=None)
+def reader(path, immutable=False):
+    """A read-only connection. immutable=1 also tells SQLite the file cannot change, so it takes no lock and creates no
+    -wal or -shm file beside it: used to verify a finished snapshot without touching it."""
+    mode = "ro&immutable=1" if immutable else "ro"
+    return sqlite3.connect(f"file:{Path(path).resolve()}?mode={mode}", uri=True, timeout=5, isolation_level=None)
 
 
 def tables(db):
     return [row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
 
 
-def hashes(path):
+def hashes(path, immutable=False):
     """{table: {rows, sha256}} of every table, in primary-key order, read in one read transaction."""
-    with reader(path) as db:
+    with reader(path, immutable) as db:
         db.execute("BEGIN")
         try:
             result = {}
@@ -58,20 +73,92 @@ def check(path=None):
     return dict(idle=not live, live=live)
 
 
+def now_iso():
+    return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def resolve_dest(dest):
+    """DEST itself, or DEST/studio.sqlite3 when DEST is a folder or a path without a suffix."""
+    dest = Path(dest).expanduser()
+    return dest/"studio.sqlite3" if dest.is_dir() or not dest.suffix else dest
+
+
+def registry_path():
+    return root()/REGISTRY
+
+
+def commit():
+    """The Clipr commit, if git answers within two seconds; None otherwise."""
+    try:
+        done = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True,
+                              timeout=2)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout.strip() or None if done.returncode == 0 else None
+
+
+def verification(dest):
+    """Re-check a snapshot read-only: integrity_check, then every table hash against `<dest>.json`. Never writes."""
+    dest = Path(dest)
+    files = [item for item in (dest, Path(str(dest)+".json")) if item.is_file()]
+    result = dict(destination=str(dest.resolve()), files=len(files), bytes=sum(item.stat().st_size for item in files),
+                  takenAt=None)
+    manifest_path = Path(str(dest)+".json")
+    if not dest.is_file():
+        return dict(result, ok=False, detail="Snapshot file not found")
+    if not manifest_path.is_file():
+        return dict(result, ok=False, detail="Manifest (.json) not found")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        result["takenAt"] = manifest.get("takenAt")
+        with reader(dest, immutable=True) as copy:
+            integrity = copy.execute("PRAGMA integrity_check").fetchone()[0]
+        if integrity != "ok":
+            return dict(result, ok=False, detail=f"integrity_check: {integrity[:120]}")
+        expected, found = manifest.get("tables") or {}, hashes(dest, immutable=True)
+        changed = sorted(name for name in set(expected) | set(found) if expected.get(name) != found.get(name))
+        if changed:
+            return dict(result, ok=False, detail=f"{len(changed)} table(s) differ from the manifest: {', '.join(changed[:5])}")
+    except (OSError, ValueError, sqlite3.Error) as exc:
+        return dict(result, ok=False, detail=f"Could not read the snapshot: {str(exc)[:120]}")
+    return dict(result, ok=True, detail=f"integrity_check ok; {len(found)} table hashes match the manifest")
+
+
+def record(event, checked):
+    """Append one line to the registry, flushed and fsynced. Only the fields named here are written."""
+    entry = dict(event=event, at=now_iso(), takenAt=checked.get("takenAt"), destination=checked["destination"],
+                 files=checked["files"], bytes=checked["bytes"],
+                 verification=dict(result="ok" if checked["ok"] else "failed", detail=checked["detail"]), commit=commit())
+    line = json.dumps(entry, ensure_ascii=False)+"\n"
+    with open(registry_path(), "a", encoding="utf-8") as handle:
+        handle.write(line)
+        handle.flush()
+        os.fsync(handle.fileno())
+    return entry
+
+
+def verify(dest):
+    """Verify an existing snapshot without changing it and record a "verified" line."""
+    return record("verified", verification(resolve_dest(dest)))
+
+
 def snapshot(dest, path=None):
-    """A consistent copy of the live database and `<dest>.json` with its table hashes. Refuses to overwrite."""
-    path, dest = Path(path or root()/"studio.sqlite3"), Path(dest)
+    """A consistent copy of the live database and `<dest>.json` with its table hashes, verified and then registered.
+    Refuses to overwrite."""
+    path, dest = Path(path or root()/"studio.sqlite3"), resolve_dest(dest)
     if dest.exists():
         raise FileExistsError(f"{dest} exists; choose a new name")
     dest.parent.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
     with reader(path) as source, sqlite3.connect(dest) as target:
         source.backup(target, pages=256, sleep=0.01)        # in steps, so a writer is never held up for long
+        target.execute("PRAGMA journal_mode=DELETE")        # one self-contained file: no -wal or -shm beside the copy
     with sqlite3.connect(f"file:{dest.resolve()}?mode=ro", uri=True) as copy:
         integrity = copy.execute("PRAGMA integrity_check").fetchone()[0]
     manifest = dict(source=str(path), snapshot=str(dest), takenAt=time.strftime("%Y-%m-%dT%H:%M:%S%z"), integrity=integrity,
                     seconds=round(time.monotonic()-started, 3), queue=check(dest), tables=hashes(dest))
     Path(str(dest)+".json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+    manifest["registry"] = record("snapshot", verification(dest))
     return manifest
 
 
@@ -89,11 +176,16 @@ def main(argv=None):
     commands.add_parser("check")
     commands.add_parser("snapshot").add_argument("dest", type=Path)
     commands.add_parser("compare").add_argument("dest", type=Path)
+    commands.add_parser("verify").add_argument("dest", type=Path)
     args = parser.parse_args(argv)
     if args.command == "check":
         result = check()
     elif args.command == "snapshot":
         result = {key: value for key, value in snapshot(args.dest).items() if key != "tables"}
+        result["same"] = result["registry"]["verification"]["result"] == "ok"
+    elif args.command == "verify":
+        entry = verify(args.dest)
+        result = dict(entry, same=entry["verification"]["result"] == "ok")
     else:
         result = compare(args.dest)
     print(json.dumps(result))

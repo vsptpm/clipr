@@ -47,6 +47,8 @@ type Project = {
   status: { state: string; stage: string } | null;
   /** A failed optional Gemini run on a project that still has its clips. Not the project's status. */
   providerIssue?: { kind: string; message: string } | null;
+  // UIX-053: a failed or cancelled export is reported apart; it never sets the project status.
+  exportIssue?: { state: string; message: string } | null;
   config?: { language?: string; language_choice?: string; content_category?: string | null; output_mode?: string };
   clipCounts?: { review: number; approved: number; exported: number; undecided?: number; rejected?: number }; updated?: number; activeJob?: boolean;
   sourceFile?: { name: string; bytes: number } | null;
@@ -861,6 +863,7 @@ export default function Studio() {
                     {project.clipCounts?.approved ? ` · ${project.clipCounts.approved} approved` : ""}
                     {project.clipCounts?.exported ? ` · ${project.clipCounts.exported} exported` : ""}</span>
                   {project.providerIssue ? <span className="projectFacts" data-provider-issue>{project.providerIssue.message}</span> : null}
+                  {project.exportIssue ? <span className="projectFacts" data-export-issue>{project.exportIssue.message}</span> : null}
                   <span className="projectFooter"><StatusPill state={project.status?.state} stage={project.status?.stage}/>
                     <span title={projectDate.format((project.updated ?? project.created)*1000)}>Updated {shortDate.format((project.updated ?? project.created)*1000)}</span></span>
                 </span>
@@ -929,6 +932,8 @@ export default function Studio() {
             status.gemini.state==="cooldown" ? "Gemini paused" : "Gemini unavailable"}</strong>
             <span>{status.gemini.detail}</span></p> : null}
           {detail.providerIssue ? <p className="hint" data-provider-issue>{detail.providerIssue.message}
+            {" "}See Processing for details.</p> : null}
+          {detail.exportIssue ? <p className="hint" data-export-issue>{detail.exportIssue.message}
             {" "}See Processing for details.</p> : null}
           {status?.gemini.state==="cooldown" && status.gemini.retryAt ? <p className="hint">
             Cooldown until {new Date(status.gemini.retryAt*1000).toLocaleTimeString()}. This is a retry limit, not a recovery estimate.
@@ -1147,6 +1152,7 @@ function ExportPreview({clip,project,source,savedLayout,rendering,job,wasExporte
 }) {
   const [loaded,setLoaded] = useState<{version: string | null; width: number; height: number; seconds: number}>();
   const [failed,setFailed] = useState<string | null>();
+  const [revealed,setRevealed] = useState("");
   const timeline = clip.timeline;
   // An Automatic layout saved when it was last calculated is shown while it matches the cuts (RFM-010); nothing is tracked here.
   const saved = useSavedLayout(clip.hasMedia || !source ? undefined : savedLayout,timeline);
@@ -1208,7 +1214,13 @@ function ExportPreview({clip,project,source,savedLayout,rendering,job,wasExporte
       {job.detail && !MEASURED_DETAIL.test(job.detail) ? <p className="hint">{job.detail}</p> : null}</div> : null}
     <div className="actions"><button className="primary" disabled={busy || !!blocker} onClick={onExport}>
       <Download size={16}/>{wasExported ? "Re-export MP4" : "Export MP4"}</button>
-      {clip.hasMedia ? <a className="button" href={mediaUrl(clip)} download>Download MP4</a> : null}</div>
+      {clip.hasMedia ? <a className="button" href={mediaUrl(clip)} download>Download MP4</a> : null}
+      {clip.hasMedia ? <button className="button" type="button" data-reveal-export onClick={() => {
+        setRevealed(""); request(`clips/${clip.id}/media/reveal`,"POST").then(() => setRevealed("Shown in the file manager."),
+          (failure: Error) => setRevealed(failure.message)); }}><FolderOpen size={15}/> Show in Finder</button> : null}</div>
+    {revealed ? <p className="hint" role="status">{revealed}</p> : null}
+    {job && (job.state==="failed" || job.state==="cancelled") ? <p className="hint" data-export-outcome>{
+      job.state==="failed" ? "This export failed." : "This export was cancelled."}{clip.hasMedia ? " The earlier MP4 is kept." : ""}</p> : null}
     {blocker || (wasExported && !clip.hasMedia) ?
       <p className="hint">{blocker || "Render a new MP4 to include the saved changes."}</p> : null}
     {project.captions?.source==="none" && !hasOwnCaptions(timeline) ? <p className="hint" data-caption-notice>{project.captions.note}</p> : null}

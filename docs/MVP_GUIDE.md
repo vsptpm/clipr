@@ -99,6 +99,14 @@ rsync -a storage/ai/ ~/CliprBackups/ai/                                 # provid
 
 **Check a backup:** `.venv/bin/python -m studio.backup compare ~/CliprBackups/<date>/studio.sqlite3` reports whether the live database still matches it.
 
+**Verify a backup:** `.venv/bin/python -m studio.backup verify ~/CliprBackups/<date>/studio.sqlite3` re-checks a snapshot without changing it: SQLite `integrity_check`, then every table hash against the snapshot's `.json` manifest. `snapshot` runs the same check as soon as it finishes. `snapshot` also accepts a folder (`snapshot "$B"` writes `$B/studio.sqlite3`).
+
+**Backup registry:** each verified `snapshot` and each `verify` appends one line to `storage/studio/backups.jsonl`: when it ran, when the snapshot was taken, the destination path, file count and bytes, the result (`ok` or `failed`, with a short reason) and the Clipr commit. It never holds configuration, keys or anything from `.env`. Settings → System → Health shows the latest line as **Last verified backup**: OK, Failed, Stale (more than 7 days old) or Not recorded. Only the database snapshot is registered; the `rsync` mirrors above are not.
+
+**Where backups go:** outside the repository (for example `~/CliprBackups`), never inside `~/Projects/clipr`, so they cannot be committed. `.env` stays private: keep it and any copy at mode 600 (`chmod 600 .env`).
+
+**The release backup** `~/CliprBackups/v0.1.0-mvp-20261211` predates the registry, so the panel does not list it. It was verified on December 11 at 17:13: 1,194 of 1,194 SHA-256 hashes OK, evidence in `storage/validation/autonomous/backup/`. Do not run `verify` against it to register it: check it with its `MANIFEST.sha256` as described under Recovery.
+
 ## Recovery
 
 **Studio will not start, or a port is in use:**

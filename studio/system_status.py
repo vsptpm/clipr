@@ -1,6 +1,8 @@
 """Read-only operational summary for the Settings page (GET /api/system). Reports only: it never deletes, moves or
 writes anything, and never opens the database for writing. Storage sizes come from bounded os.scandir walks and are
 cached in memory for a minute so opening Settings stays cheap."""
+import datetime
+import json
 import os
 import shutil
 import sqlite3
@@ -14,6 +16,7 @@ from .store import root
 
 HEARTBEAT_STALE_SECONDS = 15   # the same threshold /api/status uses for "worker active"
 STORAGE_TTL = 60
+BACKUP_STALE_DAYS = 7
 JOB_STATES = ("queued", "running", "cancelling", "completed", "cancelled", "failed")
 KIND_NAMES = {"analysis": "Video analysis", "transcript-highlights": "Transcript and highlights",
               "source-download": "Source download", "render": "Export"}
@@ -214,11 +217,45 @@ def _models(local_selector):
     ]
 
 
+def _last_line(path, chunk=8192):
+    """The last complete JSON line of the registry, read from the file's tail only; None when absent or unreadable."""
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            handle.seek(max(0, handle.tell()-chunk))
+            tail = handle.read().decode("utf-8", errors="replace")
+    except OSError:
+        return None
+    for line in reversed(tail.splitlines()):
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue   # a partial first line in the tail, or a torn write
+        if isinstance(entry, dict):
+            return entry
+    return None
+
+
 def _backup(store):
-    """`python -m studio.backup snapshot DEST` writes DEST and DEST.json to a path chosen when it runs; nothing registers
-    the latest one, so it cannot be read without scanning. Reported as not recorded rather than guessed."""
-    return dict(takenAt=None, status="Not recorded",
-                detail="Not recorded: snapshots are saved wherever they are taken and no record of the latest is kept")
+    """The latest line of the backup registry (`python -m studio.backup snapshot|verify` writes it). Reports only times,
+    the destination path and the verification result; nothing from configuration."""
+    entry = _last_line(store/"backups.jsonl")
+    if not entry:
+        return dict(takenAt=None, verifiedAt=None, destination=None, result=None, ageDays=None, status="Not recorded",
+                    detail="Not recorded: no snapshot has been taken and verified with python -m studio.backup")
+    verification = entry.get("verification") if isinstance(entry.get("verification"), dict) else {}
+    result = verification.get("result") if verification.get("result") in ("ok", "failed") else "failed"
+    at = entry.get("at")
+    try:
+        age = max(0.0, (time.time()-datetime.datetime.fromisoformat(at).timestamp())/86400)
+    except (TypeError, ValueError):
+        age = None
+    status = "Failed" if result == "failed" else "Stale" if age is None or age > BACKUP_STALE_DAYS else "OK"
+    when = at if age is None else f"{at} ({age:.1f} days ago)"
+    detail = (f"{'Verified' if result == 'ok' else 'Verification failed'} {when} · {entry.get('destination')}"
+              + (f" · {str(verification.get('detail'))[:160]}" if verification.get("detail") else ""))
+    return dict(takenAt=entry.get("takenAt"), verifiedAt=at, destination=entry.get("destination"), result=result,
+                event=entry.get("event"), ageDays=None if age is None else round(age, 1), status=status, detail=detail)
 
 
 def _queue(store):

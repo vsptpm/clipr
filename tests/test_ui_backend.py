@@ -227,6 +227,51 @@ class ProjectFactsTests(unittest.TestCase):
             self.assertEqual(row["status"]["state"], "failed", selector)
             self.assertIsNone(row["providerIssue"], selector)
 
+    def test_a_failed_or_cancelled_export_does_not_fail_a_usable_project(self):
+        # UIX-053: the owner's push-day vlog showed "Failed" after one interrupted export, with analysis and clips intact.
+        self._job("j1", "transcript-highlights", "completed", 1, dict(selector="smart"))
+        self._clip()
+        self._job("r1", "render", "completed", 2)
+        for index, state in enumerate(("failed", "cancelled")):
+            self._job(f"r{index+2}", "render", state, 3+index)
+            row = self._status()
+            self.assertEqual(row["status"], {"state": "completed", "stage": "completed"}, state)
+            self.assertEqual(row["exportIssue"]["state"], state)
+            self.assertIn("earlier exports are unaffected", row["exportIssue"]["message"])
+            self.assertEqual(row["statusByArea"]["analysis"]["state"], "completed")
+            self.assertEqual(row["statusByArea"]["export"]["state"], state)
+            self.assertIsNone(row["statusByArea"]["source"])
+        self._job("r9", "render", "running", 9)
+        row = self._status()
+        self.assertEqual(row["status"]["state"], "running", "an export in progress still shows as activity")
+        self.assertIsNone(row["exportIssue"])
+
+    def test_a_failed_analysis_still_fails_the_project_after_a_good_export(self):
+        self._job("r1", "render", "completed", 1)
+        self._job("j1", "transcript-highlights", "failed", 2, dict(selector="smart"))
+        self.assertEqual(self._status()["status"]["state"], "failed")
+
+    def test_a_finished_export_can_be_shown_in_the_file_manager(self):
+        key = self.project["id"]
+        with self.database() as db:
+            db.execute("INSERT INTO clips(id,project,candidate,edit,decision,revision,media) VALUES('c1',?,'{}','{}','approved',1,NULL)", (key,))
+        self.assertEqual(self.client.post("/api/clips/c1/media/reveal").status_code, 404, "no export yet")
+        export = self.root()/"jobs"/"j1"/"run-1"/"clip-01.mp4"
+        export.parent.mkdir(parents=True)
+        export.write_bytes(b"mp4")
+        with self.database() as db:
+            db.execute("UPDATE clips SET media='j1/run-1/clip-01.mp4' WHERE id='c1'")
+        with patch("subprocess.Popen") as popen:
+            result = self.client.post("/api/clips/c1/media/reveal")
+        self.assertEqual(result.status_code, 200)
+        self.assertIsInstance(popen.call_args[0][0], list, "arguments as a list")
+        self.assertEqual(popen.call_args[0][0][-1], str(export.resolve()))
+        with self.database() as db:
+            db.execute("UPDATE clips SET media='../assets/elsewhere.mp4' WHERE id='c1'")
+        with patch("subprocess.Popen") as popen:
+            self.assertEqual(self.client.post("/api/clips/c1/media/reveal").status_code, 404, "only files under jobs/")
+            popen.assert_not_called()
+
     def test_source_file_size_and_reveal(self):
         key = self.project["id"]
         self.assertIsNone(self.client.get(f"/api/projects/{key}").json()["sourceFile"])

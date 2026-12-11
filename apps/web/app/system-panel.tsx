@@ -12,7 +12,8 @@ export type SystemReport = {
     tools: Check[]; models: Check[];
     database: Check & {ok: boolean; bytes: number};
     disk: {path: string; freeBytes: number | null; totalBytes: number | null; status: string};
-    backup: {takenAt: string | null; status: string; detail: string};
+    backup: {takenAt: string | null; verifiedAt?: string | null; destination?: string | null; result?: "ok" | "failed" | null;
+      ageDays?: number | null; status: string; detail: string};
   };
   storage: {categories: Category[]; leftoverJobFolders: number; measuredAt: number; cachedSeconds: number};
   queue: {counts: Record<string, number>; renderFirst: boolean; error?: string;
@@ -77,9 +78,9 @@ export function SystemPanel() {
           <dd><Badge status={health!.database.status}/></dd></div>
         <div><dt>Free disk space<span className="hint">{bytes(health!.disk.freeBytes)} free of {bytes(health!.disk.totalBytes)}</span></dt>
           <dd><Badge status={health!.disk.status}/></dd></div>
-        <div><dt>Last verified backup<span className="hint">{health!.backup.takenAt ?? health!.backup.detail}</span></dt>
+        <div data-system-backup><dt>Last verified backup<span className="hint">{health!.backup.detail}</span></dt>
           <dd><Badge status={health!.backup.status}/></dd></div>
-      </dl></div>
+      </dl><p className="hint" data-system-backup-hint>Back up: <code>python -m studio.backup snapshot &lt;folder&gt;</code></p></div>
       <div className="panel" data-system-card="storage"><h3>Storage</h3><dl className="metrics">
         {report.storage.categories.map(category => <div key={category.key} data-storage-category={category.key}>
           <dt>{category.label}<span className="hint">{category.note}</span></dt>

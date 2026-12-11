@@ -1,0 +1,124 @@
+"""Backup registry: a verified snapshot is recorded, verify is read-only, and the System panel reports the latest entry
+(OK, Failed, Stale or Not recorded) without any secret."""
+import json
+import os
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from fastapi.testclient import TestClient
+
+from studio import backup, system_status
+from studio.store import database
+
+SECRET = "sk-test-NEVER-IN-REGISTRY-1234567890"
+
+
+def files(folder):
+    return {str(p.relative_to(folder)): (p.stat().st_size, p.stat().st_mtime_ns) for p in Path(folder).rglob("*")}
+
+
+class BackupRegistry(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)/"studio"
+        env = mock.patch.dict(os.environ, {"CLIPR_STUDIO_DIR": str(self.root), "CLIPR_STATE_DIR": str(Path(self.temp.name)/"state"),
+                                           "GEMINI_API_KEY": SECRET})
+        env.start()
+        self.addCleanup(env.stop)
+        (self.root.parent/".env").write_text(f"GEMINI_API_KEY={SECRET}\n")
+        with database() as db:
+            db.execute("INSERT INTO projects (id,title) VALUES ('p1','One')")
+        system_status._storage_cache.clear()
+        from studio import api
+        self.client = TestClient(api.app)
+        self.dest = Path(self.temp.name)/"backups"
+
+    def entries(self):
+        return [json.loads(line) for line in (self.root/"backups.jsonl").read_text().splitlines()]
+
+    def panel(self):
+        return self.client.get("/api/system").json()["health"]["backup"]
+
+    def test_snapshot_records_a_verified_entry_and_the_panel_shows_it(self):
+        self.assertEqual(self.panel()["status"], "Not recorded")
+        self.dest.mkdir()
+        manifest = backup.snapshot(self.dest)        # a folder: the copy is DEST/studio.sqlite3
+        copy = self.dest/"studio.sqlite3"
+        self.assertTrue(copy.is_file())
+        self.assertEqual(sorted(p.name for p in self.dest.iterdir()), ["studio.sqlite3", "studio.sqlite3.json"])
+        [entry] = self.entries()
+        self.assertEqual(entry["event"], "snapshot")
+        self.assertEqual(entry["verification"]["result"], "ok", entry)
+        self.assertEqual(entry["destination"], str(copy.resolve()))
+        self.assertEqual(entry["files"], 2)
+        self.assertEqual(entry["bytes"], copy.stat().st_size+Path(str(copy)+".json").stat().st_size)
+        self.assertEqual(entry["takenAt"], manifest["takenAt"])
+        self.assertIn("at", entry)
+        panel = self.panel()
+        self.assertEqual(panel["status"], "OK")
+        self.assertEqual(panel["result"], "ok")
+        self.assertEqual(panel["destination"], str(copy.resolve()))
+        self.assertEqual(panel["ageDays"], 0.0)
+
+    def test_failed_verification_is_recorded_and_shown(self):
+        copy = self.dest/"s.sqlite3"
+        backup.snapshot(copy)
+        manifest = json.loads(Path(str(copy)+".json").read_text())
+        manifest["tables"]["projects"]["sha256"] = "0"*64      # the copy no longer matches its manifest
+        Path(str(copy)+".json").write_text(json.dumps(manifest))
+        entry = backup.verify(copy)
+        self.assertEqual(entry["event"], "verified")
+        self.assertEqual(entry["verification"]["result"], "failed")
+        self.assertIn("projects", entry["verification"]["detail"])
+        self.assertEqual(len(self.entries()), 2)
+        panel = self.panel()
+        self.assertEqual(panel["status"], "Failed")
+        self.assertIn("Verification failed", panel["detail"])
+        self.assertEqual(backup.verify(self.dest/"missing.sqlite3")["verification"]["result"], "failed")
+
+    def test_verify_is_read_only_and_records_a_verified_line(self):
+        copy = self.dest/"s.sqlite3"
+        backup.snapshot(copy)
+        before = files(self.dest)
+        time.sleep(0.01)
+        entry = backup.verify(copy)
+        self.assertEqual(entry["verification"]["result"], "ok", entry)
+        self.assertEqual(files(self.dest), before)                 # no file changed, none added (no -wal or -shm)
+        self.assertEqual([e["event"] for e in self.entries()], ["snapshot", "verified"])
+
+    def test_no_secret_in_registry_or_api(self):
+        backup.snapshot(self.dest/"s.sqlite3")
+        backup.verify(self.dest/"s.sqlite3")
+        self.assertNotIn(SECRET, (self.root/"backups.jsonl").read_text())
+        self.assertNotIn(SECRET, self.client.get("/api/system").text)
+        self.assertEqual(set(self.entries()[0]), {"event", "at", "takenAt", "destination", "files", "bytes", "verification", "commit"})
+
+    def test_stale_after_seven_days_and_tail_read(self):
+        backup.snapshot(self.dest/"s.sqlite3")
+        lines = (self.root/"backups.jsonl").read_text().splitlines()
+        old = json.loads(lines[-1])
+        old["at"] = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time()-8*86400))
+        padding = [json.dumps(dict(old, destination=f"/x/{i}")) for i in range(300)]   # tail read must still find the last
+        (self.root/"backups.jsonl").write_text("\n".join(padding+[json.dumps(old)])+"\n")
+        panel = self.panel()
+        self.assertEqual(panel["status"], "Stale")
+        self.assertGreater(panel["ageDays"], 7)
+        self.assertEqual(panel["destination"], old["destination"])
+        old["at"] = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time()-6*86400))
+        with open(self.root/"backups.jsonl", "a") as handle:
+            handle.write(json.dumps(old)+"\n{torn")
+        self.assertEqual(self.panel()["status"], "OK")
+
+    def test_cli_verify_exit_codes(self):
+        backup.snapshot(self.dest/"s.sqlite3")
+        with mock.patch("sys.stdout"):
+            self.assertEqual(backup.main(["verify", str(self.dest/"s.sqlite3")]), 0)
+            self.assertEqual(backup.main(["verify", str(self.dest/"none.sqlite3")]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

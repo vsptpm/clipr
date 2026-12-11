@@ -479,10 +479,25 @@ def summary(db,row):
     value["hasSource"] = bool(row["source"])
     value["hasSubtitles"] = bool(row["subtitles"])
     value["clipCount"] = db.execute("SELECT count(*) FROM clips WHERE project=?",(row["id"],)).fetchone()[0]
+    # UIX-053: an export that failed or was cancelled says nothing about the project's source or analysis, so it never
+    # sets the project status; it is reported apart (exportIssue) and on the clip. A queued or running export still
+    # shows, as activity. Earlier exports and the clips are untouched by a later failure.
     latest = db.execute("SELECT state,stage,kind,json_extract(payload,'$.localOnly') AS localOnly,"
-                        "json_extract(payload,'$.selector') AS selector FROM jobs WHERE project=? ORDER BY created DESC LIMIT 1",
+                        "json_extract(payload,'$.selector') AS selector FROM jobs WHERE project=? "
+                        "AND NOT (kind='render' AND state IN ('failed','cancelled')) ORDER BY created DESC LIMIT 1",
                         (row["id"],)).fetchone()
     value["status"] = dict(state=latest["state"],stage=latest["stage"]) if latest else None
+    areas = {"source":("source-download",),"analysis":("analysis","transcript-highlights"),"export":("render",)}
+    value["statusByArea"] = {}
+    for area,kinds in areas.items():
+        found = db.execute(f"SELECT state,stage FROM jobs WHERE project=? AND kind IN ({','.join('?'*len(kinds))}) "
+                           "ORDER BY created DESC LIMIT 1",(row["id"],*kinds)).fetchone()
+        value["statusByArea"][area] = dict(found) if found else None
+    last_export = value["statusByArea"]["export"]
+    value["exportIssue"] = None
+    if last_export and last_export["state"] in ("failed","cancelled"):
+        value["exportIssue"] = dict(state=last_export["state"],message=("The last export failed." if last_export["state"]=="failed"
+            else "The last export was cancelled.")+" Clips and earlier exports are unaffected.")
     value["providerIssue"] = None
     # A failed optional Gemini run does not undo the project's clips. With clips on file the project keeps the
     # state of its latest completed job and the provider failure is reported apart. Without clips it stays Failed.
@@ -774,6 +789,13 @@ def reveal_source(key: str):
         path = (root()/"assets"/key/row["source"]).resolve()
     if not path.is_file():
         raise HTTPException(404,"The source file is missing")
+    return reveal_path(path)
+
+
+def reveal_path(path):
+    """Select one local file in the computer's file manager (arguments as a list, never through a shell)."""
+    import subprocess
+    import sys
     if sys.platform=="win32":
         command = ["explorer","/select,",str(path)]
     elif sys.platform=="darwin":
@@ -1460,6 +1482,19 @@ def events(key: str, request: Request):
             yield ": waiting\n\n"
             time.sleep(1)
     return StreamingResponse(stream(),media_type="text/event-stream")
+
+
+@app.post("/api/clips/{key}/media/reveal")
+def reveal_media(key: str):
+    """Show a finished export in the file manager. Only the clip's own published MP4 under the jobs folder is shown."""
+    with database() as db:
+        row = required(db,"clips",key)
+        if not row["media"]:
+            raise HTTPException(404,"No export available")
+        path = (root()/"jobs"/row["media"]).resolve()
+    if not path.is_file() or not path.is_relative_to((root()/"jobs").resolve()):
+        raise HTTPException(404,"Export unavailable")
+    return reveal_path(path)
 
 
 @app.get("/api/clips/{key}/media")
