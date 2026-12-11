@@ -1,8 +1,23 @@
 # Clipr personal MVP guide
 
-For the owner's daily use from December 14, 2026, on this Mac. Live build: `dc15cbc`. Technical background is in [STUDIO.md](STUDIO.md); task status is in [the roadmap](ROADMAP.md).
+For the owner's daily use from December 14, 2026, on this Mac. Release `v0.1.0-mvp`; the live application is the build at `dc15cbc`. Release report: [RELEASE_v0.1.0-mvp.md](RELEASE_v0.1.0-mvp.md). Technical background is in [STUDIO.md](STUDIO.md); task status is in [the roadmap](ROADMAP.md).
 
-## Daily use
+## Recommended daily workflow
+
+1. **Start Studio** (`./start.sh`) and glance at the dashboard: anything still running or failed from last time?
+2. **One video at a time:**
+   - **Create project** with the right language and category.
+   - Download at 480p.
+   - Run **Smart offline highlights**: a 30-minute English podcast takes about 5 minutes, and a short Malayalam vlog much less.
+3. **Review while it is fresh:**
+   - approve what you would post;
+   - reject the rest **with a reason**. The reasons are the feedback that improves the rules, so they matter more than numbers;
+   - trim or reframe in the editor before approving if a clip is close.
+4. **Export the approved clips.** For CC BY sources such as The Linux Foundation, add the credit and link when posting.
+5. **Back up before you stop** (commands below). Then press Ctrl+C.
+6. **If Smart offline returns few clips,** that is by design: fewer, finished clips rather than forced ones. Try **Highlights without AI** for more candidates to review.
+
+## Daily use, step by step
 
 1. **Start:** in Terminal, run `cd ~/Projects/clipr && ./start.sh`. Studio opens at http://127.0.0.1:3011. Leave the Terminal window open. **Stop** with Ctrl+C in that window; projects and exports stay on disk.
 2. **New project:**
@@ -42,7 +57,11 @@ For the owner's daily use from December 14, 2026, on this Mac. Live build: `dc15
 
 ## Known limitations
 
-- **Small evidence base:** Smart offline has 2 of 2 approved clips on one unseen Malayalam vlog, and no owner-rated English podcast yet (EVL-022 pending). This is not a reliability claim.
+- **Small evidence base:**
+  - Smart offline has 2 of 2 approved clips on one unseen Malayalam vlog (EVL-020).
+  - English Smart offline is released **without owner acceptance evidence**: the EVL-022 podcast run finished, but no decision was recorded at the release.
+  - Neither is a reliability claim.
+- **English editorial weaknesses seen so far:** the closing thanks can take a slot (EDT-038), and a clip can end on a set-up (EDT-035).
 - **Languages:** Smart offline reads English and Malayalam (and Mixed) only. Hindi and others are refused with the reason; use Highlights without AI.
 - **A finished sentence is not always a finished story** (EDT-035): an English clip can end on a sentence that sets up the next point.
 - **Uploaded subtitle files are judged too leniently** (EDT-036): nearly every story passes, and introductions can be picked. Prefer the download-and-transcribe path.
@@ -101,6 +120,23 @@ rsync -a storage/ai/ ~/CliprBackups/ai/                                 # provid
 3. Start Studio and check: `.venv/bin/python -m studio.backup compare ~/CliprBackups/<date>/studio.sqlite3` should say `"same": true`.
 
 **Restore files:** `rsync -a ~/CliprBackups/studio-files/ storage/studio/`. This adds missing files back and deletes nothing.
+
+**Restore from the release backup** (`~/CliprBackups/v0.1.0-mvp-20261211`), for example on a rebuilt Mac:
+1. Check it: `cd ~/CliprBackups/v0.1.0-mvp-20261211 && shasum -a 256 -c MANIFEST.sha256 | grep -v ': OK$'`. No output means it is intact.
+2. Get the code at the release: `git clone <your repository> clipr && cd clipr && git switch --detach v0.1.0-mvp`. Set it up as in [MACOS_SETUP.md](MACOS_SETUP.md): `.venv`, `pip install -r requirements-app.txt`, and `npm ci` in `apps/web`.
+3. With Studio stopped, copy the backup's parts back:
+   ```sh
+   R=~/CliprBackups/v0.1.0-mvp-20261211
+   mkdir -p storage/studio
+   cp "$R/studio.sqlite3" storage/studio/studio.sqlite3
+   rsync -a "$R/studio-files/" storage/studio/
+   rsync -a "$R/ai/" storage/ai/
+   rsync -a "$R/models/" storage/models/
+   rsync -a "$R/transcripts/" storage/transcripts/
+   install -m 600 "$R/config/.env" .env
+   ```
+   If a database is already present, move it and its `-wal` and `-shm` files aside first, as above.
+4. Run `./start.sh`, then check: `.venv/bin/python -m studio.backup compare "$R/studio.sqlite3"` should report `"same": true` before any new work.
 
 ## Rollback to the previous build
 

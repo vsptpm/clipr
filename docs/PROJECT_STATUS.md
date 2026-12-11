@@ -1,8 +1,21 @@
 # Clipr project status
 
-Updated December 11, 2026 (sprint 25).
+Updated December 11, 2026 (release v0.1.0-mvp).
 
 ## Current checkpoint
+
+- **Release v0.1.0-mvp, December 11 (owner decision): personal MVP for use from December 14, on the live build `dc15cbc`.**
+  - **Accepted:**
+    - Malayalam: the Kochi vlog, 2 of 2 approved, counted by the owner.
+    - Operations: database integrity ok; release backup of 9.9 GB verified (1,184 files hash-identical, every database copy passes its integrity check, `compare` same, `.env` private).
+    - Tests: unit 590 and browser 189 at the live code.
+  - **Not accepted yet:**
+    - English Smart offline: the EVL-022 run is done, but no owner decision was recorded and the release went ahead with EVL-022 open;
+    - no live export in this cycle;
+    - the conflict banner has not been seen live.
+  - **Roadmap:** 17 tasks closed (16 implemented with sufficient evidence, plus EVL-013); 6 with acceptance still open and 16 incomplete kept post-MVP; 247 tasks, 147 open.
+  - **Next:** owner decisions and an export on EVL-022, then English rule decisions (EDT-034, EDT-035, EDT-038), then UIX-042.
+  - [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
 
 - **EVL-022 run, December 11 (owner approved source): 5 English podcast clips are ready for owner review.**
   - **Source:** The Linux Foundation interview, CC BY. Credit The Linux Foundation and link the original on published clips.

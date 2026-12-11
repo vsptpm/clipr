@@ -2,6 +2,19 @@
 
 Clipr is a general-purpose YouTube-to-Shorts/Reels editor. Phase 4 expands highlight selection beyond speech to use visual action, sound and story evidence across varied content. [Roadmap](docs/ROADMAP.md) · [Resume development](docs/WORK_LOG.md) · [Phase 4 plan](docs/PHASE_4_PLAN.md)
 
+## Personal MVP: v0.1.0-mvp (December 2026)
+
+The first release is for the owner's personal use on this Mac. It covers English podcasts and Malayalam vlogs, end to end and offline: YouTube URL, authorised 480p download, local transcript, opt-in **Smart offline highlights** (English, Malayalam and mixed), review and editing, and a 1080 × 1920 export. No paid service, and no model beyond those already installed.
+
+- **Start:** `./start.sh`, then open <http://127.0.0.1:3011>. Stop with Ctrl+C.
+- **How to use it day to day, recommended settings, known limitations, backup, recovery and rollback:** [MVP guide](docs/MVP_GUIDE.md).
+- **What was accepted, what is still open, and the release backup:** [release report](docs/RELEASE_v0.1.0-mvp.md).
+- **Limits:**
+  - English Smart offline has no owner acceptance evidence yet (EVL-022), and the Malayalam evidence is 2 of 2 clips on one vlog.
+  - Clips are judged on structure, not on predicted views.
+
+## Studio and engine
+
 Clipr Studio provides project setup, candidate review, a short-form editor and a persistent local rendering queue. Run `start.cmd` (or `python -m studio`) from this directory to check requirements and start it. [Studio guide](docs/STUDIO.md) · [Real-world validation](docs/REAL_WORLD_VALIDATION.md)
 
 Start with a public YouTube URL through `python -m engine youtube`. The command returns structured recommendations, measured usage and an optional embedded review sheet. [YouTube analysis and preview](docs/YOUTUBE_ANALYSIS.md)

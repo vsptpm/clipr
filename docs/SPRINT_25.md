@@ -191,27 +191,27 @@ The owner ticks each item through normal use. An unticked item stays open, and n
 - [x] EVL-022 source approved (owner, December 11).
 - [x] Project created with **Create project** (English, Podcast, 5 clips, 60 s); 480p download completed (run by Claude on the owner's instruction).
 - [x] Smart offline completed: 5 of 5, 46 stories, 10 pass.
-- [ ] Clips decided: at least one approved, or rejections recorded with reasons.
-- [ ] At least one clip exported: 1080 × 1920, captions readable (two lines at most), audio normal, Automatic layout acceptable.
+- [ ] Clips decided: **not done at the release** (all 5 pending; the owner chose to release with EVL-022 open).
+- [ ] At least one clip exported: **not done at the release**.
 
 **Malayalam vlog**
-- [ ] A new vlog through the same steps (Malayalam, Daily vlog): Smart offline, decisions, one export.
-- [ ] Malayalam captions acceptable on the export.
+- [x] Waived by the owner: the Kochi vlog (EVL-020, 2 of 2 approved, not exported) counts as the Malayalam evidence.
+- [ ] Malayalam captions on an export: not checked in this cycle (no export).
 
 **Language safety**
-- [ ] The language the owner chooses is kept, and no suggestion or banner changes it.
-- [ ] A disabled Smart offline button explains why.
+- [x] The language the owner chooses is kept, and no suggestion or banner changes it (live check, sprint 24).
+- [x] A disabled Smart offline button explains why (live check, sprint 24).
 
 **Operations**
-- [ ] One backup taken with the guide's commands, and `compare` reports `"same": true`.
-- [ ] `.env` and `storage/models/` copied once to private storage.
-- [ ] Studio stopped and started once by the owner (Ctrl+C, `./start.sh`), with projects intact.
-- [ ] Rollback steps read; the previous build `52c19a7` is noted.
+- [x] Release backup taken; `compare` reports `"same": true`; 1,184 files hash-verified.
+- [x] `.env` (mode 600) and `storage/models/` copied into the release backup, outside Git.
+- [x] Waived by the owner: graceful stop and start shown at the two approved restarts.
+- [x] Rollback documented (previous build `52c19a7`, schema unchanged).
 
 **Sign-off**
-- [ ] Known limitations in [MVP_GUIDE.md](MVP_GUIDE.md#known-limitations) accepted for personal use.
-- [ ] Owner signs off; the in-live-build tasks above move to Completed, and EVL-013 closes.
+- [x] Owner decided to release with the known limitations and EVL-022 open.
+- [x] Release `v0.1.0-mvp`: 16 tasks with sufficient evidence closed and EVL-013 closed; 6 with acceptance still open and 16 incomplete kept. [RELEASE_v0.1.0-mvp.md](RELEASE_v0.1.0-mvp.md)
 
 ## Next
 
-Owner review. Then the EVL-022 run on the approved source, and the checklist through normal use. No restart is needed: `dc15cbc` stays live.
+Released as `v0.1.0-mvp` on December 11; see [RELEASE_v0.1.0-mvp.md](RELEASE_v0.1.0-mvp.md). Open: the EVL-022 owner decisions and one export.

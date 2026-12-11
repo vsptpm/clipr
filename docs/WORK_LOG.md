@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** EVL-022 run done (December 11): 5 Smart offline clips from The Linux Foundation interview are pending owner review in Studio; then the acceptance checklist in [SPRINT_25.md](SPRINT_25.md). Live Studio on `dc15cbc`.
+- **Next checkpoint:** Release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,30 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 11, 2026 · Release v0.1.0-mvp (owner decision)
+
+- **EVL-022 decisions:** read twice from the live database and the API log. All 5 clips were still pending, with no feedback and no render job; the project was opened once, and no decision request was made or failed.
+  - Asked the owner, who chose to release with EVL-022 open.
+  - Nothing was inferred or recorded as a rating.
+- **Owner decisions:** the Kochi vlog counts as the Malayalam acceptance evidence; the owner restart requirement is waived.
+- **Checks:** database integrity ok, no foreign-key errors, queue idle; the launcher checks pass (ports in use only because Studio runs).
+- **Release backup** in `~/CliprBackups/v0.1.0-mvp-20261211` (mode 700):
+  - database snapshot;
+  - Studio files;
+  - 8 AI databases copied with `.backup`;
+  - models, 8.8 GB;
+  - transcripts;
+  - `.env` (mode 600).
+  - Verification: `MANIFEST.sha256`, 1,184 files and 10.57 GB compared with 0 mismatches; every database copy passes its integrity check; `compare` same.
+- **Roadmap:**
+  - 16 implemented tasks closed with their evidence, and EVL-013 closed with the release decision;
+  - CAP-016, CAP-017, RFM-010, UIX-015, UIX-035 and EDT-034 kept open (owner acceptance, export or EVL-022 still needed);
+  - the 16 incomplete tasks kept post-MVP;
+  - counts 247 tasks, 100 completed, 147 open.
+- **Written:** `docs/RELEASE_v0.1.0-mvp.md`; README release section; MVP guide (daily workflow, restore from the release backup, English status); Sprint 25 checklist.
+- **No code change,** no restart, no Gemini request; provider ledger unchanged (20 calls).
+- **Tag:** `v0.1.0-mvp` on the release documentation commit, whose code is identical to `dc15cbc`.
 
 ## December 11, 2026 · EVL-022 run on The Linux Foundation interview (owner approved)
 
