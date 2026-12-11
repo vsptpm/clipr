@@ -59,6 +59,15 @@ class OriginalUrlTests(unittest.TestCase):
         self.assertIsNone(self.detail(key)["originalUrl"])
         self.assertEqual(self.client.put("/api/projects/missing/original-url", json={"url": "https://youtu.be/4Xm_oTR58Jo"}).status_code, 404)
 
+    def test_a_project_without_a_video_reference_has_no_address_and_the_list_still_loads(self):
+        key = self.make()["id"]
+        with self.database() as db:
+            db.execute("UPDATE projects SET video=NULL WHERE id=?", (key,))
+        listed = self.client.get("/api/projects")
+        self.assertEqual(listed.status_code, 200, listed.text)
+        self.assertIsNone(next(p for p in listed.json() if p["id"] == key)["originalUrl"])
+        self.assertEqual(self.client.put(f"/api/projects/{key}/original-url", json={"url": "https://youtu.be/4Xm_oTR58Jo"}).status_code, 409)
+
     def test_the_address_is_removed_with_its_project(self):
         key = self.make()["id"]
         self.client.put(f"/api/projects/{key}/original-url", json={"url": "https://youtu.be/4Xm_oTR58Jo"})

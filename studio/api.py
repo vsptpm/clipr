@@ -498,8 +498,11 @@ def youtube_url(video):
 def original_url(db, row):
     """UIX-057: the original YouTube address of a project and where it comes from. A YouTube project's is built from its
     video ID; a project made from a local file has one only when the owner added it (project_links)."""
-    if not row["video"].startswith("local-"):
-        return youtube_url(row["video"]), "source"
+    video = row["video"] or ""
+    if not video:
+        return None, None                  # a project without any video reference has no address
+    if not video.startswith("local-"):
+        return youtube_url(video), "source"
     found = db.execute("SELECT url FROM project_links WHERE project=?",(row["id"],)).fetchone()
     return (found["url"], "owner") if found else (None, None)
 
@@ -1332,7 +1335,7 @@ def set_original_url(key: str, body: OriginalUrl):
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
         row = required(db,"projects",key)
-        if not row["video"].startswith("local-"):
+        if not (row["video"] or "").startswith("local-"):
             raise HTTPException(409,"This project's YouTube link comes from its source and cannot be changed here")
         text = body.url.strip()
         if not text:
