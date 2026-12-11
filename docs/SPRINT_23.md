@@ -11,7 +11,7 @@ December 11, 2026. Tasks: EVL-021, EVD-035, EDT-033, EDT-034, EDT-030, EVL-020 (
 - **Smart offline added to Studio as an opt-in (sandbox verified, not live).** It is a new menu action next to "Highlights without AI". It runs both no-model pickers, fusion and refinement with one cut per clip, and uses Most Replayed when it was saved with the download. It is offered for Malayalam and mixed projects only, because the ending gate reads Malayalam sentence forms (EDT-034, new).
 - **Feedback from normal use.** `python -m studio.feedback_summary` summarises the owner's decisions and rejection reasons per method. It opens the database read-only. No new review pack was made.
 - **EVL-020 still pending.** No fresh owner vlog has been supplied. Its results must not refine the new features until that run is done against the frozen engines.
-- **Nothing activated.** There was no restart, the default selector is unchanged, and no Gemini request, model, dependency or infrastructure change was made.
+- **Activated after approval (same day).** One idle restart onto `52c19a7`; see section 8. The default offline selector is still density-v1. No Gemini request, model, dependency or infrastructure change was made.
 
 ## 1. Owner ratings of the Sprint 22 pack (EVL-021)
 
@@ -159,6 +159,32 @@ When one is supplied:
 4. Only after that, use the results to refine replay nominations or the diagnostics.
 
 EVL-006 stays untouched.
+
+## 8. Live rollout (owner approved, December 11)
+
+- **Restart:**
+  - the queue was idle; snapshot taken (integrity ok);
+  - the launcher task was stopped gracefully ("Clipr Studio stopped"), with no process left;
+  - the database after shutdown was identical to the snapshot (10 tables);
+  - Studio was started on `52c19a7` with the same launcher and request limit 3, and the web interface was rebuilt.
+- **Preserved:**
+  - after the start, the 10 tables are identical to the snapshot and integrity is ok;
+  - all 31 clips are unchanged (decision, revision, media, edit, candidate);
+  - all 82 owner files hash the same: sources, subtitles, exports and saved job results, including the 55 tracked at the previous restart.
+  - The checks below changed nothing, and no job was created (24 before and after).
+- **Verified live** (read-only; headless Chrome on the live port; the API refusal creates nothing):
+  - Smart offline is enabled on both Malayalam projects (Thiruvananthapuram Push Day, Paalukachal). Its confirmation opens, says replays never score or approve a clip, and cancels cleanly. Mixed projects apply Malayalam and are accepted by the same rule, which the browser suite tests; there is no live mixed project.
+  - English projects cannot invoke it. The button is disabled with the reason, and a direct API request is refused with 409 on both English projects.
+  - "Highlights without AI (offline)" (density-v1) is unchanged and remains the offline default.
+  - Missing heatmap: none of the 5 existing sources has Most Replayed data, and their projects load and process normally (Completed, clips listed, no page error). A source without it simply has no `--heatmap`.
+  - No additional metadata request: no download was made during the rollout. The code keeps the heatmap from the download's own second `extract_info` call, and the unit test pins exactly two calls.
+  - The feedback summary runs on the live database read-only.
+- **Evidence:** `storage/validation/sprint23/restart-52c19a7/`:
+  - snapshots and manifests;
+  - `live-check.mjs` and `live-check.json`;
+  - `english-refusal.txt` and `feedback-summary.json`;
+  - screenshots.
+- **Next:** EVL-020 on the owner's fresh Malayalam vlog, supplied through normal use, comparing the frozen engines before any rule change; then EDT-034.
 
 ## Constraints kept
 

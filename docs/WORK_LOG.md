@@ -3,13 +3,45 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Sprint 23 (December 11): Sprint 22 ratings recorded (EVL-021); Most Replayed nominations (EVD-035), report-only structural diagnostics (EDT-033) and opt-in smart offline in Studio, committed and not live (live Studio still `ddec42b`). Next: EVL-020 on the owner's next fresh vlog with the frozen engines; restart approval for smart offline. [SPRINT_23.md](SPRINT_23.md) Sprint 22 rollout (December 11): live Studio on `ddec42b` with UIX-036, UIX-037 and RFM-010; selector unchanged; editorial rules frozen until the owner's EVL-021 ratings. Sprint 22 (December 11): boundary refinement (`engine/editorial_refine.py`) and candidate fusion (`engine/candidate_fusion.py`) committed, evaluation only; RFM-010, UIX-036 and UIX-037 committed, not live; live Studio still `1c8d833`; production default density-v1. Next: owner ratings of the 6-clip pack (EVL-021) and a clip-length decision, then the unseen vlog (EVL-020). [SPRINT_22.md](SPRINT_22.md)
+- **Next checkpoint:** Sprint 23 is live on `52c19a7` (December 11, approved restart, data preserved): smart offline as an opt-in for Malayalam and mixed projects, Most Replayed nominations, report-only diagnostics and the feedback summary; density-v1 stays the offline default. Next: EVL-020 on the owner's fresh Malayalam vlog with the frozen engines, then EDT-034. [SPRINT_23.md](SPRINT_23.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
 - **Last verification:** The live Travel request, offline replay and cache-only repeat passed on December 4, 2026. All 68 Windows backend tests passed again. The preceding code checkpoint passed 129 isolated browser checks, TypeScript and the isolated Next.js production build. [How to run the browser suite](STUDIO.md#browser-regression-suite)
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
+
+
+## December 11, 2026 · Activation of `52c19a7`: smart offline, Most Replayed, diagnostics (owner approved)
+
+- **Scope:**
+  - activated smart offline (opt-in), Most Replayed preservation and nominations, report-only diagnostics and the feedback summary;
+  - density-v1 stays the offline default;
+  - no editorial rule change.
+- **Restart:**
+  - the queue was idle; snapshot taken;
+  - graceful stop ("Clipr Studio stopped"), with no process left;
+  - the database after shutdown was identical (10 tables, integrity ok);
+  - started on `52c19a7` with request limit 3, web interface rebuilt.
+- **Preserved:**
+  - all 10 tables identical after the start;
+  - 31 clips unchanged;
+  - 82 owner files hash OK;
+  - jobs 24 before and after the checks.
+- **Live checks** (read-only):
+  - smart offline is enabled on both Malayalam projects, and its confirmation shows and cancels;
+  - on English projects the button is disabled, and the API refuses with 409 on both;
+  - the density-v1 offline action is unchanged;
+  - the existing sources have no heatmap and their projects load normally;
+  - no download, so no metadata request;
+  - the feedback summary ran read-only;
+  - no page exceptions.
+- **Owner decisions:**
+  - EVL-020 will use a fresh Malayalam vlog supplied through normal Studio use, compared on the frozen engines before any rule change;
+  - feedback comes from normal approvals, rejections, edits and exports, with no review pack;
+  - EDT-034 comes next after EVL-020, for English podcasts.
+- **Evidence:** `storage/validation/sprint23/restart-52c19a7/`.
+- **Provider usage:** none. No model.
 
 
 ## December 11, 2026 · Sprint 23: replay nominations, structural diagnostics and smart offline (owner approved)

@@ -4,7 +4,18 @@ Updated December 11, 2026 (sprint 23).
 
 ## Current checkpoint
 
-- **Sprint 23, December 11 (owner approved): replay nominations, structural diagnostics and smart offline (EVL-021, EVD-035, EDT-033, EDT-034; M0/M1). Committed, not active; the live Studio still runs `ddec42b`.**
+- **Sprint 23 rollout, December 11 (owner approved): the live Studio runs `52c19a7`.**
+  - **Active:** smart offline (opt-in, Malayalam and mixed only), Most Replayed preservation and nominations, report-only structural diagnostics, the read-only feedback summary. density-v1 stays the offline default.
+  - **Preservation:** idle graceful stop; the database is identical before and after (10 tables, integrity ok); 31 clips and 82 owner files unchanged; no job created by the checks.
+  - **Live checks:**
+    - Malayalam projects offer smart offline;
+    - English projects are refused, in the UI and by the API (409);
+    - sources without a heatmap process normally;
+    - no metadata request was made.
+    - Evidence: `storage/validation/sprint23/restart-52c19a7/`.
+  - **Next:** EVL-020 on the owner's fresh Malayalam vlog (frozen engines first, feedback from normal use), then EDT-034 for English podcasts.
+
+- **Sprint 23, December 11 (owner approved): replay nominations, structural diagnostics and smart offline (EVL-021, EVD-035, EDT-033, EDT-034; M0/M1). Live since the rollout below (`52c19a7`).**
   - **Sprint 22 ratings (human, blind):**
     - worth 4.33/5, first 3 s 3.67/5, understood alone 5/6, finished 5/6;
     - clip 9's moment rated 5/5 at both 49 s and 69.7 s;
