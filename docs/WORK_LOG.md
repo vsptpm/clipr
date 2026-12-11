@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Sprint 24 (December 11): English smart offline (EDT-034) and UIX-038–UIX-041 built and verified, not live; EVL-020 closed at 2 of 2 approved. Waiting for the owner's rollout decision; then EVL-022. Live Studio on `52c19a7`. [SPRINT_24.md](SPRINT_24.md)
+- **Next checkpoint:** Sprint 24 rollout (December 11): the live Studio runs `dc15cbc`, with English smart offline and UIX-038 to UIX-041 live verified (conflict banner not exercised). Waiting for owner acceptance testing; EVL-022 when a fresh English podcast is added; UIX-042 after acceptance. [SPRINT_24.md](SPRINT_24.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,34 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 11, 2026 · Sprint 24 rollout onto `dc15cbc` (owner approved)
+
+- **Before the stop:**
+  - queue idle;
+  - database snapshot (integrity ok), 133 file hashes, 34 clip rows saved.
+- **Stop:** graceful through the launcher ("Clipr Studio stopped"), no process left.
+- **Backup after shutdown:** identical to the snapshot.
+- **Start on `dc15cbc`:**
+  - database unchanged, integrity ok, clips identical;
+  - only the 4 Studio logs changed.
+- **Provider usage:** 20 calls in the ledger before and after; the last one is from before the stop.
+- **Live check:**
+  - labelled project `792ad1c8…` made from a copy of the NASA subtitle file (first 3590 s);
+  - Hindi refused with the language named; corrected to English through the control;
+  - English smart offline completed through the UI confirmation: 5 of 5 recommended, 53 stories, 50 pass, captions on every clip;
+  - Kochi and NASA offered;
+  - form: English on first use, then the remembered Malayalam; the Kochi URL showed the Malayalam suggestion without changing the choice (the page's existing oEmbed preflight).
+  - The first script timed out on a card title, so the remaining steps were rerun (`live-check-2.mjs`).
+- **Finding, EDT-036:** the subtitle path is much more lenient than the word-timed path, and two picks are introductions. The cause is not established. Not tuned, per the owner's decision.
+- **Conflict banner:** not exercised live, because no live project has a conflict.
+- **Owner decisions recorded:**
+  - UIX-042 approved (to build after acceptance testing);
+  - LFA-014 added (English transcription speed, post-MVP);
+  - EDT-035 pending;
+  - no further NASA tuning;
+  - EVL-022 prepared.
+- **Code:** no changes made.
 
 ## December 11, 2026 · Sprint 24: English smart offline support and language usability
 

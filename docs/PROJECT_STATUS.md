@@ -4,6 +4,29 @@ Updated December 11, 2026 (sprint 24).
 
 ## Current checkpoint
 
+- **Sprint 24 rollout, December 11 (owner approved): the live Studio runs `dc15cbc`.**
+  - **Preservation:**
+    - idle graceful stop, backup after shutdown, integrity ok;
+    - the database is identical to the pre-stop snapshot (10 tables);
+    - 34 clips identical, and 129 of 133 files identical (the other 4 are Studio logs);
+    - no provider call.
+  - **Live verified:**
+    - English smart offline: the labelled check project completed with 5 of 5 recommended and captions;
+    - Hindi refused with the language named, then corrected through the control;
+    - Kochi and NASA offered;
+    - remembered language, and the suggestion without override.
+  - **Not exercised:** the conflict banner is live, but no live project has a conflict.
+  - **Finding (EDT-036):** a subtitle file is judged far more leniently than a word-timed transcript (50 of 53 pass against 22 of 55), and two picks are introductions. The cause is not established, and no tuning on NASA.
+  - **Owner decisions:**
+    - UIX-042 approved, to build after acceptance testing;
+    - English transcription speed is post-MVP (LFA-014);
+    - EDT-035 stays pending;
+    - no more NASA tuning.
+  - **Next:**
+    - owner acceptance testing;
+    - EVL-022 on a fresh authorised English podcast (download-and-transcribe path).
+  - [SPRINT_24.md](SPRINT_24.md#rollout-december-11-owner-approved-the-live-studio-runs-dc15cbc)
+
 - **Sprint 24, December 11: English smart offline support and language usability (EVL-020, EDT-034, UIX-038–UIX-041). Built and verified offline and in the sandbox; not live.**
   - **EVL-020 closed:** the owner approved both smart offline clips on the unseen Kochi vlog (2 of 2, bounds unchanged). This is a small sample and not a reliability claim; hook, context and ending were not rated.
   - **English rules (EDT-034):**
@@ -14,8 +37,7 @@ Updated December 11, 2026 (sprint 24).
     - Smart offline is offered for English (opt-in); Hindi and other languages are refused with the language named.
     - Language suggestion from saved metadata, a conflict banner, a clearer tooltip, and the remembered last language (`f93b6f9`).
   - **Verification:** unit tests 590/590, TypeScript clean, browser 189/189. No Gemini request, no model, no dependency.
-  - **Live:** still `52c19a7` (Malayalam and mixed only). Rollout needs approval.
-  - **Next:** the rollout decision, then EVL-022 (owner feedback on an unseen English podcast).
+  - **Live:** rolled out to `dc15cbc` (entry above).
   - **New:**
     - EVL-022;
     - EDT-035 (set-up endings, seen on NASA pick 2);

@@ -1,8 +1,8 @@
 # Sprint 24 — English smart offline support
 
-December 11, 2026. Tasks: EVL-020, EDT-034, UIX-038, UIX-039, UIX-040, UIX-041 (M0, UIX-041 M1). New: EVL-022, EDT-035, UIX-042.
+December 11, 2026. Tasks: EVL-020, EDT-034, UIX-038, UIX-039, UIX-040, UIX-041 (M0, UIX-041 M1). New: EVL-022, EDT-035, UIX-042, and at the rollout EDT-036 and LFA-014.
 
-No Gemini request, no new model, no new dependency, no restart of the live Studio (still on `52c19a7`). Provider usage before and after: none made by this sprint. Sandbox provider usage in the browser suite: `[]`, 0 YouTube seconds.
+No Gemini request, no new model, no new dependency. The live Studio was restarted onto `dc15cbc` only after the owner approved it (see Rollout). Provider usage before and after: none made by this sprint. Sandbox provider usage in the browser suite: `[]`, 0 YouTube seconds.
 
 ## EVL-020 closed: owner approvals on the unseen Kochi vlog
 
@@ -93,11 +93,67 @@ Built in commit `f93b6f9`; sandbox verified, not live.
 | Browser | English offered, Hindi refused with the language named | `tests/browser/language.mjs` |
 | Malayalam unchanged | Kochi frozen run identical apart from run IDs and timings | this document |
 
-## Not done
+## Rollout, December 11 (owner approved): the live Studio runs `dc15cbc`
 
-- **Not live:** the live Studio still runs `52c19a7` and offers smart offline for Malayalam and mixed only. Activating English smart offline and UIX-038–041 needs an approved restart.
-- **No owner-rated English clips yet** (EVL-022).
+The owner accepted the sprint 24 results and approved one idle restart. Evidence: `storage/validation/sprint24/restart-dc15cbc/`.
+
+**Preservation:**
+- **Queue:** idle before the stop (`studio.backup check`).
+- **Snapshots:**
+  - database snapshot before the stop (integrity ok);
+  - SHA-256 list of every Studio file (133);
+  - all 34 clip rows saved.
+- **Stop:** graceful ("Clipr Studio stopped"), no process left, ports free.
+- **Backup after shutdown:** `studio-after-shutdown.sqlite3`, integrity ok, identical to the pre-stop snapshot (10 tables).
+- **After the start on `dc15cbc`:**
+  - the database is unchanged against the snapshot (10 tables) and the integrity check is ok;
+  - the 34 clip rows are identical;
+  - 129 of 133 files are identical, and the 4 that changed are Studio's own logs (api, build, web, worker).
+- **Provider usage:** none since the restart. The ledger has 20 calls before and after; the last one is from 13:52, before the 14:37 stop.
+
+**Live checks** (`live-check.mjs`, `live-check-2.mjs`; screenshots alongside):
+
+| Check | Result |
+| --- | --- |
+| English smart offline (EDT-034) | Labelled check project `792ad1c8…` "[Sprint 24 live check] English smart offline (NASA HWHAP 418 subtitles, first 3590 s)", made from a copy of the NASA subtitle file (first 3590 s, 455 cues; the original is untouched). The run went from the menu through the confirmation and **completed: 5 of 5 recommended, 53 stories, 50 pass**. Every clip is labelled `smart-offline`, has captions and lasts 60 s or less. No provider. |
+| Hindi refused, language named (UIX-040) | The same project, created as Hindi: button disabled; the tooltip and the API's 409 both say "This project's spoken language is set to Hindi … Source assets › Change language". Corrected to English through the existing control, after which it was offered. |
+| Existing projects | Kochi (Malayalam) offered; NASA internal evaluation (English) now offered; nothing run on them. |
+| Smart offline stays opt-in | Separate menu item behind a confirmation; density-v1 is still the default offline picker. |
+| Remembered language (UIX-041) | Fresh browser profile: the form starts on English; after choosing Malayalam it starts on Malayalam with "Starts on your last chosen language". |
+| Suggestion (UIX-038) | Entering the Kochi URL in the form (the page's existing oEmbed preflight, one lookup) shows "Suggested: Malayalam, from YouTube metadata saved by an earlier download of this video: uploader declared ml; YouTube original-language captions in ml. The title is not used." The choice stayed on English: no override. |
+| Conflict banner (UIX-039) | Live in the build, but **not exercised on live data**: no live project currently has a language conflict, and one can only appear from a downloaded source. No data was edited to stage one. Sandbox verified (browser `language`). |
+
+**Finding: subtitle files are judged far more leniently (EDT-036, new).**
+- **The gap:** with the uploaded subtitle file, 50 of 53 stories pass. With the word-timed Whisper transcript of the same podcast, 22 of 55 pass.
+- **Introductions picked:** two of the five live picks are the episode introduction (19.7–51.3 s) and the guest introduction (51.2–70.5 s). They are adjacent and overlap by 0.1 s.
+- **Cause not established.** What I observed:
+  - 441 of 455 cues end on `.`, `?` or `!`, so nearly every cue boundary is a sentence end;
+  - a subtitles-only project has no audio evidence.
+- **Not tuned:** following the owner's decision, there will be no further tuning against NASA HWHAP 418.
+- **Owner path unaffected:** EVL-022 should use the normal download-and-transcribe path (word timings), which the sandbox measured.
+- **Check project:** its 5 clips are pending. It is a check, not an evaluation, and can be deleted.
+
+## Owner decisions, December 11
+
+- **Results:** sprint 24 results accepted; restart approved and done.
+- **UIX-042 approved, not yet built:** one metadata lookup per new URL for an early language suggestion, cached, debounced and deduplicated, and reused during download where possible. An explicit language choice is never overridden. To be built after acceptance testing.
+- **English transcription speed** is a post-MVP optimisation priority (LFA-014, new, M2). For reference, local Whisper took 664.7 s for 65.6 min (about 5.9 times faster than real time) with 1.78 GB.
+- **EDT-035** stays pending.
+- **No further tuning against NASA HWHAP 418.**
+
+## EVL-022 preparation: a fresh English podcast through normal Studio use
+
+- **Source:** an authorised English podcast the owner chooses that has not been used in development (not NASA HWHAP 418, not EVL-006). English projects can run up to 4 hours.
+- **Create:** paste the URL, set the spoken language to English, and download as usual. Use the downloaded source, not an uploaded subtitle file (EDT-036).
+- **Smart offline:** choose Smart offline highlights (opt-in) from the highlights menu and confirm. It builds a local Whisper transcript with word timings first; on this Mac that took about 11 minutes for 66 minutes of audio.
+- **Decide clips normally:** approve, reject with a reason, edit or export. No review pack.
+- **What I record afterwards** from Studio's own database and logs, read-only:
+  - the decisions per clip;
+  - time and memory;
+  - stories and gate results;
+  - the feedback summary per method.
+- **Frozen rules:** the English rules are frozen at `dc15cbc` until then. No rule changes before the owner's decisions are in, and EDT-035 and EDT-036 are not tuned on NASA.
 
 ## Next
 
-The rollout decision for this build. After that: EVL-022 (owner feedback on English smart offline through normal use, on an English podcast not used in development).
+Owner acceptance testing of the live build. EVL-022 when the owner adds a fresh English podcast. After acceptance: UIX-042.
