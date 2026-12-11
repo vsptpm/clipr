@@ -15,6 +15,8 @@ from .routing import load_settings
 
 def main():
     load_settings()
+    from .runtime import check_engine
+    check_engine()          # INF-020: the worker's code, or nothing
     parser = argparse.ArgumentParser(description="Inspect local MP4/MOV footage or render an edit plan")
     commands = parser.add_subparsers(dest="command", required=True)
     from . import download

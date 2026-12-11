@@ -34,6 +34,8 @@ from .external_processing import LOCAL_ONLY_REASON, LOCAL_ONLY_VIDEO
 from .store import REJECTION_REASONS, caption_baseline, caption_layout, caption_screens_for, caption_source, database, job_progress, root, enqueue, transition, record_candidates, selection_summary, source_title, speech_backend
 
 load_settings()
+from engine import runtime                    # INF-020: refuse other environments' storage, record the code identity
+runtime.begin("api")
 app = FastAPI(title="Clipr Studio")
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=["localhost","127.0.0.1","testserver"])
 # The browser uploads media straight to this API because the Next.js proxy truncates bodies above 10 MB.
@@ -674,6 +676,7 @@ def project(key: str):
                                       if candidate.get("generationOrigin")!="manual" else None,
                                       exportLanguageStale=bool(exported_language and exported_language!=info["config"]["language"]),
                                       exportLayoutStale=layout_batch.outdated(db,clip),
+                                      exportEngine=export_engine(db,clip),
                                       decision=clip["decision"],revision=clip["revision"],hasMedia=bool(clip["media"]),
                                       # Changes with every export so browsers never replay an earlier render.
                                       mediaVersion=clip["media"].split("/")[0] if clip["media"] else None,
@@ -1290,6 +1293,22 @@ def recalculate_layout(key: str):
 
 class DefaultLayout(BaseModel):
     layout: Literal["auto","fit","center","split","track","full-frame"]
+
+
+def export_engine(db, clip):
+    """INF-020: the environment, release and code that made the clip's current export, when recorded."""
+    if not clip["media"]:
+        return None
+    row = db.execute("SELECT * FROM export_identity WHERE clip=? AND media=?",(clip["id"],clip["media"])).fetchone()
+    return None if row is None else dict(environment=row["environment"],release=row["release"],revision=row["revision"],
+                                         code=row["code"][:12],at=row["at"])
+
+
+@app.get("/api/runtime")
+def runtime_identity():
+    """INF-020: which environment, release and code this Studio runs, and whether its files are still those it started
+    with. Paths and the configuration file name are shown; no setting value is."""
+    return runtime.summary()
 
 
 @app.get("/api/settings/caption-fonts")

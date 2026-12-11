@@ -708,6 +708,8 @@ def run(transcript, seeds, ask=None, *, count=5, minimum=15, maximum=60, model_i
 
 
 def main(argv=None):
+    from .runtime import check_engine
+    check_engine()          # INF-020: the worker's code, or nothing
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--transcript", type=Path, required=True)
     parser.add_argument("--seeds", type=Path, required=True, help="A saved highlights result whose nominations seed discovery")

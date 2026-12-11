@@ -205,7 +205,13 @@ def client():
 
 
 def load_settings():
-    path = Path(__file__).resolve().parents[1]/".env"
+    """Private settings into the environment, without overriding what is already set. A named environment (INF-020)
+    reads only its own file, `CLIPR_ENV_FILE`; it never falls back to the repository's `.env`."""
+    named = os.getenv("CLIPR_ENV_FILE")
+    if os.getenv("CLIPR_ENVIRONMENT") and not named:
+        from .provider_health import ConfigurationError
+        raise ConfigurationError("This environment has no CLIPR_ENV_FILE; refusing to read another environment's settings.")
+    path = Path(named) if named else Path(__file__).resolve().parents[1]/".env"
     if path.exists():
         for line in path.read_text(encoding="utf-8-sig").splitlines():
             key,sep,value = line.strip().partition("=")

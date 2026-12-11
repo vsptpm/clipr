@@ -24,6 +24,8 @@ from . import expiry, local_files
 from .external_processing import LOCAL_ONLY_REASON, LOCAL_ONLY_VIDEO, restricted_transcript
 from .store import caption_appearance, caption_screens_for, database, defer, root, record_candidates, selection_summary, source_title, speech_arguments, transition
 
+CODE_ROOT = Path(__file__).resolve().parents[1]    # INF-020: every engine subprocess runs from here
+
 
 def heartbeat():
     """Let the API tell users when no worker is processing the queue."""
@@ -280,7 +282,9 @@ def run_job(job, pending=None):
         measured = folder/f"render-progress-{execution}.txt"
         environment = dict(os.environ,CLIPR_RENDER_PROGRESS=str(measured))
     with job_log.open("xb") as log:
-        process = subprocess.Popen(command,stdout=log,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,env=environment)
+        # INF-020: the engine runs from this worker's own code root, with its expected code identity.
+        process = subprocess.Popen(command,stdout=log,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,cwd=CODE_ROOT,
+                                   env=engine_environment(environment))
         tick = 0
         try:
             while process.poll() is None:
@@ -352,13 +356,30 @@ def run_job(job, pending=None):
                 completion_detail += " · Reused compatible analysis stage"
         else:
             result = next(folder.glob("run-*/clip-01.mp4"))
+            media = result.relative_to(root()/"jobs").as_posix()
             published = db.execute("UPDATE clips SET media=? WHERE id=? AND revision=? AND decision='approved'",
-                       (result.relative_to(root()/"jobs").as_posix(),payload["clip"],payload["revision"]))
+                       (media,payload["clip"],payload["revision"]))
             if not published.rowcount:
                 transition(db,key,"completed","completed","Saved an earlier revision; render the current edit to publish it")
                 return
+            record_export_identity(db,payload["clip"],media)
         transition(db,key,"completed","completed",completion_detail)
     return True
+
+
+def engine_environment(base=None):
+    from engine import runtime
+    return runtime.engine_environment(base)
+
+
+def record_export_identity(db, clip, media):
+    """INF-020: which engine made this export, so an export can always be traced to its code."""
+    from engine import runtime
+    identity = runtime.started() or {}
+    from .store import engine_revision
+    db.execute("INSERT OR REPLACE INTO export_identity VALUES(?,?,?,?,?,?,?,?,?)",
+               (clip,media,identity.get("environment"),identity.get("release"),identity.get("revision") or engine_revision(),
+                identity.get("code") or runtime.code_hash(),str(CODE_ROOT),sys.executable,time.time()))
 
 
 def render_progress(path):
@@ -400,7 +421,8 @@ def supervise(key, command, log_path, stage, progress, timeout_seconds=None):
         raise ValueError("CLIPR_STUDIO_STAGE_TIMEOUT_SECONDS must be positive")
     deadline = time.monotonic()+seconds
     with log_path.open("xb") as log:
-        process = subprocess.Popen(command,stdout=log,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL)
+        process = subprocess.Popen(command,stdout=log,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,cwd=CODE_ROOT,
+                                   env=engine_environment())
         try:
             while process.poll() is None:
                 if tick%5==0:   # the stage store is read every two seconds, the cancel flag every 0.4 s
@@ -802,6 +824,8 @@ def construct_clips(key, folder, execution, transcript, highlights_result, confi
 
 def work(once=False):
     load_settings()
+    from engine import runtime
+    runtime.begin("worker")                    # INF-020: storage, configuration and code identity checked once here
     with worker_slot():
         sweep()   # folders left by a worker that was interrupted
         for folder in (root()/"jobs").glob("*"):
@@ -828,6 +852,14 @@ def work(once=False):
                 expiry.run_quietly()            # DSC-011: hourly, deletes live API test evidence once it is due
             job = claim() if queued() else None
             if job:
+                try:
+                    runtime.verify()            # the code must still be what this worker started with
+                except runtime.IsolationError as exc:
+                    with database() as db:
+                        transition(db,job["id"],"failed","failed",str(exc))
+                    if once:
+                        return
+                    continue
                 try:
                     execute(job)
                 except Exception as exc:

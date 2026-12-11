@@ -64,6 +64,10 @@ def database():
         CREATE TABLE IF NOT EXISTS export_outdated (
           clip TEXT PRIMARY KEY, media TEXT NOT NULL, reason TEXT NOT NULL, at REAL NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS export_identity (
+          clip TEXT PRIMARY KEY, media TEXT NOT NULL, environment TEXT, release TEXT, revision TEXT, code TEXT NOT NULL,
+          root TEXT NOT NULL, python TEXT NOT NULL, at REAL NOT NULL
+        );
         CREATE UNIQUE INDEX IF NOT EXISTS one_live_job
           ON jobs(project,kind) WHERE state IN ('queued','running','cancelling');
         """)
@@ -365,6 +369,9 @@ def engine_revision():
     process; outside a Git checkout it is None."""
     if not _REVISION:
         value = os.getenv("CLIPR_ENGINE_REVISION")
+        if not value:
+            from engine.runtime import release        # a release directory has no Git files: its record says (INF-020)
+            value = (release() or {}).get("revision")
         if not value:
             try:
                 git = Path(__file__).resolve().parent.parent/".git"
