@@ -10,7 +10,14 @@ Updated December 11, 2026 (autonomous development programme).
     - fixes `8ddf478`: orphaned stage processes (INF-014), the poster race behind the intermittent delete check (TST-011), decision-only saves in the feedback summary (EVL-024), and an opt-in render-first queue (INF-015);
     - Sprints 27–28 experimental editorial variant (`d5e0c22`, off);
     - Sprint 31 feedback summary (`84b4e31`).
-  - **Sprint 30 (LFA-014):** measured, recommendation only. [SPRINT_30.md](SPRINT_30.md)
+  - **Sprint 30 (LFA-014):** batched decoding is about 2× faster but refused: it loses sentences at chunk joins and changes words in picks. The English default is kept (owner decision). [SPRINT_30.md](SPRINT_30.md)
+  - **Also built and not live:**
+    - System panel (UIX-054);
+    - project status ignores failed exports (UIX-053);
+    - Show in Finder for exports (UIX-055);
+    - backup registry with the last verified backup shown (INF-017);
+    - final independent review: six defects confirmed and fixed in `3e543f7` (INF-018): orphan cleanup scope, cross-site side-effect GETs, System refresh throttle, staged snapshots, `compare` with a folder, last good backup.
+  - **Proposed v0.1.1:** candidate `3e543f7`, not tagged; unit 651/651, browser 194/194 checks in 14 suites, sandbox provider usage none, 0 YouTube seconds. [RELEASE_v0.1.1-rc.md](RELEASE_v0.1.1-rc.md)
   - **Verified in the dev copy:** English and Malayalam exports, cancel, retry, crash recovery and persistence. Release backup verified unmodified. 4.0 GB of unreferenced failed test sandboxes removed (owner approved).
   - **Not done:** owner visual review; live rollout; EVL-022 owner decisions; Sprint 29 (deferred).
   - **Next:** owner review of http://127.0.0.1:3020, then one approved idle restart onto the latest commit. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md)

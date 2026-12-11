@@ -20,7 +20,11 @@ Owner away until 19:00 IST; local autonomous development approved, with standing
 | `d5e0c22` | Sprints 27–28: experimental editorial variant behind `fuse(experimental=True)`, off by default |
 | `1894b56` | Sprint 26: UI/UX refinement (UIX-042 to UIX-051) with the review fixes |
 | `8ddf478` | Fixes: INF-014 orphaned stage processes ended at worker start-up; TST-011 poster 404 for deleted projects and a clear 5xx message; EVL-024 decision-only saves separated in the feedback summary; INF-015 opt-in render-first queue (`CLIPR_STUDIO_RENDER_FIRST=1`, off by default) |
-| *(docs commit)* | Roadmap, status, work log, Sprint 30 report and this report |
+| `98c4634` | Docs checkpoint: roadmap, status, work log, this report |
+| `63125d9` | System panel (UIX-054): read-only health, storage and job queue in Settings |
+| `153d0b6` | Sprint 30 report (LFA-014): batched decoding refused; English default kept (owner decision) |
+| `4395fef` | UIX-053 export status separated from project status; UIX-055 Show in Finder and export outcome labels; INF-017 backup registry and `verify`; review-key typing check. **Code candidate for v0.1.1** |
+| *(final docs commit)* | Roadmap, status, work log, [RELEASE_v0.1.1-rc.md](RELEASE_v0.1.1-rc.md), this report |
 
 Every commit is pushed to `origin/main`. The tag was not moved, and nothing was force-pushed.
 
@@ -38,6 +42,10 @@ Every commit is pushed to `origin/main`. The tag was not moved, and nothing was 
 | Reliability | INF-014, TST-011, INF-015, INF-013 (reviewed) | Fixed and unit tested; INF-014 re-tested in the dev copy; render-first stays opt-in |
 | Housekeeping | INF-016 | 4.0 GB of unreferenced failed test sandboxes removed (owner approved) |
 | Operations | UIX-054 (new) | Read-only System panel in Settings: health, storage by category and job queue (see below) |
+| Project status | UIX-053 | A failed or cancelled export no longer marks a usable project Failed. Source, analysis and export status are reported apart, and an export problem is shown as its own note. Unit tests |
+| Export usability | UIX-055 | Show in Finder for finished exports (path-guarded, arguments as a list). "This export failed/was cancelled. The earlier MP4 is kept." The earlier file is never cleared by a failed render (media is only set on success). Unit test |
+| Backups | INF-017 | `studio.backup snapshot` verifies the copy and records it in `backups.jsonl`; `verify` re-checks read-only; the System panel shows the last verified backup. No secrets stored. 6 unit tests; dev snapshot and verify shown as OK |
+| Review keys | UIX-048, UIX-050 (verified) | Covered by the browser suites: previous/next, A/R/E, Esc, opt-in auto-advance, keys ignored on focused buttons, in menus, dialogs and the editor. New check added: A and R typed into the rejection note stay in the text field and decide nothing |
 
 **Deferred, with reasons**
 - **Sprint 29, visual and audio scoring:** no discriminating local signal (EVD-030). Forcing a score would be unsupported.
@@ -83,10 +91,10 @@ All 7 were fixed, plus the nits apart from blur clamping. Details are in [UI_AUD
 
 | Check | Result | Evidence |
 |---|---|---|
-| Unit (`python -m unittest discover -s tests`) | 623 / 623 OK (115 s) | `storage/validation/autonomous/unit-final.log` |
+| Unit (`python -m unittest discover -s tests`) | **643 / 643 OK at `4395fef`** (623 at `1894b56`) | `storage/validation/autonomous/unit-final5.log` |
 | TypeScript (`npx tsc --noEmit`) | Clean | — |
 | Dev production build (`serve.sh build`) | OK | `storage/dev/sprint26/build.log` |
-| Browser regression (14 suites) | 192 / 193; workspace "deleting a project is confirmed with a toast" failed once, then passed 35 / 35 on two reruns (recorded as TST-011) | `storage/validation/autonomous/browser-final.log`, `browser-workspace-rerun{1,2}.log` |
+| Browser regression (14 suites) | **194 / 194 at `4395fef`**, and 193 / 193 and 194 / 194 on the runs in between. Earlier, at `1894b56`: 192 / 193, when the workspace delete check failed once (TST-011, cause since fixed) | `storage/validation/autonomous/browser-final5.log` |
 | Accessibility (axe, WCAG 2 A/AA) | No violations: dashboard, project page, source assets, processing list, highlight editor, story editor (light) | workspace suite |
 | Sandbox provider usage | None; 0 YouTube seconds | browser log |
 
@@ -126,6 +134,42 @@ Log: `storage/validation/autonomous/e2e/recovery-transcript.log`.
 **Persistence:** decisions, reasons and exports survived a dev API restart (Sprint 31 check below).
 
 **Source immutability:** the source files' hashes are unchanged before and after (`1f38d7d7…`, `66b8a11c…`).
+
+**Full workflow (dev copy, 17:56–17:58), the final candidate code from start to finish:**
+1. A new project "[Dev] E2E workflow check" was created from a local video (the Kochi vlog copy, Malayalam, Lifestyle, Minimal captions, 3 clips, 60 s).
+2. The source was uploaded with the rights confirmation.
+3. Smart offline completed: 7 stories refined, 3 passed, 2 recommended.
+4. One clip was approved and exported in 22.1 s. The MP4 is 58.67 s, matching the cut, H.264 1080×1920 and AAC, both starting at 0, with two-line Malayalam captions over a blurred whole picture (`storage/validation/autonomous/e2e/workflow-sheet.jpg`).
+5. Project status was OK with no export issue, and the areas were reported apart (analysis completed, export completed).
+6. The uploaded source hash (`d2538570…`) equals the original.
+
+## Rollback compatibility
+
+- **Schema:** after the new code had written to the dev copy, its schema (tables, indexes and SQL) was identical to the live database's.
+- **Old code on new data:** the `v0.1.0-mvp` code (`git archive` of the tag, in a scratch folder) was started on port 8030 against a copy of the post-change dev database. `/api/projects`, `/api/status` and a project detail all answered 200, with 9 projects and 44 clips. The server was stopped afterwards.
+- **Configuration:** `.env` is unchanged, and the new environment variables are optional.
+
+## System panel: read-only and cheap
+
+- **Speed:** five cached calls took 27, 4, 2, 2 and 2 ms; three forced refreshes took 7–9 ms.
+- **Read-only:** no file under the dev Studio folder changed or appeared, apart from SQLite's shared-memory file and the worker heartbeat.
+
+## Final independent review
+
+An independent reviewer read the changes since `v0.1.0-mvp` for data integrity, file access, backup handling, process cleanup, cancellation, accidental cloud requests, credentials, accessibility and export preservation. It confirmed six defects. All six were fixed in `3e543f7` (INF-018) with tests that fail on the old behaviour; no assertion was weakened.
+
+| # | Defect | Fix | Test |
+|---|---|---|---|
+| 1 | Start-up cleanup (INF-014) killed any same-user process whose arguments mentioned the job folder, for example a shell or viewer | Only an orphaned (parent PID 1) `python -m engine` stage command naming the folder is ended, with its children | `test_worker_resources`: a re-parented stub stage is ended; a live child stage, a shell mentioning the folder and another job's stage survive |
+| 2 | `GET /api/youtube/language` (contacts YouTube) and `GET /api/system?refresh=true` (walks storage) could be triggered by another site | Refused with 403 when the browser marks the request `Sec-Fetch-Site: cross-site` | `test_cross_site_gets_with_side_effects_are_refused` |
+| 3 | `refresh=true` re-walked storage on every call, walks could run concurrently, and `quick_check` ran on every panel load | Refresh honoured at most once per 10 s; one walk at a time; database check cached for 60 s | `test_repeated_refresh_walks_storage_once`, `test_database_check_is_cached`, `test_storage_is_cached` |
+| 4 | `studio.backup snapshot` wrote straight to the destination, so a failure could leave a partial copy | Copy and manifest staged as `.part` files, moved into place only when complete, cleaned up on failure | `test_failed_snapshot_leaves_nothing_and_retry_succeeds` |
+| 5 | `studio.backup compare` failed when given the backup folder | Uses the same folder resolution as `snapshot` and `verify` | `test_compare_accepts_the_backup_folder` |
+| 6 | A failed `verify` of any path hid an earlier good backup, and re-verifying an old copy reset its age | The panel shows the newest good backup, aged from when it was taken; a later failure of the same copy marks it Failed, a failure elsewhere is noted | `test_reverifying_an_old_copy_keeps_its_age`, `test_failed_check_elsewhere_does_not_hide_the_good_backup`, `test_failed_check_of_the_same_copy_marks_it_failed` |
+
+The review confirmed no other defect in the areas listed. Export preservation, cancellation and retry were also checked by the end-to-end runs above; the dev copy runs with Gemini blanked (`serve.sh`).
+
+After the fixes: unit 651/651 OK (`unit-final6.log`); browser regression 194/194 checks in 14 suites, sandbox provider usage none, 0 YouTube seconds (`browser-final6.log`). The dev API and worker on 8020 were restarted to load them; the dev web was not rebuilt (no frontend change). The live Studio was not touched.
 
 ## Sprint 28: story completion against the known defects
 
@@ -286,14 +330,53 @@ Tests: 7 unit tests in `tests/test_system_status.py`, plus a browser check with 
 | Release backup `~/CliprBackups/v0.1.0-mvp-20261211` | Verified read-only at 17:13. 1,194 of 1,194 manifest hashes OK. `integrity_check` ok on `studio.sqlite3` and all 8 `ai/` databases (opened immutable). `config/.env` mode 600. No file newer than the manifest apart from `studio.sqlite3-shm`/`-wal`, both dated 15:27:40 (the release-time check). Evidence: `storage/validation/autonomous/backup/` |
 | Owner projects, decisions, sources, exports | Not modified; all work used the dev copy `storage/dev/sprint26/` |
 
-## Recommended rollout
+## Recommended rollout and rollback
 
-1. **Owner visual review of the dev Studio at http://127.0.0.1:3020.** Check the dashboard, Find clips, fast review keys, the editor panels and the time fields. The comparison images in `storage/validation/autonomous/compare/` give a quick look.
-2. **If accepted,** schedule one approved idle restart of the live Studio onto `1894b56` (or a later docs-only commit), with the usual graceful stop and a backup after shutdown. Set `CLIPR_LANGUAGE_LOOKUP=0` for the first run if live YouTube metadata requests are not wanted yet; otherwise allow one lookup on an owner-chosen video to close UIX-052.
-3. **Keep `fuse(experimental=…)` off.** Re-evaluate the story-completion rules only after owner decisions on EVL-022 clips (and a second unseen English source).
-4. **Sprint 30:** do not ship batched decoding. Any further try needs sentence-sized segments, the production voice filter, a human-checked reference and owner listening (see [SPRINT_30.md](SPRINT_30.md)).
-5. **The rollout build should include the two small fixes from this programme:**
-   - INF-014: the worker ends orphaned stage processes at start-up;
-   - TST-011: the poster endpoints answer 404 for deleted projects.
+Everything below is verified offline, in the browser sandbox or in the dev copy. **None of it is live.** The live Studio still runs `dc15cbc`, the release `v0.1.0-mvp` (`7bc9cf8`).
 
-   Both are unit tested and in the final commit.
+### What a rollout would bring
+
+| Area | Change | Default after rollout |
+|---|---|---|
+| UI (UIX-042 to UIX-051) | Find clips panel, fast review keys and filters, dashboard search, fill-height editor, m:ss time fields | On |
+| UIX-042 | Early language suggestion: one YouTube metadata lookup per new URL | On, unless `CLIPR_LANGUAGE_LOOKUP=0` |
+| UIX-053, UIX-055 | Project status ignores failed or cancelled exports; Show in Finder for exports; outcome labels | On |
+| UIX-054, INF-017 | System panel; backup registry; `studio.backup verify` | On (read-only panel) |
+| INF-014, TST-011 | Orphaned stage processes ended at start-up; poster 404 instead of 500 | On |
+| EVL-023, EVL-024 | Feedback summary (command line only) | n/a |
+| INF-015 | Render-first queue order | **Off** (`CLIPR_STUDIO_RENDER_FIRST=1` to try) |
+| EDT-035, EDT-036, EDT-038, EDT-032 | Experimental editorial variant | **Off** (not wired into Studio) |
+| LFA-014 | Batched decoding | **Not included** |
+
+No database schema change, no new dependency and no model change. The only new file in the Studio folder is `backups.jsonl`, which is written only when a snapshot or verify is run.
+
+### Steps (each needs owner approval at the time)
+
+1. **Review the dev Studio** at http://127.0.0.1:3020. The comparison images are in `storage/validation/autonomous/compare/`, and the final screenshots in `storage/validation/sprint26/final/`.
+2. **Before stopping, while idle:** check that `python -m studio.backup check` reports idle, then run `python -m studio.backup snapshot ~/CliprBackups/pre-rollout-<date>` and `python -m studio.backup verify` on that folder. The release backup stays as it is.
+3. **Graceful stop** of the live Studio (no running job), then `git checkout` the final commit of this programme.
+4. **Start** with `./start.sh --no-open`. For the first run, set `CLIPR_LANGUAGE_LOOKUP=0` if live YouTube metadata requests are not wanted yet.
+5. **Live checks:**
+   - dashboard, project page, Find clips, fast review keys on one owner project;
+   - Settings › System (worker OK, database OK, the backup just taken shown as OK);
+   - one export with Show in Finder;
+   - `quick_check` on the live database, and project and clip counts unchanged (9 and 44 at the time of writing).
+
+### Rollback
+
+1. Graceful stop.
+2. `git checkout v0.1.0-mvp`. The code is identical to `dc15cbc`.
+3. Start again.
+
+The database needs no change: the new code adds no column or table, so the MVP build reads it as before. The extra `backups.jsonl` file is ignored by the old build.
+
+If the database itself were damaged, restore `studio.sqlite3` from the pre-rollout snapshot, or from the release backup (`~/CliprBackups/v0.1.0-mvp-20261211`; recovery steps in [MVP_GUIDE.md](MVP_GUIDE.md)).
+
+### Outstanding issues to keep in view
+
+- **EVL-022:** stays open with no owner decisions.
+- **UIX-052:** UIX-042 not checked against YouTube live, and the download does not yet reuse its lookup.
+- **INF-015:** render-first not measured in Studio.
+- **EDT-039 to EDT-042:** English and Malayalam story-completion limits, development readings only.
+- **LFA-014:** faster transcription needs a human reference transcript first.
+- **INF-016:** disk use is now visible in the System panel, but old sandboxes still need manual pruning.

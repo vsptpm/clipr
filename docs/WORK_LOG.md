@@ -34,6 +34,16 @@
 - **Cleanup (owner approved):** 21 unreferenced failed browser sandboxes removed from `storage/regression`, 4.0 GB recovered (free space 46.6 → 50.6 GB). 12 kept: 11 cited in docs or validation logs, and 1 active. The list is in `storage/validation/autonomous/cleanup/`.
 - **Release backup verified, unmodified:** 1,194 of 1,194 manifest hashes match, 9 SQLite copies pass `integrity_check`, and `.env` is mode 600.
 - **Tests:** unit 627/627; browser 193/193; tsc clean. The final integrated run is recorded in the report.
+- **Later the same afternoon:**
+  - System panel (UIX-054, `63125d9`).
+  - Sprint 30 refused batched decoding (`153d0b6`); owner decision: keep the English settings and do not trade accuracy for speed.
+  - UIX-053: export status separated from project status.
+  - UIX-055: Show in Finder for exports; failed and cancelled exports labelled; the earlier MP4 is kept.
+  - INF-017: backup registry, `studio.backup verify`, last verified backup in the panel.
+  - A browser check that review keys typed in the rejection note decide nothing.
+  - Rollout and rollback plan in the report.
+- **Final independent review (INF-018, `3e543f7`):** six defects confirmed and fixed with tests that fail on the old behaviour: start-up cleanup now ends only orphaned `python -m engine` stage commands (and their children); cross-site GETs to `/api/youtube/language` and `/api/system` refused; System refresh at most once per 10 s, one walk at a time, database check cached; snapshots staged as `.part` and published when complete; `compare` accepts a folder; the panel keeps the newest good backup aged from when it was taken. Unit 651/651 (`unit-final6.log`); browser 194/194 checks in 14 suites, sandbox provider usage none, 0 YouTube seconds (`browser-final6.log`). Dev API and worker on 8020 restarted; live Studio untouched.
+- **Proposed release:** [RELEASE_v0.1.1-rc.md](RELEASE_v0.1.1-rc.md), candidate `3e543f7`, not tagged (owner approval needed for the tag and the rollout).
 - **Provider usage:** none (no Gemini request; sandbox provider usage `[]`, 0 YouTube seconds). Live Studio (8010/3011, `dc15cbc`) not restarted.
 
 ## December 11, 2026 · Sprint 26: professional UI/UX refinement (committed `1894b56`)
