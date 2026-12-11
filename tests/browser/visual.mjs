@@ -19,7 +19,7 @@ await suite('visual',async t=>{
     };
     await seek(12); await t.clickSelector('[data-mark-start]');
     await seek(18); await t.clickSelector('[data-mark-end]');
-    t.equal(await t.evaluate("[...document.querySelectorAll('[data-visual-moment] input[type=number]')].map(i=>Number(i.value))"),[12,18],'start and end from the playhead');
+    t.equal(await t.evaluate("[...document.querySelectorAll('[data-visual-moment] input[data-time]')].map(i=>Number(i.value))"),[12,18],'start and end from the playhead');
     await t.setValue('[data-visual-moment] input[placeholder="Milk boils over"]','Lid lifts off');
     await t.evaluate("document.querySelector('[data-visual-moment]').requestSubmit()");
     await t.waitFor("Boolean(document.querySelector('[data-visual-origin=manual]'))",15,'visual clip badge');

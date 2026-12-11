@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { PanelLeft, PanelRight, Pause, Play, Plus, Redo2, RefreshCw, Scissors, Undo2 } from "lucide-react";
-import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, layoutHint, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
-  useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions, type SavedLayout } from "./editor-tools";
+import { PanelLeft, PanelRight, Pause, Play, Plus, Redo2, RefreshCw, Scissors, TriangleAlert, Undo2 } from "lucide-react";
+import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, layoutHint, PANEL_LIMITS, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
+  Splitter, useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions, type SavedLayout } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
   type Cue, type CaptionReview, type PlaceCaptions, CaptionScreen, CaptionLayoutNotice, CaptionToggle } from "./caption-review";
-import { clock, InspectorTabs, TimeRuler } from "./studio-ui";
+import { clock, InspectorTabs, TimeInput, TimeRuler } from "./studio-ui";
 
 type Style = "minimal" | "karaoke" | "bold" | "dynamic";
 export type Timeline = {
@@ -119,7 +119,7 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
   const spoken = captions?.find(({cue})=>cue.textMode!=="overlay");
   const overlay = captions?.find(({cue})=>cue.textMode==="overlay");
   return <div className="storyPlayback">
-    <div className={`sourceMonitor framing-${timeline.framing?.mode ?? "center"}`}>
+    <div className="monitorStage"><div className={`sourceMonitor framing-${timeline.framing?.mode ?? "center"}`}>
       {fitted ? <canvas ref={backdrop} className="fitBackdrop" width={90} height={160} aria-hidden="true"/> : null}
       {timeline.framing?.mode==="split" ? <SplitPreview media={media} framing={timeline.framing}/> : null}
       <LayoutBadge framing={timeline.framing}/>
@@ -134,9 +134,9 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
       {spoken && showCaptions ? <CaptionScreen text={spoken.cue.text} cue={spoken.cue} at={at} appearance={timeline.captionAppearance}
         position={captionPosition(timeline.captionAppearance,placed?.[spoken.index],timeline.framing?.mode)}/> : null}
       {overlay ? <p className="sourceCaption sourceOverlay">{overlay.cue.text}</p> : null}
-    </div>
+    </div></div>
     <div className="monitorControls"><button className="button" type="button" disabled={span<=0} onClick={() => void toggle()}>
-      {playing ? <><Pause size={14}/>Pause</> : <><Play size={14}/>Play source highlight</>}</button><span>{clock(at,true)} / {clock(span,true)}</span></div>
+      {playing ? <><Pause size={14}/>Pause</> : <><Play size={14}/>Play source highlight</>}</button><span className="monitorTime">{clock(at,true)} / {clock(span,true)}</span></div>
     {error ? <p className="error" role="alert">{error}</p> : null}
   </div>;
 }
@@ -151,7 +151,7 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
 }) {
   const history = useHistory(initial);
   const draft = history.present;
-  const [panels,togglePanel] = usePanels();
+  const [panels,togglePanel,resizePanel] = usePanels();
   const player = useRef<{toggle: () => void}>(null);
   const [invalid, setInvalid] = useState("");
   const [playhead,setPlayhead] = useState(0);
@@ -230,7 +230,13 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
         value={draft.framing?.centre ?? .5} onChange={event => change({framing:{mode:"center",centre:event.target.valueAsNumber}},"crop-centre")}/></label> : null}
     {draft.framing?.mode==="auto" && source ? <AutoLayoutPlan planned={planFor(layoutPlan.plans,"highlight",draft.startSeconds,draft.endSeconds)}
       state={layoutPlan.state} error={layoutPlan.error} available={layoutPlan.available} onPlan={() => void layoutPlan.run(draft)}/> :
-      <p className="hint">Following a face is worked out during export. Split screen and blurred background are previewed as they will be exported.</p>}</>;
+      <p className="hint">Following a face is worked out during export. Split screen and blurred background are previewed as they will be exported.</p>}
+    {source && onShots ? <details className="formDisclosure" data-advanced-framing>
+      <summary>Advanced framing</summary>
+      <p className="hint">Experimental: plans a crop for each shot from the faces on this computer and turns the highlight into a story to review.
+        Up to 120 s.</p>
+      <button className="button" type="button" disabled={busy || span>120} onClick={() => submit(onShots)}>Plan shot framing (experimental)</button>
+    </details> : null}</>;
   const captions = <>
     <CaptionReviewNotice review={review}/>
     <CaptionLayoutNotice cues={draft.captions} appearance={draft.captionAppearance}/>
@@ -260,7 +266,7 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
           onChange={event => setAppearance({shadow:event.target.value ? event.target.valueAsNumber : undefined})}/></label>
       </div>
     </details>
-    <CaptionCueList cues={draft.captions} max={Math.max(span,0)} selected={selectedCue} current={currentCue<0 ? null : currentCue} change={setCue}
+    <CaptionCueList cues={draft.captions} max={Math.max(span,0)} now={source ? playhead : undefined} selected={selectedCue} current={currentCue<0 ? null : currentCue} change={setCue}
       seek={(index,cue) => { setSelectedCue(index); scrub(cue.start); }}
       remove={index => { setSelectedCue(null); change({captions:draft.captions?.filter((_,i) => i!==index)}); }}/>
     <div className="actions">
@@ -290,32 +296,34 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
         <button className="iconButton" type="button" title={`Redo (${command}+Shift+Z)`} aria-label="Redo" aria-keyshortcuts="Control+Shift+Z"
           disabled={!history.canRedo} onClick={redo}><Redo2 size={17}/></button>
         <button className="button" type="button" disabled={busy} onClick={() => submit(onStory)}>Convert to story</button>
-        {source && onShots ? <button className="button" type="button" disabled={busy || span>120}
-          onClick={()=>submit(onShots)}>Plan shot framing (experimental)</button> : null}
         <button className="primary" disabled={busy} aria-keyshortcuts="Control+S" title={`Save changes (${command}+S)`}>Save changes</button></div>
     </div>
     {invalid ? <p className="error" role="alert">{invalid}</p> : null}
-    <div className="editorPanels" data-rail={panels.rail ? undefined : "closed"} data-inspector={panels.inspector ? undefined : "closed"}>
+    <div className="editorPanels" data-rail={panels.rail ? undefined : "closed"} data-inspector={panels.inspector ? undefined : "closed"}
+      style={{"--rail":`${panels.railWidth}px`,"--inspector":`${panels.inspectorWidth}px`} as React.CSSProperties}>
       <aside className="segmentRail" aria-label="Segments" hidden={!panels.rail}><h2>Source cut</h2>
         <div className="singleSegment"><Scissors size={16}/><div><strong>Highlight</strong>
           <small>Source {clock(draft.startSeconds,true)}–{clock(draft.endSeconds,true)}</small>
           <small>Output {clock(Math.max(0,span),true)}</small></div></div>
       </aside>
+      <Splitter label="Resize source cut panel" hidden={!panels.rail} value={panels.railWidth} min={PANEL_LIMITS.railWidth[0]} max={panels.railMax}
+        onResize={width => resizePanel("railWidth",width)}/>
       <section className="editMonitor" aria-label="Draft preview">
-        <header><h2>Preview</h2><span>9:16</span></header>
+        <header><h2>Preview</h2><span>9:16 · 1080 × 1920</span></header>
         {source ? <HighlightPlayback ref={player} source={source} timeline={{...draft,captions:shown,framing:previewFraming}} seek={seek} onPosition={setPlayhead}
           placed={placement.placement?.cues}/> :
           <iframe title="YouTube segment preview" allowFullScreen src={`https://www.youtube.com/embed/${videoId}?start=${Math.floor(draft.startSeconds)}&end=${Math.ceil(draft.endSeconds)}`}/>}
       </section>
+      <Splitter label="Resize inspector" hidden={!panels.inspector} invert value={panels.inspectorWidth} min={PANEL_LIMITS.inspectorWidth[0]}
+        max={panels.inspectorMax} onResize={width => resizePanel("inspectorWidth",width)}/>
       <aside className="inspector" aria-label="Inspector" hidden={!panels.inspector}>
         <InspectorTabs panels={[
           {name:"Video",content:<><label>Title<input value={draft.title} onChange={event => change({title:event.target.value},"title")}/></label>
             <div className="formGrid">{(["startSeconds","endSeconds"] as const).map(key => <label key={key}>
-              {key==="startSeconds" ? "Source start (s)" : "Source end (s)"}<input type="number" min={0} max={duration} step="any"
-                value={draft[key]} onChange={event => {
-                  if (Number.isFinite(event.target.valueAsNumber)) change({[key]:event.target.valueAsNumber},`field:${key}`);
-                }}/></label>)}</div>
-            {warning ? <p className="editorialWarning">{warning}</p> : null}</>},
+              {key==="startSeconds" ? "Source start (s)" : "Source end (s)"}<TimeInput min={0} max={duration}
+                value={draft[key]} onChange={seconds => { if (seconds!==null) change({[key]:seconds},`field:${key}`); }}/></label>)}</div>
+            <p className="hint">Type seconds or m:ss, or use ↑ ↓ in a field to step 0.1 s.</p>
+            {warning ? <p className="editorialWarning cardWarning"><TriangleAlert size={14} aria-hidden="true"/>{warning}</p> : null}</>},
           {name:"Layout",content:layout},
           {name:"Captions",content:captions},
           {name:"Audio",content:<label className="check"><input type="checkbox" checked={!!draft.normaliseAudio}
@@ -323,7 +331,7 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
         ]}/>
       </aside>
     </div>
-    <section className="timelinePanel"><h2>Timeline <small>{clock(Math.max(0,span),true)} output</small>
+    <section className="timelinePanel"><h2 title="Labels and trim handles show source time. Drag an edge to trim. Captions stay on the same source moment.">Timeline <small>{clock(Math.max(0,span),true)} output</small>
       <span className="timeReadout">Output {clock(playhead,true)} · Source {clock(draft.startSeconds+playhead,true)}</span></h2>
       <TimeRuler duration={Math.max(0,span)} playhead={Math.min(playhead,Math.max(0,span))} seek={source ? scrub : undefined}>
         <SegmentTrack selected="highlight" onSelect={() => scrub(0)} onTrim={trim} blocks={[{id:"highlight",label:"Highlight",
@@ -331,7 +339,6 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
         <div className="captionTrack" role="group" aria-label="Caption track">{span>0 ? shown?.map((cue,index) =>
           <i key={index} title={cue.text} style={{left:`${100*cue.start/span}%`,width:`${100*(cue.end-cue.start)/span}%`}}/>) : null}</div>
       </TimeRuler>
-      <p className="hint">Labels and trim handles show source time. Drag an edge to trim. Captions stay on the same source moment.</p>
     </section>
   </form>;
 }

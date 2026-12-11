@@ -1,5 +1,7 @@
 import { captionLines, needsMoreThanTwoLines, displayLinesAt } from "./caption-lines";
 import { type CSSProperties, useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight, LocateFixed, Trash2 } from "lucide-react";
+import { TimeInput } from "./studio-ui";
 
 export type CaptionMode = "verbatim" | "condensed" | "overlay";
 type CaptionWord = { start: number; end: number; text: string; timing?: string };
@@ -62,9 +64,11 @@ export function CaptionReviewNotice({ review }: { review?: CaptionReview | null 
   </details>;
 }
 
-export function CaptionCueList({cues,selected,current,seek,change,remove,max}: {
+export function CaptionCueList({cues,selected,current,seek,change,remove,max,now}: {
   cues?: Cue[]; selected: number | null; current?: number | null; seek: (index: number, cue: Cue) => void;
   change: (index: number, patch: Partial<Cue>) => void; remove: (index: number) => void; max: number;
+  /** The playhead in the cues' own time, when the preview can play: offers "set to playhead" (UIX-047). */
+  now?: number;
 }) {
   if (!cues?.length) return <p className="hint">No editable cues. Add a cue or load captions from the last export.</p>;
   const at = selected ?? current ?? -1;
@@ -72,10 +76,11 @@ export function CaptionCueList({cues,selected,current,seek,change,remove,max}: {
     seek(index,cues[index]);
     document.getElementById(`cue-text-${index}`)?.closest(".cue")?.scrollIntoView({block:"nearest"});
   };
+  const here = now===undefined ? undefined : Math.round(now*1000)/1000;
   return <div className="cueList">
     <div className="cueNav"><span>{at>=0 ? `Cue ${at+1} of ${cues.length}` : `${cues.length} ${cues.length===1 ? "cue" : "cues"}`}</span>
-      <button type="button" className="button" disabled={at<=0} onClick={() => go(at-1)}>Previous cue</button>
-      <button type="button" className="button" disabled={at>=cues.length-1} onClick={() => go(at+1)}>Next cue</button></div>
+      <button type="button" className="button" disabled={at<=0} onClick={() => go(at-1)}><ChevronLeft size={13}/>Previous cue</button>
+      <button type="button" className="button" disabled={at>=cues.length-1} onClick={() => go(at+1)}>Next cue<ChevronRight size={13}/></button></div>
     {cues.map((cue,index) => <div className="cue" data-active={selected===index} data-current={current===index || undefined}
       data-outside={cue.end<=0 || cue.start>=max || undefined} key={index}>
     <button type="button" className="cueSelect" aria-pressed={selected===index}
@@ -84,14 +89,15 @@ export function CaptionCueList({cues,selected,current,seek,change,remove,max}: {
       <label className="sr-only" htmlFor={`cue-text-${index}`}>Cue {index+1} text</label>
       <textarea id={`cue-text-${index}`} rows={2} value={cue.text} onChange={event => change(index,{text:event.target.value})}/>
       <div className="cueTimes">
-        {(["start","end"] as const).map(key => <label key={key}>{key==="start" ? "Start" : "End"} (s)
-          <input aria-label={`Cue ${index+1} ${key} seconds`} type="number" step="any" min={0} max={max}
-            value={cue[key]} onChange={event => {
-              if (Number.isFinite(event.target.valueAsNumber)) change(index,{[key]:event.target.valueAsNumber});
-            }}/></label>)}
+        {(["start","end"] as const).map(key => <div className="cueTime" key={key}><label>{key==="start" ? "Start (s)" : "End (s)"}
+          <TimeInput label={`Cue ${index+1} ${key} seconds`} min={0} max={max} value={cue[key]}
+            onChange={seconds => { if (seconds!==null) change(index,{[key]:seconds}); }}/></label>
+          {here!==undefined ? <button type="button" className="iconButton small" aria-label={`Set cue ${index+1} ${key} to the playhead`}
+            title={`Set ${key} to the playhead (${here})`} onClick={() => change(index,{[key]:here})}><LocateFixed size={14}/></button> : null}
+        </div>)}
       </div>
       <div className="cueFooter"><CaptionModeSelect mode={cue.textMode} onChange={textMode => change(index,{textMode})}/>
-        <button className="button" type="button" onClick={() => remove(index)}>Remove</button></div>
+        <button className="iconButton small" type="button" aria-label={`Remove cue ${index+1}`} title="Remove cue" onClick={() => remove(index)}><Trash2 size={14}/></button></div>
       {cue.end<=0 || cue.start>=max ? <p className="hint">Outside the current cut. It is not exported.</p> : null}
     </div>
   </div>)}</div>;

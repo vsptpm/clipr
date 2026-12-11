@@ -225,8 +225,8 @@ export async function suite(name, body, {width = 1366, height = 768} = {}) {
     /** Open a project by title from the dashboard and wait for its clip list. */
     async function openProject(title) {
       await open("/");
-      await waitFor(`Boolean([...document.querySelectorAll('.projectCard')].find(c => c.textContent.includes(${q(title)})))`,30,"project card "+title);
-      await evaluate(`[...document.querySelectorAll('.projectCard')].find(c => c.textContent.includes(${q(title)})).click()`);
+      await waitFor(`Boolean([...document.querySelectorAll('.projectCard')].find(c => c.title.includes(${q(title)}) || c.textContent.includes(${q(title)})))`,30,"project card "+title);
+      await evaluate(`[...document.querySelectorAll('.projectCard')].find(c => c.title.includes(${q(title)}) || c.textContent.includes(${q(title)})).click()`);
       await waitFor("Boolean(document.querySelector('.candidate'))",30,"clip list");
     }
     /** Open the editor for the nth clip of the open project and wait until its preview can seek. */

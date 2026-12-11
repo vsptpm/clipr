@@ -23,7 +23,7 @@ await suite("smoke", async t => {
     const selector = await t.labelled(label);
     t.assert(selector,`field "${label}" is not visible`);
     await t.setValue(selector,value);
-    await t.waitFor(`document.querySelector(${q(selector)}).valueAsNumber===${value}`,5,`${label} = ${value}`);
+    await t.waitFor(`Number(document.querySelector(${q(selector)}).value)===${value}`,5,`${label} = ${value}`);
   };
   const railSegment = index => t.evaluate(`document.querySelectorAll(".storySegments li button")[${index}].click()`);
   const tab = name => t.click(name,".inspectorTabs [role=tab]");
@@ -72,8 +72,8 @@ await suite("smoke", async t => {
     await t.setValue(`input[aria-label="Cue 1 end seconds"]`,CUE.end);
     await t.setValue(`input[aria-label="Cue 1 start seconds"]`,CUE.start);
     await t.waitFor(`document.querySelector("#cue-text-0").value===${q(CUE.text)} &&
-      document.querySelector('input[aria-label="Cue 1 start seconds"]').valueAsNumber===${CUE.start} &&
-      document.querySelector('input[aria-label="Cue 1 end seconds"]').valueAsNumber===${CUE.end}`,5,"cue fields");
+      Number(document.querySelector('input[aria-label="Cue 1 start seconds"]').value)===${CUE.start} &&
+      Number(document.querySelector('input[aria-label="Cue 1 end seconds"]').value)===${CUE.end}`,5,"cue fields");
     // Caption track block: output 2.5-3.5 s of 4 s.
     const block = await t.waitFor(`(() => { const i = document.querySelector(".captionTrack i"); return i && {left:parseFloat(i.style.left),width:parseFloat(i.style.width),title:i.title}; })()`,5,"caption track block");
     t.near(block.left,62.5,.01,"caption block left %");

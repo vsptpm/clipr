@@ -92,8 +92,11 @@ await suite("workspace", async t => {
     return {rail:p.getAttribute('data-rail'),inspector:p.getAttribute('data-inspector'),
       railShown:rail.getBoundingClientRect().width>0,inspectorShown:inspector.getBoundingClientRect().width>0,
       railPressed:pressed('Segments panel') ?? pressed('Source cut panel'),inspectorPressed:pressed('Inspector panel'),
-      columns:getComputedStyle(p).gridTemplateColumns.split(' ').length,
-      stored:JSON.parse(localStorage.getItem('clipr-editor-panels') || 'null')}; })()`);
+      // Sprint 26 (UIX-046): the panels are a flex row with resize handles between them; count the panels that take space
+      // in the first row (under 851 px the inspector wraps below the preview).
+      columns:(shown => shown.filter(c => Math.abs(c.getBoundingClientRect().top-Math.min(...shown.map(x => x.getBoundingClientRect().top)))<2).length)
+        ([...p.children].filter(c => !c.matches('.splitter') && c.getBoundingClientRect().width>0)),
+      stored:(s => s && {rail:s.rail,inspector:s.inspector})(JSON.parse(localStorage.getItem('clipr-editor-panels') || 'null'))}; })()`);
   const CLOSED = {rail:"closed",inspector:"closed",railShown:false,inspectorShown:false,railPressed:"false",inspectorPressed:"false",columns:1,stored:{rail:false,inspector:false}};
   const OPENED = {rail:null,inspector:null,railShown:true,inspectorShown:true,railPressed:"true",inspectorPressed:"true",columns:3,stored:{rail:true,inspector:true}};
 
@@ -133,6 +136,40 @@ await suite("workspace", async t => {
     t.equal(await panels(),OPENED,"story editor after reopening and reload");
     await goto("highlight");
     t.equal(await panels(),OPENED,"highlight editor after reopening and reload");
+  });
+
+  await t.test("the side panels resize from their handles, by keyboard and by drag, and the widths are remembered (UIX-046)", async () => {
+    await goto("highlight");
+    const width = selector => t.evaluate(`document.querySelector(${q(selector)}).getBoundingClientRect().width`);
+    const before = await width("aside.inspector");
+    await t.focus('.splitter[aria-label="Resize inspector"]');
+    await t.key("ArrowLeft",{vk:37,modifiers:SHIFT});
+    await t.waitFor(`Math.abs(document.querySelector('aside.inspector').getBoundingClientRect().width-${before+64})<2`,5,"inspector 64 px wider");
+    t.equal(await t.evaluate("document.activeElement.getAttribute('aria-valuenow')"),String(Math.round(before+64)),"handle reports the width");
+    t.assert(!(await t.evaluate("Boolean(document.querySelector('dialog'))")),"resizing is not an edit");
+    const rail = await width(".segmentRail");
+    const handle = await t.rect('.splitter[aria-label="Resize source cut panel"]');
+    await t.drag({x:Math.round(handle.cx),y:Math.round(handle.cy)},{x:Math.round(handle.cx+40),y:Math.round(handle.cy)},8);
+    await t.waitFor(`document.querySelector('.segmentRail').getBoundingClientRect().width>${rail+30}`,5,"rail wider after the drag");
+    const stored = await t.evaluate("JSON.parse(localStorage.getItem('clipr-editor-panels'))");
+    t.near(stored.inspectorWidth,before+64,1,"inspector width remembered");
+    t.assert(stored.railWidth>rail+30,"rail width remembered: "+JSON.stringify(stored));
+    await goto("story");
+    t.near(await width("aside.inspector"),before+64,2,"the story editor uses the remembered width");
+    // End widens to the most the window allows; the preview keeps at least 360 px. Home goes back to the minimum.
+    await t.focus('.splitter[aria-label="Resize inspector"]');
+    await t.key("End",{vk:35});
+    await delay(200);
+    const widest = await t.evaluate("({inspector:document.querySelector('aside.inspector').getBoundingClientRect().width,monitor:document.querySelector('.editMonitor').getBoundingClientRect().width,max:Number(document.activeElement.getAttribute('aria-valuemax'))})");
+    t.assert(widest.monitor>=355 && Math.abs(widest.inspector-widest.max)<2,"End fits the window: "+JSON.stringify(widest));
+    await t.key("Home",{vk:36});
+    await t.waitFor("Math.abs(document.querySelector('aside.inspector').getBoundingClientRect().width-285)<2",5,"Home narrows to the minimum");
+    // A remembered width too wide for the window is fitted on load, keeping the preview's minimum.
+    await t.evaluate("localStorage.setItem('clipr-editor-panels',JSON.stringify({rail:true,inspector:true,railWidth:380,inspectorWidth:600}))");
+    await goto("highlight");
+    const fitted = await t.evaluate("({monitor:document.querySelector('.editMonitor').getBoundingClientRect().width,overflow:document.documentElement.scrollWidth>innerWidth,viewport:innerWidth})");
+    t.assert(fitted.monitor>=355 && !fitted.overflow,"stored widths are fitted to the window: "+JSON.stringify(fitted));
+    await t.evaluate("localStorage.removeItem('clipr-editor-panels')");
   });
 
   // ---------- 2. confirmation dialogs ----------

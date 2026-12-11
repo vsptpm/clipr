@@ -1,8 +1,14 @@
 # Clipr project status
 
-Updated December 11, 2026 (release v0.1.0-mvp).
+Updated December 11, 2026 (sprint 26, uncommitted UI build).
 
 ## Current checkpoint
+
+- **Sprint 26, December 11: professional UI/UX refinement (UIX-042 to UIX-051), uncommitted and not live.**
+  - Built in the dev copy on 3020/8020; the live Studio (8010/3011, `dc15cbc`) was not touched or restarted.
+  - Find clips panel with every mode and where it runs; Create project as the primary; review from the preview (keys, filters, opt-in auto-advance, reasons); dashboard search, sort, filters and marked development checks; fill-height editor with resizable panels, timeline zoom, m:ss times, framing under Layout; UIX-042 early language suggestion (mocked in tests, not live checked, download reuse not built).
+  - Verified: TypeScript clean; dev build ok; browser 193 of 193 (sandbox provider usage none, 0 YouTube seconds); unit 622 run with 9 failures, all in another session's untracked `tests/test_editorial_experimental.py` (engine work in progress), none in sprint 26 code.
+  - **Next:** owner review of the build, then commit and an approved rollout. [Audit](UI_AUDIT_SPRINT26.md)
 
 - **Release v0.1.0-mvp, December 11 (owner decision): personal MVP for use from December 14, on the live build `dc15cbc`.**
   - **Accepted:**

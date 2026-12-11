@@ -298,6 +298,124 @@ class StudioLanguageTests(unittest.TestCase):
             with patch("studio.api.public_metadata", return_value=dict(oembed)):
                 self.assertIsNone(client.get("/api/youtube/metadata", params={"url": VIDEO}).json()["languageSuggestion"])
 
+    def test_early_suggestion_for_a_new_url_from_one_cached_metadata_lookup(self):
+        # UIX-042: a video never downloaded here gets a suggestion from one metadata lookup (mocked here: no network).
+        # One lookup runs at a time; a second request for the same video answers "pending" at once instead of waiting;
+        # the confident answer is cached; an explicit choice is never changed.
+        import threading
+        import studio.api as api
+        info = dict(id="AAAAAAAAAAA", language="ml", automatic_captions={"ml-orig": [], "en": []}, formats=[{"url": "x"}])
+        url = "https://youtu.be/AAAAAAAAAAA"
+        with tempfile.TemporaryDirectory() as tmp, self.environment(tmp), TestClient(app) as client, \
+                patch("urllib.request.urlopen", side_effect=AssertionError("no other request")):
+            chosen = client.post("/api/projects", json=dict(url=url, duration=200, config=dict(language_choice="en"))).json()
+            calls, started, gate = [], threading.Event(), threading.Event()
+            def lookup(identifier):
+                calls.append(identifier)
+                started.set()
+                gate.wait(5)
+                return language.metadata_evidence(info)
+            with patch("studio.api.lookup_language_metadata", side_effect=lookup):
+                first = []
+                thread = threading.Thread(target=lambda: first.append(client.get("/api/youtube/language", params={"url": url}).json()))
+                thread.start()
+                self.assertTrue(started.wait(5))
+                same = client.get("/api/youtube/language", params={"url": url}).json()
+                other = client.get("/api/youtube/language", params={"url": "https://youtu.be/ZZZZZZZZZZZ"}).json()
+                gate.set()
+                thread.join(10)
+                again = client.get("/api/youtube/language", params={"url": url}).json()
+            self.assertEqual(calls, ["AAAAAAAAAAA"], "one lookup for concurrent and repeated requests")
+            self.assertEqual((same["lookup"], same["languageSuggestion"]), ("pending", None))
+            self.assertEqual(other["lookup"], "busy", "one lookup at a time across Studio")
+            self.assertEqual((first[0]["lookup"], first[0]["languageSuggestion"]["language"]), ("looked-up", "ml"))
+            self.assertEqual((again["lookup"], again["languageSuggestion"]["language"]), ("cached", "ml"))
+            self.assertIn("no media downloaded", again["languageSuggestion"]["source"])
+            files = list((Path(tmp)/"studio"/"language-lookups").glob("*.json"))
+            self.assertEqual(len(files), 1)
+            saved = json.loads(files[0].read_text())
+            self.assertEqual(saved["videoId"], "AAAAAAAAAAA")
+            self.assertNotIn("AAAAAAAAAAA", files[0].name, "the file name is a hash, safe on case-insensitive disks")
+            self.assertNotIn("formats", json.dumps(saved), "only the language facts are kept")
+            # The explicit English choice is untouched by the suggestion.
+            self.assertEqual(client.get("/api/projects/"+chosen["id"]).json()["config"]["language_choice"], "en")
+            # The oEmbed preflight still makes no lookup of its own.
+            with patch("studio.api.public_metadata", return_value=dict(videoId="BBBBBBBBBBB", title="t")), \
+                    patch("studio.api.lookup_language_metadata", side_effect=AssertionError("preflight looked up")):
+                self.assertIsNone(client.get("/api/youtube/metadata", params={"url": "https://youtu.be/BBBBBBBBBBB"}).json()["languageSuggestion"])
+
+    def test_early_suggestion_cache_is_case_safe_checks_its_id_and_expires_weak_answers(self):
+        import studio.api as api
+        strong = language.metadata_evidence(dict(language="ml", automatic_captions={"ml-orig": []}))
+        weak = language.metadata_evidence(dict(language="ml", automatic_captions={"en-orig": []}))
+        with tempfile.TemporaryDirectory() as tmp, self.environment(tmp), TestClient(app) as client:
+            ask = lambda video: client.get("/api/youtube/language", params={"url": "https://youtu.be/"+video}).json()
+            with patch("studio.api.lookup_language_metadata", return_value=strong):
+                self.assertEqual(ask("caseCASE123")["lookup"], "looked-up")
+            with patch("studio.api.lookup_language_metadata", return_value=None) as lookup:
+                self.assertEqual(ask("CASEcase123")["lookup"], "looked-up", "IDs differing by case are separate videos")
+                self.assertEqual(ask("caseCASE123")["languageSuggestion"]["language"], "ml")
+                self.assertEqual(lookup.call_count, 1)
+            # A file holding another ID, or JSON that is not an object, is a miss, not an error.
+            path = api._lookup_file("FFFFFFFFFFF")
+            path.write_text(json.dumps(dict(videoId="GGGGGGGGGGG", evidence=strong, at=1e12)))
+            with patch("studio.api.lookup_language_metadata", return_value=None) as lookup:
+                self.assertEqual(ask("FFFFFFFFFFF")["lookup"], "looked-up")
+            path.write_text("[1, 2]")
+            with patch("studio.api.lookup_language_metadata", return_value=None) as lookup:
+                answer = client.get("/api/youtube/language", params={"url": "https://youtu.be/FFFFFFFFFFF"})
+                self.assertEqual((answer.status_code, answer.json()["lookup"]), (200, "looked-up"))
+            # A weak answer is kept for 6 hours, then asked again; a confident one is kept.
+            with patch("studio.api.lookup_language_metadata", return_value=weak) as lookup:
+                self.assertIsNone(ask("HHHHHHHHHHH")["languageSuggestion"], "weak metadata suggests nothing")
+                self.assertEqual(ask("HHHHHHHHHHH")["lookup"], "cached")
+                self.assertEqual(lookup.call_count, 1)
+            stale = json.loads(api._lookup_file("HHHHHHHHHHH").read_text())
+            stale["at"] -= api.LOOKUP_WEAK_TTL_SECONDS+1
+            api._lookup_file("HHHHHHHHHHH").write_text(json.dumps(stale))
+            with patch("studio.api.lookup_language_metadata", return_value=weak) as lookup:
+                self.assertEqual(ask("HHHHHHHHHHH")["lookup"], "looked-up")
+            strong_file = json.loads(api._lookup_file("caseCASE123").read_text())
+            strong_file["at"] -= 30*24*3600
+            api._lookup_file("caseCASE123").write_text(json.dumps(strong_file))
+            self.assertEqual(ask("caseCASE123")["lookup"], "cached", "a confident answer does not expire")
+
+    def test_early_suggestion_failures_deadline_and_switch(self):
+        import threading
+        import studio.api as api
+        with tempfile.TemporaryDirectory() as tmp, self.environment(tmp), TestClient(app) as client:
+            ask = lambda video: client.get("/api/youtube/language", params={"url": "https://youtu.be/"+video}).json()
+            with patch("studio.api.lookup_language_metadata", side_effect=OSError("offline")) as lookup:
+                for _ in range(2):
+                    self.assertEqual((ask("CCCCCCCCCCC")["languageSuggestion"], ask("CCCCCCCCCCC")["lookup"]), (None, "failed"))
+                self.assertEqual(lookup.call_count, 1, "a failed lookup is not repeated in the same run")
+            # A lookup past its deadline is abandoned; the request answers at once and the slot frees when it ends.
+            release = threading.Event()
+            def slow(identifier):
+                release.wait(5)
+                return None
+            with patch("studio.api.lookup_language_metadata", side_effect=slow), patch.object(api, "LOOKUP_DEADLINE_SECONDS", 0.2):
+                self.assertEqual(ask("DDDDDDDDDDD")["lookup"], "timed-out")
+                self.assertEqual(ask("IIIIIIIIIII")["lookup"], "busy", "the abandoned lookup still holds the only slot")
+                release.set()
+                for _ in range(50):
+                    if not api._lookups_running:
+                        break
+                    threading.Event().wait(0.05)
+            with patch("studio.api.lookup_language_metadata", return_value=None):
+                self.assertEqual(ask("IIIIIIIIIII")["lookup"], "looked-up", "the slot is free again")
+            # The memory of failures is bounded.
+            with patch.object(api, "LOOKUP_FAILED_LIMIT", 3):
+                for index in range(5):
+                    api._remember_failure(f"J{index}")
+                self.assertLessEqual(len(api._lookups_failed), 3)
+                self.assertNotIn("J0", api._lookups_failed)
+            with patch.dict(os.environ, {"CLIPR_LANGUAGE_LOOKUP": "0"}), \
+                    patch("studio.api.lookup_language_metadata", side_effect=AssertionError("lookup while switched off")):
+                self.assertEqual(ask("EEEEEEEEEEE")["lookup"], "disabled")
+            self.assertEqual(client.get("/api/youtube/language", params={"url": "https://example.com/x"}).status_code, 422)
+        api._lookups_failed.clear()
+
     def test_smart_offline_languages_come_from_the_api_and_the_refusal_names_the_language(self):
         # UIX-040: the UI reads the supported list from the project detail; the refusal names the applied language.
         from studio.api import SMART_LANGUAGES

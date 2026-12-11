@@ -224,6 +224,131 @@ def youtube_metadata(url: str):
     return metadata
 
 
+# UIX-042: an early language suggestion for a video never downloaded here. yt-dlp reads YouTube's watch page and
+# player data for this (a measured probe made about six HTTP requests and resolved the format list even with
+# `process=False`); no media is downloaded and nothing is sent to Gemini. Limits: one lookup at a time across Studio,
+# about 15 s of wall-clock time per lookup, confident answers kept on disk, empty or weak answers kept for 6 hours,
+# failures remembered in memory (bounded) so the same video is not asked again in this run.
+import hashlib as _hashlib
+import threading as _threading
+from collections import OrderedDict as _OrderedDict
+LOOKUP_DEADLINE_SECONDS = 15
+LOOKUP_WEAK_TTL_SECONDS = 6*3600
+LOOKUP_FAILED_LIMIT = 256
+_lookup_lock = _threading.Lock()
+_lookup_slot = _threading.BoundedSemaphore(1)
+_lookups_running: set = set()
+_lookups_failed: "_OrderedDict[str,float]" = _OrderedDict()
+
+
+def lookup_language_metadata(identifier):
+    """The language facts in YouTube's metadata for one video (yt-dlp, `download=False`; no media is fetched)."""
+    os.environ["YTDLP_NO_PLUGINS"] = "1"
+    from yt_dlp import YoutubeDL
+    options = dict(quiet=True,no_warnings=True,noplaylist=True,skip_download=True,socket_timeout=10,retries=1,
+                   extractor_retries=0,js_runtimes={"node":{}},remote_components=set(),plugin_dirs=[],cachedir=False,usenetrc=False)
+    with YoutubeDL(options) as downloader:
+        info = downloader.extract_info(f"https://www.youtube.com/watch?v={identifier}",download=False,process=False)
+    if not isinstance(info,dict) or info.get("id") not in (None,identifier):
+        return None
+    return languages.metadata_evidence(info)
+
+
+def _lookup_file(identifier):
+    # Video IDs differ only by case ("aB" and "Ab" are two videos); a hash keeps them apart on case-insensitive disks.
+    return root()/"language-lookups"/(_hashlib.sha256(identifier.encode()).hexdigest()[:40]+".json")
+
+
+def _cached_evidence(identifier):
+    """(found, evidence) from the disk cache. A file for another ID, a broken file or an expired weak answer is a miss."""
+    saved = _lookup_file(identifier)
+    try:
+        data = json.loads(saved.read_text(encoding="utf-8"))
+    except (OSError,ValueError):
+        return False, None
+    if not isinstance(data,dict) or data.get("videoId")!=identifier or not isinstance(data.get("at"),(int,float)):
+        return False, None
+    evidence = data.get("evidence") if isinstance(data.get("evidence"),dict) else None
+    if language_suggestion(evidence) is None and time.time()-data["at"]>LOOKUP_WEAK_TTL_SECONDS:
+        return False, None
+    return True, evidence
+
+
+def _remember_failure(identifier):
+    with _lookup_lock:
+        _lookups_failed[identifier] = time.time()
+        _lookups_failed.move_to_end(identifier)
+        while len(_lookups_failed)>LOOKUP_FAILED_LIMIT:
+            _lookups_failed.popitem(last=False)
+
+
+def _run_lookup(identifier, done):
+    """Worker thread: look up, cache, then free the slot. It may outlive an abandoned request; its answer is still kept."""
+    try:
+        evidence = lookup_language_metadata(identifier)
+        saved = _lookup_file(identifier)
+        saved.parent.mkdir(parents=True,exist_ok=True)
+        staged = saved.with_suffix(".part")
+        staged.write_text(json.dumps(dict(videoId=identifier,evidence=evidence,at=time.time())),encoding="utf-8")
+        os.replace(staged,saved)
+        done["evidence"] = evidence
+    except Exception:               # unavailable, network or downloader error: no suggestion, no retry this run
+        _remember_failure(identifier)
+        done["failed"] = True
+    finally:
+        with _lookup_lock:
+            _lookups_running.discard(identifier)
+        _lookup_slot.release()
+
+
+def looked_up_language_evidence(identifier, deadline=None):
+    """Cached language evidence for a video, looking it up at most once. Returns (evidence, state).
+
+    States: cached, looked-up, failed, pending (this video is being looked up by another request) and busy (another
+    video is being looked up). Pending and busy return at once; nothing waits for another request."""
+    found, evidence = _cached_evidence(identifier)
+    if found:
+        return evidence, "cached"
+    with _lookup_lock:
+        if identifier in _lookups_failed:
+            return None, "failed"
+        if identifier in _lookups_running:
+            return None, "pending"
+        if not _lookup_slot.acquire(blocking=False):
+            return None, "busy"
+        _lookups_running.add(identifier)
+    done: dict = {}
+    worker = _threading.Thread(target=_run_lookup,args=(identifier,done),daemon=True,name="language-lookup")
+    worker.start()
+    worker.join(LOOKUP_DEADLINE_SECONDS if deadline is None else deadline)
+    if worker.is_alive():
+        _remember_failure(identifier)   # abandoned: the request answers now; a late answer still lands in the cache
+        return None, "timed-out"
+    if done.get("failed"):
+        return None, "failed"
+    return done.get("evidence"), "looked-up"
+
+
+@app.get("/api/youtube/language")
+def youtube_language(url: str):
+    """An early spoken-language suggestion for a new URL (UIX-042). Only a suggestion: nothing is applied."""
+    try:
+        identifier = video_id(url)
+    except ValueError as exc:
+        raise HTTPException(422,str(exc)) from exc
+    with database() as db:
+        evidence = known_language_evidence(db,identifier)
+    if evidence:
+        return dict(videoId=identifier,languageSuggestion=language_suggestion(evidence),lookup="saved")
+    if os.getenv("CLIPR_LANGUAGE_LOOKUP","1")=="0":
+        return dict(videoId=identifier,languageSuggestion=None,lookup="disabled")
+    evidence, state = looked_up_language_evidence(identifier)
+    suggestion = language_suggestion(evidence)
+    if suggestion:
+        suggestion["source"] = "YouTube metadata for this video (looked up once, no media downloaded)"
+    return dict(videoId=identifier,languageSuggestion=suggestion,lookup=state)
+
+
 def known_language_evidence(db, identifier):
     """YouTube's language metadata for this video saved by an earlier download in any project (UIX-038).
 
@@ -367,9 +492,12 @@ def summary(db,row):
     # was approved or rejected is decided, whatever the checker said (UIX-035).
     counts = db.execute("""SELECT
         sum(json_extract(candidate,'$.editorialStatus')='review' AND coalesce(decision,'pending') NOT IN ('approved','rejected')) AS review,
-        sum(decision='approved') AS approved, sum(media IS NOT NULL) AS exported FROM clips WHERE project=?""",
+        sum(decision='approved') AS approved, sum(media IS NOT NULL) AS exported,
+        sum(coalesce(decision,'pending') NOT IN ('approved','rejected')) AS undecided, sum(decision='rejected') AS rejected
+        FROM clips WHERE project=?""",
         (row["id"],)).fetchone()
-    value["clipCounts"] = {k:int(counts[k] or 0) for k in ("review","approved","exported")}
+    # "undecided" is every clip still waiting for a decision, recommended or not (Sprint 26 dashboard, UIX-051).
+    value["clipCounts"] = {k:int(counts[k] or 0) for k in ("review","approved","exported","undecided","rejected")}
     changed = db.execute("SELECT max(events.at) FROM events JOIN jobs ON jobs.id=events.job WHERE jobs.project=?",
                          (row["id"],)).fetchone()[0]
     value["updated"] = max(changed or 0,row["created"])

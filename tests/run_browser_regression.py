@@ -135,6 +135,7 @@ def main():
         NEXT_PUBLIC_CLIPR_API_PORT=str(API_PORT),CLIPR_WEB_DIST_DIR=DIST,
         GEMINI_API_KEY="",CLIPR_GEMINI_FREE_PROJECT="",
         CLIPR_LONG_FORM="1",
+        CLIPR_LANGUAGE_LOOKUP="0",              # UIX-042: no YouTube metadata request from the sandbox
         CLIPR_TEST_API=f"http://127.0.0.1:{API_PORT}",CLIPR_TEST_WEB=f"http://127.0.0.1:{WEB_PORT}",
         CLIPR_TEST_BROWSER_PORT=str(CHROME_PORT),CLIPR_TEST_FIXTURE=str(out/"fixture.mp4"),
         CLIPR_TEST_FIXTURE_SECONDS=str(FIXTURE_SECONDS),CLIPR_TEST_ARTIFACTS=str(out/"artifacts"),

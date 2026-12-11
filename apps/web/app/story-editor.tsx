@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { ArrowDown, ArrowUp, Copy, PanelLeft, PanelRight, Pause, Play, Plus, Redo2, RefreshCw, Trash2, Undo2 } from "lucide-react";
-import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, layoutHint, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
-  useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions, type SavedLayout } from "./editor-tools";
+import { ArrowDown, ArrowUp, Copy, PanelLeft, PanelRight, Pause, Play, Plus, Redo2, RefreshCw, Trash2, TriangleAlert, Undo2 } from "lucide-react";
+import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, layoutHint, PANEL_LIMITS, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
+  Splitter, useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions, type SavedLayout } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
   type CaptionReview, type Cue, type PlaceCaptions, CaptionScreen, CaptionLayoutNotice, CaptionToggle } from "./caption-review";
-import { clock, EmptyState, InspectorTabs, LoadingState, TimeRuler } from "./studio-ui";
+import { clock, EmptyState, InspectorTabs, LoadingState, TimeInput, TimeRuler } from "./studio-ui";
 
 type Layout = "center" | "full-frame" | "fit" | "split" | "track" | "auto";
 type Template = "minimal" | "karaoke" | "bold" | "dynamic";
@@ -65,6 +65,7 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
   const [aspect,setAspect] = useState(16/9);
   const [showCaptions,setShowCaptions] = useState(true);
   const [sourceTime,setSourceTime] = useState(mapping.segments[0].sourceStartSeconds);
+  const [outputTime,setOutputTime] = useState(0);
   const cuts = mapping.segments;
   const running = active!==null;
   const sequence = useEffectEvent(() => cuts);
@@ -74,8 +75,10 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
     const cut = cuts[index.current];
     if (!cut || media.seeking) return;
     setSourceTime(media.currentTime);
-    onPosition?.(Math.min(cut.outputEndSeconds,Math.max(cut.outputStartSeconds,
-      cut.outputStartSeconds+(media.currentTime-cut.sourceStartSeconds)/cut.effectiveSpeed)));
+    const output = Math.min(cut.outputEndSeconds,Math.max(cut.outputStartSeconds,
+      cut.outputStartSeconds+(media.currentTime-cut.sourceStartSeconds)/cut.effectiveSpeed));
+    setOutputTime(output);
+    onPosition?.(output);
   }
 
   function jump(time: number) {
@@ -88,6 +91,7 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
     media.playbackRate = cut.effectiveSpeed;
     setSourceTime(media.currentTime);
     if (playing.current) setActive(index.current);
+    setOutputTime(time);
     onPosition?.(time);
   }
 
@@ -173,7 +177,7 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
     segment && spoken ? placed?.[segment.id]?.[spoken.index] : undefined,segment?.framing?.mode);
   const overlay = visible?.find(({cue})=>cue.textMode==="overlay")?.cue.text;
   return <div className="storyPlayback">
-    <div className={`sourceMonitor framing-${segment?.framing?.mode ?? "full-frame"}`}>
+    <div className="monitorStage"><div className={`sourceMonitor framing-${segment?.framing?.mode ?? "full-frame"}`}>
       {fitted ? <canvas ref={backdrop} className="fitBackdrop" width={90} height={160} aria-hidden="true"/> : null}
       {segment?.framing?.mode==="split" ? <SplitPreview media={video} framing={segment.framing}/> : null}
       <LayoutBadge framing={segment?.framing}/>
@@ -195,10 +199,11 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
       }}/>{segments.some(item => item.captionsEnabled!==false && item.captions?.some(cue => cue.textMode!=="overlay")) ?
         <CaptionToggle on={showCaptions} onChange={setShowCaptions}/> : null}
       {caption && showCaptions ? <CaptionScreen text={caption} cue={spoken?.cue} at={sourceTime} appearance={segment?.captionAppearance} position={position}/> : null}
-      {overlay ? <p className="sourceCaption sourceOverlay">{overlay}</p> : null}</div>
+      {overlay ? <p className="sourceCaption sourceOverlay">{overlay}</p> : null}</div></div>
     <div className="monitorControls"><button className="button" type="button" onClick={() => void play()}>
       {active===null ? <><Play size={14}/>Play source sequence</> : <><Pause size={14}/>Pause</>}</button>
-      <span aria-live="polite">{active===null ? "Source preview" : `Playing segment ${active+1} of ${cuts.length}`}</span></div>
+      <span aria-live="polite">{active===null ? "Source preview" : `Playing segment ${active+1} of ${cuts.length}`}</span>
+      <span className="monitorTime">{clock(outputTime,true)} / {clock(mapping.durationSeconds,true)}</span></div>
     {failure ? <p role="alert">{failure}</p> : null}
   </div>;
 }
@@ -214,7 +219,7 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
   const history = useHistory(initial);
   const draft = history.present;
   const [selected, setSelected] = useState(initial.segments[0].id);
-  const [panels,togglePanel] = usePanels();
+  const [panels,togglePanel,resizePanel] = usePanels();
   const player = useRef<PlaybackHandle>(null);
   const [mapped, setMapped] = useState<{ draft: StoryTimeline; mapping?: Mapping }>();
   const [invalid, setInvalid] = useState("");
@@ -388,7 +393,7 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
         onChange={position => edit({captionAppearance:{...segment.captionAppearance,template:segment.captionAppearance?.template ?? "karaoke",position}})}/>
       {segment.captionAppearance?.position==="auto" ? <CaptionPlacementNote state={placement} positions={placement.placement?.segments?.[segment.id]}/> : null}
       <p className="hint">Cue times refer to the source video.</p>
-      <CaptionCueList cues={segment.captions} max={duration} selected={selectedCue} current={currentCue<0 ? null : currentCue} change={editCue} remove={index => {
+      <CaptionCueList cues={segment.captions} max={duration} now={source && cutAt?.id===segment.id ? sourceAt : undefined} selected={selectedCue} current={currentCue<0 ? null : currentCue} change={editCue} remove={index => {
         setSelectedCue(null);
         edit({captions:segment.captions?.filter((_,i) => i!==index)});
       }} seek={(index,cue) => {
@@ -427,7 +432,8 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
       </div>
     </div>
     {invalid ? <p role="alert" className="error">{invalid}</p> : null}
-    <div className="editorPanels" data-rail={panels.rail ? undefined : "closed"} data-inspector={panels.inspector ? undefined : "closed"}>
+    <div className="editorPanels" data-rail={panels.rail ? undefined : "closed"} data-inspector={panels.inspector ? undefined : "closed"}
+      style={{"--rail":`${panels.railWidth}px`,"--inspector":`${panels.inspectorWidth}px`} as React.CSSProperties}>
       <aside className="segmentRail" aria-label="Segments" hidden={!panels.rail}>
         <h2>Segments</h2>
         <ol className="storySegments">{draft.segments.map((item,i) => {
@@ -453,25 +459,31 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
             disabled={draft.segments.length===1} onClick={remove}><Trash2 size={16}/></button>
         </div>
       </aside>
+      <Splitter label="Resize segments panel" hidden={!panels.rail} value={panels.railWidth} min={PANEL_LIMITS.railWidth[0]} max={panels.railMax}
+        onResize={width => resizePanel("railWidth",width)}/>
       <section className="editMonitor" aria-label="Draft preview">
-        <header><h2>Preview</h2><span>9:16</span></header>
+        <header><h2>Preview</h2><span>9:16 · 1080 × 1920</span></header>
         {source && mapping ? <StoryPlayback ref={player} key={JSON.stringify(mapping)} source={source} mapping={mapping}
           segments={previewSegments} seek={seek} onPosition={setPlayhead} placed={placement.placement?.segments}/> :
           !source ? <EmptyState title="No local source">Attach the matching video to preview the sequence.</EmptyState> :
           <LoadingState label={invalid ? "Preview unavailable for these cut times" : "Updating the timeline"}/>}
       </section>
+      <Splitter label="Resize inspector" hidden={!panels.inspector} invert value={panels.inspectorWidth} min={PANEL_LIMITS.inspectorWidth[0]}
+        max={panels.inspectorMax} onResize={width => resizePanel("inspectorWidth",width)}/>
       <aside className="inspector" aria-label="Inspector" hidden={!panels.inspector}>
         <InspectorTabs panels={[
           {name:"Video",content:<><label>Story title<input value={draft.title}
             onChange={event => change({...draft,title:event.target.value},false,"title")}/></label>
             <h3 className="inspectorGroup">Selected segment <span>{segment.purpose || `Segment ${segmentIndex+1}`}</span></h3>
-            <div className="formGrid">{(["startSeconds","endSeconds","playbackSpeed"] as const).map(key =>
-              <label key={key}>{{startSeconds:"Source start (s)",endSeconds:"Source end (s)",playbackSpeed:"Playback speed"}[key]}
-                <input type="number" step="any" min={key==="playbackSpeed" ? .5 : 0} max={key==="playbackSpeed" ? 2 : duration}
-                  value={segment[key] ?? 1} onChange={event => {
-                    if (Number.isFinite(event.target.valueAsNumber)) edit({[key]:event.target.valueAsNumber},`field:${segment.id}:${key}`);
-                  }}/></label>)}</div>
-            {warning ? <p className="editorialWarning">{warning}</p> : null}
+            <div className="formGrid">{(["startSeconds","endSeconds"] as const).map(key =>
+              <label key={key}>{{startSeconds:"Source start (s)",endSeconds:"Source end (s)"}[key]}
+                <TimeInput min={0} max={duration} value={segment[key]}
+                  onChange={seconds => { if (seconds!==null) edit({[key]:seconds},`field:${segment.id}:${key}`); }}/></label>)}
+              <label>Playback speed<input type="number" step="any" min={.5} max={2}
+                  value={segment.playbackSpeed ?? 1} onChange={event => {
+                    if (Number.isFinite(event.target.valueAsNumber)) edit({playbackSpeed:event.target.valueAsNumber},`field:${segment.id}:playbackSpeed`);
+                  }}/></label></div>
+            {warning ? <p className="editorialWarning cardWarning"><TriangleAlert size={14} aria-hidden="true"/>{warning}</p> : null}
             {segment.evidence && Object.keys(segment.evidence).length ? <details><summary>Segment evidence</summary>
               {Object.entries(segment.evidence).map(([key,value]) => <p key={key}>{value}</p>)}</details> : null}</>},
           {name:"Layout",content:<>{layoutControls}{segment.directorDecision?.regionOfInterest ?
@@ -485,7 +497,7 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
       </aside>
     </div>
     <section className="timelinePanel">
-      <h2>Timeline <small>{seconds(total)} output</small>
+      <h2 title="Block widths show output time. Labels and trim handles show source time. Drag a block to reorder, or an edge to trim.">Timeline <small>{seconds(total)} output</small>
         <span className="timeReadout">Output {clock(playhead,true)} · Source {clock(sourceAt,true)}</span></h2>
       <TimeRuler duration={total} playhead={playhead} seek={source && mapping ? scrub : undefined}>
         <SegmentTrack selected={segment.id} onSelect={select} onTrim={trim} onReorder={reorder}
@@ -506,7 +518,6 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
           }) : null}
         </div>
       </TimeRuler>
-      <p className="hint">Block widths show output time. Labels and trim handles show source time. Drag a block to reorder, or an edge to trim.</p>
     </section>
   </form>;
 }

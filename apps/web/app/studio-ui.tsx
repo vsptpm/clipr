@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Check, CircleAlert, Clock3, Film, LoaderCircle, Monitor, Moon, Sun, X } from "lucide-react";
+import { Check, CircleAlert, Clock3, CloudUpload, Film, Laptop, LoaderCircle, Maximize2, Minus, Monitor, Moon, Plus, Sun, X } from "lucide-react";
 import { useTheme } from "next-themes";
 
 const states: Record<string, string> = {
@@ -103,11 +103,90 @@ export function clock(time: number, precise = false) {
   return `${mins}:${secs.toFixed(precise ? 2 : 0).padStart(precise ? 5 : 2,"0")}`;
 }
 
+/** Seconds from "75.5", "1:15.5" or "1:02:03". NaN when the text is not a time. */
+export function parseTime(text: string) {
+  const parts = text.trim().split(":").map(part => part.trim()==="" ? NaN : Number(part));
+  if (!parts.length || parts.length>3 || parts.some(n => !Number.isFinite(n) || n<0)) return NaN;
+  // In m:ss and h:mm:ss the minutes and seconds after the first part stay under 60 ("1:75" is a typo, not 2:15).
+  if (parts.slice(1).some(n => n>=60)) return NaN;
+  return parts.reduce((total,n) => total*60+n,0);
+}
+
+/** A time field that keeps its value in seconds and accepts seconds or m:ss (UIX-043). The field shows the seconds,
+ *  as the number fields did; the m:ss reading sits beside it. ArrowUp/ArrowDown step 0.1 s (Shift: 1 s). */
+export function TimeInput({value, onChange, min = 0, max, name, required, label, id, className}: {
+  value: number | null | undefined; onChange: (seconds: number | null) => void; min?: number; max?: number;
+  name?: string; required?: boolean; label?: string; id?: string; className?: string;
+}) {
+  const [text,setText] = useState("");
+  const [focused,setFocused] = useState(false);
+  const formatted = value===null || value===undefined || !Number.isFinite(value) ? "" : String(Math.round(value*1000)/1000);
+  const shown = focused ? text : formatted;
+  const reading = value!==null && value!==undefined && Number.isFinite(value) ? clock(value,true) : "";
+  function commit(raw: string) {
+    setText(raw);
+    if (!raw.trim()) { if (value!==null) onChange(null); return; }
+    // A typed minus sign is kept, as the number fields did, so validation can name the problem instead of ignoring it.
+    const negative = raw.trim().startsWith("-");
+    const seconds = parseTime(negative ? raw.trim().slice(1) : raw);
+    const next = Math.round((negative ? -seconds : seconds)*1000)/1000;
+    // An unchanged time (a stray key that was dropped) is no edit: nothing is re-mapped or added to the history.
+    if (Number.isFinite(seconds) && next!==value) onChange(next);
+  }
+  return <span className={className ? `timeInput ${className}` : "timeInput"}>
+    <input type="text" inputMode="decimal" autoComplete="off" spellCheck={false} data-time id={id} name={name} required={required}
+      aria-label={label} value={shown} title="Seconds (75.5) or minutes and seconds (1:15.5)"
+      onFocus={() => { setText(formatted); setFocused(true); }} onBlur={() => setFocused(false)}
+      onChange={event => commit(event.target.value.replace(/[^0-9:.-]/g,""))}
+      onKeyDown={event => {
+        if (event.key!=="ArrowUp" && event.key!=="ArrowDown") return;
+        event.preventDefault();
+        const base = value ?? min;
+        const next = Math.round(Math.min(max ?? Infinity,Math.max(min,base+(event.key==="ArrowUp" ? 1 : -1)*(event.shiftKey ? 1 : .1)))*1000)/1000;
+        setText(String(next));
+        onChange(next);
+      }}/>
+    {reading ? <small className="timeReading" aria-hidden="true">{reading}</small> : null}
+  </span>;
+}
+
+/** Where a mode's work happens, stated on every analysis mode (UIX-044). */
+export function WhereBadge({where}: {where: "local" | "video" | "transcript"}) {
+  return where==="local" ? <span className="whereBadge local" data-where="local"><Laptop size={13}/> On this Mac</span> :
+    <span className="whereBadge external" data-where={where}><CloudUpload size={13}/>
+      {where==="video" ? "Sends video to Google Gemini" : "Sends transcript text to Google Gemini"}</span>;
+}
+
+/** Tick spacing for the timeline ruler: about one label per 90 px of track. */
+function tickStep(duration: number, pixels: number) {
+  const wanted = duration/Math.max(1,pixels/90);
+  return [.5,1,2,5,10,15,30,60,120,300,600,900,1800,3600].find(step => step>=wanted) ?? 3600;
+}
+
+const ZOOMS = [100,150,200,300,400];
+
 export function TimeRuler({duration, playhead, seek, children}: {
   duration: number; playhead: number; seek?: (time: number) => void; children?: ReactNode;
 }) {
   const [zoom,setZoom] = useState(100);
+  const [width,setWidth] = useState(900);
   const tracks = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element || typeof ResizeObserver==="undefined") return;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(element);
+    return () => observer.disconnect();
+  },[]);
+  // When zoomed, the view follows the playhead so it never runs out of sight (UIX-045).
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element || zoom===100 || duration<=0) return;
+    const x = element.scrollWidth*Math.min(1,playhead/duration);
+    if (x<element.scrollLeft+24 || x>element.scrollLeft+element.clientWidth-24)
+      element.scrollLeft = Math.max(0,x-element.clientWidth/3);
+  },[playhead,zoom,duration]);
   function scrub(event: React.PointerEvent<HTMLDivElement>) {
     const bounds = tracks.current?.getBoundingClientRect();
     if (!seek || !bounds || duration<=0 || event.button!==0) return;
@@ -125,11 +204,16 @@ export function TimeRuler({duration, playhead, seek, children}: {
     strip.addEventListener("pointercancel",stop);
     at(event.clientX);
   }
+  const step = tickStep(duration,width*zoom/100);
+  const ticks = duration>0 ? Array.from({length:Math.floor(duration/step+1e-6)+1},(_,index) => index*step) : [0];
+  const zoomTo = (value: number) => setZoom(Math.min(400,Math.max(100,value)));
   return <div className="timeRuler">
-    <div className="rulerScroll" tabIndex={zoom>100 ? 0 : undefined} aria-label="Scrollable timeline">
+    <div className="rulerScroll" ref={scroller} tabIndex={zoom>100 ? 0 : undefined} aria-label="Scrollable timeline">
       <div style={{width:`${zoom}%`}}>
         <div className="rulerLabels" aria-hidden="true" data-scrub={seek && duration>0 ? true : undefined}
-          title={seek ? "Output time · drag to scrub" : "Output time"} onPointerDown={scrub}>{[0,.25,.5,.75,1].map(fraction => <span key={fraction}>{clock(duration*fraction)}</span>)}</div>
+          title={seek ? "Output time · drag to scrub" : "Output time"} onPointerDown={scrub}>
+          {ticks.map(time => <span key={time} style={{left:`${duration ? 100*time/duration : 0}%`}}
+            data-edge={time===0 ? "start" : duration-time<step*.6 ? "end" : undefined}>{clock(time,step<1)}</span>)}</div>
         <div className="rulerTracks" ref={tracks}>
           {children}
           <i aria-hidden="true" className="rulerPlayhead" style={{left: `${duration ? Math.min(100,100*playhead/duration) : 0}%`}}/>
@@ -140,8 +224,16 @@ export function TimeRuler({duration, playhead, seek, children}: {
       max={Math.max(duration,0)} step="any" disabled={!seek || duration<=0}
       value={Math.min(Math.max(playhead,0),Math.max(duration,0))} onChange={event => seek?.(event.target.valueAsNumber)}/>
       <span>{clock(duration,true)}</span>
-      <select aria-label="Timeline zoom" value={zoom} onChange={event => setZoom(Number(event.target.value))}>
-        {[100,150,200,300,400].map(value => <option value={value} key={value}>{value}%</option>)}</select></div>
+      <div className="zoomControl" role="group" aria-label="Timeline zoom controls">
+        <button type="button" className="iconButton small" aria-label="Zoom out" title="Zoom out" disabled={zoom<=100}
+          onClick={() => zoomTo(ZOOMS.filter(value => value<zoom).at(-1) ?? 100)}><Minus size={14}/></button>
+        <select aria-label="Timeline zoom" value={zoom} onChange={event => setZoom(Number(event.target.value))}>
+          {ZOOMS.map(value => <option value={value} key={value}>{value}%</option>)}</select>
+        <button type="button" className="iconButton small" aria-label="Zoom in" title="Zoom in" disabled={zoom>=400}
+          onClick={() => zoomTo(ZOOMS.find(value => value>zoom) ?? 400)}><Plus size={14}/></button>
+        <button type="button" className="iconButton small" aria-label="Fit timeline" title="Fit the whole timeline" disabled={zoom===100}
+          onClick={() => setZoom(100)}><Maximize2 size={13}/></button>
+      </div></div>
   </div>;
 }
 

@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Activity, ArrowLeft, ArrowRight, ChevronRight, CirclePlay, Download, Film, FolderOpen,
-  PanelsTopLeft, Link2, Plus, Scissors, Settings, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
+import { Activity, ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight, ChevronUp, CirclePlay, CloudUpload, Download, Ellipsis, Film, FolderOpen,
+  PanelsTopLeft, Pencil, Link2, Plus, Scissors, Search, Settings, Sparkles, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
 import { StoryEditor, StoryPlayback, type StoryTimeline } from "./story-editor";
 import { useSavedLayout, withPlan, type LayoutPlan, type SavedLayout } from "./editor-tools";
 import { CaptionReviewNotice, type CaptionPlacement, type Cue, type CaptionReview } from "./caption-review";
-import { AppearanceSwitcher, clock, ConfirmDialog, EmptyState, JobProgress, LoadingState, megabytes, StatusPill,
-  type Confirmation, type Progress } from "./studio-ui";
+import { AppearanceSwitcher, clock, ConfirmDialog, EmptyState, JobProgress, LoadingState, megabytes, parseTime, StatusPill, TimeInput,
+  WhereBadge, type Confirmation, type Progress } from "./studio-ui";
 import { HighlightEditor, HighlightPlayback, styles, type Timeline } from "./highlight-editor";
 
 type Clip = {
@@ -47,7 +47,7 @@ type Project = {
   /** A failed optional Gemini run on a project that still has its clips. Not the project's status. */
   providerIssue?: { kind: string; message: string } | null;
   config?: { language?: string; language_choice?: string; content_category?: string | null; output_mode?: string };
-  clipCounts?: { review: number; approved: number; exported: number }; updated?: number; activeJob?: boolean;
+  clipCounts?: { review: number; approved: number; exported: number; undecided?: number; rejected?: number }; updated?: number; activeJob?: boolean;
   sourceFile?: { name: string; bytes: number } | null;
   sourceMetadata?: { width?: number; height?: number; duration?: number } | null;
 };
@@ -131,11 +131,7 @@ function LanguagePanel({state,working,onChange}: {state: LanguageState; working:
   </section>;
 }
 
-function parseDuration(text: string) {
-  const parts = text.trim().split(":").map((part) => part.trim()==="" ? NaN : Number(part));
-  if (!parts.length || parts.length>3 || parts.some((n) => !Number.isFinite(n) || n<0)) return NaN;
-  return parts.reduce((total,n) => total*60+n,0);
-}
+const parseDuration = parseTime;
 
 function size(bytes: number) {
   return bytes>=1e9 ? (bytes/1e9).toFixed(1)+" GB" : Math.max(1,Math.round(bytes/1e6))+" MB";   // decimal, as file managers show (UIX-030)
@@ -166,7 +162,13 @@ const estimatedCaptions = (timeline: Clip["timeline"]) => ("segments" in timelin
   .some(cut => ((cut as {captions?: {timing?: string}[]}).captions ?? []).some(cue => cue.timing==="estimated"));
 
 const languageNames: Record<string,string> = {en:"English",ml:"Malayalam",hi:"Hindi",mixed:"Malayalam and English",auto:"Auto language",und:"Language not set"};
-const INTERNAL = /^\[Internal evaluation\]\s*/;
+/** Development checks and evaluations are titled "[Sprint 24 live check] …" or "[Internal evaluation] …" (UIX-051). */
+// Only known development prefixes: "[4K] Kochi vlog" is an owner project and keeps its full title.
+const BRACKETED = /^\[((?:Sprint \d+|Internal evaluation|Dev|Development|Check|Test)\b[^\]]{0,60})\]\s*/i;
+type ProjectSort = "recent" | "name" | "review";
+type ProjectFilter = "all" | "owner" | "development" | "review";
+const PROJECT_FILTERS: [ProjectFilter,string][] = [["all","All"],["owner","Your projects"],["development","Development checks"],["review","To review"]];
+const toDecide = (project: Project) => project.clipCounts?.undecided ?? project.clipCounts?.review ?? 0;
 /** Which person or method chose a clip. Owner-made clips carry no AI wording (UIX-020). */
 const methodNames: Record<string,string> = {"local-ai":"Local AI","deterministic":"Rule, no model","gemini":"Gemini","saved-answers":"Saved answers",
   "owner":"You","local-visual":"Local vision","smart-offline":"Smart offline, no model"};
@@ -230,6 +232,20 @@ export default function Studio() {
   const [exportedIds,setExportedIds] = useState<Set<string>>(() => new Set());
   const [view,setView] = useState<"projects"|"settings">("projects");
   const [projectTab,setProjectTab] = useState<"clips"|"source"|"activity">("clips");
+  /** The Find clips panel (UIX-044): open on request, otherwise open while the project has no clips. */
+  const [modesOpen,setModesOpen] = useState<boolean | null>(null);
+  /** Fast review (UIX-050): which decisions the clip list shows, and whether a decision moves on to the next clip. */
+  const [reviewFilter,setReviewFilter] = useState<ReviewFilter>("all");
+  /** Dashboard (UIX-051): search, sort and filter the project list. Nothing is hidden by default. */
+  const [projectQuery,setProjectQuery] = useState("");
+  const [projectSort,setProjectSort] = useState<ProjectSort>("recent");
+  const [projectFilter,setProjectFilter] = useState<ProjectFilter>("all");
+  const [autoAdvance,setAutoAdvance] = useState(false);
+  useEffect(() => { setAutoAdvance(localStorage.getItem(AUTO_ADVANCE_KEY)==="on"); },[]);
+  function changeAutoAdvance(on: boolean) {
+    setAutoAdvance(on);
+    localStorage.setItem(AUTO_ADVANCE_KEY,on ? "on" : "off");
+  }
   const [confirmation,setConfirmation] = useState<Confirmation | null>(null);
   const [toast,setToast] = useState("");
   const [usage, setUsage] = useState<{
@@ -379,7 +395,7 @@ export default function Studio() {
       }
     },generate ? "Project created and analysis queued" : "Project created");
     if (generate) setConfirmation({title:"Create project and analyse?",action:"Start analysis",
-      description:"Clipr will send the public video to the configured Gemini project.",run});
+      description:"Clipr will create the project and send the public video to Google Gemini (the configured Gemini project) for analysis.",run});
     else run();
   }
 
@@ -392,6 +408,8 @@ export default function Studio() {
     setAdding(false);
     setView("projects");
     setProjectTab("clips");
+    setModesOpen(null);
+    setReviewFilter("all");
     setError("");
   }
 
@@ -406,8 +424,25 @@ export default function Studio() {
     setEditing(edit ? clip : null);
   }
 
+  /** One decision on a clip, from its card, the preview or a review key. */
+  function decide(clip: Clip, decision: "approved" | "rejected" | "pending", then?: () => void) {
+    return act(async () => { await request("clips/"+clip.id,"PATCH",{revision:clip.revision,timeline:clip.timeline,decision}); then?.(); },
+      decision==="approved" ? "Clip approved" : decision==="rejected" ? "Clip rejected. Add a reason on its card if you like." : "Decision cleared");
+  }
+
+  /** Preview a clip and bring its card into view, opening the Rejected section when it is there (UIX-048). */
+  function showClip(clip: Clip) {
+    setPreview(clip.id);
+    setTimeout(() => {
+      const element = document.querySelector(`[data-clip-id="${clip.id}"]`);
+      const section = element?.closest("details");
+      if (section && !section.open) section.open = true;
+      element?.scrollIntoView({block:"nearest"});
+    },0);
+  }
+
   function askAnalysis(project: Project) {
-    setConfirmation({title:"Analyse this video?",description:"Clipr will send the public video or permitted captions to the configured Gemini project.",
+    setConfirmation({title:"Analyse this video?",description:"Clipr will send the public video or permitted captions to Google Gemini (the configured Gemini project).",
       action:"Start analysis",run:() => {
         void act(() => request("projects/"+project.id+"/analysis","POST",{consent:true}),"Analysis queued");
         setProjectTab("activity");
@@ -474,6 +509,141 @@ export default function Studio() {
       analysisPending?.state==="cancelling" ? "Cancelling analysis" : analysisPending ? "Analysis queued" : "Analyse";
   const source = detail?.hasSource ? "/api/projects/"+detail.id+"/source" : undefined;
 
+  // Clip groups, in the order the list shows them: recommended and approved, then Needs review, then Rejected.
+  const isDecided = (clip: Clip) => clip.decision==="approved" || clip.decision==="rejected";
+  const groups = detail ? {
+    toReview: detail.clips.filter(clip => !isDecided(clip) && clip.candidate.editorialStatus==="review"),
+    recommended: detail.clips.filter(clip => !isDecided(clip) && clip.candidate.editorialStatus!=="review"),
+    approved: detail.clips.filter(clip => clip.decision==="approved"),
+    rejected: detail.clips.filter(clip => clip.decision==="rejected"),
+    // Approved clips keep their place in the main list, so a card does not jump away when it is approved.
+    main: detail.clips.filter(clip => clip.decision==="approved" || (!isDecided(clip) && clip.candidate.editorialStatus!=="review")),
+  } : null;
+  const filtered = detail && reviewFilter!=="all" ? detail.clips.filter(clip => reviewFilter==="pending" ? !isDecided(clip) : clip.decision===reviewFilter) : null;
+  const reviewOrder = filtered ?? (groups ? [...groups.main,...groups.toReview,...groups.rejected] : []);
+  const previewIndex = preview ? reviewOrder.findIndex(clip => clip.id===preview.id) : -1;
+
+  /** Decide from the preview or a review key. With auto-advance on, an approval or rejection moves to the next undecided clip
+   *  after this one (or the next clip in the list), chosen before the list changes. */
+  function reviewDecide(clip: Clip, decision: "approved" | "rejected" | "pending") {
+    const at = reviewOrder.findIndex(item => item.id===clip.id);
+    const after = at<0 ? [] : reviewOrder.slice(at+1);
+    const next = autoAdvance && decision!=="pending" ? after.find(item => !isDecided(item)) ?? after[0] : undefined;
+    void decide(clip,decision,next ? () => showClip(next) : undefined);
+  }
+
+  // Review keys (UIX-048): only on the Clips tab, never in the editor, a dialog or a field. The editor keeps its own keys.
+  const reviewKey = useEffectEvent((event: KeyboardEvent) => {
+    if (editing || view!=="projects" || !detail || projectTab!=="clips" || event.defaultPrevented) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || document.querySelector("dialog[open]")) return;
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    if (target?.closest("input,textarea,select,[contenteditable=true]") || !reviewOrder.length || !preview) return;
+    const key = event.key.length===1 ? event.key.toLowerCase() : event.key;
+    // An open menu or popover takes the keys: Esc closes it, not the preview.
+    const menu = document.querySelector<HTMLDetailsElement>("details.menu[open]");
+    if (menu || document.querySelector("[role=menu],[role=listbox],:popover-open")) {
+      if (key==="Escape" && menu) { event.preventDefault(); menu.open = false; menu.querySelector("summary")?.focus(); }
+      return;
+    }
+    if (key==="Escape") { event.preventDefault(); setPreview(null); return; }
+    // Controls with their own keys keep them: buttons, disclosures, links, media and widgets.
+    if (target?.closest("button,summary,a[href],video,audio,iframe,[role=slider],[role=separator],[role=tab],[role=menuitem],[role=option]")) return;
+    // Review keys act only while a clip is previewed, so ↑ ↓ scroll the page as usual otherwise.
+    if (key==="ArrowDown" || key==="ArrowUp") {
+      event.preventDefault();
+      const next = previewIndex<0 ? 0 : Math.min(reviewOrder.length-1,Math.max(0,previewIndex+(key==="ArrowDown" ? 1 : -1)));
+      showClip(reviewOrder[next]);
+    }
+    else if (key==="a" && preview.decision!=="approved" && !working) { event.preventDefault(); reviewDecide(preview,"approved"); }
+    else if (key==="r" && preview.decision!=="rejected" && !working) { event.preventDefault(); reviewDecide(preview,"rejected"); }
+    else if (key==="e") { event.preventDefault(); choosePreview(preview,true); }
+  });
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => reviewKey(event);
+    window.addEventListener("keydown",listener);
+    return () => window.removeEventListener("keydown",listener);
+  },[]);
+
+  /** The ways to find clips (UIX-044): what each does and whether it runs on this Mac or sends anything to Google Gemini. */
+  function findClips(project: Project) {
+    const material = project.hasSource || project.hasSubtitles;
+    const busy = working || !!transcriptPending;
+    const localReason = !material ? "Needs the source video or a subtitle file. Add one under Source assets." :
+      transcriptPending ? "A highlight job is running. Its progress is shown above." : null;
+    const smartReason = localReason ?? (smartLanguageOk(project) ? null :
+      project.language?.smartOffline?.reason ?? "Smart offline is not offered for this project's spoken language. Change it under Source assets › Change language.");
+    const geminiReady = status?.gemini.ready!==false;
+    const transcriptReady = (status?.gemini.transcriptReady ?? status?.gemini.ready)!==false;
+    const geminiReason = !geminiReady || !transcriptReady ? status?.gemini.detail ?? "Gemini is not available." : null;
+    const local = status?.localSelector;
+    const localAiReason = !local?.ready ? `Not set up on this Mac. ${local?.detail ?? ""}`.trim() : localReason ??
+      (localLanguageOk(project) ? null : "The local highlight model is approved for English transcripts only. Change the spoken language if this video is in English.");
+    // Open while there are no clips. Only a choice that differs from that default is kept, so the panel opened by
+    // default for an empty project closes once its clips arrive.
+    const byDefault = project.clips.length===0;
+    const open = modesOpen ?? byDefault;
+    return <details className="findClips" open={open} onToggle={event => { const now = event.currentTarget.open; setModesOpen(now===byDefault ? null : now); }} data-find-clips>
+      <summary><Sparkles size={16}/><strong>Find clips</strong>
+        <span className="findClipsHint">Fast offline and Smart offline run on this Mac. Gemini-assisted sends the video or transcript to Google.</span>
+        <ChevronDown size={16} className="disclosureIcon"/></summary>
+      <div className="modeGrid">
+        <article className="modeCard" data-mode="fast">
+          <header><h3>Fast offline</h3><WhereBadge where="local"/></header>
+          <p>Builds a transcript on this Mac and picks passages by rule. Works in every language. No model checks the picks, so they need your review.</p>
+          <div className="modeFoot">
+            <button className="button" data-rule-highlights disabled={busy || !material}
+              title="Works offline in every language: rule-based picks from the local transcript, checked by no model"
+              onClick={() => askRuleHighlights(project)}><Scissors size={15}/> Start fast offline</button>
+            {localReason ? <p className="modeReason">{localReason}</p> : null}</div>
+        </article>
+        <article className="modeCard" data-mode="smart">
+          <header><h3>Smart offline <span className="tag">Opt-in</span></h3><WhereBadge where="local"/></header>
+          <p>Combines both rule pickers, tidies each clip&apos;s start and end, and suggests only clips that finish a thought. English, Malayalam or mixed.</p>
+          <div className="modeFoot">
+            <button className="button" data-smart-highlights disabled={busy || !material || !smartLanguageOk(project)}
+              title={smartLanguageOk(project) ? "Opt-in, offline, no model: both rule pickers combined, clip edges tidied, only finished, self-contained clips suggested" :
+                project.language?.smartOffline?.reason ?? "Smart offline is not offered for this project's spoken language. Change it under Source assets › Change language."}
+              onClick={() => askSmartHighlights(project)}><Scissors size={15}/> Start smart offline</button>
+            {smartReason ? <p className="modeReason" data-smart-reason>{smartReason}</p> : null}</div>
+        </article>
+        <article className="modeCard" data-mode="gemini">
+          <header><h3>Gemini-assisted</h3></header>
+          {project.externalAnalysisAllowed===false ? <p className="modeReason">Local evaluation only: this project never sends anything to Gemini.</p> : <>
+          <div className="modeRoute">
+            <WhereBadge where="video"/>
+            <button className="button" data-gemini-analysis disabled={working || !!analysisPending || !geminiReady || transcriptOnly}
+              title={transcriptOnly ? "Local and long sources use the transcript route." : "Gemini watches the public video and suggests clips. Asks before sending."}
+              onClick={() => askAnalysis(project)}><CirclePlay size={15}/>{analysisLabel==="Analyse" ? "Analyse video" : analysisLabel}</button></div>
+          <div className="modeRoute">
+            <WhereBadge where="transcript"/>
+            <button className="button" data-transcript-highlights disabled={busy || !transcriptReady || !material}
+              title={material ? "Opt-in: whole-source transcript, then highlights chosen from it" : "Attach the local video or a subtitle file first"}
+              onClick={() => askTranscriptHighlights(project)}><Scissors size={15}/>{transcriptPending ? "Transcript highlights in progress" : "Highlights from transcript"}</button></div>
+          {geminiReason ? <p className="modeReason" data-gemini-reason>{geminiReason}</p> :
+            transcriptOnly ? <p className="modeReason">This source is local or long, so only the transcript is sent.</p> :
+            <p className="modeReason">Each run asks for your confirmation before anything is sent.</p>}</>}
+        </article>
+      </div>
+      <div className="findClipsFoot">
+        <label className="check" data-build-clips title="The chosen moments are built into complete clips or stories on this computer. Moments that cannot become valid clips are left out; uncertain ones are listed for your review.">
+          <input type="checkbox" checked={buildClips} onChange={event => setBuildClips(event.target.checked)}/> Build complete clips locally
+          <small>For the transcript modes (not Analyse video).</small></label>
+        <details className="advancedModes"><summary>Advanced</summary>
+          <article className="modeCard" data-mode="local-ai">
+            <header><h3>Experimental local AI</h3><WhereBadge where="local"/></header>
+            <p>A language model on this Mac chooses highlights from the local transcript. Uses about 3 GB of memory. Its choices have not been independently rated.</p>
+            <div className="modeFoot">
+              {local?.ready ? <button className="button" data-local-highlights disabled={busy || !material || !localLanguageOk(project)}
+                title={localLanguageOk(project) ? "Experimental: a language model on this computer chooses highlights from the local transcript. Nothing is sent anywhere." :
+                  "The local highlight model is approved for English transcripts only. Change the spoken language if this video is in English."}
+                onClick={() => askLocalHighlights(project)}><Scissors size={15}/> Start local AI</button> : null}
+              {localAiReason ? <p className="modeReason">{localAiReason}</p> : null}</div>
+          </article>
+        </details>
+      </div>
+    </details>;
+  }
+
   /** One clip in the review list (UIX-020): picture, title, one status line, source interval, then details on request. */
   function card(clip: Clip) {
     if (!detail) return null;
@@ -490,7 +660,9 @@ export default function Studio() {
       owner ? "You" : null;
     const estimated = estimatedCaptions(clip.timeline);
     const hasDetails = !!(clip.candidate.rationale || clip.candidate.multimodalEvidence || (!owner && clip.descriptionGrounding && !clip.descriptionGrounding.verified));
-    return <article className={`panel candidate ${previewId===clip.id ? "candidateSelected" : ""}`} key={clip.id} data-review={review || undefined}>
+    return <article className={`panel candidate ${previewId===clip.id ? "candidateSelected" : ""}`} key={clip.id} data-review={review || undefined}
+      aria-current={previewId===clip.id ? "true" : undefined}
+      data-clip-id={clip.id}>
       <button className="candidateMedia" aria-label={`${length!==undefined ? clock(length,true)+" " : ""}Preview ${clip.timeline.title}`} onClick={() => choosePreview(clip)}>
         {clip.hasMedia ? <video key={clip.mediaVersion} src={mediaUrl(clip)} preload="metadata" muted playsInline/> :
           detail.hasSource ? <ClipPoster clip={clip} fallback={<ProjectPoster project={detail}/>}/> : <ProjectPoster project={detail}/>}
@@ -522,7 +694,7 @@ export default function Studio() {
           <ul className="concerns">{clip.candidate.editorialConcerns.map(concern => <li key={concern}>{concern}</li>)}</ul></details> : null}
         {/* Once the owner decides, the payoff warning becomes one of the checker's notes, as the concerns above do. */}
         {!owner && !checkerReview && clip.editorialCompleteness && clip.editorialCompleteness.status!=="payoff-included" ? undecided ?
-          <p className="editorialWarning">{clip.editorialCompleteness.reason}</p> :
+          <p className="editorialWarning cardWarning"><TriangleAlert size={14} aria-hidden="true"/>{clip.editorialCompleteness.reason}</p> :
           <details className="concernDetails" data-editorial-completeness><summary>Checker&apos;s notes <span>1</span></summary>
             <ul className="concerns"><li>{clip.editorialCompleteness.reason}</li></ul></details> : null}
         {clip.exportLanguageStale ? <p className="hint" data-export-language-stale>Exported before the language was changed.
@@ -541,8 +713,8 @@ export default function Studio() {
         </div>
         <div className="cardActions">
           <div className="actions">
-            <button className="button" onClick={() => choosePreview(clip)}>Preview</button>
-            <button className="button" onClick={() => choosePreview(clip,true)}>Edit</button>
+            <button className="button" onClick={() => choosePreview(clip)}><CirclePlay size={15}/>Preview</button>
+            <button className="button" onClick={() => choosePreview(clip,true)}><Pencil size={14}/>Edit</button>
             {clip.editorialRefinement ? <button className="button" onClick={() => {
               choosePreview({...clip,timeline:clip.editorialRefinement?.timeline ?? clip.timeline},true);
               setDraftDirty(true);
@@ -550,13 +722,12 @@ export default function Studio() {
           </div>
           <div className="actions">
             {/* The current decision shows as the status tag; only the other decision and Undecide are offered. */}
-            {["approved","rejected"].filter(decision => decision!==clip.decision).map(decision => <button className="button" key={decision}
-              disabled={working} onClick={() => void act(() => request("clips/"+clip.id,"PATCH",
-                {revision:clip.revision,timeline:clip.timeline,decision}),decision==="approved" ? "Clip approved" : "Clip rejected")}>
-              {decision==="approved" ? "Approve" : "Reject"}</button>)}
+            {(["approved","rejected"] as const).filter(decision => decision!==clip.decision).map(decision => <button
+              className={decision==="approved" ? "button approve" : "button reject"} key={decision}
+              disabled={working} onClick={() => void decide(clip,decision)}>
+              {decision==="approved" ? <><Check size={15}/>Approve</> : <><X size={15}/>Reject</>}</button>)}
             {clip.decision==="approved" || clip.decision==="rejected" ? <button className="button" disabled={working}
-              onClick={() => void act(() => request("clips/"+clip.id,"PATCH",{revision:clip.revision,timeline:clip.timeline,decision:"pending"}),
-                "Decision cleared")}>Undecide</button> : null}
+              onClick={() => void decide(clip,"pending")}><Undo2 size={14}/>Undecide</button> : null}
             {clip.decision==="approved" && detail.hasSource ? <button className="primary" onClick={() => choosePreview(clip)}>
               <Download size={15}/> Export options</button> : null}
           </div>
@@ -590,8 +761,8 @@ export default function Studio() {
       <header className="top">
         <nav className="breadcrumbs" aria-label="Breadcrumb">
           {selected ? <><button onClick={() => leaveEditor(() => navigate(null))}>Projects</button><ChevronRight size={14}/>
-            {editing ? <><button className="crumbTitle" onClick={() => leaveEditor(() => setEditing(null))}>{detail?.title.replace(INTERNAL,"") || "Project"}</button>
-              <ChevronRight size={14}/><strong>Editor</strong></> : <strong className="crumbTitle">{detail?.title.replace(INTERNAL,"") || "Project"}</strong>}</> :
+            {editing ? <><button className="crumbTitle" onClick={() => leaveEditor(() => setEditing(null))}>{detail?.title.replace(BRACKETED,"") || "Project"}</button>
+              <ChevronRight size={14}/><strong>Editor</strong></> : <strong className="crumbTitle">{detail?.title.replace(BRACKETED,"") || "Project"}</strong>}</> :
             <strong>{view==="settings" ? "Settings" : "Projects"}</strong>}
         </nav>
         {editing ? <button className="button" onClick={() => leaveEditor(() => setEditing(null))}><ArrowLeft size={16}/> Back to clips</button> :
@@ -608,6 +779,7 @@ export default function Studio() {
             <div className="panel"><h2>Local services</h2>{status ? <dl className="metrics">
               <div><dt>Processing worker</dt><dd>{status.worker.active ? "Online" : "Offline"}</dd></div>
               <div><dt>Gemini routing</dt><dd>{status.gemini.state==="cooldown" ? "Requests paused" : status.gemini.ready ? "Configured · availability unverified" : "Needs setup"}</dd></div>
+              <div><dt>Experimental local AI</dt><dd>{status.localSelector?.ready ? "Ready" : status.localSelector?.configured ? "Configured · not ready" : "Not set up"}</dd></div>
               <div><dt>Local storage</dt><dd>{size(status.storage.usedBytes)} used · {size(status.storage.freeBytes)} free</dd></div>
             </dl> : <LoadingState label="Loading services"/>}{status && !status.gemini.ready ? <p className="hint">{status.gemini.detail}</p> : null}</div>
             <div className="panel"><h2>Analysis usage</h2>{usage ? <dl className="metrics">
@@ -618,13 +790,18 @@ export default function Studio() {
             </dl> : working ? <LoadingState label="Loading usage"/> : <p className="hint">Usage is unavailable. Try refreshing.</p>}</div>
             <div className="panel"><h2>Appearance</h2><AppearanceSwitcher labels/>
               <p className="hint">System follows this computer. The choice affects the Studio interface only, never exported video.</p></div>
+            <div className="panel"><h2>Where work happens</h2><dl className="metrics">
+              <div><dt>Fast offline, Smart offline, transcripts, editing, export</dt><dd><WhereBadge where="local"/></dd></div>
+              <div><dt>Gemini-assisted: Analyse video</dt><dd><WhereBadge where="video"/></dd></div>
+              <div><dt>Gemini-assisted: Highlights from transcript</dt><dd><WhereBadge where="transcript"/></dd></div></dl>
+              <p className="hint">Gemini runs only after you confirm each request.</p></div>
           </div>
         </section> : !selected ? <>
           {adding ? <ProjectForm starterUrl={starterUrl} working={working} canAnalyse={status?.gemini.ready!==false} limits={status?.limits}
             onCreate={create} onCancel={() => setAdding(false)}/> :
             <section className="intro">
-              <h1>Start a new edit</h1>
-              <p>Turn a podcast or YouTube video into vertical highlights or a multi-cut story.</p>
+              <div><h1>Start a new edit</h1>
+              <p>Turn a podcast or vlog into vertical highlights or a multi-cut story. Everything runs on this Mac unless you choose Gemini.</p></div>
               <form className="urlbar" onSubmit={event => {
                 event.preventDefault();
                 setStarterUrl(String(new FormData(event.currentTarget).get("starter") ?? starterUrl));
@@ -635,20 +812,46 @@ export default function Studio() {
                 <button className="primary" type="submit">Set up project <ArrowRight size={17}/></button>
               </form>
               <p className="introAlt">Have the video on this computer?
-                <button className="button" onClick={()=>{setStarterUrl("");setAdding(true);}}>Use a local podcast</button></p>
+                <button className="linkButton" onClick={()=>{setStarterUrl("");setAdding(true);}}>Use a local video</button></p>
             </section>}
           <section aria-labelledby="recent-projects">
+            {(() => {
+              const development = (project: Project) => BRACKETED.test(project.title);
+              const query = projectQuery.trim().toLowerCase();
+              const shown = projects.filter(project => (projectFilter==="all" || (projectFilter==="owner" ? !development(project) :
+                  projectFilter==="development" ? development(project) : toDecide(project)>0)) &&
+                (!query || project.title.toLowerCase().includes(query))).sort((a,b) => projectSort==="name" ?
+                  a.title.replace(BRACKETED,"").localeCompare(b.title.replace(BRACKETED,""),undefined,{sensitivity:"base"}) :
+                  projectSort==="review" ? toDecide(b)-toDecide(a) || (b.updated ?? b.created)-(a.updated ?? a.created) :
+                  (b.updated ?? b.created)-(a.updated ?? a.created));
+              const totalClips = projects.reduce((sum,project) => sum+project.clipCount,0);
+              const waiting = projects.reduce((sum,project) => sum+toDecide(project),0);
+              return <>
             <div className="sectionHead"><h2 id="recent-projects">Recent projects</h2>
-              {projects.length ? <span>{projects.length} {projects.length===1 ? "project" : "projects"}</span> : null}</div>
-            {projects.length ? <div className="projects">{projects.map(project =>
-              <button className="projectCard" key={project.id} onClick={() => navigate(project.id)} title={`Open ${project.title}`}>
+              {projects.length ? <span data-project-total>{shown.length===projects.length ? "" : `${shown.length} of `}{projects.length} {projects.length===1 ? "project" : "projects"}
+                {projects.length>=50 ? " (the 50 most recent)" : ""} · {totalClips} {totalClips===1 ? "clip" : "clips"} · {waiting} undecided</span> : null}</div>
+            {projects.length ? <div className="projectTools" data-project-tools>
+              <label className="projectSearch"><Search size={15} aria-hidden="true"/><input type="search" placeholder="Search projects" aria-label="Search projects"
+                value={projectQuery} onChange={event => setProjectQuery(event.target.value)}/></label>
+              <div className="reviewFilter" role="group" aria-label="Show projects">{PROJECT_FILTERS.map(([value,label]) =>
+                <button key={value} type="button" className="filterChip" aria-pressed={projectFilter===value} data-project-filter={value}
+                  onClick={() => setProjectFilter(value)}>{label}</button>)}</div>
+              <label className="projectSort">Sort <select aria-label="Sort projects" value={projectSort} onChange={event => setProjectSort(event.target.value as ProjectSort)}>
+                <option value="recent">Recently updated</option><option value="name">Name</option><option value="review">Clips to review</option></select></label>
+            </div> : null}
+            {projects.length && !shown.length ? <p className="hint" data-project-none>No projects match. <button className="linkButton" type="button"
+              onClick={() => { setProjectQuery(""); setProjectFilter("all"); }}>Clear search and filters</button></p> : null}
+            {shown.length ? <div className="projects">{shown.map(project =>
+              <button className={development(project) ? "projectCard projectCardDev" : "projectCard"} key={project.id} onClick={() => navigate(project.id)}
+                title={`Open ${project.title}`} data-development={development(project) || undefined}>
                 <div className="projectPoster"><ProjectPoster project={project}/><span className="durationTag">{timestamp(project.duration)}</span>
-                  {INTERNAL.test(project.title) ? <span className="posterTag">Internal evaluation</span> : null}</div>
-                <span className="projectInfo"><strong title={project.title}>{project.title.replace(INTERNAL,"")}</strong>
+                  {development(project) ? <span className="posterTag">{BRACKETED.exec(project.title)?.[1]}</span> : null}</div>
+                <span className="projectInfo"><strong title={project.title}>{project.title.replace(BRACKETED,"")}</strong>
                   <span className="projectFacts">{languageNames[project.config?.language_choice ?? project.config?.language ?? ""] ?? "Language not set"}
                     {project.config?.content_category ? " · "+project.config.content_category.replaceAll("-"," ") : ""}
                     {" · "}{project.hasSource ? "Source on this computer" : project.hasSubtitles ? "Subtitles only" : "No local source"}</span>
                   <span className="projectFacts" data-project-counts>{project.clipCount} {project.clipCount===1 ? "clip" : "clips"}
+                    {project.clipCounts?.undecided ? ` · ${project.clipCounts.undecided} undecided` : ""}
                     {project.clipCounts?.review ? ` · ${project.clipCounts.review} to review` : ""}
                     {project.clipCounts?.approved ? ` · ${project.clipCounts.approved} approved` : ""}
                     {project.clipCounts?.exported ? ` · ${project.clipCounts.exported} exported` : ""}</span>
@@ -656,10 +859,11 @@ export default function Studio() {
                   <span className="projectFooter"><StatusPill state={project.status?.state} stage={project.status?.stage}/>
                     <span title={projectDate.format((project.updated ?? project.created)*1000)}>Updated {shortDate.format((project.updated ?? project.created)*1000)}</span></span>
                 </span>
-              </button>)}</div> : loading ? <div className="projectSkeletons" role="status" aria-label="Loading projects">
+              </button>)}</div> : projects.length ? null : loading ? <div className="projectSkeletons" role="status" aria-label="Loading projects">
                 {[1,2,3].map(index => <div key={index}/>)}</div> :
               error ? <button className="button" onClick={() => void act(async () => {})}>Retry loading projects</button> :
                 <EmptyState title="No projects yet">Paste a public YouTube URL to get started.</EmptyState>}
+              </>; })()}
           </section>
         </> : !detail ? <div className="projectSkeleton" role="status" aria-label="Loading project">
           <div className="skeletonHead"><i/><div><b/><b/></div></div><div className="skeletonTabs"><b/><b/><b/></div>
@@ -685,36 +889,14 @@ export default function Studio() {
           <div className="workHead">
             <div className="projectIdentity"><div className="projectPoster"><ProjectPoster project={detail}/></div>
               <div><div className="projectMeta"><span>{timestamp(detail.duration)} source</span><StatusPill state={detail.status?.state}
-                stage={detail.status?.stage}/>{INTERNAL.test(detail.title) ? <span className="tag">Internal evaluation</span> : null}
-                {detail.sourceFile ? <span>Source on this computer</span> : null}</div>
-                <h1 title={detail.title}>{detail.title.replace(INTERNAL,"")}</h1></div></div>
+                stage={detail.status?.stage}/>{BRACKETED.test(detail.title) ? <span className="tag" data-development>{BRACKETED.exec(detail.title)?.[1]}</span> : null}
+                {detail.sourceFile ? <span>Source on this computer</span> : null}
+                {detail.language ? <span>{languageNames[detail.language.choice] ?? detail.language.names[detail.language.applied] ?? detail.language.applied}</span> : null}</div>
+                <h1 title={detail.title}>{detail.title.replace(BRACKETED,"")}</h1></div></div>
             <div className="actions">
-              <div className="analyseGroup">
-              {detail.externalAnalysisAllowed===false ? <span className="hint">Local evaluation only</span> :
-                transcriptOnly ? <button className="primary" disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles)}
-                onClick={()=>askTranscriptHighlights(detail)}><Scissors size={15}/>{transcriptPending ? "Transcript highlights in progress" : "Highlights from transcript"}</button> :
-                <button className="primary" disabled={working || !!analysisPending || status?.gemini.ready===false}
-                  onClick={() => askAnalysis(detail)}><CirclePlay size={17}/>{analysisLabel}</button>}
-              <label className="check" data-build-clips title="The chosen moments are built into complete clips or stories on this computer. Moments that cannot become valid clips are left out; uncertain ones are listed for your review.">
-                <input type="checkbox" checked={buildClips} onChange={event => setBuildClips(event.target.checked)}/> Build complete clips locally</label>
-              </div>
-              <details className="menu"><summary className="iconButton" aria-label="Project actions" title="Project actions">···</summary>
-                <div onClick={event => { if ((event.target as HTMLElement).closest("button:not(.danger)")) event.currentTarget.closest("details")?.removeAttribute("open"); }}>{!transcriptOnly && detail.externalAnalysisAllowed!==false ? <button className="button" disabled={working || !!transcriptPending || (status?.gemini.transcriptReady ?? status?.gemini.ready)===false || !(detail.hasSource || detail.hasSubtitles)}
-                  title={detail.hasSource || detail.hasSubtitles ? "Opt-in: whole-source transcript, then highlights chosen from it" :
-                    "Attach the local video or a subtitle file first"}
-                  onClick={() => askTranscriptHighlights(detail)}><Scissors size={15}/> {transcriptPending ? "Transcript highlights in progress" : "Highlights from transcript"}</button> : null}
-                  {status?.localSelector?.ready ? <button className="button" data-local-highlights
-                    disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles) || !localLanguageOk(detail)}
-                    title={localLanguageOk(detail) ? "Experimental: a language model on this computer chooses highlights from the local transcript. Nothing is sent anywhere." :
-                      "The local highlight model is approved for English transcripts only. Change the spoken language if this video is in English."}
-                    onClick={() => askLocalHighlights(detail)}><Scissors size={15}/> Highlights with local AI (experimental)</button> : null}
-                  <button className="button" data-rule-highlights disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles)}
-                    title="Works offline in every language: rule-based picks from the local transcript, checked by no model"
-                    onClick={() => askRuleHighlights(detail)}><Scissors size={15}/> Highlights without AI (offline)</button>
-                  <button className="button" data-smart-highlights disabled={working || !!transcriptPending || !(detail.hasSource || detail.hasSubtitles) || !smartLanguageOk(detail)}
-                    title={smartLanguageOk(detail) ? "Opt-in, offline, no model: both rule pickers combined, clip edges tidied, only finished, self-contained clips suggested" :
-                      detail.language?.smartOffline?.reason ?? "Smart offline is not offered for this project's spoken language. Change it under Source assets › Change language."}
-                    onClick={() => askSmartHighlights(detail)}><Scissors size={15}/> Smart offline highlights (opt-in)</button>
+              <details className="menu"><summary className="iconButton" aria-label="Project actions" title="Project actions"><Ellipsis size={18}/></summary>
+                <div onClick={event => { if ((event.target as HTMLElement).closest("button:not(.danger)")) event.currentTarget.closest("details")?.removeAttribute("open"); }}>
+                  <button className="button" onClick={() => { setModesOpen(true); setProjectTab("clips"); }}><Sparkles size={15}/> Find clips…</button>
                   <button className="button danger" disabled={working} onClick={() => setConfirmation({
                   title:"Delete project?",description:"This permanently deletes the project and its local uploads and exports.",
                   action:"Delete project",danger:true,run:() => void act(async () => {
@@ -737,14 +919,16 @@ export default function Studio() {
           {status && detail.duration>status.limits.nativeSeconds ? <p className="notice">
             {detail.hasSubtitles ? "Long-form transcript analysis will try the attached subtitles first." : localRecognitionEstimate(detail.duration)}
           </p> : null}
-          {status && !status.gemini.ready ? <p className="notice callout" data-provider-callout><strong>{
-            status.gemini.state==="cooldown" ? "Gemini paused" : status.gemini.state==="configuration-error" ? "Gemini not set up" : "Gemini unavailable"}</strong>
+          {/* Gemini not being set up is stated in the Gemini-assisted card; a pause or outage is news, so it stays a callout. */}
+          {status && !status.gemini.ready && status.gemini.state!=="configuration-error" ? <p className="notice callout" data-provider-callout><strong>{
+            status.gemini.state==="cooldown" ? "Gemini paused" : "Gemini unavailable"}</strong>
             <span>{status.gemini.detail}</span></p> : null}
           {detail.providerIssue ? <p className="hint" data-provider-issue>{detail.providerIssue.message}
             {" "}See Processing for details.</p> : null}
           {status?.gemini.state==="cooldown" && status.gemini.retryAt ? <p className="hint">
             Cooldown until {new Date(status.gemini.retryAt*1000).toLocaleTimeString()}. This is a retry limit, not a recovery estimate.
           </p> : null}
+          {findClips(detail)}
           <div className="projectTabs" role="group" aria-label="Project view">
             <button aria-pressed={projectTab==="clips"} onClick={() => setProjectTab("clips")}>Clips <span>{detail.clipCount}</span></button>
             <button aria-pressed={projectTab==="source"} onClick={() => setProjectTab("source")}>Source assets</button>
@@ -785,13 +969,13 @@ export default function Studio() {
               const form = new FormData(event.currentTarget);
               void act(async () => {
                 await request(`projects/${detail.id}/manual-clips`,"POST",{title:String(form.get("title")),
-                  startSeconds:Number(form.get("start")),endSeconds:Number(form.get("end"))});
+                  startSeconds:parseTime(String(form.get("start"))),endSeconds:parseTime(String(form.get("end")))});
                 setProjectTab("clips");
               },"Manual clip created");
             }}>
               <label>Manual clip title<input name="title" required maxLength={200} placeholder="My clip"/></label>
-              <label>Start in seconds<input name="start" type="number" min="0" max={detail.duration} step="0.001" required/></label>
-              <label>End in seconds<input name="end" type="number" min="0.001" max={detail.duration} step="0.001" required/></label>
+              <ManualTime name="start" label="Start (seconds or m:ss)" max={detail.duration}/>
+              <ManualTime name="end" label="End (seconds or m:ss)" max={detail.duration}/>
               <p className="hint">Choose a 1–180 second range. No AI request or AI score. Attach the source to watch, mark moments from the player, preview and export.</p>
               <button className="button" disabled={working}>Create manual clip</button>
             </form> : null}
@@ -845,18 +1029,12 @@ export default function Studio() {
               {job.retryAt ? <p>Next eligible attempt <time dateTime={new Date(job.retryAt*1000).toISOString()}>
                 {new Date(job.retryAt*1000).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}</time></p> : null}
             </div>) : <EmptyState title="No processing history">Analysis and export jobs will appear here.</EmptyState>}
-          </section> : <div className={preview ? "reviewGrid withPreview" : "reviewGrid"}>
+          </section> : <div className={preview ? "reviewGrid withPreview" : "reviewGrid"} data-review-grid>
             <section className="clipsList">
               <div className="sectionHead"><h2>Generated clips</h2>{analysisPending ? <button className="button"
                 onClick={() => setProjectTab("activity")}>View processing <ChevronRight size={15}/></button> : null}</div>
-              {detail.clips.length ? (() => {
-                const decided = (clip: Clip) => clip.decision==="approved" || clip.decision==="rejected";
-                const toReview = detail.clips.filter(clip => !decided(clip) && clip.candidate.editorialStatus==="review");
-                const recommended = detail.clips.filter(clip => !decided(clip) && clip.candidate.editorialStatus!=="review");
-                const approved = detail.clips.filter(clip => clip.decision==="approved");
-                const rejected = detail.clips.filter(clip => clip.decision==="rejected");
-                // Approved clips keep their place in the main list, so a card does not jump away when it is approved.
-                const main = detail.clips.filter(clip => clip.decision==="approved" || (!decided(clip) && clip.candidate.editorialStatus!=="review"));
+              {detail.clips.length && groups ? (() => {
+                const {toReview,recommended,approved,rejected,main} = groups;
                 const walls = detail.clips.filter(clip => clip.captionLayout?.overTwoLines && !clip.captionLayout.edited && !clip.hasMedia);
                 return <>
                 <p className="clipCounts" data-clip-counts>
@@ -864,6 +1042,11 @@ export default function Studio() {
                   <span data-count="review">{toReview.length} need review</span>
                   <span data-count="approved">{approved.length} approved</span>
                   <span data-count="rejected">{rejected.length} rejected</span></p>
+                <div className="reviewFilter" role="group" aria-label="Show clips" data-review-filter>
+                  {REVIEW_FILTERS.map(([value,label]) => { const count = value==="all" ? detail.clips.length :
+                    detail.clips.filter(clip => value==="pending" ? !isDecided(clip) : clip.decision===value).length;
+                    return <button key={value} type="button" className="filterChip" aria-pressed={reviewFilter===value} data-filter={value}
+                      onClick={() => setReviewFilter(value)}>{label} <span>{count}</span></button>; })}</div>
                 {(() => {
                   const earlier = detail.clips.filter(clip => earlierVersion(clip) || DEVELOPMENT.test(detail.title ?? "") || DEVELOPMENT.test(clip.timeline.title));
                   // Decisions on earlier clips are history. They are not a measure of the engine now (UIX-032).
@@ -879,25 +1062,34 @@ export default function Studio() {
                     return result;
                   },"Old captions rebuilt as two-line screens")}>Rebuild old captions</button>
                   <small>Edited captions and exported clips are left alone. Decisions are kept.</small></div> : null}
-                {main.map(card)}
+                {filtered ? filtered.length ? <div className="cardList" data-filtered={reviewFilter}>{filtered.map(card)}</div> :
+                  <p className="hint" data-filter-empty>No {reviewFilter==="pending" ? "undecided" : reviewFilter} clips. <button className="linkButton" type="button"
+                    onClick={() => setReviewFilter("all")}>Show all clips</button></p> : <>
+                <div className="cardList">{main.map(card)}</div>
                 {toReview.length ? <section className="reviewSection" aria-labelledby="needs-review">
                   <div className="sectionHead"><h2 id="needs-review">Needs review <span>{toReview.length}</span></h2></div>
                   <p className="hint">Valid clips the local checker was unsure about. Nothing here is verified: watch each one before approving it.</p>
-                  {toReview.map(card)}
+                  <div className="cardList">{toReview.map(card)}</div>
                 </section> : null}
                 {rejected.length ? <details className="decidedSection rejectedSection" data-rejected-clips>
                   <summary><h2>Rejected <span>{rejected.length}</span></h2><small>Kept, not deleted. Open to review or restore.</small></summary>
-                  {rejected.map(card)}
-                </details> : null}
+                  <div className="cardList">{rejected.map(card)}</div>
+                </details> : null}</>}
               </>; })() : <EmptyState title={analysisPending ? "Finding clips" : "No clips yet"}>{analysisPending ?
                 <>Clip suggestions appear here when the analysis finishes. <button className="linkButton" type="button" onClick={() => setProjectTab("activity")}>See its progress</button></> :
-                detail.hasSource ? <>Use <strong>Analyse</strong> above, or mark a moment yourself while watching the video.{" "}
+                detail.hasSource ? <>Use <strong>Find clips</strong> above, or mark a moment yourself while watching the video.{" "}
                   <button className="linkButton" type="button" onClick={() => setProjectTab("source")}>Open the video</button></> :
-                <>Download the video or attach a matching file first; then analyse it or mark moments yourself. Local work needs no Gemini.{" "}
+                <>Download the video or attach a matching file first; then find clips or mark moments yourself. Local work needs no Gemini.{" "}
                   <button className="linkButton" type="button" onClick={() => setProjectTab("source")}>Go to Source assets</button></>}</EmptyState>}
             </section>
             {preview ? <ExportPreview clip={preview} project={detail} source={source} savedLayout={savedLayout} rendering={!!renderPending} job={detail.jobs.find(job => job.kind==="render" && isActive(job))} wasExported={exportedIds.has(preview.id)}
-              busy={working} close={() => setPreview(null)} onExport={() => {
+              busy={working} close={() => setPreview(null)} position={previewIndex>=0 ? {index:previewIndex,total:reviewOrder.length} : null}
+              onStep={offset => { const next = reviewOrder[previewIndex+offset]; if (next) showClip(next); }}
+              onDecide={decision => reviewDecide(preview,decision)} onEdit={() => choosePreview(preview,true)}
+              autoAdvance={autoAdvance} onAutoAdvance={changeAutoAdvance}
+              reasons={preview.decision==="rejected" ? <RejectionReasons clip={preview} busy={working}
+                save={(reasons,note) => void act(() => request("clips/"+preview.id+"/feedback","PUT",{reasons,note}),"Reason saved")}/> : null}
+              onExport={() => {
                 setConfirmation({title:exportedIds.has(preview.id) ? "Re-export this clip?" : "Export this clip?",
                   description:"Render the approved edit using the attached local video. Confirm that you have permission to export it."+
                     (detail.captions?.source==="none" && !hasOwnCaptions(preview.timeline) ? " "+detail.captions.note : ""),
@@ -915,6 +1107,10 @@ export default function Studio() {
 
 /** Details the progress bar already shows as a measurement (UIX-025, UIX-026). */
 const MEASURED_DETAIL = /^(Downloaded|Rendered): [\d.]+ of [\d.]+ (MiB|s)$/;
+
+type ReviewFilter = "all" | "pending" | "approved" | "rejected";
+const REVIEW_FILTERS: [ReviewFilter,string][] = [["all","All"],["pending","Undecided"],["approved","Approved"],["rejected","Rejected"]];
+const AUTO_ADVANCE_KEY = "clipr-review-auto-advance";
 
 const REJECTION_REASONS: [string,string][] = [["poor-opening","Poor opening"],["poor-ending","Poor ending"],["missing-context","Missing context"],
   ["caption-issue","Caption issue"],["framing-issue","Framing issue"],["uninteresting","Uninteresting moment"],["other","Other"]];
@@ -935,9 +1131,14 @@ function RejectionReasons({clip,busy,save}: {clip: Clip; busy: boolean; save: (r
   </fieldset>;
 }
 
-function ExportPreview({clip,project,source,savedLayout,rendering,job,wasExported,busy,close,onExport}: {
+function ExportPreview({clip,project,source,savedLayout,rendering,job,wasExported,busy,close,onExport,position,onStep,onDecide,onEdit,autoAdvance,onAutoAdvance,reasons}: {
   clip: Clip; project: Project; source?: string; savedLayout?: SavedLayout; rendering: boolean; job?: Job; wasExported: boolean; busy: boolean;
   close: () => void; onExport: () => void;
+  /** Review from the preview (UIX-048): where the clip sits in the list, step to its neighbours, decide and edit. */
+  position: {index: number; total: number} | null; onStep: (offset: number) => void;
+  onDecide: (decision: "approved" | "rejected" | "pending") => void; onEdit: () => void;
+  /** Fast review (UIX-050): move on after a decision; the optional rejection reasons for a rejected clip. */
+  autoAdvance: boolean; onAutoAdvance: (on: boolean) => void; reasons: React.ReactNode;
 }) {
   const [loaded,setLoaded] = useState<{version: string | null; width: number; height: number; seconds: number}>();
   const [failed,setFailed] = useState<string | null>();
@@ -953,7 +1154,13 @@ function ExportPreview({clip,project,source,savedLayout,rendering,job,wasExporte
     rendering ? "A video export is already in progress." : "";
   return <aside className="panel preview" aria-label="Clip preview">
     <div className="sectionHead"><div><h2>{clip.hasMedia ? "Export preview" : "Clip preview"}</h2><p className="hint">{timeline.title}</p></div>
-      <button className="iconButton" aria-label="Close preview" title="Close preview" onClick={close}><X size={18}/></button></div>
+      <div className="previewNav">
+        {position ? <span className="previewCount">{position.index+1} of {position.total}</span> : null}
+        <button className="iconButton" aria-label="Previous clip" title="Previous clip (↑)" disabled={!position || position.index<=0}
+          onClick={() => onStep(-1)}><ChevronUp size={17}/></button>
+        <button className="iconButton" aria-label="Next clip" title="Next clip (↓)" disabled={!position || position.index>=position.total-1}
+          onClick={() => onStep(1)}><ChevronDown size={17}/></button>
+        <button className="iconButton" aria-label="Close preview" title="Close preview (Esc)" onClick={close}><X size={18}/></button></div></div>
     <div className="previewWell">
       {clip.hasMedia ? <video className="vertical" key={mediaUrl(clip)} src={mediaUrl(clip)} controls playsInline preload="metadata"
         onLoadedMetadata={event => {
@@ -968,6 +1175,25 @@ function ExportPreview({clip,project,source,savedLayout,rendering,job,wasExporte
             <iframe title="YouTube segment preview" allowFullScreen src={`https://www.youtube.com/embed/${project.video}?start=${Math.floor(timeline.startSeconds)}&end=${Math.ceil(timeline.endSeconds)}`}/>}
     </div>
     {clip.hasMedia && failed===clip.mediaVersion ? <p role="alert" className="error">The export could not be played. Download it to open it locally.</p> : null}
+    <div className="reviewBar" role="group" aria-label="Decision">
+      <StatusPill state={clip.decision}/>
+      {clip.decision!=="approved" ? <button className="button approve" disabled={busy} aria-keyshortcuts="A" title="Approve (A)"
+        onClick={() => onDecide("approved")}><Check size={15}/>Approve</button> : null}
+      {clip.decision!=="rejected" ? <button className="button reject" disabled={busy} aria-keyshortcuts="R" title="Reject (R)"
+        onClick={() => onDecide("rejected")}><X size={15}/>Reject</button> : null}
+      {clip.decision==="approved" || clip.decision==="rejected" ? <button className="button" disabled={busy}
+        onClick={() => onDecide("pending")}><Undo2 size={14}/>Undecide</button> : null}
+      <button className="button" aria-keyshortcuts="E" title="Edit (E)" onClick={onEdit}><Pencil size={14}/>Edit</button>
+      <label className="check autoAdvance" title="After Approve or Reject, open the next undecided clip"><input type="checkbox" data-auto-advance
+        checked={autoAdvance} onChange={event => onAutoAdvance(event.target.checked)}/> Auto-advance</label>
+    </div>
+    <p className="clipFacts" data-preview-source>{sourceSpan(timeline)}</p>
+    {clip.candidate.editorialConcerns?.length || (clip.editorialCompleteness && clip.editorialCompleteness.status!=="payoff-included") ?
+      <details className="concernDetails" data-preview-notes><summary>Checker&apos;s notes <span>{(clip.candidate.editorialConcerns?.length ?? 0)+
+        (clip.editorialCompleteness && clip.editorialCompleteness.status!=="payoff-included" ? 1 : 0)}</span></summary>
+        <ul className="concerns">{clip.candidate.editorialConcerns?.map(concern => <li key={concern}>{concern}</li>)}
+          {clip.editorialCompleteness && clip.editorialCompleteness.status!=="payoff-included" ? <li>{clip.editorialCompleteness.reason}</li> : null}</ul></details> : null}
+    {reasons}
     <div className="exportMeta"><span>{clip.hasMedia ? "MP4" : "Planned MP4"}</span>
       {metadata ? <span>{metadata.width} × {metadata.height}</span> :
         !clip.hasMedia ? <span>{timeline.output?.width ?? 1080} × {timeline.output?.height ?? 1920}</span> : null}
@@ -984,6 +1210,7 @@ function ExportPreview({clip,project,source,savedLayout,rendering,job,wasExporte
     <p className="hint" data-audio-notice={audioState}>{audioState==="normalised" ? "Export audio: normalised to -16 LUFS." :
       audioState==="mixed" ? "Export audio: normalised on some segments, source level on others." : "Export audio: original source level."}
       {clip.hasMedia ? "" : " The preview plays the source level."}</p>
+    <p className="reviewKeys" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd> clips · <kbd>A</kbd> approve · <kbd>R</kbd> reject · <kbd>E</kbd> edit · <kbd>Esc</kbd> close</p>
   </aside>;
 }
 
@@ -1023,6 +1250,31 @@ function ProjectForm({ starterUrl, working, canAnalyse, limits, onCreate, onCanc
     },350);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [url]);
+
+  // UIX-042: a video never downloaded here gets its suggestion from one metadata lookup, asked once per video after
+  // the preflight. It is only shown as a suggestion; the chosen language is never changed by it.
+  const languageAnswers = useRef(new Map<string,Metadata["languageSuggestion"]>());
+  useEffect(() => {
+    const id = metadata?.videoId;
+    if (!id || metadata?.languageSuggestion) return;
+    const apply = (found: Metadata["languageSuggestion"]) => {
+      if (found) setMetadata(current => current?.videoId===id ? {...current,languageSuggestion:found} : current);
+    };
+    // Returning to an earlier URL reuses its answer; nothing is asked again.
+    if (languageAnswers.current.has(id)) { apply(languageAnswers.current.get(id) ?? null); return; }
+    let cancelled = false, retry: ReturnType<typeof setTimeout> | undefined;
+    const ask = (again: boolean) => request<{videoId: string; languageSuggestion: Metadata["languageSuggestion"]; lookup?: string}>(
+      "youtube/language?url="+encodeURIComponent("https://www.youtube.com/watch?v="+id))
+      .then(found => {
+        // Another request is looking this video (or another one) up: ask once more shortly, which reads its cache.
+        if ((found.lookup==="pending" || found.lookup==="busy") && !again) { if (!cancelled) retry = setTimeout(() => void ask(true),5000); return; }
+        languageAnswers.current.set(id,found.languageSuggestion ?? null);
+        if (!cancelled) apply(found.languageSuggestion);
+      })
+      .catch(() => {});
+    void ask(false);
+    return () => { cancelled = true; if (retry) clearTimeout(retry); };
+  }, [metadata]);
 
   // The embedded player reports the public duration without a key. Manual entry remains available.
   const videoId = metadata?.videoId;
@@ -1097,11 +1349,17 @@ function ProjectForm({ starterUrl, working, canAnalyse, limits, onCreate, onCanc
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     onCreate(new FormData(event.currentTarget),seconds,source,submitter?.getAttribute("value")==="generate");
   }}>
-    <div className="sectionHead"><div><h1>New project</h1><p className="hint">Choose the source and the kind of edit you want.</p></div>
+    <div className="sectionHead"><div><h1>New project</h1><p className="hint">Creating a project runs nothing and sends nothing. You choose how to find clips afterwards.</p></div>
       <button type="button" className="iconButton" aria-label="Close project setup" onClick={onCancel}><X size={19}/></button></div>
-    <div className="formGrid">
-      <label className="wide">Public YouTube URL (optional for local sources)<input name="url" type="url" value={url} onChange={(event) => setUrl(event.target.value)}/>
+    <fieldset className="formSection"><legend>Source</legend><div className="formGrid">
+      <label className="wide">Public YouTube URL (optional for local sources)<input name="url" type="url" value={url} placeholder="https://youtu.be/…" onChange={(event) => setUrl(event.target.value)}/>
         {metadata ? <small className="hint">{metadata.title} · {metadata.author}</small> : lookup ? <small className="hint">{lookup}</small> : null}</label>
+      <label className="wide">Matching local video (optional, needed for export)
+        <input type="file" accept=".mp4,.mov" onChange={(event) => measure(event.target.files?.[0] ?? null)}/>
+        <small className="hint">Attach a copy you are allowed to edit, or create the YouTube project and download an authorised copy under Source assets.</small></label>
+      {mismatch ? <p role="alert" className="error wide">This file runs {timestamp(fileSeconds ?? 0)} but the YouTube video runs {timestamp(playerSeconds ?? 0)}.
+        It is a different edit, so suggested cuts would land on the wrong moments. Choose a matching copy.</p> : null}
+      {source ? <label className="check wide"><input type="checkbox" required/> I have permission to use this file</label> : null}
       <label>Project name<input name="title" placeholder="Uses the YouTube title" maxLength={150} value={shownTitle}
         onChange={(event) => { setTitleEdited(true); setTitle(event.target.value); }}/></label>
       <label>Source duration (seconds or m:ss)<input name="duration" inputMode="decimal" required placeholder="e.g. 1:56" value={duration}
@@ -1109,22 +1367,25 @@ function ProjectForm({ starterUrl, working, canAnalyse, limits, onCreate, onCanc
         {durationOrigin ? <small className="hint">{durationOrigin}</small> : null}</label>
       {limits && language==="en" && parseDuration(duration)>limits.nativeSeconds && parseDuration(duration)<=limits.englishSeconds
         ? <p className="hint wide">{localRecognitionEstimate(parseDuration(duration))}</p> : null}
-      <label>Spoken language<select name="language" value={language} onChange={event=>chooseLanguage(event.target.value)} data-language-choice>
+    </div></fieldset>
+    <fieldset className="formSection"><legend>Language</legend>
+      <label className="languageField">Spoken language<select name="language" value={language} onChange={event=>chooseLanguage(event.target.value)} data-language-choice>
         <option value="en">English</option><option value="ml">Malayalam</option><option value="hi">Hindi</option>
         <option value="mixed">Mixed (Malayalam and English)</option><option value="auto">Auto (from YouTube metadata and speech)</option></select>
         <small className="hint">{language==="auto" ? "Studio decides from caption metadata and local speech detection, never the title, and asks you when unsure."
           : language==="mixed" ? "Recognised with the experimental Malayalam backend when installed. English words are often missed."
-          : "You can correct it later without downloading the source again."}
+          : "Used for transcripts, captions and highlights. You can correct it later without downloading the source again."}
           {languageRemembered ? " Starts on your last chosen language." : ""}</small>
         {suggestion && suggestion.language!==language ? <small className="hint" data-language-suggestion={suggestion.language}>
           Suggested: {suggestion.name}, from {suggestion.source}: {suggestion.reasons.join("; ")}. The title is not used.{" "}
           <button type="button" className="button" data-language-suggestion-apply onClick={() => chooseLanguage(suggestion.language)}>
             Use {suggestion.name}</button></small> : null}</label>
+    </fieldset>
+    <fieldset className="formSection"><legend>Edit</legend><div className="formGrid">
       <fieldset className="wide outputOptions"><legend>Output</legend>
         {[["auto","Auto","Let Clipr choose"],["highlight","Highlight","One continuous cut"],["story","Story","A sequence of cuts"]].map(
           ([id,name,description]) => <label key={id}><input type="radio" name="output_mode" value={id} defaultChecked={id==="auto"}/>
             <span><strong>{name}</strong><small>{description}</small></span></label>)}</fieldset>
-      <label className="wide">Editorial instructions<textarea name="instructions" placeholder="Describe the moments or angle you want (optional)" maxLength={2000}/></label>
       <label>Preferred duration (seconds)<input name="target_duration" type="number" min="1" max="180" step="any" placeholder="Automatic"/></label>
       <label>Content category<select name="content_category"><option value="">Detect automatically</option>
         {categories.map(category => <option key={category} value={category}>{category.replaceAll("-"," ")}</option>)}
@@ -1136,25 +1397,24 @@ function ProjectForm({ starterUrl, working, canAnalyse, limits, onCreate, onCanc
       <label>Export audio<select name="audio" defaultValue="normalised"><option value="normalised">Normalised loudness (recommended)</option>
         <option value="original">Original source level</option></select>
         <small className="hint">Sets each new clip. Change it per clip under Audio in the editor.</small></label>
-      <details className="wide formDisclosure" open={starterUrl ? undefined : true}><summary>Local source video</summary>
-      <label>Matching local video (optional, needed for export)
-        <input type="file" accept=".mp4,.mov" onChange={(event) => measure(event.target.files?.[0] ?? null)}/>
-        <small className="hint">Attach a copy you are allowed to edit, or create the YouTube project and download an authorised copy under Source assets.</small></label>
-      {mismatch ? <p role="alert" className="error wide">This file runs {timestamp(fileSeconds ?? 0)} but the YouTube video runs {timestamp(playerSeconds ?? 0)}.
-        It is a different edit, so suggested cuts would land on the wrong moments. Choose a matching copy.</p> : null}
-      {source ? <label className="check wide"><input type="checkbox" required/> I have permission to use this file</label> : null}</details>
-      <details className="wide formDisclosure"><summary>Advanced analysis settings</summary><div className="formGrid">
+      <label className="wide">Editorial instructions<textarea name="instructions" placeholder="Describe the moments or angle you want (optional)" maxLength={2000}/></label>
+    </div></fieldset>
+    <details className="formDisclosure"><summary>Advanced analysis settings</summary><div className="formGrid">
         <label>Analysis mode<select name="mode"><option value="auto">Automatic</option><option value="transcript">Transcript-first</option><option value="hybrid">Hybrid</option><option value="visual-first">Visual-first</option><option value="audio-visual">Audio and visual</option></select></label>
       <label>Story budget<select name="story_budget"><option value="60">60 seconds</option><option value="90">90 seconds (opt-in)</option></select></label>
       <label>Requested clips<input name="count" type="number" min="1" max="10" defaultValue="5"/></label>
       <label>Minimum clip duration<input name="minimum" type="number" min="1" max="180" defaultValue="15"/></label>
       <label>Maximum clip duration<input name="maximum" type="number" min="1" max="180" defaultValue="60"/></label>
       </div></details>
+    {invalid ? <p role="alert" className="error">{invalid}</p> : null}
+    <div className="formActions">
+      <div className="actions"><button className="primary" disabled={working}>Create project <ArrowRight size={16}/></button>
+        <button className="button" data-create-analyse disabled={working || !canAnalyse || !url.trim() || !limits || parseDuration(duration)>limits.nativeSeconds}
+          value="generate" title="Creates the project, then asks before sending the public video to Google Gemini"><CloudUpload size={15}/> Create &amp; analyse with Gemini</button>
+        <button type="button" className="button" onClick={onCancel}>Cancel</button></div>
+      <p className="hint">Create project keeps everything on this Mac. Create &amp; analyse sends the public video to Google Gemini after you confirm.
+        {canAnalyse ? "" : " Gemini is not set up, so only Create project is available."}</p>
     </div>
-    {invalid ? <p role="alert">{invalid}</p> : null}
-    <div className="actions"><button className="button" disabled={working}>Create project</button>
-      <button className="primary" disabled={working || !canAnalyse || !url.trim() || !limits || parseDuration(duration)>limits.nativeSeconds} value="generate">Create &amp; analyse <ArrowRight size={16}/></button>
-      <button type="button" className="button" onClick={onCancel}>Cancel</button></div>
   </form>;
 }
 
@@ -1167,6 +1427,7 @@ function SourcePlayback({source,duration,working,file,metadata,origin,onReveal,o
   const [now,setNow] = useState(0);
   const [size,setSize] = useState<{width: number; height: number; length: number} | null>(null);
   const here = () => String(Math.round((player.current?.currentTime ?? 0)*1000)/1000);
+  const asNumber = (seconds: number | null) => seconds===null ? "" : String(seconds);
   useEffect(() => {
     const video = player.current;
     if (video && !video.getAttribute("src")) video.setAttribute("src",source);
@@ -1199,11 +1460,11 @@ function SourcePlayback({source,duration,working,file,metadata,origin,onReveal,o
     }}>
       <h3>Mark a moment</h3>
       <div className="markRow">
-        <div className="markPoint"><label>Start (s)<input type="number" min="0" max={duration} step="0.001" required value={mark.start}
-          onChange={event => setMark({...mark,start:event.target.value})}/></label>
+        <div className="markPoint"><label>Start (s)<TimeInput required max={duration} value={mark.start==="" ? null : Number(mark.start)}
+          onChange={seconds => setMark(old => ({...old,start:asNumber(seconds)}))}/></label>
           <button className="button" type="button" data-mark-start onClick={() => setMark({...mark,start:here()})}>Start here</button></div>
-        <div className="markPoint"><label>End (s)<input type="number" min="0.001" max={duration} step="0.001" required value={mark.end}
-          onChange={event => setMark({...mark,end:event.target.value})}/></label>
+        <div className="markPoint"><label>End (s)<TimeInput required max={duration} value={mark.end==="" ? null : Number(mark.end)}
+          onChange={seconds => setMark(old => ({...old,end:asNumber(seconds)}))}/></label>
           <button className="button" type="button" data-mark-end onClick={() => setMark({...mark,end:here()})}>End here</button></div>
         <label className="markTitle">Title<input value={mark.title} required maxLength={200} placeholder="Milk boils over"
           onChange={event => setMark({...mark,title:event.target.value})}/></label>
@@ -1255,4 +1516,10 @@ function Asset({ project, kind, onUpload }: { project: Project; kind: "source" |
     <label className="check"><input type="checkbox" name="rights" value="true" required/> I have permission to use this file</label>
     <button>Attach</button>
   </form>;
+}
+
+/** A seconds-or-m:ss field for a plain form: the typed text is submitted and read with parseTime. */
+function ManualTime({name, label, max}: {name: string; label: string; max: number}) {
+  const [value,setValue] = useState<number | null>(null);
+  return <label>{label}<TimeInput name={name} required max={max} value={value} onChange={setValue}/></label>;
 }

@@ -44,7 +44,7 @@ const READ = `(() => {
     fields: {start:value("Source start (s)"),end:value("Source end (s)"),speed:value("Playback speed"),layout:value("Layout"),
       showCaptions:value("Show captions"),template:story ? value("Caption template") : value("Template"),position:value("Position"),
       normalise:value("Normalise audio"),fade:value("Soften discontinuous audio cuts"),
-      cues:[...root.querySelectorAll(".cue")].map(cue => { const n = cue.querySelectorAll("input[type=number]");
+      cues:[...root.querySelectorAll(".cue")].map(cue => { const n = cue.querySelectorAll("input[data-time]");
         return {text:cue.querySelector("textarea").value,start:n[0].value,end:n[1].value,mode:cue.querySelector("select").value}; })},
     undo: !root.querySelector("[aria-label=Undo]").disabled, redo: !root.querySelector("[aria-label=Redo]").disabled,
     alert: t(root.querySelector("[role=alert]")),

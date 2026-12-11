@@ -77,9 +77,9 @@ export function useEditorShortcuts(actions: Actions) {
     }
     if (command || event.altKey) return;
     // A focused control keeps Space and the arrows for itself.
-    const control = target?.closest("button,a,summary,input,[role=tab],[role=slider]");
+    const control = target?.closest("button,a,summary,input,[role=tab],[role=slider],[role=separator]");
     if (key==="k" || key===" " && !control) { event.preventDefault(); actions.toggle?.(); }
-    else if ((key==="arrowleft" || key==="arrowright") && !target?.closest("input,[role=tab],[role=slider]")) {
+    else if ((key==="arrowleft" || key==="arrowright") && !target?.closest("input,[role=tab],[role=slider],[role=separator]")) {
       event.preventDefault();
       actions.seekBy?.((key==="arrowleft" ? -1 : 1)*(event.shiftKey ? 5 : 1));
     } else if (key==="delete" && actions.remove &&
@@ -112,20 +112,81 @@ export function ShortcutHelp({story}: {story: boolean}) {
   </details>;
 }
 
-type Panels = {rail: boolean; inspector: boolean};
+type Panels = {rail: boolean; inspector: boolean; railWidth: number; inspectorWidth: number};
+const PANEL_DEFAULTS: Panels = {rail:true,inspector:true,railWidth:220,inspectorWidth:340};
+/** Width limits for the resizable side panels, in pixels (UIX-046). */
+export const PANEL_LIMITS = {railWidth:[150,380],inspectorWidth:[285,600]} as const;
 
-/** Which side panels are open. Remembered in this browser. */
+/** The preview keeps at least this width beside the side panels; the editor chrome (sidebar, handles) takes about CHROME. */
+export const MONITOR_MIN = 360;
+const CHROME = 70+14+8;
+const STACKED = 850;        // at or below this width the inspector moves under the preview (studio.css)
+
+/** Fit the remembered widths into the window: shrink the inspector, then the rail, never below their minimums. */
+export function fitPanels(panels: Panels, viewport: number) {
+  const open = (name: "rail" | "inspector") => panels[name];
+  const [railLow,railHigh] = PANEL_LIMITS.railWidth, [inspectorLow,inspectorHigh] = PANEL_LIMITS.inspectorWidth;
+  let rail = Math.min(railHigh,Math.max(railLow,panels.railWidth)), inspector = Math.min(inspectorHigh,Math.max(inspectorLow,panels.inspectorWidth));
+  if (viewport>STACKED) {
+    const budget = viewport-CHROME-MONITOR_MIN;
+    let over = (open("rail") ? rail : 0)+(open("inspector") ? inspector : 0)-budget;
+    if (over>0 && open("inspector")) { const cut = Math.min(over,inspector-inspectorLow); inspector -= cut; over -= cut; }
+    if (over>0 && open("rail")) rail -= Math.min(over,rail-railLow);
+  }
+  const room = (other: number) => viewport>STACKED ? viewport-CHROME-MONITOR_MIN-other : Infinity;
+  return {...panels,railWidth:rail,inspectorWidth:inspector,
+    railMax:Math.max(railLow,Math.min(railHigh,room(open("inspector") ? inspector : 0))),
+    inspectorMax:Math.max(inspectorLow,Math.min(inspectorHigh,room(open("rail") ? rail : 0)))};
+}
+
+/** Which side panels are open and how wide they are. Remembered in this browser; shown fitted to the window. */
 export function usePanels() {
   const [panels,setPanels] = useState<Panels>(() => {
-    try { return {rail:true,inspector:true,...JSON.parse(localStorage.getItem("clipr-editor-panels") || "{}")}; }
-    catch { return {rail:true,inspector:true}; }
+    try { return {...PANEL_DEFAULTS,...JSON.parse(localStorage.getItem("clipr-editor-panels") || "{}")}; }
+    catch { return PANEL_DEFAULTS; }
   });
-  const toggle = (name: keyof Panels) => setPanels(old => {
+  const [viewport,setViewport] = useState(() => typeof window==="undefined" ? 1440 : window.innerWidth);
+  useEffect(() => {
+    const measure = () => setViewport(window.innerWidth);
+    measure();
+    window.addEventListener("resize",measure);
+    return () => window.removeEventListener("resize",measure);
+  },[]);
+  const store = (next: Panels) => { try { localStorage.setItem("clipr-editor-panels",JSON.stringify(next)); } catch { /* Private browsing. */ } };
+  const toggle = (name: "rail" | "inspector") => setPanels(old => {
     const next = {...old,[name]:!old[name]};
-    try { localStorage.setItem("clipr-editor-panels",JSON.stringify(next)); } catch { /* Private browsing. */ }
+    store(next);
     return next;
   });
-  return [panels,toggle] as const;
+  const fitted = fitPanels(panels,viewport);
+  const resize = (name: "railWidth" | "inspectorWidth", width: number) => setPanels(old => {
+    const [low] = PANEL_LIMITS[name];
+    const high = name==="railWidth" ? fitted.railMax : fitted.inspectorMax;
+    const next = {...old,railWidth:fitted.railWidth,inspectorWidth:fitted.inspectorWidth,[name]:Math.round(Math.min(high,Math.max(low,width)))};
+    store(next);
+    return next;
+  });
+  return [fitted,toggle,resize] as const;
+}
+
+/** A drag or keyboard handle between two editor panels (UIX-046). Arrow keys move it 16 px, Shift 64 px. */
+export function Splitter({label, value, min, max, onResize, invert = false, hidden}: {
+  label: string; value: number; min: number; max: number; onResize: (width: number) => void; invert?: boolean; hidden?: boolean;
+}) {
+  return <div className="splitter" role="separator" aria-orientation="vertical" aria-label={label} tabIndex={0} hidden={hidden}
+    aria-valuenow={value} aria-valuemin={min} aria-valuemax={max} title={`${label}: drag, or use the arrow keys`}
+    onPointerDown={event => {
+      const origin = value;
+      dragGesture(event,dx => onResize(origin+(invert ? -dx : dx)));
+    }}
+    onKeyDown={event => {
+      // Home and End go to the narrowest and widest the window allows.
+      if (event.key==="Home" || event.key==="End") { event.preventDefault(); onResize(event.key==="Home" ? min : max); return; }
+      const direction = event.key==="ArrowLeft" ? -1 : event.key==="ArrowRight" ? 1 : 0;
+      if (!direction) return;
+      event.preventDefault();
+      onResize(value+(invert ? -direction : direction)*(event.shiftKey ? 64 : 16));
+    }}/>;
 }
 
 /** Layout choices in the words the owner uses, with what each does to the people in the shot (sprint 16). */

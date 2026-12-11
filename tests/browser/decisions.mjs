@@ -264,6 +264,34 @@ db.execute("UPDATE clips SET candidate=? WHERE id=?",(json.dumps(c),sys.argv[2])
     t.assert(/^All 1 clips/.test(check.note||''),'note covers development checks: '+check.note);
   });
 
+  await t.test('the dashboard searches, filters and sorts projects and marks development checks apart from the owner\'s (UIX-051)',async()=>{
+    await t.open('/');
+    await t.waitFor("Boolean(document.querySelector('[data-project-tools]'))",30,'project tools');
+    const devTitle='[Sprint 99 check] Development '+stamp;
+    const cards=()=>t.evaluate("[...document.querySelectorAll('.projectCard')].map(c=>({title:c.title.replace(/^Open /,''),dev:c.dataset.development==='true',tag:c.querySelector('.posterTag')?.textContent ?? null,name:c.querySelector('strong').textContent}))");
+    const all=await cards();
+    const dev=all.find(c=>c.title===devTitle);
+    t.assert(dev && dev.dev && dev.tag==='Sprint 99 check' && dev.name==='Development '+stamp,'development check is marked and labelled: '+JSON.stringify(dev));
+    t.assert(all.some(c=>!c.dev),'owner projects are not marked');
+    const chip=async value=>{ await t.evaluate(`document.querySelector('[data-project-filter="${value}"]').click()`); await delay(100); return cards(); };
+    t.assert((await chip('development')).every(c=>c.dev),'Development checks shows only bracketed titles');
+    t.assert((await chip('owner')).every(c=>!c.dev),'Your projects hides development checks');
+    await chip('all');
+    await t.setValue('input[aria-label="Search projects"]',stamp);
+    await delay(100);
+    const found=await cards();
+    t.assert(found.length>0 && found.every(c=>c.title.includes(String(stamp))),'search matches titles: '+found.length);
+    await t.setValue('input[aria-label="Search projects"]','no project is called this '+stamp);
+    await t.waitFor("Boolean(document.querySelector('[data-project-none]'))",5,'empty search says so');
+    await t.click('Clear search and filters');
+    await t.waitFor("document.querySelectorAll('.projectCard').length>1",5,'cleared');
+    await t.setValue('select[aria-label="Sort projects"]','name');
+    await delay(100);
+    const names=(await cards()).map(c=>c.name.toLowerCase());
+    t.equal(names,[...names].sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:'base'})),'Name sorts by visible title');
+    await t.setValue('select[aria-label="Sort projects"]','recent');
+  });
+
   await t.test('CC on the preview hides and shows captions without saving anything',async()=>{
     await t.openProject('Caption screens '+stamp);
     const before=(await api.get('projects/'+(await api.get('projects')).find(p=>p.title==='Caption screens '+stamp).id)).clips;

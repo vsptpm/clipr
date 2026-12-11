@@ -167,7 +167,7 @@ class ProjectFactsTests(unittest.TestCase):
 
     def test_summary_counts_and_update_time_without_scores(self):
         row = next(p for p in self.client.get("/api/projects").json() if p["id"] == self.project["id"])
-        self.assertEqual(row["clipCounts"], {"review": 0, "approved": 0, "exported": 0})
+        self.assertEqual(row["clipCounts"], {"review": 0, "approved": 0, "exported": 0, "undecided": 0, "rejected": 0})
         self.assertGreaterEqual(row["updated"], row["created"])
         self.assertFalse(row["activeJob"])
         self.assertNotIn("score", str(row).lower())
@@ -181,7 +181,7 @@ class ProjectFactsTests(unittest.TestCase):
                 db.execute("INSERT INTO clips VALUES(?,?,?,?,?,1,NULL)", (f"c{index}", self.project["id"],
                            json.dumps(dict(title="t", startSeconds=0, endSeconds=5, editorialStatus=status)), "{}", decision))
         row = next(p for p in self.client.get("/api/projects").json() if p["id"] == self.project["id"])
-        self.assertEqual(row["clipCounts"], {"review": 1, "approved": 1, "exported": 0})
+        self.assertEqual(row["clipCounts"], {"review": 1, "approved": 1, "exported": 0, "undecided": 2, "rejected": 1})
 
     def _job(self, key, kind, state, created, payload=None):
         import json

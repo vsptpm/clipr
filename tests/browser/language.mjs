@@ -40,12 +40,14 @@ await suite('language',async t=>{
     // UIX-040: the tooltip is the API's own refusal, naming the applied language and where to change it.
     t.assert(blocked && why.includes('Malayalam and English sentence endings only'),'refused plainly for Hindi: '+why);
     t.assert(why.includes('set to Hindi') && why.includes('Source assets › Change language'),'names the language and the control: '+why);
+    // Sprint 26 (UIX-044): the refusal is also written under the button, not only in its tooltip.
+    t.equal(await t.evaluate("document.querySelector('[data-smart-reason]')?.textContent.trim()"),why,'refusal shown as text');
     // EDT-034: English has its own ending and context rules, so it is offered.
     const [englishDisabled,,englishLabel]=await menu(english.title);
-    t.equal([englishDisabled,englishLabel],[false,'Smart offline highlights (opt-in)'],'offered for English');
+    t.equal([englishDisabled,englishLabel],[false,'Start smart offline'],'offered for English');
     const [disabled,,label]=await menu(title);
-    t.equal([disabled,label],[false,'Smart offline highlights (opt-in)'],'offered for Malayalam');
-    await t.evaluate("document.querySelector('.workHead details.menu').open = true");
+    t.equal([disabled,label],[false,'Start smart offline'],'offered for Malayalam');
+    await t.evaluate("document.querySelector('[data-find-clips]').open = true");
     await t.evaluate("document.querySelector('[data-smart-highlights]').click()");
     await t.waitFor("document.querySelector('dialog[open] h2')?.textContent==='Find highlights with smart offline?'",10,'confirmation');
     t.assert(await t.evaluate("document.querySelector('dialog[open]').innerText.includes('replays never score or approve a clip')"),'replay is never a score');

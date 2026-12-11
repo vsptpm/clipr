@@ -26,7 +26,8 @@ await suite("transcript", async t => {
   const title = "Transcript route "+Date.now();
   const project = await seedProject(title,{clips:[{title:"Seeded clip",startSeconds:56,endSeconds:59}]});
   const route = "projects/"+project.id;
-  const openMenu = () => t.evaluate(`(() => { const d = document.querySelector('.workHead details.menu'); if (!d.open) d.querySelector('summary').click(); return true; })()`);
+  // Sprint 26 (UIX-044): the analysis routes moved from the project menu into the Find clips panel.
+  const openMenu = () => t.evaluate(`(() => { const d = document.querySelector('[data-find-clips]'); if (!d.open) d.querySelector('summary').click(); return true; })()`);
 
   await t.test("the action is offered once a source is attached, and asks before sending text", async () => {
     await t.openProject(title);
@@ -108,7 +109,11 @@ await suite("transcript", async t => {
 
   await t.test("the usual analysis action is still offered beside the new one", async () => {
     await t.openProject(title);
-    t.assert(await t.evaluate(`[...document.querySelectorAll('.workHead button')].some(b => /Analyse/.test(b.textContent))`),"Analyse button missing");
+    t.assert(await t.evaluate(`[...document.querySelectorAll('[data-find-clips] button')].some(b => /Analyse/.test(b.textContent))`),"Analyse button missing");
+    // Both Gemini routes say what leaves the Mac; the offline modes say they stay on it (UIX-044).
+    const badges = await t.evaluate(`[...document.querySelectorAll('[data-find-clips] .modeCard')].map(c => [c.dataset.mode,[...c.querySelectorAll('[data-where]')].map(b => b.dataset.where+':'+b.textContent.trim())])`);
+    t.equal(badges,[["fast",["local:On this Mac"]],["smart",["local:On this Mac"]],
+      ["gemini",["video:Sends video to Google Gemini","transcript:Sends transcript text to Google Gemini"]],["local-ai",["local:On this Mac"]]],"where each mode runs");
   });
 
   await t.test("processing retries only the failed window and retains finished long-source stages", async () => {
@@ -197,7 +202,7 @@ print(key)
       const initial = detail.clips[lateIndex];
       const edit = {...initial.timeline,startSeconds:initial.timeline.startSeconds+1};
       await t.click("Video",".inspector [role=tab]");
-      await t.setValue(".inspector .formGrid input[type=number]:first-of-type",String(edit.startSeconds));
+      await t.setValue(".inspector .formGrid input[data-time]",String(edit.startSeconds));
       await t.click("Save changes");
       await t.waitFor("!document.querySelector('.editorPanels')",20,"long-source timeline saved");
       const trimmed = (await api.get(target)).clips.find(clip=>clip.id===initial.id);
@@ -239,7 +244,7 @@ print(key)
     await t.openEditor(0);
     await t.waitFor(`document.querySelector('.editMonitor video')?.currentTime>${duration-44}`,20,"late-range local preview","(() => { const v=document.querySelector('.editMonitor video'); return v ? {readyState:v.readyState,networkState:v.networkState,currentTime:v.currentTime,seeking:v.seeking,paused:v.paused,error:v.error&&v.error.code,src:(v.currentSrc||'').slice(-60),buffered:v.buffered.length?[v.buffered.start(0),v.buffered.end(v.buffered.length-1)]:[]} : 'no video element'; })()");
     await t.click("Video",".inspector [role=tab]");
-    await t.setValue(".inspector .formGrid input[type=number]:first-of-type",String(duration-40));
+    await t.setValue(".inspector .formGrid input[data-time]",String(duration-40));
     await t.click("Save changes");
     await t.waitFor("!document.querySelector('.editorPanels')",20,"saved four-hour timeline");
     const detail = await api.get(target);
@@ -289,7 +294,8 @@ print(key)
     await t.waitFor(`[...document.querySelectorAll('.candidateMeta .score')].some(e => e.innerText==="Rule, no model")`,20,"source tag on the clip");
     const ready = Boolean((await api.get("status")).localSelector?.ready);
     await openMenu();
-    const offered = await t.evaluate(`document.body.innerText.includes("Highlights with local AI (experimental)")`);
+    // Sprint 26 (UIX-044): the local AI action sits in the Find clips panel's Advanced section as "Start local AI".
+    const offered = await t.evaluate(`Boolean(document.querySelector('[data-find-clips] .advancedModes [data-mode="local-ai"] button[data-local-highlights]')?.textContent.includes("Start local AI"))`);
     t.equal(offered,ready,"the local AI action is shown exactly when the local model is ready");
     await t.click("Processing",".projectTabs button");
     await t.waitFor(`document.body.innerText.includes("Rule-based highlights")`,10,"job title in Processing");

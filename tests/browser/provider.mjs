@@ -15,7 +15,9 @@ await suite('provider',async t=>{
       }return response;
     }`);
     await t.waitFor("document.body.innerText.includes('local provider cooldown')",15,'outage notice');
-    t.assert(await t.evaluate("[...document.querySelectorAll('.workHead button')].find(b=>b.textContent.includes('Analyse')).disabled"),'analysis paused');
+    t.assert(await t.evaluate("document.querySelector('[data-gemini-analysis]').disabled && document.querySelector('[data-gemini-analysis]').textContent.includes('Analyse')"),'analysis paused');
+    // The offline modes stay available during a Gemini outage (UIX-044).
+    t.assert(await t.evaluate("!document.querySelector('[data-rule-highlights]').disabled"),'fast offline stays available');
     await t.click('Source assets','.projectTabs button');
     t.assert(await t.evaluate("![...document.querySelectorAll('button')].find(b=>b.textContent==='Build local transcript').disabled"),'local transcript enabled');
   });
@@ -48,7 +50,7 @@ await suite('provider',async t=>{
     const form='[data-visual-moment]';
     t.assert(await t.evaluate('!document.querySelector(\'form[aria-label="Create manual clip"]\')'),'no second marking form when the video is attached');
     await t.clickSelector(form+' input[value=captioned]');
-    const [start,end]=await t.evaluate(`[...document.querySelectorAll('${form} input[type=number]')].map(i=>i.closest('label').textContent)`);
+    const [start,end]=await t.evaluate(`[...document.querySelectorAll('${form} input[data-time]')].map(i=>i.closest('label').textContent)`);
     t.assert(/Start/.test(start) && /End/.test(end),'start and end fields');
     await t.setValue(form+' .markPoint:first-child input',10);
     await t.setValue(form+' .markPoint:nth-child(2) input',15);
