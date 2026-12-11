@@ -4,6 +4,11 @@ Updated December 11, 2026 (sprint 22).
 
 ## Current checkpoint
 
+- **Sprint 22 rollout, December 11 (owner approved): the live Studio runs `ddec42b`.** Only the app fixes are active: UIX-036 (provider failure apart from project status), UIX-037 (Checker's notes on decided clips) and RFM-010 (saved Automatic layout in the quick preview). The production selector is unchanged (density-v1, 60 s).
+  - **Preservation:** idle graceful stop; database identical before and after shutdown (9 tables); after the start the 9 tables are unchanged and only the new empty `layout_plans` table was added; 31 clips and 55 owner files unchanged.
+  - **Live checks:** read-only, all passed. Evidence: `storage/validation/sprint22/restart-ddec42b/`.
+  - **Owner decisions:** 90 s allowed for editorial evaluation; 60 s production default kept; editorial rules frozen until the sprint 22 blind review (EVL-021); EVL-020 kept unseen.
+
 - **Sprint 22, December 11: editorial refinement and candidate fusion (EVL-019, EDT-028, EDT-029, EDT-030, EVL-021, EDT-031, EDT-032, RFM-010; M0). Committed, not active; the live Studio still runs `1c8d833`.**
   - **Owner ratings (human, blind):** density-v1 publishability 3.6/5, hook 4.2/5, alone 5/5, finished 4/5. Editorial-v1: 2.6/5, 3.6/5, 2/5, 2/5. Coverage improved, editorial quality did not. One baseline rating changed between sessions; not over-weighted.
   - **Clip 9** (2453 s, 5/5, ends mid-dialogue): the finished thought and reaction end 13 s later (69.7 s whole). A pause alone was misleading, and so was a transcript gap: it was full of sound. No clean 60 s version by the rules.

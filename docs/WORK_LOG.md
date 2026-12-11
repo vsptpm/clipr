@@ -3,13 +3,34 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Sprint 22 (December 11): boundary refinement (`engine/editorial_refine.py`) and candidate fusion (`engine/candidate_fusion.py`) committed, evaluation only; RFM-010, UIX-036 and UIX-037 committed, not live; live Studio still `1c8d833`; production default density-v1. Next: owner ratings of the 6-clip pack (EVL-021) and a clip-length decision, then the unseen vlog (EVL-020). [SPRINT_22.md](SPRINT_22.md)
+- **Next checkpoint:** Sprint 22 rollout (December 11): live Studio on `ddec42b` with UIX-036, UIX-037 and RFM-010; selector unchanged; editorial rules frozen until the owner's EVL-021 ratings. Sprint 22 (December 11): boundary refinement (`engine/editorial_refine.py`) and candidate fusion (`engine/candidate_fusion.py`) committed, evaluation only; RFM-010, UIX-036 and UIX-037 committed, not live; live Studio still `1c8d833`; production default density-v1. Next: owner ratings of the 6-clip pack (EVL-021) and a clip-length decision, then the unseen vlog (EVL-020). [SPRINT_22.md](SPRINT_22.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
 - **Last verification:** The live Travel request, offline replay and cache-only repeat passed on December 4, 2026. All 68 Windows backend tests passed again. The preceding code checkpoint passed 129 isolated browser checks, TypeScript and the isolated Next.js production build. [How to run the browser suite](STUDIO.md#browser-regression-suite)
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
+
+
+## December 11, 2026 · Activation of `ddec42b` (owner approved)
+
+- **Scope:** the app fixes only: UIX-036, UIX-037 and RFM-010. No selector, default or editorial rule change.
+- **Restart:**
+  - The queue was idle; launcher task stopped gracefully ("Clipr Studio stopped") at 12:52; no process left.
+  - Backups before and after shutdown: integrity ok, compare identical (9 tables).
+  - Started on `ddec42b` with request limit 3; the web interface was rebuilt. The Gemini start check reads local configuration only.
+- **Preserved:**
+  - after the start, the 9 original tables are unchanged; only the empty `layout_plans` table was added (by design);
+  - 31 clips unchanged (decision, revision, media, timeline, candidate);
+  - 55 owner files hash OK; integrity ok.
+- **Live checks** (read-only, headless Chrome on the live ports, no decision, edit or export clicked):
+  - the fitness vlog card and page read Completed with the quiet note "Gemini analysis unavailable. Existing clips are unaffected.", not Failed and not loud;
+  - all 5 decided fitness clips show a collapsed "Checker's notes 1", with no prominent warning;
+  - the quick preview requested only `/layout-plan/saved` and showed "Automatic · not calculated" (no plan saved yet);
+  - no page exceptions; `layout_plans` still empty and the database unchanged after the check.
+- **Owner decisions recorded:** 90 s for experimental evaluation; 60 s production default; story completion preferred over arbitrary duration; shorter alternatives kept where they work; silence alone never a completed thought; both selectors and fusion kept for comparison; rules frozen until EVL-021; EVL-020 unseen.
+- **Evidence:** `storage/validation/sprint22/restart-ddec42b/` (snapshots, manifests, `live-check.mjs`, `live-check.json`, screenshots).
+- **Provider usage:** none; no model download.
 
 
 ## December 11, 2026 · Sprint 22: editorial refinement and candidate fusion
