@@ -15,7 +15,7 @@ Updated December 11, 2026 (sprint 23).
     - Evidence: `storage/validation/sprint23/restart-52c19a7/`.
   - **Next:** EVL-020 on the owner's fresh Malayalam vlog (frozen engines first, feedback from normal use), then EDT-034 for English podcasts.
 
-- **Sprint 23, December 11 (owner approved): replay nominations, structural diagnostics and smart offline (EVL-021, EVD-035, EDT-033, EDT-034; M0/M1). Live since the rollout below (`52c19a7`).**
+- **Sprint 23, December 11 (owner approved): replay nominations, structural diagnostics and smart offline (EVL-021, EVD-035, EDT-033, EDT-034; M0/M1). Live since the rollout above (`52c19a7`).**
   - **Sprint 22 ratings (human, blind):**
     - worth 4.33/5, first 3 s 3.67/5, understood alone 5/6, finished 5/6;
     - clip 9's moment rated 5/5 at both 49 s and 69.7 s;
