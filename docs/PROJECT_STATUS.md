@@ -1,10 +1,21 @@
 # Clipr project status
 
-Updated December 11, 2026 (sprint 26, uncommitted UI build).
+Updated December 11, 2026 (autonomous development programme).
 
 ## Current checkpoint
 
-- **Sprint 26, December 11: professional UI/UX refinement (UIX-042 to UIX-051), uncommitted and not live.**
+- **Autonomous development programme, December 11. Nothing new is live; the live Studio still runs `dc15cbc`.**
+  - **Committed:**
+    - Sprint 26 UI (`1894b56`);
+    - fixes `8ddf478`: orphaned stage processes (INF-014), the poster race behind the intermittent delete check (TST-011), decision-only saves in the feedback summary (EVL-024), and an opt-in render-first queue (INF-015);
+    - Sprints 27–28 experimental editorial variant (`d5e0c22`, off);
+    - Sprint 31 feedback summary (`84b4e31`).
+  - **Sprint 30 (LFA-014):** measured, recommendation only. [SPRINT_30.md](SPRINT_30.md)
+  - **Verified in the dev copy:** English and Malayalam exports, cancel, retry, crash recovery and persistence. Release backup verified unmodified. 4.0 GB of unreferenced failed test sandboxes removed (owner approved).
+  - **Not done:** owner visual review; live rollout; EVL-022 owner decisions; Sprint 29 (deferred).
+  - **Next:** owner review of http://127.0.0.1:3020, then one approved idle restart onto the latest commit. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md)
+
+- **Sprint 26, December 11: professional UI/UX refinement (UIX-042 to UIX-051), committed `1894b56`, not live.**
   - Built in the dev copy on 3020/8020; the live Studio (8010/3011, `dc15cbc`) was not touched or restarted.
   - Find clips panel with every mode and where it runs; Create project as the primary; review from the preview (keys, filters, opt-in auto-advance, reasons); dashboard search, sort, filters and marked development checks; fill-height editor with resizable panels, timeline zoom, m:ss times, framing under Layout; UIX-042 early language suggestion (mocked in tests, not live checked, download reuse not built).
   - Verified: TypeScript clean; dev build ok; browser 193 of 193 (sandbox provider usage none, 0 YouTube seconds); unit 622 run with 9 failures, all in another session's untracked `tests/test_editorial_experimental.py` (engine work in progress), none in sprint 26 code.

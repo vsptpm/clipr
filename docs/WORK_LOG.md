@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
+- **Next checkpoint:** Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -12,7 +12,31 @@
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
 
-## December 11, 2026 · Sprint 26: professional UI/UX refinement (uncommitted)
+## December 11, 2026 · Autonomous development programme (owner away until 19:00)
+
+- **Scope:** owner-approved local autonomous work under the standing limits (no Gemini or paid request, no model or dependency, no infrastructure change, no live restart, no owner-data change). Consolidated report: [AUTONOMOUS_DEVELOPMENT_2026-12-11.md](AUTONOMOUS_DEVELOPMENT_2026-12-11.md).
+- **Commits:**
+
+  | Commit | Content |
+  |---|---|
+  | `84b4e31` | Sprint 31 feedback summary |
+  | `d5e0c22` | Sprints 27–28 experimental editorial variant, off by default |
+  | `1894b56` | Sprint 26 UI, committed after an independent review and fixes |
+  | `8ddf478` | INF-014, TST-011, EVL-024 fixes; INF-015 opt-in render-first |
+  | docs commit | Roadmap, status, work log, Sprint 30 report, consolidated report |
+
+- **Verified in the dev copy (8020/3020):**
+  - English and Malayalam MP4 exports: duration matches the cut, 1080×1920, both streams start at 0, captions, automatic framing, no black frames, sources unchanged.
+  - Cancel and retry.
+  - Worker crash recovery: an orphan was found and fixed (INF-014).
+  - Sprint 31 persistence across an API restart.
+- **TST-011 root cause:** a poster request raised for a project deleted mid-request, which reset the proxy's keep-alive connection, so the dashboard's next request failed with `ECONNRESET`. Fixed without changing the assertion.
+- **Cleanup (owner approved):** 21 unreferenced failed browser sandboxes removed from `storage/regression`, 4.0 GB recovered (free space 46.6 → 50.6 GB). 12 kept: 11 cited in docs or validation logs, and 1 active. The list is in `storage/validation/autonomous/cleanup/`.
+- **Release backup verified, unmodified:** 1,194 of 1,194 manifest hashes match, 9 SQLite copies pass `integrity_check`, and `.env` is mode 600.
+- **Tests:** unit 627/627; browser 193/193; tsc clean. The final integrated run is recorded in the report.
+- **Provider usage:** none (no Gemini request; sandbox provider usage `[]`, 0 YouTube seconds). Live Studio (8010/3011, `dc15cbc`) not restarted.
+
+## December 11, 2026 · Sprint 26: professional UI/UX refinement (committed `1894b56`)
 
 - **Tasks:** UIX-043 to UIX-051 added (P2, M1); UIX-042 built (owner approved). All in progress: sandbox verified, not live, not committed. The owner will review and commit.
 - **Isolation:** dev copy of the owner data under `storage/dev/sprint26`, API 8020 and web 3020 (`serve.sh`, own build folder `.next-dev26`). Ports 8010/3011, `storage/studio` and `apps/web/.next` untouched; no restart of the live Studio. No change under `engine/`; no selection, model or dependency change.
