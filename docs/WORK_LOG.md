@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Editorial intelligence programme done (December 11): owner decisions on EVL-022 and a fresh vlog next (EVL-026). Earlier: Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
+- **Next checkpoint:** Mannan production fixes done in a reproduction copy (December 11, RFM-011 to RFM-013, CAP-020): owner review, then an approved dev Studio restart. Before that: editorial intelligence programme done (December 11): owner decisions on EVL-022 and a fresh vlog next (EVL-026). Earlier: Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,42 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 11, 2026 · Mannan production fixes: reframing, Malayalam captions, batch layout (owner production blockers)
+
+Tasks: RFM-011, CAP-020 (P1, M0), RFM-012, RFM-013 (P2, M1) added, in progress; CAP-021, CAP-022 and RFM-014 added (limits). [Report](MANNAN_PRODUCTION_FIXES_2026-12-11.md)
+
+- **Reproduced in a copy, not in the owner's project.** The Mannan Tribe clip (63.6 s, 6 non-contiguous segments) was copied from the dev store into `storage/dev/mannan`, served on 8030/3030 with Gemini and YouTube keys blank. The owner's dev store and the live Studio were not modified or restarted.
+- **Reframing (RFM-011).**
+  - Blurred background without the picture at 54.82 s: a CSS sibling rule missed when the playhead badge sat between the blurred canvas and the video. Fixed.
+  - The face crop against "blurred background" at 62.59 s: the panel described the selected segment, not the one at the playhead. The badge now names the segment at the playhead and its layout, and the panel names its segment.
+  - Export frames from all 6 segments checked.
+- **Recalculate (RFM-012).**
+  - Per segment or for every Automatic segment, through `/layout-plan?refresh=true`.
+  - Only saved plans change; no transcript, analysis or Gemini request.
+- **Batch layout (RFM-013).**
+  - One layout for all segments of a clip (editor) or every clip of a project; dry-run counts first; hand-chosen layouts kept unless replacing is ticked.
+  - Exports kept and marked outdated (`export_outdated`).
+  - Project-wide Automatic recalculation, each clip and cut planned on its own.
+  - Default layout for new clips in Settings.
+- **Malayalam captions (CAP-020).**
+  - Causes: recogniser output with orphan vowel signs and viramas; the ൻ്റ spelling the installed fonts cannot shape; no named Malayalam font. The preview's `font-weight: 100 900` made Chrome draw the Regular face.
+  - Fix: the drawn text is repaired (NFC, ന്റ, orphan signs dropped; saved cues never changed), and one font, Malayalam Sangam MN Bold, is used in export and preview.
+  - Joined words come from the recogniser and are not repaired (CAP-021).
+  - Noto Sans Malayalam is not installed and needs owner approval (CAP-022).
+- **Verified on the exported MP4** (`storage/dev/mannan/export-frames/`):
+  - clear picture over the blur in segments 1–5;
+  - the face crop follows the speaker across a shot change in segment 6;
+  - captions at full resolution and at 390 px with no dotted circle;
+  - before/after through libass: 4 dotted circles before, 0 after;
+  - preview matches export in layout, text, line breaks and weight.
+- **Tests.**
+  - Unit: 710/710 (8 new in `test_layout_batch.py`, 8 in `test_malayalam_captions.py`; 3 caption tests updated for the font tags).
+  - TypeScript clean.
+  - Browser: 16 of 16 suites, 209 checks, including the new `layout` suite (5).
+  - Sandbox provider usage none, 0 YouTube seconds.
+- **Provider usage.** No Gemini, YouTube API or other provider request, before or after. No new model, font, dependency or infrastructure change.
+- **Next.** Owner review in the reproduction copy (http://127.0.0.1:3030), then an owner-approved restart of the dev Studio (3020/8020) onto the commit.
 
 ## December 11, 2026 · Editorial intelligence programme (Sprints 33–37, autonomous, 20:06–22:20)
 

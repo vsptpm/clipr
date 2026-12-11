@@ -1,8 +1,17 @@
 # Clipr project status
 
-Updated December 11, 2026 (editorial intelligence programme).
+Updated December 11, 2026 (Mannan production fixes).
 
 ## Current checkpoint
+
+- **Mannan production fixes, December 11 (owner production blockers). Implemented and verified in a reproduction copy against the exported MP4; not live.**
+  - **Reframing (RFM-011):** fixed the preview stacking bug that hid the picture behind the blurred background; the preview now names the segment at the playhead and its layout.
+  - **Recalculate (RFM-012):** per segment or whole clip, without transcription, analysis or Gemini.
+  - **Batch layout (RFM-013):** clip and project scope with counts first; hand-chosen layouts kept by default; exports kept and marked outdated; default layout for new clips in Settings.
+  - **Malayalam captions (CAP-020):** drawn text repaired with saved cues unchanged; one Bold Malayalam font in export and preview. No dotted circles at full resolution or at 390 px.
+  - **Open:** joined words from the recogniser (CAP-021); Noto Sans Malayalam needs owner approval (CAP-022); project recalculation is not a job yet (RFM-014).
+  - **Not touched:** the owner's dev Studio (3020/8020) and the live Studio (8010/3011, `dc15cbc`). Each needs an owner-approved restart to pick the fixes up.
+  - [Report](MANNAN_PRODUCTION_FIXES_2026-12-11.md)
 
 - **Autonomous development programme, December 11. Nothing new is live; the live Studio still runs `dc15cbc`.**
   - **Committed:**
