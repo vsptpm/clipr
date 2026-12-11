@@ -1,8 +1,17 @@
 # Clipr project status
 
-Updated December 11, 2026 (runtime isolation implemented, release candidate v0.1.1-rc2).
+Updated December 11, 2026 (dev acceptance test; development paused).
 
 ## Current checkpoint
+
+- **Development paused; dev Studio in owner production testing, December 11.**
+  - **Dev Studio:** http://127.0.0.1:3020 restarted on candidate `5c4ea9c` with the safe procedure (snapshot `pre-restart-20261211-230856`, verified). It passed the acceptance test on the owner's Kochi vlog: fresh Malayalam transcription, Fast and Smart offline, automatic framing and batch layout, Noto captions, editing and playback, a 1080×1920 MP4 export, the System panel and runtime isolation.
+  - **Stable release blockers recorded, not fixed:**
+    - INF-021: caches written inside the release directory and shared by environments;
+    - INF-022: backup registry without release identity;
+    - TST-012: a test that depends on the local Gemini setup.
+  - **Also recorded:** UIX-056, the System panel storage summary showing no models.
+  - **Live Studio (8010/3011):** untouched.
 
 - **Runtime isolation implemented and release candidate v0.1.1-rc2, December 11 (INF-020). The live Studio was not touched.**
   - **Environments:** `~/Clipr` with immutable releases, dev, stable and experimental environments, and shared read-only models; launcher `~/Clipr/bin/clipr`. [RUNTIME_ENVIRONMENTS.md](RUNTIME_ENVIRONMENTS.md)

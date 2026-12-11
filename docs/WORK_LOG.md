@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Runtime isolation implemented (December 11, INF-020). The dev Studio runs isolated from `~/Clipr/environments/dev` on release candidate v0.1.1-rc2 (`5c4ea9c`); start and stop with `~/Clipr/bin/clipr`. Owner review, then approval of the live migration. Do not update the checkout at `~/Projects/clipr` while the live Studio runs from it. Before that: editorial intelligence programme done (December 11): owner decisions on EVL-022 and a fresh vlog next (EVL-026). Earlier: Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
+- **Next checkpoint:** Development paused (December 11). The isolated dev Studio (3020, release `rc2-5c4ea9c30e50`) is in owner production testing. Stable release blockers before any rollout: INF-021, INF-022, TST-012. Start and stop with `~/Clipr/bin/clipr`. Do not update the checkout at `~/Projects/clipr` while the live Studio runs from it. Before that: editorial intelligence programme done (December 11): owner decisions on EVL-022 and a fresh vlog next (EVL-026). Earlier: Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,30 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 11, 2026 · Dev Studio restart and acceptance test; defects recorded; development paused
+
+Tasks: INF-021 and INF-022 (new, P1, M0, stable release blockers), TST-012 (raised to P1, M0, release blocker), UIX-056 (new, P2, M1). No code changed.
+
+- **Restart** of the isolated dev Studio on release `rc2-5c4ea9c30e50`: `studio.backup check` (idle), `snapshot` to `~/Clipr/environments/dev/backups/pre-restart-20261211-230856` (integrity ok, 12 table hashes), `verify`, `clipr stop dev` (graceful), `compare` (unchanged), `clipr start dev` (identity checked).
+- **Acceptance test** on the owner's Kochi vlog (296 s, Malayalam; uploaded into dev, the live copy only read) and a 120 s excerpt of it:
+  - **Project:** created and uploaded.
+  - **Transcription:** the first run reused a cached transcript of the full vlog from the copied dev state (a 295 s chunk from 17:24), so the excerpt was transcribed fresh with Sherpa: 10 segments, 1,711 Malayalam characters, 2.6 s.
+  - **Analysis:** Fast offline and Smart offline completed (4 clips built on the full vlog; 1 recommended on the excerpt). New clips use Noto and Automatic layout.
+  - **Framing:** automatic plans (blurred background and face-following crop); project recalculation of 15 cuts in 8 s; batch layout dry run counted 4 clips and 15 segments and changed nothing.
+  - **Editing and export:** trim and approve made revision 2; MP4 export 1080×1920, 42.7 s, in 18 s, recording environment dev, release rc2 and its code. Exported frames show Noto captions on two lines inside the margins.
+  - **Real browser 4/4:** assets, worker, preview and editor playback, Noto selected, Layout and batch panels, System panel all OK, Discover in sample mode.
+  - **Isolation:** `/api/runtime` reports dev, rc2 and unchanged code; storage marked dev; job logs show the engine running from the release with dev's configuration file.
+  - **Expected, not a defect:** a cut trimmed after its layout was calculated shows "not calculated" until recalculated (RFM-010); the export plans it anyway.
+- **Defects found, recorded, not fixed:**
+  - INF-021: the engine's caption cache defaults to a relative path, so it was created inside the release folder (`releases/rc2-…/storage/transcripts/cache.sqlite3`, 22:56, still empty) and is shared by every environment on that release.
+  - INF-022: the backup registry recorded `commit: null`, because a release has no Git files.
+  - UIX-056: the System panel's storage summary says no models folder exists, while its health section shows the models available.
+- **Owner decisions:** INF-021, INF-022 and TST-012 are stable release blockers; every mutable cache must belong to its environment, never to the release directory. Development stays paused.
+- **Left running:** dev Studio on 8020/3020, with the two "[Dev acceptance]" test projects as samples. Stable and experimental are stopped.
+- **Untouched:** the live Studio (no job since 15:16); the checkout at `~/Projects/clipr` (`8312b56`).
+- **Provider usage:** none. No Gemini, YouTube API, model download or new dependency.
+- Evidence: `storage/dev/acceptance-2026-12-11/` (outside Git).
 
 ## December 11, 2026 · Runtime isolation implemented (INF-020), dev Studio isolated, release candidate v0.1.1-rc2
 
