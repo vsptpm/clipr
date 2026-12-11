@@ -376,6 +376,13 @@ def language_suggestion(evidence):
                 source="YouTube metadata saved by an earlier download of this video")
 
 
+@app.get("/api/system")
+def system(refresh: bool = False):
+    """Read-only health, storage and queue summary for Settings. Never deletes or writes; storage is cached for 60 s."""
+    from .system_status import summary
+    return summary(local_selector_status(),force=refresh)
+
+
 @app.get("/api/status")
 def status():
     import shutil

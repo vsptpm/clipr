@@ -596,6 +596,27 @@ await suite("workspace", async t => {
     });
   }
 
+  // The read-only System section on Settings (GET /api/system): three headed cards, text status badges, no axe violations.
+  await t.test("Settings shows the System section with Health, Storage and Jobs, and axe passes in Light and Dark", async () => {
+    const failures = [];
+    for (const theme of THEMES) {
+      await goto("dashboard");
+      await setTheme(theme);
+      await t.evaluate("[...document.querySelectorAll('.sidebar nav button')].find(b => b.textContent.trim()==='Settings').click()");
+      await t.waitFor("document.querySelectorAll('[data-system-card]').length===3",20,"system cards");
+      await confirmTheme(theme);
+      const view = await t.evaluate(`(() => { const s = document.querySelector('[data-system]'); return {
+        heading: s.querySelector('h2').textContent.trim(), cards: [...s.querySelectorAll('[data-system-card] h3')].map(h => h.textContent.trim()),
+        badges: [...s.querySelectorAll('[data-system-status]')].map(b => b.textContent.trim()), text: s.innerText}; })()`);
+      t.equal(view.heading,"System","section heading");
+      t.equal(view.cards,["Health","Storage","Jobs"],"card headings");
+      t.assert(view.badges.length>=5 && view.badges.every(Boolean),"text badges: "+view.badges);
+      t.assert(/Nothing is deleted automatically/.test(view.text),"no-deletion statement");
+      failures.push(...await axe(`settings with System section, ${theme}`));
+    }
+    t.assert(!failures.length,`${failures.length} axe violation(s):\n${failures.join("\n")}`);
+  });
+
   // ---------- 5. horizontal overflow ----------
   // An element counts as overflowing when the part of it that is actually painted (its box cut down to every
   // ancestor that clips or scrolls horizontally, such as .rulerScroll) reaches past the viewport edge.

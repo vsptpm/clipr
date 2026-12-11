@@ -1,0 +1,152 @@
+"""GET /api/system: a read-only report of health, storage and the queue (OPS panel on Settings)."""
+import os
+import sqlite3
+import tempfile
+import time
+import unittest
+from contextlib import closing
+from pathlib import Path
+from unittest import mock
+
+from fastapi.testclient import TestClient
+
+
+def snapshot(folder):
+    """Every path under folder with its size and modification time. SQLite's shared-memory index (-shm) is touched by
+    any WAL reader, read-only ones included, so only its presence is compared."""
+    return {str(path.relative_to(folder)): (path.stat().st_size, path.stat().st_mtime_ns) if not path.name.endswith("-shm")
+            else "present" for path in Path(folder).rglob("*")}
+
+
+class SystemStatus(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)/"studio"
+        self.state = Path(self.temp.name)/"state"
+        self.env = mock.patch.dict(os.environ, {"CLIPR_STUDIO_DIR": str(self.root), "CLIPR_STATE_DIR": str(self.state),
+                                                "CLIPR_STUDIO_RENDER_FIRST": ""})
+        self.env.start()
+        from studio import api, system_status
+        system_status._storage_cache.clear()
+        self.client = TestClient(api.app)
+        self.status = system_status
+
+    def tearDown(self):
+        self.env.stop()
+        self.temp.cleanup()
+
+    def seed(self):
+        from studio.store import database
+        with database() as db:
+            db.execute("INSERT INTO projects(id,title,duration,config,created) VALUES('p1','Podcast one',60,'{}',1)")
+            db.execute("INSERT INTO projects(id,title,duration,config,created) VALUES('p2','Vlog two',60,'{}',2)")
+            rows = [("run1", "p1", "transcript-highlights", "running", "building-transcript", 1),
+                    ("q1", "p2", "render", "queued", "queued", 2),
+                    ("q2", "p2", "analysis", "queued", "queued", 3),
+                    ("done", "p1", "render", "completed", "completed", 0),
+                    ("bad", "p1", "render", "failed", "failed", 0)]
+            for key, project, kind, state, stage, created in rows:
+                db.execute("INSERT INTO jobs(id,project,kind,payload,state,stage,detail,attempt,created) VALUES(?,?,?,'{}',?,?,'',1,?)",
+                           (key, project, kind, state, stage, created))
+            db.execute("INSERT INTO job_schedule(job,due) VALUES('q2',?)", (time.time()+3600,))
+        (self.root/"assets"/"p1"/"posters").mkdir(parents=True)
+        (self.root/"assets"/"p1"/"source.mp4").write_bytes(b"v"*1000)
+        (self.root/"assets"/"p1"/"posters"/"a.jpg").write_bytes(b"j"*10)
+        (self.root/"assets"/"p1"/"upload.part").write_bytes(b"p"*7)
+        run = self.root/"jobs"/"done"/"run-1"
+        run.mkdir(parents=True)
+        (run/"clip-01.mp4").write_bytes(b"c"*300)
+        (self.root/"jobs"/"done"/"transcript.json").write_bytes(b"t"*40)
+        (self.root/"jobs"/"done"/"render-progress-x.txt").write_bytes(b"r"*3)
+        (self.root/"jobs"/"bad").mkdir()
+        (self.root/"jobs"/"bad"/"clip.mp4").write_bytes(b"b"*50)
+        self.state.mkdir()
+        (self.state/"router.sqlite3").write_bytes(b"s"*20)
+
+    def test_categories_sizes_and_only_temporary_is_disposable(self):
+        self.seed()
+        body = self.client.get("/api/system").json()
+        cats = {c["key"]: c for c in body["storage"]["categories"]}
+        self.assertEqual(set(cats), {"source", "posters", "exports", "transcripts", "temporary", "models", "caches"})
+        self.assertEqual(cats["source"]["bytes"], 1000)
+        self.assertEqual(cats["posters"]["bytes"], 10)
+        self.assertEqual(cats["exports"]["bytes"], 300)
+        self.assertEqual(cats["transcripts"]["bytes"], 40)
+        self.assertEqual(cats["temporary"]["bytes"], 7+3+50)   # staged upload, render progress, failed job folder
+        self.assertEqual(cats["caches"]["bytes"], 20)
+        self.assertEqual(body["storage"]["leftoverJobFolders"], 1)
+        self.assertEqual([k for k, c in cats.items() if c["disposable"]], ["temporary"])
+        self.assertIn("Nothing is deleted automatically", body["policy"])
+
+    def test_storage_is_cached(self):
+        self.seed()
+        self.client.get("/api/system")
+        (self.root/"assets"/"p1"/"more.mp4").write_bytes(b"m"*5)
+        cached = {c["key"]: c["bytes"] for c in self.client.get("/api/system").json()["storage"]["categories"]}
+        self.assertEqual(cached["source"], 1000)
+        fresh = {c["key"]: c["bytes"] for c in self.client.get("/api/system?refresh=true").json()["storage"]["categories"]}
+        self.assertEqual(fresh["source"], 1005)
+
+    def test_heartbeat_missing_fresh_and_stale(self):
+        self.root.mkdir(parents=True)
+        worker = self.client.get("/api/system").json()["health"]["worker"]
+        self.assertEqual((worker["status"], worker["active"]), ("Missing", False))
+        beat = self.root/"worker.heartbeat"
+        beat.touch()
+        self.assertEqual(self.client.get("/api/system").json()["health"]["worker"]["status"], "OK")
+        old = time.time()-120
+        os.utime(beat, (old, old))
+        worker = self.client.get("/api/system").json()["health"]["worker"]
+        self.assertEqual((worker["status"], worker["active"]), ("Stale", False))
+        self.assertGreaterEqual(worker["heartbeatAgeSeconds"], 119)
+
+    def test_queue_counts_running_job_and_waiting_reasons(self):
+        self.seed()
+        queue = self.client.get("/api/system").json()["queue"]
+        self.assertEqual(queue["counts"], dict(queued=2, running=1, cancelling=0, completed=1, cancelled=0, failed=1))
+        self.assertEqual((queue["running"]["kind"], queue["running"]["project"], queue["running"]["stage"]),
+                         ("transcript-highlights", "Podcast one", "building-transcript"))
+        reasons = {w["id"]: w["reason"] for w in queue["waiting"]}
+        self.assertEqual(reasons["q1"], "Waiting: Studio runs one heavy job at a time; transcript and highlights for Podcast one is running")
+        self.assertTrue(reasons["q2"].startswith("Scheduled for later"), reasons["q2"])
+        self.assertFalse(queue["renderFirst"])
+        with mock.patch.dict(os.environ, {"CLIPR_STUDIO_RENDER_FIRST": "1"}):
+            self.assertTrue(self.client.get("/api/system").json()["queue"]["renderFirst"])
+
+    def test_health_reports_database_tools_disk_and_backup(self):
+        self.seed()
+        health = self.client.get("/api/system").json()["health"]
+        self.assertEqual(health["database"]["status"], "OK")
+        self.assertGreater(health["database"]["bytes"], 0)
+        self.assertEqual([t["name"] for t in health["tools"]], ["ffmpeg", "ffprobe"])
+        self.assertGreater(health["disk"]["freeBytes"], 0)
+        self.assertIsNone(health["backup"]["takenAt"])
+        self.assertEqual(health["backup"]["status"], "Not recorded")
+        self.assertEqual(len(health["models"]), 3)
+        self.assertTrue(all(m["status"] for m in health["models"]))
+
+    def test_never_deletes_or_creates_anything(self):
+        self.seed()
+        before, state = snapshot(self.root), snapshot(self.state)
+        def jobs_now():
+            with closing(sqlite3.connect(f"file:{self.root/'studio.sqlite3'}?mode=ro", uri=True)) as db:
+                return db.execute("SELECT id,state FROM jobs ORDER BY id").fetchall()
+        jobs = jobs_now()
+        before = snapshot(self.root)
+        for query in ("", "?refresh=true"):
+            self.assertEqual(self.client.get("/api/system"+query).status_code, 200)
+        self.assertEqual(snapshot(self.root), before)
+        self.assertEqual(snapshot(self.state), state)
+        self.assertEqual(jobs_now(), jobs)
+
+    def test_empty_root_creates_only_the_root_folder(self):
+        response = self.client.get("/api/system")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(self.root.iterdir()), [])
+        self.assertEqual(response.json()["health"]["database"]["status"], "Missing")
+        self.assertEqual(sum(response.json()["queue"]["counts"].values()), 0)
+        self.assertFalse(self.state.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

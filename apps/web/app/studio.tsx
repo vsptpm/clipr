@@ -8,6 +8,7 @@ import { useSavedLayout, withPlan, type LayoutPlan, type SavedLayout } from "./e
 import { CaptionReviewNotice, type CaptionPlacement, type Cue, type CaptionReview } from "./caption-review";
 import { AppearanceSwitcher, clock, ConfirmDialog, EmptyState, JobProgress, LoadingState, megabytes, parseTime, StatusPill, TimeInput,
   WhereBadge, type Confirmation, type Progress } from "./studio-ui";
+import { SystemPanel } from "./system-panel";
 import { HighlightEditor, HighlightPlayback, styles, type Timeline } from "./highlight-editor";
 
 type Clip = {
@@ -799,6 +800,7 @@ export default function Studio() {
               <div><dt>Gemini-assisted: Highlights from transcript</dt><dd><WhereBadge where="transcript"/></dd></div></dl>
               <p className="hint">Gemini runs only after you confirm each request.</p></div>
           </div>
+          <SystemPanel/>
         </section> : !selected ? <>
           {adding ? <ProjectForm starterUrl={starterUrl} working={working} canAnalyse={status?.gemini.ready!==false} limits={status?.limits}
             onCreate={create} onCancel={() => setAdding(false)}/> :

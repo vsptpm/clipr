@@ -193,6 +193,15 @@ svg { flex-shrink: 0; }
 .metrics div { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); }
 .metrics dt { color: var(--muted); }
 .metrics dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.systemSection { margin-top: 28px; }
+.systemGrid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--gap); align-items: start; }
+.systemGrid h3 { margin: 0; font-size: 1rem; }
+.systemGrid h4 { margin: 14px 0 4px; font-size: .84rem; }
+.systemGrid p { margin: 0; }
+.systemGrid .metrics dt .hint, .systemGrid .metrics dd .hint { margin-top: 2px; font-size: .74rem; overflow-wrap: anywhere; }
+.systemGrid .metrics dd { flex: none; }
+.systemWaiting { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+@media (max-width: 1100px) { .systemGrid { grid-template-columns: 1fr; } }
 
 .config { max-width: 770px; padding: 23px; margin-bottom: 28px; }
 .config > .sectionHead { align-items: flex-start; }
