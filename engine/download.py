@@ -153,8 +153,12 @@ def acquire(url, target, expected_seconds, language='en', height=720, *, rights=
         os.link(source,target)
         source.unlink()
     # Spoken-language evidence from the metadata already fetched (LNG-001): no extra request, no URLs kept.
+    # Most Replayed (EVD-035) comes in the same metadata: kept with its provenance, validated against the downloaded
+    # media's duration; a video without it is normal. Never a virality score.
+    from .replay import evidence as replay_evidence
     return dict(videoId=key,metadata=meta,heightLimit=height,bytes=target.stat().st_size,
-                languageEvidence=metadata_evidence(downloaded))
+                languageEvidence=metadata_evidence(downloaded),
+                replayHeatmap=replay_evidence(downloaded,meta['duration'],key))
 
 
 def execute(args):

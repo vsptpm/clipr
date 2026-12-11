@@ -62,6 +62,21 @@ class DownloadTests(unittest.TestCase):
             self.assertEqual(self.options['remote_components'],set())
             self.assertFalse(self.options['cachedir'])
 
+    def test_most_replayed_is_kept_from_the_same_metadata_with_no_extra_request(self):
+        width=0.3
+        heat=[dict(start_time=round(i*width,3),end_time=round((i+1)*width,3),value=1.0 if i==5 else 0.2) for i in range(10)]
+        with tempfile.TemporaryDirectory() as tmp:
+            result=download.acquire('https://youtu.be/'+VIDEO,Path(tmp)/'a.mp4',3,rights=True,factory=self.factory(dict(heatmap=heat)))
+            self.assertEqual(len(self.calls),2)                          # the download's own two calls, nothing more
+            found=result['replayHeatmap']
+            self.assertTrue(found['available'])
+            self.assertEqual((found['source'],found['videoId'],len(found['markers'])),('youtube-most-replayed',VIDEO,10))
+            self.assertAlmostEqual(found['sourceDurationSeconds'],3.0,delta=0.1)
+        with tempfile.TemporaryDirectory() as tmp:
+            result=download.acquire('https://youtu.be/'+VIDEO,Path(tmp)/'b.mp4',3,rights=True,factory=self.factory())
+            self.assertFalse(result['replayHeatmap']['available'])     # missing is normal; the download still succeeds
+            self.assertEqual(len(self.calls),2)
+
     def test_no_permission_invalid_url_heldout_and_existing_destination_never_construct_client(self):
         with tempfile.TemporaryDirectory() as tmp:
             target=Path(tmp)/'copy.mp4'

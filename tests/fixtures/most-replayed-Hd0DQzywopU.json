@@ -1,0 +1,507 @@
+{
+"note": "Most Replayed markers from the saved EVD-035 research response (yt-dlp, 2026-12-11). Public audience data only: no media, no URLs. For offline tests.",
+"videoId": "Hd0DQzywopU",
+"duration": 957,
+"heatmap": [
+{
+"start_time": 0.0,
+"end_time": 9.58,
+"value": 0.5416576130789102
+},
+{
+"start_time": 9.58,
+"end_time": 19.16,
+"value": 0.4683184025714201
+},
+{
+"start_time": 19.16,
+"end_time": 28.74,
+"value": 0.42057174961685484
+},
+{
+"start_time": 28.74,
+"end_time": 38.32,
+"value": 0.2277132779452628
+},
+{
+"start_time": 38.32,
+"end_time": 47.9,
+"value": 0.1496320135912578
+},
+{
+"start_time": 47.9,
+"end_time": 57.48,
+"value": 0.11391944508161239
+},
+{
+"start_time": 57.48,
+"end_time": 67.06,
+"value": 0.11288517770955322
+},
+{
+"start_time": 67.06,
+"end_time": 76.64,
+"value": 0.2701873912645421
+},
+{
+"start_time": 76.64,
+"end_time": 86.22,
+"value": 0.5115535940764109
+},
+{
+"start_time": 86.22,
+"end_time": 95.8,
+"value": 0.05912986195570831
+},
+{
+"start_time": 95.8,
+"end_time": 105.38,
+"value": 0.02934247853250712
+},
+{
+"start_time": 105.38,
+"end_time": 114.96,
+"value": 0.023122089532612394
+},
+{
+"start_time": 114.96,
+"end_time": 124.54,
+"value": 0.03741517817479446
+},
+{
+"start_time": 124.54,
+"end_time": 134.12,
+"value": 0.06569605625654859
+},
+{
+"start_time": 134.12,
+"end_time": 143.7,
+"value": 0.06296658826200323
+},
+{
+"start_time": 143.7,
+"end_time": 153.28,
+"value": 0.06825814402365149
+},
+{
+"start_time": 153.28,
+"end_time": 162.86,
+"value": 0.06867553258782871
+},
+{
+"start_time": 162.86,
+"end_time": 172.44,
+"value": 0.17504787026610535
+},
+{
+"start_time": 172.44,
+"end_time": 182.02,
+"value": 0.092455977407176
+},
+{
+"start_time": 182.02,
+"end_time": 191.6,
+"value": 0.2174994107853663
+},
+{
+"start_time": 191.6,
+"end_time": 201.18,
+"value": 0.17120759561560092
+},
+{
+"start_time": 201.18,
+"end_time": 210.76,
+"value": 0.055552531272355064
+},
+{
+"start_time": 210.76,
+"end_time": 220.34,
+"value": 0.07091873582507809
+},
+{
+"start_time": 220.34,
+"end_time": 229.92,
+"value": 0.15246580790323122
+},
+{
+"start_time": 229.92,
+"end_time": 239.5,
+"value": 0.2306508738195347
+},
+{
+"start_time": 239.5,
+"end_time": 249.08,
+"value": 0.14433253652598685
+},
+{
+"start_time": 249.08,
+"end_time": 258.66,
+"value": 0.10047150372867882
+},
+{
+"start_time": 258.66,
+"end_time": 268.24,
+"value": 0.0718573395040705
+},
+{
+"start_time": 268.24,
+"end_time": 277.82,
+"value": 0.059011833698785716
+},
+{
+"start_time": 277.82,
+"end_time": 287.4,
+"value": 0.06671637180571817
+},
+{
+"start_time": 287.4,
+"end_time": 296.98,
+"value": 0.06349116847320492
+},
+{
+"start_time": 296.98,
+"end_time": 306.56,
+"value": 0.08215156916381099
+},
+{
+"start_time": 306.56,
+"end_time": 316.14,
+"value": 0.2494140515505196
+},
+{
+"start_time": 316.14,
+"end_time": 325.72,
+"value": 0.7377741644083559
+},
+{
+"start_time": 325.72,
+"end_time": 335.3,
+"value": 0.16882417447594963
+},
+{
+"start_time": 335.3,
+"end_time": 344.88,
+"value": 0.10244731507434533
+},
+{
+"start_time": 344.88,
+"end_time": 354.46,
+"value": 0.09557382250373475
+},
+{
+"start_time": 354.46,
+"end_time": 364.04,
+"value": 0.08578184180912612
+},
+{
+"start_time": 364.04,
+"end_time": 373.62,
+"value": 0.06385286635807483
+},
+{
+"start_time": 373.62,
+"end_time": 383.2,
+"value": 0.07077101309137857
+},
+{
+"start_time": 383.2,
+"end_time": 392.78,
+"value": 0.08825348844611856
+},
+{
+"start_time": 392.78,
+"end_time": 402.36,
+"value": 0.05693953404484881
+},
+{
+"start_time": 402.36,
+"end_time": 411.94,
+"value": 0.02948731094827071
+},
+{
+"start_time": 411.94,
+"end_time": 421.52,
+"value": 0.025888573587409272
+},
+{
+"start_time": 421.52,
+"end_time": 431.1,
+"value": 0.03396332227353591
+},
+{
+"start_time": 431.1,
+"end_time": 440.68,
+"value": 0.04433741466633031
+},
+{
+"start_time": 440.68,
+"end_time": 450.26,
+"value": 0.2222122282746618
+},
+{
+"start_time": 450.26,
+"end_time": 459.84,
+"value": 0.4049292156764531
+},
+{
+"start_time": 459.84,
+"end_time": 469.42,
+"value": 0.14625463960061336
+},
+{
+"start_time": 469.42,
+"end_time": 479.0,
+"value": 0.11260875669796303
+},
+{
+"start_time": 479.0,
+"end_time": 488.58,
+"value": 0.09621628937126851
+},
+{
+"start_time": 488.58,
+"end_time": 498.16,
+"value": 0.06974398400832899
+},
+{
+"start_time": 498.16,
+"end_time": 507.74,
+"value": 0.0598697250411811
+},
+{
+"start_time": 507.74,
+"end_time": 517.32,
+"value": 0.05829549297023243
+},
+{
+"start_time": 517.32,
+"end_time": 526.9,
+"value": 0.22152338304900915
+},
+{
+"start_time": 526.9,
+"end_time": 536.48,
+"value": 0.5433261678020389
+},
+{
+"start_time": 536.48,
+"end_time": 546.06,
+"value": 0.18107933908990542
+},
+{
+"start_time": 546.06,
+"end_time": 555.64,
+"value": 0.061974326288649816
+},
+{
+"start_time": 555.64,
+"end_time": 565.22,
+"value": 0.02850014659617606
+},
+{
+"start_time": 565.22,
+"end_time": 574.8,
+"value": 0.04480913621003512
+},
+{
+"start_time": 574.8,
+"end_time": 584.38,
+"value": 0.0691752160834382
+},
+{
+"start_time": 584.38,
+"end_time": 593.96,
+"value": 0.07051506585928842
+},
+{
+"start_time": 593.96,
+"end_time": 603.54,
+"value": 0.20177293268312507
+},
+{
+"start_time": 603.54,
+"end_time": 613.12,
+"value": 0.14906930950341993
+},
+{
+"start_time": 613.12,
+"end_time": 622.7,
+"value": 0.32370375185715944
+},
+{
+"start_time": 622.7,
+"end_time": 632.28,
+"value": 0.05497083604649435
+},
+{
+"start_time": 632.28,
+"end_time": 641.86,
+"value": 0.02984715136657085
+},
+{
+"start_time": 641.86,
+"end_time": 651.44,
+"value": 0.01689060570997801
+},
+{
+"start_time": 651.44,
+"end_time": 661.02,
+"value": 0.0111587220884881
+},
+{
+"start_time": 661.02,
+"end_time": 670.6,
+"value": 0.016506276718964222
+},
+{
+"start_time": 670.6,
+"end_time": 680.18,
+"value": 0.022843827713345415
+},
+{
+"start_time": 680.18,
+"end_time": 689.76,
+"value": 0.02708094218350851
+},
+{
+"start_time": 689.76,
+"end_time": 699.34,
+"value": 0.0364896933740415
+},
+{
+"start_time": 699.34,
+"end_time": 708.92,
+"value": 0.03962240653260497
+},
+{
+"start_time": 708.92,
+"end_time": 718.5,
+"value": 0.03889858596109358
+},
+{
+"start_time": 718.5,
+"end_time": 728.08,
+"value": 0.05145948290887744
+},
+{
+"start_time": 728.08,
+"end_time": 737.66,
+"value": 0.04128976181543752
+},
+{
+"start_time": 737.66,
+"end_time": 747.24,
+"value": 0.15362520022063206
+},
+{
+"start_time": 747.24,
+"end_time": 756.82,
+"value": 0.13593727073849243
+},
+{
+"start_time": 756.82,
+"end_time": 766.4,
+"value": 0.016773360421026534
+},
+{
+"start_time": 766.4,
+"end_time": 775.98,
+"value": 0.006514043636296001
+},
+{
+"start_time": 775.98,
+"end_time": 785.56,
+"value": 0.02270715815515304
+},
+{
+"start_time": 785.56,
+"end_time": 795.14,
+"value": 0.04231200146674889
+},
+{
+"start_time": 795.14,
+"end_time": 804.72,
+"value": 0.03419901229173505
+},
+{
+"start_time": 804.72,
+"end_time": 814.3,
+"value": 0.05318639373419386
+},
+{
+"start_time": 814.3,
+"end_time": 823.88,
+"value": 0.20770114968809575
+},
+{
+"start_time": 823.88,
+"end_time": 833.46,
+"value": 1.0
+},
+{
+"start_time": 833.46,
+"end_time": 843.04,
+"value": 0.13170023123334784
+},
+{
+"start_time": 843.04,
+"end_time": 852.62,
+"value": 0.0432331466258747
+},
+{
+"start_time": 852.62,
+"end_time": 862.2,
+"value": 0.014550347762096166
+},
+{
+"start_time": 862.2,
+"end_time": 871.78,
+"value": 0.0
+},
+{
+"start_time": 871.78,
+"end_time": 881.36,
+"value": 0.031812500927431805
+},
+{
+"start_time": 881.36,
+"end_time": 890.94,
+"value": 0.04223378796410224
+},
+{
+"start_time": 890.94,
+"end_time": 900.52,
+"value": 0.027238493664079495
+},
+{
+"start_time": 900.52,
+"end_time": 910.1,
+"value": 0.06545213674520622
+},
+{
+"start_time": 910.1,
+"end_time": 919.68,
+"value": 0.12557037498747511
+},
+{
+"start_time": 919.68,
+"end_time": 929.26,
+"value": 0.13618498847743937
+},
+{
+"start_time": 929.26,
+"end_time": 938.84,
+"value": 0.06427951726676143
+},
+{
+"start_time": 938.84,
+"end_time": 948.42,
+"value": 0.04697215186581705
+},
+{
+"start_time": 948.42,
+"end_time": 958.0,
+"value": 0.073816183767214
+}
+]
+}

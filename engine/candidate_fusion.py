@@ -110,13 +110,21 @@ def merge(items, found):
 
 
 def fuse(transcript, baseline, editorial, *, audio=None, count=5, minimum=15.0, maximum=60.0, spans_per_story=3,
-         allow_multicut=True, picks_first=True):
+         allow_multicut=True, picks_first=True, replay=None, structure=False, visual=None, excluded=()):
+    """`replay` (validated Most Replayed evidence, EVD-035) adds its peaks as nominations only; `structure` adds the
+    report-only diagnostics (EDT-033), with `visual(start, seconds)` for the opening picture; `excluded` source intervals
+    (already used or rejected) are never recommended. Without them the result is the frozen Sprint 22 one."""
     started = time.monotonic()
     items = ld.phrases(transcript)
     duration = float(transcript["source"]["durationSeconds"])
     weight = er.weight_for(items)
     found = gather(items, transcript, baseline, editorial)
     stories = merge(items, found)
+    nominated = []
+    if replay:
+        from . import replay as audience
+        nominated = audience.nominations(items, replay, minimum=minimum, maximum=maximum)
+        stories = attach(items, stories, nominated)
     refined = []
     for group in stories:
         sources = sorted({c["source"] for c in group})
@@ -141,8 +149,18 @@ def fuse(transcript, baseline, editorial, *, audio=None, count=5, minimum=15.0, 
                 best = dict(choice, original=[round(items[first]["start"], 3), round(items[last]["end"], 3)])
         if best is None:
             continue
+        if excluded and any(ld.overlap((a, b), (float(x), float(y))) > 0 for a, b in best["cuts"] for x, y in excluded):
+            continue
         best.update(sources=sources, pickedBy=sorted({c["source"] for c in group if c["picked"]}), proposals=len(group),
                     tried=tried)
+        peaks = sorted({(c["replayPeak"]["startSeconds"], c["replayPeak"]["endSeconds"], c["replayPeak"]["value"])
+                        for c in group if c.get("replayPeak")})
+        if peaks:
+            # Kept for the report only: replay intensity never enters the rank value or the gates.
+            best["replayPeaks"] = [dict(startSeconds=a, endSeconds=b, value=v) for a, b, v in peaks]
+        if structure:
+            from . import structure as diagnostics
+            best["structure"] = diagnostics.diagnose(items, best["cuts"], audio, visual)
         refined.append(best)
     # Distinctive content on one scale for every refined candidate, whichever selector proposed it.
     for item in refined:
@@ -173,6 +191,19 @@ def fuse(transcript, baseline, editorial, *, audio=None, count=5, minimum=15.0, 
     held = sorted([x for x in refined if not x["admissible"]], key=lambda x: -x["rankValue"])
     third = lambda xs: [sum(1 for x in xs if min(2, int(3*x["begin"]/duration)) == k) for k in range(3)]
     recommendations = [output(items, x, n, duration) for n, x in enumerate(chosen, 1)]
+    extra = {}
+    if replay:
+        from . import replay as audience
+        extra["replayHeatmap"] = dict(
+            source=replay.get("source"), videoId=replay.get("videoId"), markers=len(replay.get("markers") or []),
+            peaks=audience.peaks(replay), nominations=len(nominated),
+            storiesWithPeak=sum(1 for x in refined if x.get("replayPeaks")),
+            recommendedWithPeak=sum(1 for x in chosen if x.get("replayPeaks")),
+            note="Peaks only nominate places to look; intensity is not a score and never ranks or approves a clip.")
+    if excluded:
+        extra["excluded"] = [[float(x), float(y)] for x, y in excluded]
+    if structure:
+        extra["structure"] = dict(visual=visual is not None, note="report-only diagnostics (EDT-033); they never gate or rank")
     return dict(
         version=VERSION, complete=True, origin=dict(kind="deterministic", model=MODEL_ID, prompt=f"{VERSION}+{er.VERSION}", rows=None),
         source=dict(transcript.get("source", {})),
@@ -189,6 +220,7 @@ def fuse(transcript, baseline, editorial, *, audio=None, count=5, minimum=15.0, 
         if len(chosen) < count else None,
         note="Rank values order candidates inside the gates; they are not calibrated confidence or predicted views. Visual payoff "
              "is not read (EDT-023).",
+        **extra,
         elapsedSeconds=round(time.monotonic()-started, 3))
 
 
@@ -210,7 +242,104 @@ def output(items, x, rank, duration):
                                     evidence=dims["ending"]["evidence"]),
                         **({"joins": dims["joins"]} if dims.get("joins") else {})),
         narrativeFlags=er.plain_flags(dims), admissible=x["admissible"],
-        text=" … ".join(" ".join(p["text"] for p in items[a:b+1]) for a, b in x["pieces"]))
+        text=" … ".join(" ".join(p["text"] for p in items[a:b+1]) for a, b in x["pieces"]),
+        **({"replayPeaks": x["replayPeaks"]} if x.get("replayPeaks") else {}),
+        **({"structure": x["structure"]} if "structure" in x else {}))
+
+def attach(items, stories, nominated):
+    """Replay nominations join the existing story they overlap by more than `MERGE_OVERLAP`, or else form stories of their
+    own. Unlike `merge`, a nomination never bridges two existing stories into one."""
+    span = lambda c: (items[c["span"][0]]["start"], items[c["span"][1]]["end"])
+    stories = [list(g) for g in stories]
+    alone = []
+    for c in nominated:
+        here = span(c)
+        best, share = None, MERGE_OVERLAP
+        for group in stories:
+            value = max(ld.overlap(here, span(o)) for o in group if o["source"] != "replay-heatmap") \
+                if any(o["source"] != "replay-heatmap" for o in group) else 0.0
+            if value > share:
+                best, share = group, value
+        if best is not None:
+            best.append(c)
+        else:
+            alone.append(c)
+    return stories+merge(items, alone) if alone else stories
+
+
+SMART_SOURCE = "smart-offline"
+
+
+def smart_result(transcript, fused, items=None):
+    """A fusion result in the shape Studio reads from the other selectors (`highlights.build`): one cut per clip, rows
+    for captions, plain reasons, no request counts. `score` is the rank value: an order, not confidence or views."""
+    items = items or ld.phrases(transcript)
+    index = {p["id"]: p for p in items}
+    recommendations = []
+    for r in fused["recommendations"]:
+        first, last = index[r["startPhrase"]], index[r["endPhrase"]]
+        flags = list(r["narrativeFlags"])+[f for f in (r.get("structure") or {}).get("flags", []) if f not in r["narrativeFlags"]]
+        picked = ", ".join(r["pickedBy"]) if r["pickedBy"] else "neither selector's final pick"
+        reason = (f"smart offline: proposed by {', '.join(r['sources'])} ({picked}); refined to {r['refinement']}; "
+                  f"ending {r['dimensions']['ending']['verdict']}, context {r['dimensions']['context']['verdict']}")
+        if r.get("replayPeaks"):
+            reason += "; viewers replayed this part on YouTube (where to look, not a score)"
+        recommendations.append(dict(
+            rank=r["rank"], title=" ".join(first["text"].split()[:8]), topic="", score=r["rankValue"], reason=reason,
+            startSeconds=r["startSeconds"], endSeconds=r["endSeconds"], durationSeconds=r["durationSeconds"],
+            startRow=f"r{first['row']:05d}", endRow=f"r{last['row']:05d}", startPhrase=r["startPhrase"], endPhrase=r["endPhrase"],
+            third=r["third"], measuredEdges=first["timing"] == "word" and last["timing"] == "word", text=r["text"],
+            source=SMART_SOURCE, narrativeFlags=flags, refinement=r["refinement"], sources=r["sources"], pickedBy=r["pickedBy"],
+            dimensions=r["dimensions"], **{k: r[k] for k in ("replayPeaks", "structure") if k in r}))
+    source = fused["source"]
+    return dict(
+        version=VERSION, complete=True, origin=dict(fused["origin"], kind="deterministic"), source=source,
+        limits=fused["limits"], recommendations=recommendations, held=fused["held"],
+        windows=[dict(index=0, state="read", startSeconds=items[0]["start"] if items else 0.0,
+                      endSeconds=items[-1]["end"] if items else 0.0, rows=len(items))],
+        coverage=dict(fused["coverage"], stories=fused["stories"], refined=fused["refined"], admissible=fused["admissible"]),
+        shortfall=fused["shortfall"], requests=dict(made=0, reused=0, waiting=0, failed=0, abandoned=0, retried=0),
+        deferredUntil=None, automaticRetry=True, providerFailure=None, inputs=fused["inputs"],
+        **{k: fused[k] for k in ("replayHeatmap", "excluded", "structure") if k in fused},
+        note="Smart offline (opt-in): both local selectors, boundary refinement and the context and ending gates. No model, "
+             "no network. Rank values order clips; they are not confidence or predicted views.",
+        elapsedSeconds=fused["elapsedSeconds"])
+
+
+def execute_smart(args, transcript, excluded=()):
+    """`engine highlights --smart`: density-v1 and editorial-v1 run here, fused, one cut per clip. Never contacts a
+    provider. With `--heatmap`, saved Most Replayed evidence (EVD-035) is revalidated and adds nominations only."""
+    from . import replay as audience
+    from . import structure as diagnostics
+    clock = time.monotonic()
+    duration = float(transcript["source"]["durationSeconds"])
+    ffmpeg = getattr(args, "ffmpeg", "ffmpeg")
+    audio, used = None, dict(used=False, reactions=False, seconds={}, events=0)
+    if getattr(args, "source", None):
+        audio, used = ld.evidence(args.source, duration, True, ffmpeg)
+    heat = None
+    heatmap = getattr(args, "heatmap", None)
+    if heatmap and Path(heatmap).is_file():
+        heat = audience.revalidate(json.loads(Path(heatmap).read_text(encoding="utf-8")), duration)
+    visual = (lambda start, seconds: diagnostics.visual_activity(args.source, start, seconds, ffmpeg)) \
+        if getattr(args, "source", None) else None
+    baseline = run_baseline(transcript, count=args.clips, minimum=args.min_duration, maximum=args.max_duration, excluded=excluded)
+    editorial = ld.discover(transcript, count=args.clips, minimum=args.min_duration, maximum=args.max_duration, excluded=excluded,
+                            audio=audio)
+    fused = fuse(transcript, baseline, editorial, audio=audio, count=args.clips, minimum=args.min_duration,
+                 maximum=args.max_duration, allow_multicut=False, replay=heat, structure=True, visual=visual, excluded=excluded)
+    result = smart_result(transcript, fused)
+    result["audio"] = used
+    result["replayHeatmapUsed"] = heat is not None
+    result["elapsedSeconds"] = round(time.monotonic()-clock, 3)
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(json.dumps(dict(source=SMART_SOURCE, model=MODEL_ID, complete=True,
+                          recommendations=[[r["rank"], r["startSeconds"], r["endSeconds"], r["score"], r["narrativeFlags"]]
+                                           for r in result["recommendations"]],
+                          replayHeatmap=heat is not None, elapsed=result["elapsedSeconds"]), ensure_ascii=False))
+    return 0
 
 
 def cached_audio(loudness=None, events=None):

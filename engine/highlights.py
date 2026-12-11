@@ -802,7 +802,9 @@ def arguments(cmd):
     cmd.add_argument("--local", action="store_true", help="Ask the local model configured by CLIPR_LOCAL_SELECTOR_MODEL (experimental, no network)")
     cmd.add_argument("--deterministic", action="store_true", help="A no-model rule over the same candidates, for comparison")
     cmd.add_argument("--editorial", action="store_true", help="Local editorial discovery: no model, whole source, one scale (Sprint 21, opt-in)")
-    cmd.add_argument("--source", type=Path, help="With --editorial: the authorised local media, for loudness, pauses and reactions")
+    cmd.add_argument("--smart", action="store_true", help="Smart offline: both local selectors fused with boundary refinement and gates (no model, opt-in)")
+    cmd.add_argument("--source", type=Path, help="With --editorial or --smart: the authorised local media, for loudness, pauses and reactions")
+    cmd.add_argument("--heatmap", type=Path, help="With --smart: saved YouTube Most Replayed evidence; adds nominations only, never a score")
     cmd.add_argument("--confirm-provider-requests", type=int, default=0, help="With --live: the most requests this run may make")
     cmd.add_argument("--clips", type=int, default=5)
     cmd.add_argument("--min-duration", type=float, default=15)
@@ -828,6 +830,9 @@ def execute(args):
         print(json.dumps(dict(rows=len(row_list), windows=len(spans), requests=len(spans), bytesPerRequest=sizes, bytesTotal=sum(sizes),
                               spans=[[row_list[a]["start"], row_list[b]["end"]] for a, b in spans])))
         return 0
+    if args.smart:
+        from . import candidate_fusion
+        return candidate_fusion.execute_smart(args, transcript, excluded)
     if args.editorial:
         from . import local_discovery
         return local_discovery.execute(args, transcript, excluded)
