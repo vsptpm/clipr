@@ -848,3 +848,17 @@ NASA HWHAP 418 (65.6 min, existing fixture, MP3 hash verified, copied into MOV w
 | Fusion, Malayalam rules (before EDT-034) | same run | not measured | 54 stories, 0 pass, 0 recommended |
 
 Development evidence: the `show-housekeeping` context cue was tuned on this episode. No human ratings. Kochi vlog (Malayalam) frozen run after the change: output identical apart from run IDs and timings. Evidence: `storage/validation/sprint24/`. [SPRINT_24.md](SPRINT_24.md)
+
+## EVL-022 English podcast through live Studio — December 11, 2026
+
+The Linux Foundation, "Should Open Source Developers Worry About EU Cyber Resilience Act?" (CC BY, 1698.9 s, two speakers, remote interview). Live Studio on `dc15cbc`, Mac arm64, normal workflow, no provider. Memory: one-second samples of the worker process tree.
+
+| Stage | Wall time | Peak memory | Result |
+| --- | ---: | ---: | --- |
+| 480p download | 32.7 s | 172 MB | 114.4 MiB, 854 × 480 |
+| Local Whisper Small transcript, English, word timings | 290.4 s | 1,687 MB | 486 segments, speech in 93 % of the source |
+| Smart offline editorial stage | 8.3 s | 1,074 MB | 46 stories (18/15/13), 10 pass, 5 recommended (4/0/1) |
+| Smart offline job in total | 298.7 s | 1,687 MB | 5 pending clips |
+
+No human ratings yet; owner decisions pending. Evidence: `storage/validation/evl022/`. [SPRINT_25.md](SPRINT_25.md#evl-022-run-december-11-owner-approved-clips-ready-for-review)
+

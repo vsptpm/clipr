@@ -4,6 +4,14 @@ Updated December 11, 2026 (sprint 25).
 
 ## Current checkpoint
 
+- **EVL-022 run, December 11 (owner approved source): 5 English podcast clips are ready for owner review.**
+  - **Source:** The Linux Foundation interview, CC BY. Credit The Linux Foundation and link the original on published clips.
+  - **Workflow:** the normal one on `dc15cbc` (Create project, English, Podcast, 480p, Smart offline, 5 clips, 60 s, Automatic layout, Minimal captions).
+  - **Timing:** download 32.7 s; transcript 290.4 s (peak 1.69 GB); editorial 8.3 s (peak 1.07 GB).
+  - **Results:** 46 stories, 10 passed the gates, 5 recommended (4/0/1 by third). No Gemini request.
+  - **Observations (not ratings):** clip 2 is the closing thanks (EDT-038, new); clip 1 ends on a set-up (EDT-035).
+  - **Next:** owner decisions in Studio, then the acceptance checklist.
+
 - **Sprint 25, December 11: final MVP acceptance (target: personal release Monday December 14).**
   - **Live:** `dc15cbc` stays live (sprint 24 rollout accepted). No restart, no code change.
   - **EVL-022:** proposed source awaiting owner approval: The Linux Foundation interview (https://www.youtube.com/watch?v=6in8reiDPPg, 28:19, CC BY shown on the watch page).

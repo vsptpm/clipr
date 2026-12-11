@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Sprint 25 (December 11): final MVP acceptance prepared for the December 14 personal release. Owner review of [SPRINT_25.md](SPRINT_25.md) and [MVP_GUIDE.md](MVP_GUIDE.md) and approval of the EVL-022 source, then the EVL-022 run and the checklist. Live Studio on `dc15cbc`.
+- **Next checkpoint:** EVL-022 run done (December 11): 5 Smart offline clips from The Linux Foundation interview are pending owner review in Studio; then the acceptance checklist in [SPRINT_25.md](SPRINT_25.md). Live Studio on `dc15cbc`.
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,27 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 11, 2026 · EVL-022 run on The Linux Foundation interview (owner approved)
+
+- **Licence:** CC BY, as read from the public watch page. The attribution requirement is recorded in `storage/validation/evl022/licence.txt`.
+- **Source check:** frames and audio show no music intro; the host speaks from 1.3 s. It is a remote interview with both speakers visible, in split and framed windows. The talk ends with the closing thanks at 1696.6 s.
+- **Normal workflow through the Studio API, the same calls the form makes:**
+  - oEmbed preflight;
+  - Create project (English, Podcast, 5 clips, 15–60 s, Minimal captions);
+  - 480p download;
+  - Smart offline with the confirmation's payload.
+- **Timing and memory:** the download took 32.7 s and Smart offline 298.7 s (transcript 290.4 s, editorial 8.3 s). Peak memory was 1.69 GB during transcription and 1.07 GB during the editorial stage.
+- **Results:**
+  - 46 stories, 10 passed, 5 recommended (4/0/1 by third);
+  - 15 stories held back, mostly because the ending was not established (12);
+  - all clips pending, with Automatic layout and Minimal captions.
+- **Preservation:** other projects untouched (9 projects and 44 clips now, from 8 and 39); source hash recorded; no provider call (ledger 20 before and after).
+- **Observations:**
+  - clip 2 is the closing thanks (EDT-038 added);
+  - clip 1 ends on a set-up (EDT-035 pattern).
+  - No rule change.
+- **Roadmap:** EVL-022 in progress; counts 247 tasks, 164 open.
 
 ## December 11, 2026 · Sprint 25: final MVP acceptance preparation
 

@@ -1,12 +1,12 @@
 # Sprint 25 — final MVP acceptance
 
-December 11, 2026. Target: personal MVP release on Monday, December 14, 2026. Tasks: EVL-022, EVL-013 (readiness review). New: EDT-037.
+December 11, 2026. Target: personal MVP release on Monday, December 14, 2026. Tasks: EVL-022, EVL-013 (readiness review). New: EDT-037, EDT-038.
 
 - **Live build:** `dc15cbc` (sprint 24 rollout accepted by the owner). No restart.
 - **Constraints kept:** no code change, no Gemini request, no model, no dependency.
 - **Owner-facing guide:** [MVP_GUIDE.md](MVP_GUIDE.md) holds daily use, recommended settings, known limitations, backup, recovery and rollback.
 
-## 1. EVL-022: proposed English podcast (awaiting owner approval)
+## 1. EVL-022: English podcast (source approved by the owner; run below)
 
 **Recommended source:**
 - **Video:** https://www.youtube.com/watch?v=6in8reiDPPg, "Should Open Source Developers Worry About EU Cyber Resilience Act?", from The Linux Foundation's own channel.
@@ -42,6 +42,76 @@ December 11, 2026. Target: personal MVP release on Monday, December 14, 2026. Ta
 - exports.
 
 I can run the Studio steps on the owner's behalf once the source is approved. That is an approved download, not a provider request.
+
+## EVL-022 run, December 11 (owner approved): clips ready for review
+
+**Source and permission**
+- **Video:** https://www.youtube.com/watch?v=6in8reiDPPg, The Linux Foundation, "Should Open Source Developers Worry About EU Cyber Resilience Act?".
+- **Licence:** "Creative Commons Attribution license (reuse allowed)" on the public watch page.
+- **Attribution required on any published clip:** credit "The Linux Foundation", link the original, and say the clip was edited.
+- **Evidence:** `storage/validation/evl022/licence.txt`. The source hash is in `source.sha256`; the source is unchanged.
+
+**Opening, music and speakers** (15 frames: `opening-and-speakers.jpg`; audio levels; transcript)
+- **Opening:**
+  - silent until 2.3 s, and the first words come at 1.3 s ("In today's episode, we will dive deep into how the CRA…");
+  - no music intro;
+  - the first frame is blank grey, and the host is alone on camera from about 3 s, with a name caption from about 8 s.
+- **Speakers:**
+  - from about 60 s it is a remote interview: host and guest side by side, or the guest alone in a framed window on a purple background;
+  - both speakers are visible throughout.
+  - The framed and split pictures are a harder case for Automatic vertical framing, and it is not checked until preview or export.
+- **Ending:** speech ends at 1696.6 s on "Thank you very much."
+
+**Workflow:**
+- Same as the form:
+  - the metadata preflight (oEmbed);
+  - **Create project**: English, Podcast, 5 clips, 15–60 s, Minimal captions, normalised audio;
+  - 480p download with the permission box;
+  - Smart offline (`selector: smart`, `buildClips: false`, the confirmation's payload).
+- Project `e2757cdf647d49cdb29845bb4799b791`.
+- No Gemini request: the provider ledger has 20 calls before and after.
+
+| Measure | Result |
+| --- | --- |
+| Download (480p, 854 × 480, 114.4 MiB, 1698.9 s) | 32.7 s; peak 172 MB |
+| Local Whisper transcript (English, word timings, 5 parts) | 290.4 s (about 5.9 times faster than real time); peak 1,687 MB (worker tree; the recogniser alone 1,641 MB) |
+| Editorial processing (both selectors, audio evidence, refinement, gates, ranking) | 8.3 s job stage (7.96 s inside the engine; audio reactions 6.4 s, loudness 0.9 s); peak 1,074 MB |
+| Whole Smart offline job | 298.7 s |
+| Transcript coverage | 486 segments, all with word timings; speech in 1,573.5 of 1,699 s (93 %); detected English |
+| Stories by third | 18 / 15 / 13 (46 refined) |
+| Passed ending and context gates | 10 (8 / 0 / 2 by third) |
+| Filtered | 36 stories failed a gate; 5 that passed were not needed for 5 clips |
+| Recommended | 5 of 5 (4 / 0 / 1 by third) |
+| Most Replayed | none supplied by YouTube for this video |
+
+Peak memory comes from one-second samples of the Studio worker and its children (`memory.csv`, `memory_sampler.sh`).
+
+**Why the 15 held-back stories failed:**
+- ending not established from the transcript: 12;
+- starts mid-sentence: 5;
+- ends mid-sentence: 3;
+- starts on a connective: 2;
+- one each: last phrase belongs to the next topic, starts on a continuing word, starts on a reference, starts after an edit, several early references.
+
+**The five clips** (all pending, labelled `smart-offline`, Automatic layout, Minimal captions):
+
+| # | Span | Opening | Ending | Warnings |
+| --- | --- | --- | --- | --- |
+| 1 | 307.2–335.3 s (28.1 s) | "At the same time, somebody may donate some money…"; setup recovered | "So there are two different aspects." complete (sentence end, sound in the gap) | Sound after the last word is not transcribed |
+| 2 | 1671.7–1697.4 s (25.6 s) | "Michael, thank you so much for joining me today…" (mid-flow) | "Thank you very much." complete (end of source) | None from the checks |
+| 3 | 461.5–480.9 s (19.5 s) | "Now there's still some things about, hey, are there worries…" | "…close up some of those loopholes." complete | Context concern: several early references |
+| 4 | 351.2–407.6 s (56.4 s) | "You offer a commercial offering to a company…"; a question | "…That's on the open source." complete | None |
+| 5 | 240.2–255.9 s (15.7 s) | "So they obviously saw…" | "…you're off the hook for this." complete | Starts on a connective; several early references |
+
+No structural diagnostic (late first word, dead tail, flat stretch) flagged any clip.
+
+**Development readings, not ratings:** the owner's decisions are the evaluation.
+- **Clip 2 is the show's closing thanks.** The housekeeping check needs two such phrases, so one closing passage is not caught. Recorded as EDT-038, not tuned.
+- **Clip 1 ends on a set-up** ("So there are two different aspects."), the EDT-035 pattern.
+- **Nothing came from the middle third:** none of its 15 stories passed.
+- **Fewer would have been better:** all five slots filled because 10 stories passed. If the owner rejects clips 1 and 2, that shows fewer should have been offered.
+
+**Next:** the owner reviews in Studio (approve, reject with reasons, edit, export with attribution). No rating sheet, and no rule change before those decisions.
 
 ## 2. Release readiness
 
@@ -118,9 +188,9 @@ None is an MVP blocker, so none is implemented in this sprint.
 The owner ticks each item through normal use. An unticked item stays open, and nothing is assumed.
 
 **English podcast**
-- [ ] EVL-022 source approved.
-- [ ] Project created with **Create project** (English, Podcast, 5 clips, 60 s); 480p download completed.
-- [ ] Smart offline completed. The job detail shows stories, passes and recommendations.
+- [x] EVL-022 source approved (owner, December 11).
+- [x] Project created with **Create project** (English, Podcast, 5 clips, 60 s); 480p download completed (run by Claude on the owner's instruction).
+- [x] Smart offline completed: 5 of 5, 46 stories, 10 pass.
 - [ ] Clips decided: at least one approved, or rejections recorded with reasons.
 - [ ] At least one clip exported: 1080 × 1920, captions readable (two lines at most), audio normal, Automatic layout acceptable.
 
