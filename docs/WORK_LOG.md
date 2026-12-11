@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint:** Development paused (December 11). The isolated dev Studio (3020, release `rc2-5c4ea9c30e50`) is in owner production testing. Stable release blockers before any rollout: INF-021, INF-022, TST-012. Start and stop with `~/Clipr/bin/clipr`. Do not update the checkout at `~/Projects/clipr` while the live Studio runs from it. Before that: editorial intelligence programme done (December 11): owner decisions on EVL-022 and a fresh vlog next (EVL-026). Earlier: Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
+- **Next checkpoint:** Development frozen (December 11, session concluded). The isolated dev Studio (3020, release `rc3-65957fbfd6c4`) is in owner production testing. Stable release blockers before any rollout: INF-021, INF-022, TST-012. Start and stop with `~/Clipr/bin/clipr`. Do not update the checkout at `~/Projects/clipr` while the live Studio runs from it. Before that: editorial intelligence programme done (December 11): owner decisions on EVL-022 and a fresh vlog next (EVL-026). Earlier: Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
 - **Code baseline:** `0b0e707` provides the V2 observation contract used in the Travel verification. The editorial evaluation reuses the existing exported files and saved analysis.
@@ -11,6 +11,19 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 11, 2026 · Session concluded; development frozen
+
+- **Owner accepted** the rc3 restart and verification report, and UIX-057 (completed).
+- **State at close:**
+  - **Releases:** `rc2-5c4ea9c30e50` and `rc3-65957fbfd6c4` in `~/Clipr/releases`.
+  - **Running:** dev on rc3 (8020/3020).
+  - **Stopped:** stable and experimental, on rc2.
+  - **Untouched:** the live Studio (8010/3011, `dc15cbc`, PIDs 7943 to 7945) and the checkout at `~/Projects/clipr` (`8312b56`).
+  - **Branch:** `isolation` carries everything pushed to `origin/main`. The worktrees `.claude/worktrees/isolation` and `captions-fit` remain.
+- **Pending:** INF-021, INF-022 and TST-012 (stable release blockers); UIX-056; the live migration (needs approval).
+- **Preserved:** all projects, exports, releases and backups. No service was restarted after the rc3 start.
+- **Provider usage today in these steps:** none (no Gemini, no YouTube API, no model download, no new dependency).
 
 ## December 11, 2026 · Dev Studio restarted on rc3; UIX-057 verified there (owner approved)
 

@@ -1,8 +1,16 @@
 # Clipr project status
 
-Updated December 11, 2026 (dev Studio on rc3 with UIX-057; development paused).
+Updated December 11, 2026 (session concluded; development frozen).
 
 ## Current checkpoint
+
+- **Session concluded, December 11, 2026. Development frozen.**
+  - **Running:** the isolated dev Studio on release `rc3-65957fbfd6c4` (http://127.0.0.1:3020) for owner production testing.
+  - **Stopped:** the stable and experimental test environments.
+  - **Accepted:** UIX-057.
+  - **Stable release blockers pending:** INF-021, INF-022, TST-012.
+  - **Untouched:** the live Studio (8010/3011, `dc15cbc`) and its checkout (`8312b56`).
+  - **Preserved:** `v0.1.0-mvp` and `~/CliprBackups/v0.1.0-mvp-20261211`, dev snapshots in `~/Clipr/environments/dev/backups/`, the pre-isolation dev storage and its snapshots in `storage/dev/sprint26/backups/`, and the staged Mannan copy in `storage/dev/restore-mannan-staged/`.
 
 - **Dev Studio on rc3, December 11 (owner approved).** http://127.0.0.1:3020 runs release `rc3-65957fbfd6c4`: rc2 plus the original YouTube URL in the project header, copyable (UIX-057). The restart followed the usual procedure (snapshot `pre-rc3-65957fbfd6c4-20261211-233458`, verified; unchanged after the stop). Projects, clips, captions, decisions and exports are unchanged. The Kochi excerpt sample now links to https://youtu.be/4Xm_oTR58Jo. INF-021, INF-022 and TST-012 stay pending. The live Studio is untouched.
 
