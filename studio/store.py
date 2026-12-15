@@ -78,6 +78,9 @@ def database():
         );
         CREATE UNIQUE INDEX IF NOT EXISTS one_live_job
           ON jobs(project,kind) WHERE state IN ('queued','running','cancelling');
+        CREATE TABLE IF NOT EXISTS publishing (clip TEXT PRIMARY KEY, data TEXT NOT NULL, updated REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS brand_profiles (id TEXT PRIMARY KEY, data TEXT NOT NULL, updated REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS publishing_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
         """)
         with conn:
             yield conn

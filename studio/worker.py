@@ -126,7 +126,8 @@ def claim():
                          (time.time(),)).fetchone()
         if job:
             stage = {"analysis":"selecting-clips","transcript-highlights":"building-transcript",
-                     "source-download":"downloading-source"}.get(job["kind"],"rendering-media")
+                     "source-download":"downloading-source",
+                     "publishing-metadata":"writing-publishing-text"}.get(job["kind"],"rendering-media")
             db.execute("DELETE FROM job_schedule WHERE job=?",(job["id"],))
             transition(db,job["id"],"running",stage)
         return job
@@ -191,6 +192,9 @@ def execute(job):
         return run_download(job)
     if job["kind"]=="transcript-highlights":
         return run_transcript_highlights(job)
+    if job["kind"]=="publishing-metadata":
+        from . import publishing                # one text request for a finished clip (PUB-001); no media work
+        return publishing.run(job)
     if job["kind"]!="analysis":
         return run_job(job)
     pending = root()/"jobs"/job["id"]/f"cache-{uuid4().hex}.pending"

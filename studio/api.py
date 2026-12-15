@@ -37,6 +37,8 @@ load_settings()
 from engine import runtime                    # INF-020: refuse other environments' storage, record the code identity
 runtime.begin("api")
 app = FastAPI(title="Clipr Studio")
+from . import publishing                      # Publishing Package routes (PUB-001…PUB-006)
+app.include_router(publishing.router)
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=["localhost","127.0.0.1","testserver"])
 # The browser uploads media straight to this API because the Next.js proxy truncates bodies above 10 MB.
 app.add_middleware(CORSMiddleware,allow_methods=["POST"],allow_origin_regex=os.getenv(
@@ -568,7 +570,8 @@ def summary(db,row):
     # shows, as activity. Earlier exports and the clips are untouched by a later failure.
     latest = db.execute("SELECT state,stage,kind,json_extract(payload,'$.localOnly') AS localOnly,"
                         "json_extract(payload,'$.selector') AS selector FROM jobs WHERE project=? "
-                        "AND NOT (kind='render' AND state IN ('failed','cancelled')) ORDER BY created DESC LIMIT 1",
+                        "AND NOT (kind='render' AND state IN ('failed','cancelled')) AND kind!='publishing-metadata' "
+                        "ORDER BY created DESC LIMIT 1",
                         (row["id"],)).fetchone()
     value["status"] = dict(state=latest["state"],stage=latest["stage"]) if latest else None
     areas = {"source":("source-download",),"analysis":("analysis","transcript-highlights"),"export":("render",)}
@@ -786,11 +789,12 @@ def delete_project(key: str):
         db.execute("DELETE FROM export_outdated WHERE clip IN (SELECT id FROM clips WHERE project=?)",(key,))
         db.execute("DELETE FROM export_identity WHERE clip IN (SELECT id FROM clips WHERE project=?)",(key,))
         db.execute("DELETE FROM project_links WHERE project=?",(key,))
+        publishing_folders = publishing.forget(db,key)
         for table in ("jobs","clips","asset_metadata","layout_plans"):
             db.execute(f"DELETE FROM {table} WHERE project=?",(key,))
         db.execute("DELETE FROM projects WHERE id=?",(key,))
     from .store import download_staging
-    folders = [root()/"assets"/key,download_staging(key),*(root()/"jobs"/job for job in jobs)]
+    folders = [root()/"assets"/key,download_staging(key),*(root()/"jobs"/job for job in jobs),*publishing_folders]
     freed = sum(path.stat().st_size for folder in folders if folder.is_dir() for path in folder.rglob("*") if path.is_file())
     for folder in folders:
         shutil.rmtree(folder,ignore_errors=True)
@@ -1713,7 +1717,7 @@ def reveal_media(key: str):
 
 
 @app.get("/api/clips/{key}/media")
-def media(key: str):
+def media(key: str, download: bool = False):
     with database() as db:
         row = required(db,"clips",key)
         if not row["media"]:
@@ -1721,7 +1725,11 @@ def media(key: str):
         path = root()/"jobs"/row["media"]
         if not path.is_file():
             raise HTTPException(404,"Export unavailable")
-    return FileResponse(path,media_type="video/mp4",headers={"Cache-Control":"no-store"})
+    headers = {"Cache-Control":"no-store"}
+    if download:
+        # A saved file is named after the clip, not "media.mp4" (PUB-006). The stored path and the bytes are the same.
+        headers.update(publishing.download_headers(key))
+    return FileResponse(path,media_type="video/mp4",headers=headers)
 
 
 @app.get("/api/projects/{key}/cache")

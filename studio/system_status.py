@@ -19,7 +19,8 @@ STORAGE_TTL = 60
 BACKUP_STALE_DAYS = 7
 JOB_STATES = ("queued", "running", "cancelling", "completed", "cancelled", "failed")
 KIND_NAMES = {"analysis": "Video analysis", "transcript-highlights": "Transcript and highlights",
-              "source-download": "Source download", "render": "Export"}
+              "source-download": "Source download", "render": "Export",
+              "publishing-metadata": "Publishing text"}
 MEDIA = {".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi", ".mp3", ".m4a", ".wav", ".aac", ".flac", ".srt", ".vtt"}
 IMAGES = {".jpg", ".jpeg", ".png", ".webp"}
 
