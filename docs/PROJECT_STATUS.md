@@ -1,8 +1,16 @@
 # Clipr project status
 
-Updated December 11, 2026 (session concluded; development frozen).
+Updated December 15, 2026 (owner request on the Windows computer; the December 11 freeze is lifted for it).
 
 ## Current checkpoint
+
+- **December 15, 2026 · Resumable downloads, redownload, larger previews, design pass (SRC-006, SRC-007, SRC-008, UIX-058, UIX-059).**
+  - **Why 1080p downloads broke:** a 512 MiB limit on the file and a 1 GiB limit on staging, and a stop of any kind deleted everything fetched. Read from the code; no failed job was on this computer to confirm it.
+  - **Now:** a stopped download keeps its bytes; Pause, Resume, Start over and Discard in Source assets; the limit is 2 GiB and an oversize video is refused before it starts, with the sizes; "Download again from YouTube" replaces the source once the new file is checked; previews have a scrubber, sound and a large view, and the panel beside the clip list shows the whole picture.
+  - **State:** implemented, offline verified, one live engine resume. **Not live:** the Studio on 8010/3011 runs `69934f9` from before this work and needs an approved restart. Not run in Studio on a long video, and not on the Mac.
+  - **Tests:** Backend on this Windows computer: 752 tests, 6 new, all 6 pass; 63 fail and all 63 also fail on the unchanged checkout of `69934f9` (746 tests, 64 failing there; none is new, TST-013). TypeScript clean. Browser suite on the isolated sandbox (8011/3012): the full run gave 209 of 213 checks; two download checks and one decisions check were written for the old controls and wording and were updated, and one polish check (rejection reasons after a key press) timed out once and passed unchanged on the rerun. The three suites rerun: download 3 of 3, polish 8 of 8, decisions 14 of 14. Sandbox provider usage none.
+  - **Provider usage:** no Gemini request; the ledger was not touched. YouTube: two metadata reads and two transfers of the 80 s NIH video by the engine command.
+  - **Windows:** the pinned downloader (`requirements-download.txt`) was not installed in `.venv` here and was installed for the live check. The snapshot tool fails on Windows (INF-023), and 63 backend tests fail here unchanged (TST-013).
 
 - **Session concluded, December 11, 2026. Development frozen.**
   - **Running:** the isolated dev Studio on release `rc3-65957fbfd6c4` (http://127.0.0.1:3020) for owner production testing.
