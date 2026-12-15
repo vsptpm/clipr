@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { Activity, ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight, ChevronUp, CirclePlay, CloudUpload, Copy, Download, Ellipsis, ExternalLink, Film, FolderOpen,
-  PanelsTopLeft, Pencil, Compass, Link2, Plus, Scissors, Search, Settings, Sparkles, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
+  PanelsTopLeft, Pause, Pencil, Play, Compass, Link2, Plus, RefreshCw, RotateCcw, Scissors, Search, Settings, Sparkles, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
 import { StoryEditor, StoryPlayback, type StoryTimeline } from "./story-editor";
 import { useSavedLayout, withPlan, type LayoutPlan, type SavedLayout } from "./editor-tools";
 import { CaptionReviewNotice, type CaptionPlacement, type Cue, type CaptionReview } from "./caption-review";
@@ -39,7 +39,9 @@ type LanguageState = {
   smartOffline?: { languages: string[]; offered: boolean; reason: string | null };
 };
 type Job = { id: string; kind: string; state: string; stage: string; detail: string; retryAt?: number; localOnly?: boolean;
-  selector?: string | null; progress?: Progress };
+  selector?: string | null; progress?: Progress;
+  /** A source download's resolution ceiling, and whether it replaces an attached source (SRC-006, SRC-007). */
+  height?: number | null; replaces?: number | boolean | null };
 type Project = {
   id: string; title: string; video: string; duration: number; clipCount: number; created: number;
   hasSource: boolean; hasSubtitles: boolean; clips: Clip[]; jobs: Job[];
@@ -58,6 +60,8 @@ type Project = {
   config?: { language?: string; language_choice?: string; content_category?: string | null; output_mode?: string };
   clipCounts?: { review: number; approved: number; exported: number; undecided?: number; rejected?: number }; updated?: number; activeJob?: boolean;
   sourceFile?: { name: string; bytes: number } | null;
+  /** SRC-006: bytes of a stopped download kept on disk, which Resume continues. */
+  partialDownload?: { height: number; bytes: number; totalBytes?: number | null } | null;
   sourceMetadata?: { width?: number; height?: number; duration?: number } | null;
 };
 type Status = {
@@ -618,7 +622,7 @@ export default function Studio() {
     return () => window.removeEventListener("keydown",listener);
   },[]);
 
-  /** The ways to find clips (UIX-044): what each does and whether it runs on this Mac or sends anything to Google Gemini. */
+  /** The ways to find clips (UIX-044): what each does and whether it runs on this computer or sends anything to Google Gemini. */
   function findClips(project: Project) {
     const material = project.hasSource || project.hasSubtitles;
     const busy = working || !!transcriptPending;
@@ -630,7 +634,7 @@ export default function Studio() {
     const transcriptReady = (status?.gemini.transcriptReady ?? status?.gemini.ready)!==false;
     const geminiReason = !geminiReady || !transcriptReady ? status?.gemini.detail ?? "Gemini is not available." : null;
     const local = status?.localSelector;
-    const localAiReason = !local?.ready ? `Not set up on this Mac. ${local?.detail ?? ""}`.trim() : localReason ??
+    const localAiReason = !local?.ready ? `Not set up on this computer. ${local?.detail ?? ""}`.trim() : localReason ??
       (localLanguageOk(project) ? null : "The local highlight model is approved for English transcripts only. Change the spoken language if this video is in English.");
     // Open while there are no clips. Only a choice that differs from that default is kept, so the panel opened by
     // default for an empty project closes once its clips arrive.
@@ -638,12 +642,12 @@ export default function Studio() {
     const open = modesOpen ?? byDefault;
     return <details className="findClips" open={open} onToggle={event => { const now = event.currentTarget.open; setModesOpen(now===byDefault ? null : now); }} data-find-clips>
       <summary><Sparkles size={16}/><strong>Find clips</strong>
-        <span className="findClipsHint">Fast offline and Smart offline run on this Mac. Gemini-assisted sends the video or transcript to Google.</span>
+        <span className="findClipsHint">Fast offline and Smart offline run on this computer. Gemini-assisted sends the video or transcript to Google.</span>
         <ChevronDown size={16} className="disclosureIcon"/></summary>
       <div className="modeGrid">
         <article className="modeCard" data-mode="fast">
           <header><h3>Fast offline</h3><WhereBadge where="local"/></header>
-          <p>Builds a transcript on this Mac and picks passages by rule. Works in every language. No model checks the picks, so they need your review.</p>
+          <p>Builds a transcript on this computer and picks passages by rule. Works in every language. No model checks the picks, so they need your review.</p>
           <div className="modeFoot">
             <button className="button" data-rule-highlights disabled={busy || !material}
               title="Works offline in every language: rule-based picks from the local transcript, checked by no model"
@@ -685,7 +689,7 @@ export default function Studio() {
         <details className="advancedModes"><summary>Advanced</summary>
           <article className="modeCard" data-mode="local-ai">
             <header><h3>Experimental local AI</h3><WhereBadge where="local"/></header>
-            <p>A language model on this Mac chooses highlights from the local transcript. Uses about 3 GB of memory. Its choices have not been independently rated.</p>
+            <p>A language model on this computer chooses highlights from the local transcript. Uses about 3 GB of memory. Its choices have not been independently rated.</p>
             <div className="modeFoot">
               {local?.ready ? <button className="button" data-local-highlights disabled={busy || !material || !localLanguageOk(project)}
                 title={localLanguageOk(project) ? "Experimental: a language model on this computer chooses highlights from the local transcript. Nothing is sent anywhere." :
@@ -717,7 +721,9 @@ export default function Studio() {
     return <article className={`panel candidate ${previewId===clip.id ? "candidateSelected" : ""}`} key={clip.id} data-review={review || undefined}
       aria-current={previewId===clip.id ? "true" : undefined}
       data-clip-id={clip.id}>
-      <button className="candidateMedia" aria-label={`${length!==undefined ? clock(length,true)+" " : ""}Preview ${clip.timeline.title}`} onClick={() => choosePreview(clip)}>
+      <button className="candidateMedia" aria-label={`${length!==undefined ? clock(length,true)+" " : ""}Preview ${clip.timeline.title}`} onClick={() => choosePreview(clip)}
+        onMouseEnter={event => { const video = event.currentTarget.querySelector("video"); if (video) void video.play().catch(() => {}); }}
+        onMouseLeave={event => { const video = event.currentTarget.querySelector("video"); if (video) { video.pause(); video.currentTime = 0; } }}>
         {clip.hasMedia ? <video key={clip.mediaVersion} src={mediaUrl(clip)} preload="metadata" muted playsInline/> :
           detail.hasSource ? <ClipPoster clip={clip} fallback={<ProjectPoster project={detail}/>}/> : <ProjectPoster project={detail}/>}
         <span className="candidatePlay"><CirclePlay size={22}/></span>
@@ -865,7 +871,7 @@ export default function Studio() {
             onCreate={create} onCancel={() => setAdding(false)}/> :
             <section className="intro">
               <div><h1>Start a new edit</h1>
-              <p>Turn a podcast or vlog into vertical highlights or a multi-cut story. Everything runs on this Mac unless you choose Gemini.</p></div>
+              <p>Turn a podcast or vlog into vertical highlights or a multi-cut story. Everything runs on this computer unless you choose Gemini.</p></div>
               <form className="urlbar" onSubmit={event => {
                 event.preventDefault();
                 setStarterUrl(String(new FormData(event.currentTarget).get("starter") ?? starterUrl)); setStarterTitle("");
@@ -1023,9 +1029,15 @@ export default function Studio() {
                 a matching file to watch it here, mark moments and export.</p></div></div>}
             {detail.video.startsWith("local-") ? <OriginalUrlField key={detail.originalUrl ?? ""} value={detail.originalUrl ?? ""} working={working}
               onSave={url => act(() => request(`projects/${detail.id}/original-url`,"PUT",{url}),url ? "YouTube link saved" : "YouTube link removed")}/> : null}
-            {!detail.hasSource && !detail.video.startsWith("local-") ? <YouTubeDownload working={working}
-              job={detail.jobs.find(job => job.kind==="source-download" && isActive(job))}
-              onDownload={(height,rights) => act(() => request(`projects/${detail.id}/download`,"POST",{height,rights}),"Source download queued")}/> : null}
+            {!detail.video.startsWith("local-") ? <YouTubeDownload working={working} hasSource={detail.hasSource}
+              currentHeight={detail.sourceMetadata?.height} partial={detail.partialDownload ?? null}
+              busyElsewhere={detail.jobs.some(job => job.kind!=="source-download" && isActive(job))}
+              job={detail.jobs.find(job => job.kind==="source-download")}
+              onDownload={(height,rights,options) => act(() => request(`projects/${detail.id}/download`,"POST",{height,rights,...options}),
+                options.replace ? "New download queued. The current source stays until it is complete." : "Source download queued")}
+              onPause={job => act(() => request("jobs/"+job.id+"/cancel","POST"),"Pausing the download")}
+              onResume={job => act(() => request("jobs/"+job.id+"/retry","POST"),"Download resumed")}
+              onDiscard={() => act(() => request(`projects/${detail.id}/download`,"DELETE"),"Partial download discarded")}/> : null}
             {detail.language ? <LanguagePanel state={detail.language} working={working || detail.jobs.some(isActive)}
               onChange={choice => { rememberLanguage(choice); void act(() => request(`projects/${detail.id}/language`,"PUT",{choice}),"Language updated"); }}/> : null}
             <Asset project={detail} kind="source" onUpload={form => act(() => request("projects/"+detail.id+"/assets","POST",form),"Video attached")}/>
@@ -1087,11 +1099,13 @@ export default function Studio() {
               <StatusPill state={job.state} stage={job.stage}/>
               <div className="jobActions">
               {isActive(job) && job.state!=="cancelling" ? <button className="button" disabled={working}
-                onClick={() => void act(() => request("jobs/"+job.id+"/cancel","POST"),"Cancellation requested")}>Cancel</button> : null}
+                onClick={() => void act(() => request("jobs/"+job.id+"/cancel","POST"),job.kind==="source-download" ? "Pausing the download" : "Cancellation requested")}>
+                {job.kind==="source-download" ? "Pause" : "Cancel"}</button> : null}
               {["cancelled","failed"].includes(job.state) ? <button className="button" disabled={working ||
                 (job.kind==="analysis" && status?.gemini.ready===false || job.kind==="transcript-highlights" && !job.localOnly && !job.selector?.match(/^(local|deterministic|editorial|smart)$/) &&
                   (status?.gemini.transcriptReady ?? status?.gemini.ready)===false)}
-                onClick={() => void act(() => request("jobs/"+job.id+"/retry","POST"),"Retry queued")}>Retry</button> : null}
+                onClick={() => void act(() => request("jobs/"+job.id+"/retry","POST"),job.kind==="source-download" ? "Download resumed" : "Retry queued")}>
+                {job.kind==="source-download" && detail.partialDownload ? "Resume" : "Retry"}</button> : null}
               {job.kind==="transcript-highlights" && job.state==="completed" && job.detail.includes("could not be read") ? <button className="button" disabled={working || !job.localOnly && !job.selector?.match(/^(local|deterministic|editorial|smart)$/) && (status?.gemini.transcriptReady ?? status?.gemini.ready)===false}
                 onClick={() => void act(() => request("jobs/"+job.id+"/retry","POST",{failedParts:"retry"}),"Unread parts queued")}>Retry unread parts</button> : null}
               {job.kind==="transcript-highlights" && job.state==="failed" && job.detail.includes("Recognition failed") ? <button className="button" disabled={working}
@@ -1125,8 +1139,9 @@ export default function Studio() {
                   const earlier = detail.clips.filter(clip => earlierVersion(clip) || DEVELOPMENT.test(detail.title ?? "") || DEVELOPMENT.test(clip.timeline.title));
                   // Decisions on earlier clips are history. They are not a measure of the engine now (UIX-032).
                   return earlier.length ? <p className="hint" data-earlier-clips={earlier.length}>
-                    {earlier.length===detail.clips.length ? `All ${earlier.length} clips` : `${earlier.length} of ${detail.clips.length} clips`} were made
-                    by an earlier version of Clipr or during a development check. Their approvals and rejections describe that work,
+                    {earlier.length===1 && detail.clips.length===1 ? "This clip was" : earlier.length===detail.clips.length ? `All ${earlier.length} clips were` :
+                      `${earlier.length} of ${detail.clips.length} clips were`} made
+                    by an earlier version of Clipr or during a development check. Approvals and rejections on them describe that work,
                     not how the current engine performs. Clips you make now are marked New.</p> : null;
                 })()}
                 {walls.length ? <div className="captionWall" data-rebuild-old>
@@ -1230,7 +1245,10 @@ function ExportPreview({clip,project,source,savedLayout,rendering,job,wasExporte
   const blocker = !source ? "Attach the matching local video under Source assets to export." :
     clip.decision!=="approved" ? "Approve the clip to enable export." :
     rendering ? "A video export is already in progress." : "";
-  return <aside className="panel preview" aria-label="Clip preview">
+  // UIX-058: the panel is tall; bring all of it into the window when it opens or moves to another clip.
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => { panel.current?.scrollIntoView({block:"nearest",behavior:"smooth"}); },[clip.id]);
+  return <aside className="panel preview" aria-label="Clip preview" ref={panel}>
     <div className="sectionHead"><div><h2>{clip.hasMedia ? "Export preview" : "Clip preview"}</h2><p className="hint">{timeline.title}</p></div>
       <div className="previewNav">
         {position ? <span className="previewCount">{position.index+1} of {position.total}</span> : null}
@@ -1284,7 +1302,7 @@ function ExportPreview({clip,project,source,savedLayout,rendering,job,wasExporte
       {clip.hasMedia ? <a className="button" href={mediaUrl(clip)} download>Download MP4</a> : null}
       {clip.hasMedia ? <button className="button" type="button" data-reveal-export onClick={() => {
         setRevealed(""); request(`clips/${clip.id}/media/reveal`,"POST").then(() => setRevealed("Shown in the file manager."),
-          (failure: Error) => setRevealed(failure.message)); }}><FolderOpen size={15}/> Show in Finder</button> : null}</div>
+          (failure: Error) => setRevealed(failure.message)); }}><FolderOpen size={15}/> Show in folder</button> : null}</div>
     {revealed ? <p className="hint" role="status">{revealed}</p> : null}
     {job && (job.state==="failed" || job.state==="cancelled") ? <p className="hint" data-export-outcome>{
       job.state==="failed" ? "This export failed." : "This export was cancelled."}{clip.hasMedia ? " The earlier MP4 is kept." : ""}</p> : null}
@@ -1496,7 +1514,7 @@ function ProjectForm({ starterUrl, starterTitle = "", working, canAnalyse, limit
         <button className="button" data-create-analyse disabled={working || !canAnalyse || !url.trim() || !limits || parseDuration(duration)>limits.nativeSeconds}
           value="generate" title="Creates the project, then asks before sending the public video to Google Gemini"><CloudUpload size={15}/> Create &amp; analyse with Gemini</button>
         <button type="button" className="button" onClick={onCancel}>Cancel</button></div>
-      <p className="hint">Create project keeps everything on this Mac. Create &amp; analyse sends the public video to Google Gemini after you confirm.
+      <p className="hint">Create project keeps everything on this computer. Create &amp; analyse sends the public video to Google Gemini after you confirm.
         {canAnalyse ? "" : " Gemini is not set up, so only Create project is available."}</p>
     </div>
   </form>;
@@ -1567,24 +1585,72 @@ function SourcePlayback({source,duration,working,file,metadata,origin,onReveal,o
   </section>;
 }
 
-function YouTubeDownload({working,job,onDownload}: {working: boolean; job?: Job;
-  onDownload: (height: number,rights: boolean) => Promise<void>}) {
+const RESOLUTIONS: [number, string][] = [[480,"480p · smallest, fastest to process"],[720,"720p · balanced"],[1080,"1080p · best picture"]];
+
+/** Download, pause, resume and download again (SRC-006, SRC-007). A stopped transfer keeps its bytes on this computer;
+ *  Resume continues them. Downloading again replaces the attached copy only once the new one is complete and checked. */
+function YouTubeDownload({working,hasSource,currentHeight,partial,busyElsewhere,job,onDownload,onPause,onResume,onDiscard}: {working: boolean;
+  hasSource: boolean; currentHeight?: number; partial: NonNullable<Project["partialDownload"]> | null; busyElsewhere: boolean; job?: Job;
+  onDownload: (height: number,rights: boolean,options: {replace?: boolean; fresh?: boolean}) => Promise<void>;
+  onPause: (job: Job) => Promise<void>; onResume: (job: Job) => Promise<void>; onDiscard: () => Promise<void>}) {
   const [rights,setRights] = useState(false);
-  // 480p is the intended working resolution: smaller files and faster local processing (exports are 1080 × 1920).
-  const [height,setHeight] = useState(480);
-  return <form className="asset" onSubmit={event => {event.preventDefault(); void onDownload(height,rights);}}>
-    <h3>Download from YouTube</h3>
-    <p className="hint">Download this project's public video for local editing. This does not start AI analysis.
-      Private, protected and live videos are not supported.</p>
-    <label>Maximum download resolution<select value={height} onChange={event=>setHeight(Number(event.target.value))}>
-      <option value={480}>480p · recommended working copy</option><option value={720}>720p</option><option value={1080}>1080p</option>
-    </select></label>
+  // 480p is the intended working resolution for a first copy; a second download is usually for a sharper picture.
+  const [height,setHeight] = useState(hasSource ? 1080 : 480);
+  const active = job && isActive(job) ? job : undefined;
+  const stopped = job && (job.state==="failed" || job.state==="cancelled") ? job : undefined;
+  const share = partial?.totalBytes ? Math.min(100,Math.round(partial.bytes/partial.totalBytes*100)) : null;
+  const form = (replace: boolean) => <form className="downloadForm" onSubmit={event => {event.preventDefault(); void onDownload(height,rights,{replace});}}>
+    <fieldset className="resolutionChoice" data-download-resolution><legend>Resolution</legend>
+      {RESOLUTIONS.map(([value,label]) => <label key={value} className={height===value ? "on" : ""}>
+        <input type="radio" name="downloadHeight" value={value} checked={height===value} onChange={() => setHeight(value)}/>
+        <strong>{label.split(" · ")[0]}</strong><span>{label.split(" · ")[1]}</span></label>)}</fieldset>
     <label className="check"><input type="checkbox" checked={rights} onChange={event=>setRights(event.target.checked)}/>
       I have permission to download and edit this video</label>
-    <button className="button" disabled={working || !!job || !rights}>{job ? "Download queued or running" : "Download source video"}</button>
-    <small className="hint">{job ? "Download progress is shown above. Cancel or retry under Processing." :
-      "Progress, cancellation and retry appear above and under Processing. A size limit and free-space reserve apply."}</small>
+    <div className="actions"><button className="primary" data-download-start disabled={working || !rights || (replace && busyElsewhere)}>
+      <Download size={15}/>{replace ? `Download again at ${height}p` : `Download ${height}p`}</button>
+      {replace && busyElsewhere ? <span className="hint">Wait for this project&apos;s running work to finish first.</span> : null}</div>
   </form>;
+  return <section className="downloadCard" data-download-card data-download-state={active ? "active" : partial ? "paused" : hasSource ? "attached" : "idle"}>
+    {active ? <>
+      <div className="sectionHead"><div><h3>{active.replaces ? "Downloading a new copy" : "Downloading from YouTube"}{active.height ? ` · ${active.height}p` : ""}</h3>
+        <p className="hint">{active.state==="queued" ? "Waiting for the worker." : active.state==="cancelling" ? "Pausing…" :
+          active.replaces ? "The current source stays in place until this one is complete." : "You can leave this page; the download carries on."}</p></div>
+        <button className="button" data-download-pause disabled={working || active.state==="cancelling"} onClick={() => void onPause(active)}>
+          <Pause size={15}/>Pause</button></div>
+      <JobProgress progress={active.progress} state={active.state} stage={active.stage}/>
+      {active.detail && !MEASURED_DETAIL.test(active.detail) ? <p className="hint">{active.detail}</p> : null}
+    </> : partial ? <>
+      <div className="sectionHead"><div><h3>Download paused · {partial.height}p</h3>
+        <p className="hint" data-download-kept>{megabytes(partial.bytes)}{partial.totalBytes ? ` of ${megabytes(partial.totalBytes)}` : ""} kept on this computer.
+          Resume continues from there; nothing is downloaded twice.</p></div></div>
+      {share!==null ? <div className="keptBar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={share}
+        aria-label="Downloaded so far"><span style={{width:share+"%"}}/><b>{share}%</b></div> : null}
+      {stopped?.state==="failed" && stopped.detail ? <p className="notice" role="status">{stopped.detail}</p> : null}
+      {!stopped ? <label className="check"><input type="checkbox" checked={rights} onChange={event=>setRights(event.target.checked)}/>
+        I have permission to download and edit this video</label> : null}
+      <div className="actions">
+        {stopped ? <button className="primary" data-download-resume disabled={working} onClick={() => void onResume(stopped)}><Play size={15}/>Resume download</button> :
+          <button className="primary" data-download-resume disabled={working || !rights} onClick={() => void onDownload(partial.height,rights,{replace:hasSource})}>
+            <Play size={15}/>Resume download</button>}
+        <button className="button" disabled={working || (!stopped && !rights)} data-download-restart
+          onClick={() => void onDownload(partial.height,true,{replace:hasSource,fresh:true})} title="Throw away the kept part and download from the beginning">
+          <RotateCcw size={14}/>Start over</button>
+        <button className="button" disabled={working} data-download-discard onClick={() => void onDiscard()}><Trash2 size={14}/>Discard</button></div>
+    </> : hasSource ? <details className="redownload" data-redownload>
+      <summary><RefreshCw size={15}/><span><strong>Download again from YouTube</strong>
+        <small>{currentHeight ? `The attached copy is ${currentHeight}p. ` : ""}Get a sharper or smaller one without losing your clips.</small></span></summary>
+      {stopped?.state==="failed" && stopped.detail ? <p className="notice" role="status">Last attempt: {stopped.detail}</p> : null}
+      <p className="hint">The copy you have stays in place until the new one is complete and checked, then it is replaced.
+        Clips, edits and transcripts are kept. MP4s exported earlier keep their old picture until you export them again.</p>
+      {form(true)}
+    </details> : <>
+      <div className="sectionHead"><div><h3>Download from YouTube</h3>
+        <p className="hint">Saves this project&apos;s public video on this computer for editing. No AI analysis starts.
+          A download that stops can be resumed. Private, protected and live videos are not supported.</p></div></div>
+      {stopped?.state==="failed" && stopped.detail ? <p className="notice" role="status">Last attempt: {stopped.detail}</p> : null}
+      {form(false)}
+    </>}
+  </section>;
 }
 
 function Asset({ project, kind, onUpload }: { project: Project; kind: "source" | "subtitles"; onUpload: (data: FormData) => Promise<void> }) {
@@ -1595,10 +1661,13 @@ function Asset({ project, kind, onUpload }: { project: Project; kind: "source" |
     form.set("kind",kind);
     void onUpload(form);
   }}>
-    <label>{kind==="source" ? "Matching local video" : "Permitted subtitles"} {attached ? "· Attached" : ""}
-      <input name="file" type="file" required accept={kind==="source" ? ".mp4,.mov" : ".srt,.vtt"}/></label>
+    <h3>{kind==="source" ? "Video file from this computer" : "Subtitle file"}{attached ? <span className="tag">Attached</span> : null}</h3>
+    <label><span className="srOnly">{kind==="source" ? "Matching local video" : "Permitted subtitles"}</span>
+      <input name="file" type="file" required accept={kind==="source" ? ".mp4,.mov" : ".srt,.vtt"}/>
+      <small className="hint">{kind==="source" ? (attached ? "Attaching another file replaces the current one. MP4 or MOV, the same length as the project." :
+        "MP4 or MOV, the same length as the project.") : "SRT or VTT. Used for captions and highlights instead of local recognition."}</small></label>
     <label className="check"><input type="checkbox" name="rights" value="true" required/> I have permission to use this file</label>
-    <button>Attach</button>
+    <button className="button"><CloudUpload size={15}/>{attached ? "Replace" : "Attach"}</button>
   </form>;
 }
 

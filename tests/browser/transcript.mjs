@@ -112,8 +112,8 @@ await suite("transcript", async t => {
     t.assert(await t.evaluate(`[...document.querySelectorAll('[data-find-clips] button')].some(b => /Analyse/.test(b.textContent))`),"Analyse button missing");
     // Both Gemini routes say what leaves the Mac; the offline modes say they stay on it (UIX-044).
     const badges = await t.evaluate(`[...document.querySelectorAll('[data-find-clips] .modeCard')].map(c => [c.dataset.mode,[...c.querySelectorAll('[data-where]')].map(b => b.dataset.where+':'+b.textContent.trim())])`);
-    t.equal(badges,[["fast",["local:On this Mac"]],["smart",["local:On this Mac"]],
-      ["gemini",["video:Sends video to Google Gemini","transcript:Sends transcript text to Google Gemini"]],["local-ai",["local:On this Mac"]]],"where each mode runs");
+    t.equal(badges,[["fast",["local:On this computer"]],["smart",["local:On this computer"]],
+      ["gemini",["video:Sends video to Google Gemini","transcript:Sends transcript text to Google Gemini"]],["local-ai",["local:On this computer"]]],"where each mode runs");
   });
 
   await t.test("processing retries only the failed window and retains finished long-source stages", async () => {

@@ -261,7 +261,7 @@ db.execute("UPDATE clips SET candidate=? WHERE id=?",(json.dumps(c),sys.argv[2])
     const check=await t.evaluate(`({origin:document.querySelector('.candidate [data-clip-origin]')?.dataset.clipOrigin,
       note:document.querySelector('[data-earlier-clips]')?.innerText.replace(/\\s+/g,' ') ?? null})`);
     t.equal(check.origin,'development','development check label');
-    t.assert(/^All 1 clips/.test(check.note||''),'note covers development checks: '+check.note);
+    t.assert(/^This clip was made/.test(check.note||''),'note covers development checks: '+check.note);
   });
 
   await t.test('the dashboard searches, filters and sorts projects and marks development checks apart from the owner\'s (UIX-051)',async()=>{

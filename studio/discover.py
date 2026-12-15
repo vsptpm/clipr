@@ -225,7 +225,7 @@ def accept(version):
 
 
 def delete_all(confirm=False):
-    """Delete every Discover record kept on this Mac except today's quota count and the budget settings."""
+    """Delete every Discover record kept on this computer except today's quota count and the budget settings."""
     if not confirm:
         raise DiscoverError("confirm", "Confirm deleting all Discover data.")
     with closing(_db()) as db:

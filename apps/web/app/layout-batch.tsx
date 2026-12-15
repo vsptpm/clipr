@@ -49,7 +49,7 @@ export function ProjectLayoutBatch({project, automaticClips, request, act, disab
         until you export again.{layout==="auto" ? " Automatic is worked out for each clip and shot on its own." : ""}</p>
       <hr/>
       {automaticClips ? confirmRecalculate ? <div className="actions" data-layout-recalculate-confirm>
-        <span>Read the faces again for {automaticClips} {automaticClips===1 ? "clip" : "clips"} on this Mac? This can take a few minutes.</span>
+        <span>Read the faces again for {automaticClips} {automaticClips===1 ? "clip" : "clips"} on this computer? This can take a few minutes.</span>
         <button className="button primary" type="button" data-layout-recalculate-yes disabled={disabled} onClick={() => void act(async () => {
           setConfirmRecalculate(false);
           const result = await request<{failed: {clip: string; error: string}[]}>(`projects/${project}/layout/recalculate`, "POST");

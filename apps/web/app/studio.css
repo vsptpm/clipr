@@ -51,7 +51,7 @@
 }
 
 /* The draft monitor and export preview keep the dark tokens in both appearances. */
-.dark, .editMonitor, .previewWell {
+.dark, .editMonitor, .previewWell, .storyPlayback.theatre {
   color-scheme: dark;
   --bg: #101113;
   --surface: #18191d;
@@ -857,3 +857,82 @@ kbd { padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 4px
 .originalUrlForm { display: grid; gap: 6px; margin: 12px 0; }
 .originalUrlForm .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .originalUrlForm input { flex: 1 1 280px; min-width: 0; }
+
+/* Source download: start, pause, resume, download again (SRC-006, SRC-007). */
+.downloadCard { display: grid; gap: 12px; padding: 16px; margin: 12px 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--chrome); }
+.downloadCard[data-download-state="active"], .downloadCard[data-download-state="paused"] { border-color: var(--accent-line); }
+.downloadCard .sectionHead { margin: 0; align-items: flex-start; }
+.downloadCard h3 { font-size: 1rem; }
+.downloadCard .sectionHead .hint { margin-top: 3px; max-width: 62ch; }
+.downloadCard .notice { margin: 0; }
+.downloadForm { display: grid; gap: 12px; justify-items: start; }
+.resolutionChoice { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; width: min(100%,620px); margin: 0; padding: 0; border: 0; }
+.resolutionChoice legend { padding: 0; margin-bottom: 6px; font-size: .82rem; font-weight: 560; }
+.resolutionChoice label { position: relative; display: grid; gap: 1px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); cursor: pointer; }
+.resolutionChoice label:hover { border-color: var(--line-strong); }
+.resolutionChoice label.on { border-color: var(--accent-line); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.resolutionChoice input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.resolutionChoice label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.resolutionChoice strong { font-size: .95rem; }
+.resolutionChoice span { color: var(--muted); font-size: .76rem; }
+.keptBar { position: relative; height: 22px; border-radius: 6px; background: var(--track-bed); overflow: hidden; }
+.keptBar span { position: absolute; inset: 0 auto 0 0; background: var(--track-active); opacity: .55; }
+.keptBar b { position: absolute; inset: 0; display: grid; place-items: center; font-size: .76rem; font-variant-numeric: tabular-nums; color: var(--ink); }
+.redownload { margin: 0; }
+.redownload > summary { display: flex; gap: 10px; align-items: center; cursor: pointer; list-style: none; }
+.redownload > summary::-webkit-details-marker { display: none; }
+.redownload > summary span { display: grid; }
+.redownload > summary small { color: var(--muted); font-size: .8rem; font-weight: 400; }
+.redownload[open] > summary { margin-bottom: 12px; }
+.redownload > .hint { margin: 0 0 12px; max-width: 70ch; }
+@media (max-width: 640px) { .resolutionChoice { grid-template-columns: 1fr; } }
+
+/* Preview transport and large view (UIX-058). */
+.playerBar { display: grid; gap: 2px; width: 100%; max-width: 560px; margin: 8px auto 0; }
+.playerBar .monitorControls { padding: 4px 0 0; justify-content: flex-start; flex-wrap: wrap; }
+.playerTools { display: inline-flex; gap: 2px; margin-left: auto; }
+.playerStatus { color: var(--muted); }
+.playerScrub { -webkit-appearance: none; appearance: none; width: 100%; height: 16px; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.playerScrub::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(to right,var(--accent) var(--played,0%),var(--track) var(--played,0%)); }
+.playerScrub::-moz-range-track { height: 5px; border-radius: 3px; background: var(--track); }
+.playerScrub::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--accent); }
+.playerScrub::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; margin-top: -4px; border-radius: 50%; border: 2px solid var(--surface); background: var(--accent); }
+.playerScrub::-moz-range-thumb { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--surface); background: var(--accent); }
+.playerScrub:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.playerScrub:disabled { opacity: .5; cursor: default; }
+.sourceMonitor video { cursor: pointer; }
+.monitorPlayHint { position: absolute; z-index: 3; inset: 0; margin: auto; width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--canvas-chip); color: var(--canvas-ink); pointer-events: none; opacity: .88; }
+.monitorPlayHint svg { margin-left: 3px; }
+.storyPlayback.theatre { position: fixed; inset: 0; z-index: 300; display: flex; flex-direction: column; width: auto; padding: 18px 24px 16px; background: var(--canvas-deep); color: var(--ink); }
+.storyPlayback.theatre .monitorStage { flex: 1; min-height: 0; container-type: size; }
+.storyPlayback.theatre .sourceMonitor, .preview .storyPlayback.theatre .sourceMonitor, .editMonitor .storyPlayback.theatre .sourceMonitor {
+  height: min(100cqh, calc(100cqw * 16 / 9)); max-height: none; }
+.storyPlayback.theatre .playerBar { max-width: 720px; }
+.theatreClose { position: absolute; top: 14px; right: 16px; z-index: 4; }
+
+/* A larger preview beside the clip list (UIX-058): the picture takes most of the window height and the panel scrolls on its own. */
+.reviewGrid.withPreview { grid-template-columns: minmax(0,1fr) minmax(360px,.9fr); }
+.preview { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
+.preview .vertical { height: min(62vh,680px); }
+.preview .sourceMonitor { height: min(58vh,640px); }
+.preview .previewWell { padding: 8px; }
+.preview .playerBar { max-width: none; }
+@media (max-width: 1100px) { .reviewGrid.withPreview { grid-template-columns: 1fr; } .preview { max-height: none; overflow: visible; } }
+
+/* Design pass (UIX-059). Source assets: facts in a row, real buttons, one heading per block. */
+.asset > .facts { justify-self: stretch; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 8px; }
+.asset > .facts div { padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--chrome); }
+.asset > .facts dt { font-size: .72rem; }
+.asset > .facts dd { margin: 1px 0 0; font-size: .84rem; font-weight: 560; }
+.asset > h3 { display: flex; align-items: center; gap: 8px; font-size: 1rem; }
+.asset { gap: 9px; padding: 16px 0; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Clip cards: a larger picture, which plays on hover once exported. */
+.candidate { grid-template-columns: 124px minmax(0,1fr); gap: 14px; }
+.reviewSection .candidate { grid-template-columns: 108px minmax(0,1fr); }
+.candidateMedia:hover video ~ .candidatePlay { opacity: 0; }
+.candidatePlay { transition: opacity .15s ease; }
+@media (prefers-reduced-motion: reduce) { .candidatePlay { transition: none; } }
+@media (max-width: 640px) { .candidate, .reviewSection .candidate { grid-template-columns: 92px minmax(0,1fr); } }
+

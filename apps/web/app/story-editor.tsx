@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Copy, PanelLeft, PanelRight, Pause, Play, Plus, Red
 import { applyLayoutToCuts, AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, layoutHint, PANEL_LIMITS, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
   Splitter, useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions, type SavedLayout } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
+import { PlayerBar, PlayHint, TheatreClose, useTheatre } from "./player-bar";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
   type CaptionReview, type Cue, type PlaceCaptions, CaptionScreen, CaptionLayoutNotice, CaptionToggle, MalayalamFontSelect } from "./caption-review";
 import { clock, EmptyState, InspectorTabs, LoadingState, TimeInput, TimeRuler } from "./studio-ui";
@@ -66,6 +67,7 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
   const [showCaptions,setShowCaptions] = useState(true);
   const [sourceTime,setSourceTime] = useState(mapping.segments[0].sourceStartSeconds);
   const [outputTime,setOutputTime] = useState(0);
+  const [theatre,setTheatre] = useTheatre();
   const cuts = mapping.segments;
   const running = active!==null;
   const sequence = useEffectEvent(() => cuts);
@@ -182,12 +184,13 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
   const position = captionPosition(segment?.captionAppearance,
     segment && spoken ? placed?.[segment.id]?.[spoken.index] : undefined,segment?.framing?.mode);
   const overlay = visible?.find(({cue})=>cue.textMode==="overlay")?.cue.text;
-  return <div className="storyPlayback">
+  return <div className={theatre ? "storyPlayback theatre" : "storyPlayback"} data-theatre={theatre || undefined}>
+    {theatre ? <TheatreClose onClose={() => setTheatre(false)}/> : null}
     <div className="monitorStage"><div className={`sourceMonitor framing-${segment?.framing?.mode ?? "full-frame"}`}>
       {fitted ? <canvas ref={backdrop} className="fitBackdrop" width={90} height={160} aria-hidden="true"/> : null}
       {segment?.framing?.mode==="split" ? <SplitPreview media={video} framing={segment.framing}/> : null}
       <LayoutBadge framing={segment?.framing} cut={segment ? `Segment ${index.current+1} of ${cuts.length}` : undefined}/>
-      <video ref={video} src={source} preload="metadata" playsInline aria-label="Source sequence preview"
+      <video ref={video} src={source} preload="metadata" playsInline aria-label="Source sequence preview" onClick={() => void play()}
       style={{objectPosition:fitted ? undefined : cropPosition(segment?.framing,sourceTime,aspect),
         objectFit:fitted ? "contain" : segment?.framing?.keyframes?.length ? "cover" : undefined}}
       onLoadedMetadata={event => {
@@ -205,11 +208,11 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
       }}/>{segments.some(item => item.captionsEnabled!==false && item.captions?.some(cue => cue.textMode!=="overlay")) ?
         <CaptionToggle on={showCaptions} onChange={setShowCaptions}/> : null}
       {caption && showCaptions ? <CaptionScreen text={caption} cue={spoken?.cue} at={sourceTime} appearance={segment?.captionAppearance} position={position}/> : null}
-      {overlay ? <p className="sourceCaption sourceOverlay">{overlay}</p> : null}</div></div>
-    <div className="monitorControls"><button className="button" type="button" onClick={() => void play()}>
-      {active===null ? <><Play size={14}/>Play source sequence</> : <><Pause size={14}/>Pause</>}</button>
-      <span aria-live="polite">{active===null ? "Source preview" : `Playing segment ${active+1} of ${cuts.length}`}</span>
-      <span className="monitorTime">{clock(outputTime,true)} / {clock(mapping.durationSeconds,true)}</span></div>
+      {overlay ? <p className="sourceCaption sourceOverlay">{overlay}</p> : null}
+      <PlayHint show={active===null}/></div></div>
+    <PlayerBar media={video} playing={active!==null} at={outputTime} length={mapping.durationSeconds} playLabel="Play source sequence"
+      status={active===null ? "Source preview" : `Playing segment ${active+1} of ${cuts.length}`}
+      onToggle={() => void play()} onSeek={jump} theatre={theatre} onTheatre={setTheatre}/>
     {failure ? <p role="alert">{failure}</p> : null}
   </div>;
 }

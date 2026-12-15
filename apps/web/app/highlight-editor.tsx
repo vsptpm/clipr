@@ -5,6 +5,7 @@ import { PanelLeft, PanelRight, Pause, Play, Plus, Redo2, RefreshCw, Scissors, T
 import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, layoutHint, PANEL_LIMITS, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
   Splitter, useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions, type SavedLayout } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
+import { PlayerBar, PlayHint, TheatreClose, useTheatre } from "./player-bar";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
   type Cue, type CaptionReview, type PlaceCaptions, CaptionScreen, CaptionLayoutNotice, CaptionToggle, MalayalamFontSelect } from "./caption-review";
 import { clock, InspectorTabs, TimeInput, TimeRuler } from "./studio-ui";
@@ -43,6 +44,7 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
   const [error,setPlaybackError] = useState("");
   const [showCaptions,setShowCaptions] = useState(true);
   const [at,setAt] = useState(0);
+  const [theatre,setTheatre] = useTheatre();
   // Blurred background preview, as in the story editor: a small canvas of the current frame behind the picture.
   const backdrop = useRef<HTMLCanvasElement>(null);
   const [aspect,setAspect] = useState(16/9);
@@ -118,13 +120,19 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
 
   useImperativeHandle(ref,() => ({toggle:() => void toggle()}));
 
+  function scrub(time: number) {
+    const video = media.current;
+    if (video) video.currentTime = startSeconds+Math.min(span,Math.max(0,time));
+  }
+
   const captions = timeline.captions?.flatMap((cue,index)=>{
     const trimmed = trimCue(cue,0,span);
     return trimmed && trimmed.start<=at && at<trimmed.end ? [{cue:trimmed,index}] : [];
   });
   const spoken = captions?.find(({cue})=>cue.textMode!=="overlay");
   const overlay = captions?.find(({cue})=>cue.textMode==="overlay");
-  return <div className="storyPlayback">
+  return <div className={theatre ? "storyPlayback theatre" : "storyPlayback"} data-theatre={theatre || undefined}>
+    {theatre ? <TheatreClose onClose={() => setTheatre(false)}/> : null}
     <div className="monitorStage"><div className={`sourceMonitor framing-${timeline.framing?.mode ?? "center"}`}>
       {fitted ? <canvas ref={backdrop} className="fitBackdrop" width={90} height={160} aria-hidden="true"/> : null}
       {timeline.framing?.mode==="split" ? <SplitPreview media={media} framing={timeline.framing}/> : null}
@@ -134,15 +142,16 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
         onLoadedMetadata={event => { const {videoWidth,videoHeight} = event.currentTarget; if (videoHeight) setAspect(videoWidth/videoHeight);
           event.currentTarget.currentTime=startSeconds; }}
         onTimeUpdate={event => position(event.currentTarget)} onSeeked={event => position(event.currentTarget)}
-        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onClick={() => void toggle()}
         onError={() => setPlaybackError("The source video could not be opened.")}/>
+      <PlayHint show={!playing && span>0}/>
       {timeline.captions?.some(cue => cue.textMode!=="overlay") ? <CaptionToggle on={showCaptions} onChange={setShowCaptions}/> : null}
       {spoken && showCaptions ? <CaptionScreen text={spoken.cue.text} cue={spoken.cue} at={at} appearance={timeline.captionAppearance}
         position={captionPosition(timeline.captionAppearance,placed?.[spoken.index],timeline.framing?.mode)}/> : null}
       {overlay ? <p className="sourceCaption sourceOverlay">{overlay.cue.text}</p> : null}
     </div></div>
-    <div className="monitorControls"><button className="button" type="button" disabled={span<=0} onClick={() => void toggle()}>
-      {playing ? <><Pause size={14}/>Pause</> : <><Play size={14}/>Play source highlight</>}</button><span className="monitorTime">{clock(at,true)} / {clock(span,true)}</span></div>
+    <PlayerBar media={media} playing={playing} at={at} length={span} playLabel="Play source highlight" disabled={span<=0}
+      onToggle={() => void toggle()} onSeek={scrub} theatre={theatre} onTheatre={setTheatre}/>
     {error ? <p className="error" role="alert">{error}</p> : null}
   </div>;
 }

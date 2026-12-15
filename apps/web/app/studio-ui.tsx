@@ -152,7 +152,7 @@ export function TimeInput({value, onChange, min = 0, max, name, required, label,
 
 /** Where a mode's work happens, stated on every analysis mode (UIX-044). */
 export function WhereBadge({where}: {where: "local" | "video" | "transcript"}) {
-  return where==="local" ? <span className="whereBadge local" data-where="local"><Laptop size={13}/> On this Mac</span> :
+  return where==="local" ? <span className="whereBadge local" data-where="local"><Laptop size={13}/> On this computer</span> :
     <span className="whereBadge external" data-where={where}><CloudUpload size={13}/>
       {where==="video" ? "Sends video to Google Gemini" : "Sends transcript text to Google Gemini"}</span>;
 }

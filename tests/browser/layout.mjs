@@ -90,7 +90,7 @@ await suite('layout',async t=>{
     t.equal(after.timeline.segments[0].captions,before.timeline.segments[0].captions,'captions kept');
     await t.clickSelector('[data-layout-recalculate-project]');
     await t.waitFor("Boolean(document.querySelector('[data-layout-recalculate-confirm]'))",5,'asks before reading faces again');
-    t.assert(/1 clip on this Mac/.test(await t.evaluate("document.querySelector('[data-layout-recalculate-confirm]').innerText")),'count in the question');
+    t.assert(/1 clip on this computer/.test(await t.evaluate("document.querySelector('[data-layout-recalculate-confirm]').innerText")),'count in the question');
     await t.clickSelector('[data-layout-recalculate-yes]');
     await t.waitFor("document.body.innerText.includes('Automatic framing recalculated')",120,'recalculated');
     t.equal((await story()).timeline,after.timeline,'recalculating changes no timeline');

@@ -60,7 +60,7 @@ export function YouTubeAttribution({status}: {status: DiscoverStatus | null}) {
       <>Video information from <a href="https://www.youtube.com" target="_blank" rel="noreferrer">YouTube</a>.</>}
     {" "}Search uses the YouTube Data API. <a href={status?.terms ?? "https://www.youtube.com/t/terms"} target="_blank" rel="noreferrer">YouTube Terms of Service</a>
     {" · "}<a href={status?.privacy ?? "https://policies.google.com/privacy"} target="_blank" rel="noreferrer">Google Privacy Policy</a>.
-    {" "}YouTube details are kept on this Mac for at most {status?.retentionDays ?? 30} days.
+    {" "}YouTube details are kept on this computer for at most {status?.retentionDays ?? 30} days.
   </p>;
 }
 
@@ -109,7 +109,7 @@ function UseInClipr({video, onUse, dismiss}: {video: {id: string; title: string 
       <label className="check"><input type="checkbox" checked={reuse} onChange={event => setReuse(event.target.checked)}/>
         I have permission to reuse this video in my edits.</label>
       <label className="check"><input type="checkbox" checked={media} onChange={event => setMedia(event.target.checked)}/>
-        I have the video file and permission to hold and process it on this Mac.</label>
+        I have the video file and permission to hold and process it on this computer.</label>
       <div className="actions">
         <button className="button" onClick={() => dialog.current?.close()}>Cancel</button>
         <button className="primary" disabled={!reuse || !media} onClick={() => { dialog.current?.close(); onUse(video.title ?? ""); }}>
@@ -297,7 +297,7 @@ export function Discover({onUseLocal, onOpenProject}: {onUseLocal: (title: strin
             <p className="tag review">YouTube details expired or unavailable. Refresh to fetch them again.</p>}
           {item.project ? <button className="tag done" onClick={() => onOpenProject(item.project!.id)}>Already a project: {item.project.title}</button> : null}
           {item.details ? <Facts video={item.details} languages={languages}/> : null}
-          <label>Notes<textarea defaultValue={item.note} maxLength={2000} rows={2} placeholder="Your notes (kept on this Mac)"
+          <label>Notes<textarea defaultValue={item.note} maxLength={2000} rows={2} placeholder="Your notes (kept on this computer)"
             onBlur={event => { if (event.target.value!==item.note) void act(() => call(`watchlist/${item.id}`, "POST", {note: event.target.value})); }}/></label>
           <div className="actions">
             <label className="check"><input type="checkbox" checked={item.reviewed} onChange={event => void act(() => call(`watchlist/${item.id}`, "POST", {reviewed: event.target.checked}))}/> Already reviewed</label>
@@ -370,7 +370,7 @@ export function YouTubeSettings() {
       <div><dt>Resets</dt><dd>{new Date(status.quota.resetsAt).toLocaleString(undefined, {hour: "numeric", minute: "2-digit", day: "numeric", month: "short"})} (midnight Pacific)</dd></div>
     </dl> : <LoadingState label="Loading YouTube settings"/>}
     {status && status.configured && !status.sample && !status.live ? <p className="hint" data-youtube-live-off>Live requests stay off until DSC-010 is resolved; the owner turns them on with <code>{status.liveVariable}=1</code>.</p> : null}
-    {status && !status.configured ? <p className="hint">Add <code>{status.keyVariable}</code> to <code>.env</code> and restart Studio. The key stays on this Mac and is never shown here.</p> : null}
+    {status && !status.configured ? <p className="hint">Add <code>{status.keyVariable}</code> to <code>.env</code> and restart Studio. The key stays on this computer and is never shown here.</p> : null}
     {status ? <form className="budgetForm" onSubmit={event => { event.preventDefault(); void (async () => {
       try { await call("settings", "POST", {searchBudget: Number(budget.search), unitBudget: Number(budget.units)}); setMessage("Budget saved."); await load(); }
       catch (problem) { setMessage(problem instanceof Error ? problem.message : String(problem)); } })(); }}>
@@ -385,7 +385,7 @@ export function YouTubeSettings() {
               setMessage(result.sample ? "Sample mode: no request was sent." : "YouTube answered. The key works."); await load(); }
             catch (problem) { setMessage(problem instanceof Error ? problem.message : String(problem)); } })()})}>Test connection</button>
         <button type="button" className="button danger" onClick={() => setConfirmation({title: "Delete all Discover data?", action: "Delete", danger: true,
-          description: "Removes saved videos, saved channels, your presets, kept notes and cached YouTube information from this Mac. Today's quota count and the budget stay.",
+          description: "Removes saved videos, saved channels, your presets, kept notes and cached YouTube information from this computer. Today's quota count and the budget stay.",
           run: () => void (async () => { try { await call("delete-all", "POST", {confirm: true}); setMessage("Discover data deleted."); await load(); }
             catch (problem) { setMessage(problem instanceof Error ? problem.message : String(problem)); } })()})}>Delete all Discover data</button></div>
     </form> : null}
