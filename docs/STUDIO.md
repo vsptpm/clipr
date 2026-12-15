@@ -132,6 +132,10 @@ Where export captions come from (CAP-008): a subtitle file attached to the proje
 
 TalkNet is a candidate for a separate active-speaker evaluation because it combines face clips and audio, with published pretrained models. The upstream CPU instructions require adapting the demo, and no Clipr runtime or accuracy measurement exists for it. A useful comparison would score speaking identity on independently annotated handoffs and compare CPU/RAM with mouth-motion and audio-envelope correlation. Current YuNet layout selection uses visual detections only. [TalkNet research implementation](https://github.com/TaoRuijie/TalkNet-ASD)
 
+## Publishing package (PUB-001 to PUB-006)
+
+From the export preview, **Publishing package** opens the text, thumbnail and files for uploading a finished clip by hand, and **Download MP4** saves under the clip's name. Brand profiles are under Settings. Everything about it is in [PUBLISHING.md](PUBLISHING.md).
+
 ## Browser regression suite
 
 ```powershell
