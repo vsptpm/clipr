@@ -7,7 +7,7 @@ import { useTheme } from "next-themes";
 const states: Record<string, string> = {
   "waiting-for-quota": "Waiting for quota", "selecting-clips": "Analysing",
   "planning": "Planning", "building-transcript": "Building transcript", "finding-highlights": "Finding highlights", "rendering-media": "Rendering",
-  "downloading-source": "Downloading", "building-clips": "Building clips", queued: "Queued", running: "Processing",
+  "downloading-source": "Downloading", "building-clips": "Building clips", "writing-publishing-text": "Writing publishing text", queued: "Queued", running: "Processing",
   completed: "Completed", failed: "Failed", cancelled: "Cancelled", cancelling: "Cancelling",
   approved: "Approved", rejected: "Rejected", pending: "Undecided", draft: "Draft",
 };

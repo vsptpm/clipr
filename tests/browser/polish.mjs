@@ -188,6 +188,9 @@ await suite('polish',async t=>{
     await t.waitFor("document.querySelector('.previewCount')?.textContent==='2 of 2'",10,'approval moves on to the next undecided clip');
     t.equal((await clip('Scored pick')).decision,'approved','the first clip was approved');
     t.assert(await t.evaluate("document.querySelector('.preview details[data-preview-notes] li')?.textContent.includes('questionable payoff')"),'checker notes in the preview');
+    // The approval is still being saved for a moment after the preview moves on, and review keys wait for that (a key
+    // pressed in that moment is ignored). Wait for the confirmation, as a person would see it, before the next key.
+    await t.waitFor("document.querySelector('.toast')?.textContent==='Clip approved'",10,'the approval is confirmed');
     await t.blur();
     await press('r',82,'r');
     await t.waitFor("Boolean(document.querySelector('.preview fieldset[data-rejection-reasons]'))",10,'rejection reasons in the preview');

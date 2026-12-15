@@ -11,6 +11,7 @@ import { AppearanceSwitcher, clock, ConfirmDialog, EmptyState, JobProgress, Load
 import { SystemPanel } from "./system-panel";
 import { Discover, YouTubeSettings } from "./discover";
 import { DefaultLayoutSettings, ProjectLayoutBatch } from "./layout-batch";
+import { BrandProfiles, ExportFilename, PublishingPackage } from "./publishing";
 import { HighlightEditor, HighlightPlayback, styles, type Timeline } from "./highlight-editor";
 
 type Clip = {
@@ -203,6 +204,7 @@ function sourceSpan(timeline: Clip["timeline"]) {
   return `Source ${clock(Math.min(...starts))}–${clock(Math.max(...ends))} · ${timeline.segments.length} ${timeline.segments.length===1 ? "cut" : "cuts"}`;
 }
 const jobName = (job: Job) => job.kind==="source-download" ? "Download YouTube source" : job.kind==="render" ? "Export MP4" :
+  job.kind==="publishing-metadata" ? "Publishing text" :
   job.kind==="transcript-highlights" ? (job.localOnly ? "Build local transcript" : job.selector==="local" ? "Highlights with local AI" :
     job.selector==="deterministic" ? "Rule-based highlights" : job.selector==="editorial" ? "Local editorial highlights" :
     job.selector==="smart" ? "Smart offline highlights" : "Highlights from transcript") : "Analyse source";
@@ -287,6 +289,8 @@ export default function Studio() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Clip | null>(null);
   const [draftDirty,setDraftDirty] = useState(false);
+  /** PUB-003: the clip whose publishing package is open. It takes the place of the project view, as the editor does. */
+  const [publishing,setPublishing] = useState<string | null>(null);
   const [previewId, setPreview] = useState<string | null>(null);
   const [exportedIds,setExportedIds] = useState<Set<string>>(() => new Set());
   const [view,setView] = useState<"projects"|"settings"|"discover">("projects");
@@ -463,6 +467,7 @@ export default function Studio() {
     setDetail(null);
     setPreview(null);
     setEditing(null);
+    setPublishing(null);
     setDraftDirty(false);
     setAdding(false);
     setView("projects");
@@ -593,7 +598,7 @@ export default function Studio() {
 
   // Review keys (UIX-048): only on the Clips tab, never in the editor, a dialog or a field. The editor keeps its own keys.
   const reviewKey = useEffectEvent((event: KeyboardEvent) => {
-    if (editing || view!=="projects" || !detail || projectTab!=="clips" || event.defaultPrevented) return;
+    if (editing || publishing || view!=="projects" || !detail || projectTab!=="clips" || event.defaultPrevented) return;
     if (event.metaKey || event.ctrlKey || event.altKey || document.querySelector("dialog[open]")) return;
     const target = event.target instanceof HTMLElement ? event.target : null;
     if (target?.closest("input,textarea,select,[contenteditable=true]") || !reviewOrder.length || !preview) return;
@@ -830,10 +835,13 @@ export default function Studio() {
         <nav className="breadcrumbs" aria-label="Breadcrumb">
           {selected ? <><button onClick={() => leaveEditor(() => navigate(null))}>Projects</button><ChevronRight size={14}/>
             {editing ? <><button className="crumbTitle" onClick={() => leaveEditor(() => setEditing(null))}>{detail?.title.replace(BRACKETED,"") || "Project"}</button>
-              <ChevronRight size={14}/><strong>Editor</strong></> : <strong className="crumbTitle">{detail?.title.replace(BRACKETED,"") || "Project"}</strong>}</> :
+              <ChevronRight size={14}/><strong>Editor</strong></> : publishing && detail ? <>
+              <button className="crumbTitle" onClick={() => setPublishing(null)}>{detail.title.replace(BRACKETED,"") || "Project"}</button>
+              <ChevronRight size={14}/><strong>Publishing</strong></> : <strong className="crumbTitle">{detail?.title.replace(BRACKETED,"") || "Project"}</strong>}</> :
             <strong>{view==="settings" ? "Settings" : view==="discover" ? "Discover" : "Projects"}</strong>}
         </nav>
         {editing ? <button className="button" onClick={() => leaveEditor(() => setEditing(null))}><ArrowLeft size={16}/> Back to clips</button> :
+          publishing && detail ? <button className="button" data-publishing-back onClick={() => setPublishing(null)}><ArrowLeft size={16}/> Back to clips</button> :
           <button className="primary" onClick={() => { navigate(null); setStarterTitle(""); setAdding(true); }}><Plus size={17}/> New project</button>}
       </header>
       <div className={editing ? "content editingContent" : "content"}>
@@ -865,6 +873,7 @@ export default function Studio() {
               <div><dt>Gemini-assisted: Highlights from transcript</dt><dd><WhereBadge where="transcript"/></dd></div></dl>
               <p className="hint">Gemini runs only after you confirm each request.</p></div>
             <DefaultLayoutSettings request={request} faceReady={status?.faceDetector?.ready}/>
+            <BrandProfiles request={request}/>
             <YouTubeSettings/>
           </div>
           <SystemPanel/>
@@ -961,7 +970,8 @@ export default function Studio() {
                 setDraftDirty(true);
                 setEditing({...editing,timeline});
               },"Shot framing ready to review")}/>}
-        </> : <>
+        </> : publishing ? <PublishingPackage key={publishing} clipId={publishing} request={request}
+          onClose={() => setPublishing(null)} onToast={setToast}/> : <>
           <div className="workHead">
             <div className="projectIdentity"><div className="projectPoster"><ProjectPoster project={detail}/></div>
               <div><div className="projectMeta"><span>{timestamp(detail.duration)} source</span><StatusPill state={detail.status?.state}
@@ -1185,6 +1195,7 @@ export default function Studio() {
               busy={working} close={() => setPreview(null)} position={previewIndex>=0 ? {index:previewIndex,total:reviewOrder.length} : null}
               onStep={offset => { const next = reviewOrder[previewIndex+offset]; if (next) showClip(next); }}
               onDecide={decision => reviewDecide(preview,decision)} onEdit={() => choosePreview(preview,true)}
+              onPublishing={() => setPublishing(preview.id)}
               autoAdvance={autoAdvance} onAutoAdvance={changeAutoAdvance}
               reasons={preview.decision==="rejected" ? <RejectionReasons clip={preview} busy={working}
                 save={(reasons,note) => void act(() => request("clips/"+preview.id+"/feedback","PUT",{reasons,note}),"Reason saved")}/> : null}
@@ -1230,9 +1241,10 @@ function RejectionReasons({clip,busy,save}: {clip: Clip; busy: boolean; save: (r
   </fieldset>;
 }
 
-function ExportPreview({clip,project,source,savedLayout,rendering,job,wasExported,busy,close,onExport,position,onStep,onDecide,onEdit,autoAdvance,onAutoAdvance,reasons}: {
+function ExportPreview({clip,project,source,savedLayout,rendering,job,wasExported,busy,close,onExport,onPublishing,position,onStep,onDecide,onEdit,autoAdvance,onAutoAdvance,reasons}: {
   clip: Clip; project: Project; source?: string; savedLayout?: SavedLayout; rendering: boolean; job?: Job; wasExported: boolean; busy: boolean;
   close: () => void; onExport: () => void;
+  /** PUB-003: open this clip's publishing package (text, thumbnail, files). Offered before an export too. */ onPublishing: () => void;
   /** Review from the preview (UIX-048): where the clip sits in the list, step to its neighbours, decide and edit. */
   position: {index: number; total: number} | null; onStep: (offset: number) => void;
   onDecide: (decision: "approved" | "rejected" | "pending") => void; onEdit: () => void;
@@ -1306,11 +1318,14 @@ function ExportPreview({clip,project,source,savedLayout,rendering,job,wasExporte
       {job.detail && !MEASURED_DETAIL.test(job.detail) ? <p className="hint">{job.detail}</p> : null}</div> : null}
     <div className="actions"><button className="primary" disabled={busy || !!blocker} onClick={onExport}>
       <Download size={16}/>{wasExported ? "Re-export MP4" : "Export MP4"}</button>
-      {clip.hasMedia ? <a className="button" href={mediaUrl(clip)} download>Download MP4</a> : null}
+      {clip.hasMedia ? <a className="button" href={mediaUrl(clip)+"&download=1"} download>Download MP4</a> : null}
       {clip.hasMedia ? <button className="button" type="button" data-reveal-export onClick={() => {
         setRevealed(""); request(`clips/${clip.id}/media/reveal`,"POST").then(() => setRevealed("Shown in the file manager."),
-          (failure: Error) => setRevealed(failure.message)); }}><FolderOpen size={15}/> Show in folder</button> : null}</div>
+          (failure: Error) => setRevealed(failure.message)); }}><FolderOpen size={15}/> Show in folder</button> : null}
+      <button className="button" type="button" data-open-publishing title="Titles, description, hashtags, thumbnail and files for uploading this clip"
+        onClick={onPublishing}><CloudUpload size={15}/> Publishing package</button></div>
     {revealed ? <p className="hint" role="status">{revealed}</p> : null}
+    {clip.hasMedia ? <ExportFilename key={clip.id} clipId={clip.id} request={request}/> : null}
     {job && (job.state==="failed" || job.state==="cancelled") ? <p className="hint" data-export-outcome>{
       job.state==="failed" ? "This export failed." : "This export was cancelled."}{clip.hasMedia ? " The earlier MP4 is kept." : ""}</p> : null}
     {blocker || (wasExported && !clip.hasMedia) ?

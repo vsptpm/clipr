@@ -46,6 +46,50 @@ SUITES = {
     "layout":"browser/layout.mjs",
     "captionfit":"browser/captionfit.mjs",
     "originalurl":"browser/originalurl.mjs",
+    "publishing":"browser/publishing.mjs",
+}
+
+
+# Saved publishing answers (PUB-003), keyed by output language, in the shape of engine.publishing.SCHEMA. Every
+# "support" is copied word for word from the captions tests/browser/publishing.mjs seeds its clips with:
+#   "We walked to the old market before sunrise" and "രാവിലെ ചന്തയിൽ നല്ല തിരക്കായിരുന്നു".
+PUBLISHING_ANSWERS = {
+    "en":dict(
+        titles=[dict(text="A walk to the old market before sunrise",support="walked to the old market"),
+                dict(text="Why the old market is worth an early walk",support="old market before sunrise"),
+                dict(text="Before sunrise at the old market",support="before sunrise")],
+        description="A short walk to the old market before sunrise. The market is already busy in the morning.",
+        hashtags=["#market","#morningwalk","#sunrise"],
+        tags=["old market","morning walk","sunrise"],
+        keywords=["old market morning","walk before sunrise","busy market"],
+        pinnedComment="When did you last walk to a market before sunrise?",
+        thumbnailHeadlines=[dict(text="Market before sunrise",support="market before sunrise"),
+                            dict(text="The old market walk",support="the old market"),
+                            dict(text="Busy before sunrise",support="before sunrise")]),
+    "ml":dict(
+        titles=[dict(text="രാവിലെ ചന്തയിലെ തിരക്ക്",support="രാവിലെ ചന്തയിൽ"),
+                dict(text="സൂര്യോദയത്തിന് മുമ്പ് ചന്തയിലേക്ക്",support="ചന്തയിൽ നല്ല തിരക്കായിരുന്നു"),
+                dict(text="ചന്തയിൽ നല്ല തിരക്കായിരുന്നു",support="നല്ല തിരക്കായിരുന്നു")],
+        description="രാവിലെ ചന്തയിലേക്ക് നടന്നു. ചന്തയിൽ നല്ല തിരക്കായിരുന്നു.",
+        hashtags=["#ചന്ത","#രാവിലെ","#നടത്തം"],
+        tags=["ചന്ത","രാവിലെ","നടത്തം"],
+        keywords=["രാവിലെ ചന്ത","ചന്തയിലെ തിരക്ക്","രാവിലെ നടത്തം"],
+        pinnedComment="നിങ്ങൾ അവസാനമായി രാവിലെ ചന്തയിൽ പോയത് എപ്പോഴാണ്?",
+        thumbnailHeadlines=[dict(text="ചന്തയിലെ തിരക്ക്",support="ചന്തയിൽ നല്ല തിരക്കായിരുന്നു"),
+                            dict(text="രാവിലെ ചന്തയിൽ",support="രാവിലെ ചന്തയിൽ"),
+                            dict(text="നല്ല തിരക്ക്",support="നല്ല തിരക്കായിരുന്നു")]),
+    "mixed":dict(
+        titles=[dict(text="രാവിലെ old market-ലെ തിരക്ക്",support="the old market"),
+                dict(text="Sunrise-ന് മുമ്പ് ചന്തയിലേക്ക് ഒരു walk",support="before sunrise"),
+                dict(text="Market-ൽ നല്ല തിരക്കായിരുന്നു",support="നല്ല തിരക്കായിരുന്നു")],
+        description="Sunrise-ന് മുമ്പ് old market-ലേക്ക് നടന്നു. രാവിലെ ചന്തയിൽ നല്ല തിരക്കായിരുന്നു.",
+        hashtags=["#market","#ചന്ത","#morningwalk"],
+        tags=["old market","ചന്ത","morning walk"],
+        keywords=["old market രാവിലെ","ചന്തയിലെ തിരക്ക്","walk before sunrise"],
+        pinnedComment="നിങ്ങൾ sunrise-ന് മുമ്പ് market-ൽ പോയിട്ടുണ്ടോ?",
+        thumbnailHeadlines=[dict(text="Market-ലെ തിരക്ക്",support="രാവിലെ ചന്തയിൽ നല്ല തിരക്കായിരുന്നു"),
+                            dict(text="Sunrise-ന് മുമ്പ്",support="before sunrise"),
+                            dict(text="രാവിലെ old market",support="the old market")]),
 }
 
 
@@ -149,7 +193,11 @@ def main():
         CLIPR_STUDIO_WHISPER_MODEL=str(out/"recognition-fixture"),
         CLIPR_TRANSCRIPT_CHUNK_SECONDS="30",CLIPR_TRANSCRIPT_OVERLAP_SECONDS="0",
         # Saved answers stand in for the model on the transcript highlight route. Rows r00000 to r00011 of the suite's subtitles.
-        CLIPR_STUDIO_HIGHLIGHT_ANSWERS=str(out/"highlight-answers.json"))
+        CLIPR_STUDIO_HIGHLIGHT_ANSWERS=str(out/"highlight-answers.json"),
+        # PUB-003: saved answers stand in for the model on the publishing text route, one per output language. "Save to
+        # a folder" writes inside the sandbox, whatever the owner's own CLIPR_EXPORT_DIR is.
+        CLIPR_STUDIO_PUBLISHING_ANSWERS=str(out/"publishing-answers.json"),CLIPR_EXPORT_DIR=str(out/"exports"))
+    (out/"publishing-answers.json").write_text(json.dumps(PUBLISHING_ANSWERS,ensure_ascii=False),encoding="utf-8")
     (out/"highlight-answers.json").write_text(json.dumps({"0":{"highlights":[
         dict(startRow="r00001",endRow="r00004",title="Rows one to four",reason="Saved answer",topic="first",score=80),
         dict(startRow="r00007",endRow="r00010",title="Rows seven to ten",reason="Saved answer",topic="second",score=70)]}}),encoding="utf-8")
