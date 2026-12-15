@@ -17,6 +17,11 @@ def root():
     return path
 
 
+def download_staging(project):
+    """Where a project's partial YouTube download is kept between runs, so a stopped transfer can continue (SRC-006)."""
+    return root()/"downloads"/project
+
+
 @contextmanager
 def database():
     conn = sqlite3.connect(root()/"studio.sqlite3",timeout=15)

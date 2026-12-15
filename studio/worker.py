@@ -485,10 +485,38 @@ def saved_heatmap(project, source):
     return heat if isinstance(heat,dict) and heat.get("available") else None
 
 
+def download_outcome(folder, staging, cancelled):
+    """The sentence for a download that stopped: Clipr's own reason when the downloader gave one, and whether the
+    bytes fetched so far are kept for Resume (SRC-006). Never the downloader's text, which may hold a signed address."""
+    from engine.download import megabytes, staged_record
+    kept = staged_record(staging)
+    held = ""
+    if kept:
+        total = kept.get("totalBytes")
+        held = (f"{megabytes(kept['bytes'])} of {megabytes(total)} is kept" if isinstance(total,(int,float)) and total>=kept["bytes"]
+                else f"{megabytes(kept['bytes'])} is kept")
+    if cancelled:
+        return f"Download paused: {held}. Resume continues from there." if held else "Download stopped before any media was saved."
+    reason = ""
+    try:
+        reason = str(json.loads((folder/"download-failure.json").read_text(encoding="utf-8")).get("message") or "")
+    except (OSError,ValueError,AttributeError):
+        pass
+    if not reason:
+        reason = ("YouTube download failed. The video may be unavailable, restricted, too large, or lack a compatible MP4 format. "
+                  "You can retry or attach an authorised local copy.")
+    if held and "resume continues" not in reason.lower():
+        reason += f" {held[0].upper()+held[1:]}; Resume continues from there."
+    return reason
+
+
 def run_download(job):
-    """Acquire in a subprocess, then attach only to the unchanged, uncancelled project."""
-    from engine.download import byte_limit, identifier
-    from engine.workspace import folder_bytes, limits
+    """Acquire in a subprocess, then attach only to the unchanged, uncancelled project. A transfer that stops keeps
+    its bytes in the project's staging folder, and the next run for the same resolution continues them (SRC-006).
+    With `replaces`, the new file takes the place of the named source once it is validated (SRC-007)."""
+    from engine.download import byte_limit, clear_staging, identifier, staging_cap
+    from engine.workspace import folder_bytes
+    from .store import download_staging
     key = job["id"]
     payload = json.loads(job["payload"])
     if payload.get("rights") is not True:
@@ -497,19 +525,22 @@ def run_download(job):
     durations.project(payload["duration"],payload["language"])
     with database() as db:
         row = db.execute("SELECT source,video FROM projects WHERE id=?",(job["project"],)).fetchone()
-        if row["source"] or row["video"]!=payload["video"]:
+        if (row["source"] or None)!=(payload.get("replaces") or None) or row["video"]!=payload["video"]:
             raise ResourceLimit("The project's source changed; download was not started")
     folder = root()/"jobs"/key
     folder.mkdir(parents=True,exist_ok=True)
+    staging = download_staging(job["project"])
+    if payload.get("fresh") and job["attempt"]==1:
+        clear_staging(staging)
     target = folder/"download.mp4"
     command = [sys.executable,"-m","engine","download","https://www.youtube.com/watch?v="+payload["video"],
                "--confirm-rights","--height",str(payload["height"]),"--duration",str(payload["duration"]),
                "--language",payload["language"],"--output",str(target)]
     measured = folder/"download-progress.json"
-    command.extend(["--progress",str(measured)])
+    command.extend(["--progress",str(measured),"--staging",str(staging),"--failure",str(folder/"download-failure.json")])
     def progress():
-        used = folder_bytes(folder)
-        cap = min(byte_limit()*2,limits()["maxTempBytes"] or byte_limit()*2)
+        used = folder_bytes(folder)+(folder_bytes(staging) if staging.is_dir() else 0)
+        cap = staging_cap()
         if used>cap:
             raise ResourceLimit("Download staging exceeds its storage budget")
         # A percentage only from bytes done against the exact total the downloader reported (UIX-025).
@@ -524,19 +555,21 @@ def run_download(job):
     try:
         log = folder/f"download-{uuid4().hex}.log"
         code = supervise(key,command,log,"downloading-source",progress,
-                         timeout_seconds=int(os.getenv("CLIPR_YOUTUBE_TIMEOUT_SECONDS","3600")))
+                         timeout_seconds=int(os.getenv("CLIPR_YOUTUBE_TIMEOUT_SECONDS","10800"))+60)
+        replaced = None
         with database() as db:
             db.execute("BEGIN IMMEDIATE")
             state = db.execute("SELECT state FROM jobs WHERE id=?",(key,)).fetchone()[0]
             if code is None or state=="cancelling":
-                transition(db,key,"cancelled","cancelled","Download stopped. Retry starts a fresh transfer.")
+                transition(db,key,"cancelled","cancelled",download_outcome(folder,staging,True))
                 return
             if code or not target.is_file():
                 # yt-dlp diagnostics may include signed URLs; do not publish them in API errors.
-                transition(db,key,"failed","failed","YouTube download failed. The video may be unavailable, restricted, too large, or lack a compatible MP4 format. You can retry or attach an authorised local copy.")
+                transition(db,key,"failed","failed",download_outcome(folder,staging,False))
                 return
             row = db.execute("SELECT source,video,duration FROM projects WHERE id=?",(job["project"],)).fetchone()
-            if row["source"] or row["video"]!=payload["video"] or row["duration"]!=payload["duration"]:
+            if ((row["source"] or None)!=(payload.get("replaces") or None) or row["video"]!=payload["video"]
+                    or row["duration"]!=payload["duration"]):
                 transition(db,key,"failed","failed","The source changed during download. The existing source was kept.")
                 return
             from engine.media import probe
@@ -560,15 +593,29 @@ def run_download(job):
             try:
                 db.execute("UPDATE projects SET source=? WHERE id=?",(name,job["project"]))
                 db.execute("INSERT INTO asset_metadata VALUES(?,?,?)",(name,job["project"],json.dumps(meta)))
-                transition(db,key,"completed","completed","YouTube source attached locally. No AI analysis was requested.")
+                transition(db,key,"completed","completed",
+                           f"YouTube source replaced with the new download ({meta['width']} × {meta['height']}). Clips and edits are kept; "
+                           "exports made before now still show the earlier picture until they are exported again."
+                           if row["source"] else "YouTube source attached locally. No AI analysis was requested.")
+                # The earlier file goes only when nothing queued still names it (SRC-007).
+                if row["source"] and not db.execute("SELECT 1 FROM jobs WHERE project=? AND id!=? AND state IN ('queued','running','cancelling')",
+                                                    (job["project"],key)).fetchone():
+                    replaced = row["source"]
+                    db.execute("DELETE FROM asset_metadata WHERE project=? AND name=?",(job["project"],replaced))
             except BaseException:
                 destination.unlink(missing_ok=True)
                 raise
+        if replaced:
+            (root()/"assets"/job["project"]/replaced).unlink(missing_ok=True)
+            (root()/"assets"/job["project"]/replaced).with_suffix(".jpg").unlink(missing_ok=True)
+            import shutil
+            shutil.rmtree(root()/"assets"/job["project"]/"posters",ignore_errors=True)   # stills of the earlier picture
     finally:
         target.unlink(missing_ok=True)
         target.with_suffix(".json").unlink(missing_ok=True)
         measured.unlink(missing_ok=True)
         measured.with_name(measured.name+".part").unlink(missing_ok=True)
+        (folder/"download-failure.json").unlink(missing_ok=True)
         sweep(folder)
 
 

@@ -111,6 +111,168 @@ class DownloadTests(unittest.TestCase):
                 self.assertFalse((Path(tmp)/'out.mp4').exists())
                 self.assertFalse(list(Path(tmp).glob('clipr-*')))
 
+    def breaking(self, breaks, sizes=None):
+        """A downloader whose connection breaks `breaks` times, leaving half the file as a part, then finishes it."""
+        source=self.source;test=self;data=source.read_bytes();half=len(data)//2
+        test.resumed=[];test.attempts=0
+        class DownloadError(Exception): pass
+        class Fake:
+            def __init__(self,options): self.options=options;test.options=options
+            def __enter__(self): return self
+            def __exit__(self,*_): pass
+            def extract_info(self,url,download=False):
+                info=dict(id=VIDEO,duration=3,is_live=False)
+                if sizes: info['requested_formats']=[dict(filesize=size) for size in sizes]
+                if not download: return info
+                folder=Path(self.options['outtmpl']).parent;part=folder/'source.f1.mp4.part'
+                test.attempts+=1
+                have=part.stat().st_size if part.is_file() else 0
+                test.resumed.append(have)
+                if not self.options['continuedl']: have=0
+                if test.attempts<=breaks:
+                    part.write_bytes(data[:max(have,half)])
+                    raise DownloadError('https://signed.example/secret broke')
+                part.write_bytes(data[:have]+data[have:])
+                part.replace(folder/'source.mp4')
+                return info
+        return Fake
+
+    def test_broken_connection_continues_in_the_same_run_and_keeps_bytes_for_the_next(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            staging=Path(tmp)/'staging';waits=[]
+            result=download.acquire('https://youtu.be/'+VIDEO,Path(tmp)/'out.mp4',3,rights=True,factory=self.breaking(2),
+                                    staging=staging,pause=waits.append)
+            self.assertEqual(self.attempts,3)
+            self.assertEqual(self.resumed[0],0)
+            self.assertGreater(self.resumed[1],0)                 # the second try found the first try's bytes
+            self.assertEqual(len(waits),2)
+            self.assertTrue(self.options['continuedl'])
+            self.assertTrue(self.options['format'].startswith('bv[ext=mp4][vcodec^=avc1][height<=720]+ba[ext=m4a][acodec^=mp4a]/'))   # SRC-008
+            self.assertEqual(result['bytes'],self.source.stat().st_size)
+            self.assertFalse(staging.exists())                    # nothing is kept after a finished download
+        with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,{'CLIPR_YOUTUBE_RESUME_ATTEMPTS':'2'}):
+            staging=Path(tmp)/'staging'
+            with self.assertRaises(download.Interrupted) as raised:
+                download.acquire('https://youtu.be/'+VIDEO,Path(tmp)/'out.mp4',3,rights=True,factory=self.breaking(5),
+                                 staging=staging,pause=lambda _:None)
+            self.assertNotIn('signed.example',str(raised.exception))
+            kept=download.staged_record(staging)
+            self.assertEqual((kept['video'],kept['height']),(VIDEO,720))
+            self.assertGreater(kept['bytes'],0)
+            self.assertFalse((Path(tmp)/'out.mp4').exists())
+            # A later run at the same resolution continues; another resolution starts clean.
+            download.acquire('https://youtu.be/'+VIDEO,Path(tmp)/'out.mp4',3,rights=True,factory=self.breaking(0),staging=staging)
+            self.assertEqual(self.resumed,[kept['bytes']])
+        with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,{'CLIPR_YOUTUBE_RESUME_ATTEMPTS':'1'}):
+            staging=Path(tmp)/'staging'
+            with self.assertRaises(download.Interrupted):
+                download.acquire('https://youtu.be/'+VIDEO,Path(tmp)/'a.mp4',3,rights=True,factory=self.breaking(1),staging=staging,pause=lambda _:None)
+            download.acquire('https://youtu.be/'+VIDEO,Path(tmp)/'b.mp4',3,height=1080,rights=True,factory=self.breaking(0),staging=staging)
+            self.assertEqual(self.resumed,[0])
+
+    def test_without_staging_nothing_is_kept_and_nothing_is_retried(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(Exception):
+                download.acquire('https://youtu.be/'+VIDEO,Path(tmp)/'out.mp4',3,rights=True,factory=self.breaking(1))
+            self.assertEqual(self.attempts,1)
+            self.assertFalse(self.options['continuedl'])
+            self.assertEqual(list(Path(tmp).iterdir()),[])
+
+    def test_a_video_over_the_size_limit_is_refused_before_any_media_with_both_sizes(self):
+        with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,{'CLIPR_YOUTUBE_MAX_BYTES':str(100*10**6)}):
+            with self.assertRaises(ValueError) as raised:
+                download.acquire('https://youtu.be/'+VIDEO,Path(tmp)/'out.mp4',3,height=1080,rights=True,
+                                 factory=self.breaking(0,sizes=[900*10**6,50*10**6]),staging=Path(tmp)/'staging')
+            self.assertEqual(self.attempts,0)
+            self.assertIn('950 MB',str(raised.exception));self.assertIn('100 MB',str(raised.exception))
+        self.assertEqual(download.byte_limit(),2**31)             # the YouTube default now equals the local-file limit
+        self.assertGreater(download.staging_cap(2**31),2*2**31)   # room for video, audio and the merged file
+
+    def test_a_finished_file_that_fails_validation_is_not_kept_for_resume(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            staging=Path(tmp)/'staging';bad=Path(tmp)/'bad.bin';bad.write_bytes(b'not a movie')
+            with self.assertRaises(ValueError):
+                download.acquire('https://youtu.be/'+VIDEO,Path(tmp)/'out.mp4',3,rights=True,factory=self.factory(media=bad),staging=staging)
+            self.assertIsNone(download.staged_record(staging))
+
+    def test_pause_keeps_bytes_resume_passes_the_same_staging_and_start_over_clears_it(self):
+        with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,{'CLIPR_STUDIO_DIR':tmp,'CLIPR_STATE_DIR':tmp}),TestClient(app) as c:
+            key=self.project(c);route=f'/api/projects/{key}/download'
+            job=c.post(route,json={'rights':True,'height':1080}).json()['job']
+            seen=[]
+            def stopped(identifier,command,log,*args,**kwargs):
+                staging=Path(command[command.index('--staging')+1]);seen.append(staging)
+                staging.mkdir(parents=True,exist_ok=True)
+                (staging/'staging.json').write_text(json.dumps(dict(video=VIDEO,height=1080,totalBytes=4_000_000)))
+                (staging/'source.f1.mp4.part').write_bytes(b'x'*1_000_000)
+                c.post('/api/jobs/'+job+'/cancel')
+                return None
+            with patch('studio.worker.supervise',side_effect=stopped): execute(claim())
+            detail=c.get('/api/projects/'+key).json()
+            self.assertEqual(detail['jobs'][0]['state'],'cancelled')
+            self.assertIn('paused',detail['jobs'][0]['detail']);self.assertIn('1 MB of 4 MB',detail['jobs'][0]['detail'])
+            self.assertEqual(detail['partialDownload'],dict(height=1080,bytes=1_000_000,totalBytes=4_000_000))
+            self.assertEqual(detail['jobs'][0]['height'],1080)
+            # Resume: the retried job is given the same folder, with the bytes still in it.
+            resumed=c.post('/api/jobs/'+job+'/retry').json()['job']
+            def broke(identifier,command,log,*args,**kwargs):
+                staging=Path(command[command.index('--staging')+1]);seen.append(staging)
+                self.assertEqual((staging/'source.f1.mp4.part').stat().st_size,1_000_000)
+                Path(command[command.index('--failure')+1]).write_text(json.dumps(dict(message='The connection to YouTube broke 4 times. What was downloaded is kept; resume continues from there.',kept=True)))
+                return 1
+            with patch('studio.worker.supervise',side_effect=broke): execute(claim())
+            self.assertEqual(seen[0],seen[1])
+            failed=c.get('/api/projects/'+key).json()['jobs'][0]
+            self.assertEqual(failed['state'],'failed');self.assertIn('broke 4 times',failed['detail'])
+            # Discard is refused while a download is active, and frees the bytes otherwise.
+            self.assertEqual(c.delete(route).json()['freedBytes'],1_000_000)
+            self.assertIsNone(c.get('/api/projects/'+key).json()['partialDownload'])
+            # Start over clears kept bytes once, on the first attempt only.
+            seen[0].mkdir(parents=True,exist_ok=True)
+            (seen[0]/'staging.json').write_text(json.dumps(dict(video=VIDEO,height=1080)));(seen[0]/'old.part').write_bytes(b'y'*10)
+            again=c.post(route,json={'rights':True,'height':1080,'fresh':True}).json()['job']
+            self.assertEqual(c.delete(route).status_code,409)
+            def empty(identifier,command,log,*args,**kwargs):
+                self.assertFalse((seen[0]/'old.part').exists());return 1
+            with patch('studio.worker.supervise',side_effect=empty): execute(claim())
+            with database() as db:
+                payload=json.loads(db.execute('SELECT payload FROM jobs WHERE id=?',(c.post('/api/jobs/'+again+'/retry').json()['job'],)).fetchone()[0])
+            self.assertNotIn('fresh',payload)
+
+    def test_redownload_replaces_the_source_only_when_validated_and_keeps_it_on_failure(self):
+        with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,{'CLIPR_STUDIO_DIR':tmp,'CLIPR_STATE_DIR':tmp}),TestClient(app) as c:
+            key=self.project(c);route=f'/api/projects/{key}/download'
+            c.post(route,json={'rights':True})
+            def saved(identifier,command,log,*args,**kwargs):
+                shutil.copyfile(self.source,Path(command[command.index('--output')+1]));return 0
+            with patch('studio.worker.supervise',side_effect=saved): execute(claim())
+            with database() as db: first=db.execute('SELECT source FROM projects WHERE id=?',(key,)).fetchone()[0]
+            self.assertTrue((Path(tmp)/'assets'/key/first).is_file())
+            self.assertEqual(c.post(route,json={'rights':True,'height':1080}).status_code,409)      # not without asking
+            self.assertEqual(c.post(route,json={'rights':False,'height':1080,'replace':True}).status_code,403)
+            # A failed redownload leaves the attached source exactly as it was.
+            c.post(route,json={'rights':True,'height':1080,'replace':True}).raise_for_status()
+            with patch('studio.worker.supervise',return_value=1): execute(claim())
+            with database() as db: self.assertEqual(db.execute('SELECT source FROM projects WHERE id=?',(key,)).fetchone()[0],first)
+            self.assertTrue((Path(tmp)/'assets'/key/first).is_file())
+            # A validated one takes its place; the earlier file and its record go.
+            c.post(route,json={'rights':True,'height':1080,'replace':True}).raise_for_status()
+            with patch('studio.worker.supervise',side_effect=saved): execute(claim())
+            detail=c.get('/api/projects/'+key).json()
+            with database() as db:
+                second=db.execute('SELECT source FROM projects WHERE id=?',(key,)).fetchone()[0]
+                self.assertEqual([row[0] for row in db.execute('SELECT name FROM asset_metadata WHERE project=?',(key,))],[second])
+            self.assertNotEqual(second,first)
+            self.assertFalse((Path(tmp)/'assets'/key/first).exists());self.assertTrue((Path(tmp)/'assets'/key/second).is_file())
+            self.assertIn('replaced',detail['jobs'][0]['detail']);self.assertTrue(detail['jobs'][0]['replaces'])
+            # The source the job meant to replace is gone by the time it finishes: the new one is not attached.
+            c.post(route,json={'rights':True,'replace':True}).raise_for_status()
+            def swapped(identifier,command,log,*args,**kwargs):
+                with database() as db: db.execute('UPDATE projects SET source=? WHERE id=?',('user-copy.mp4',key))
+                return saved(identifier,command,log)
+            with patch('studio.worker.supervise',side_effect=swapped): execute(claim())
+            with database() as db: self.assertEqual(db.execute('SELECT source FROM projects WHERE id=?',(key,)).fetchone()[0],'user-copy.mp4')
+
     def project(self,client):
         response=client.post('/api/projects',json=dict(url='https://youtu.be/'+VIDEO,duration=3,title='Download control'))
         self.assertEqual(response.status_code,201,response.text)

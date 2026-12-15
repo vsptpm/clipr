@@ -173,9 +173,21 @@ class RetryInput(BaseModel):
 class DownloadRequest(BaseModel):
     rights: StrictBool
     height: Literal[480,720,1080] = 720
+    # SRC-007: download again and put the new file in place of the attached source once it is validated.
+    replace: StrictBool = False
+    # SRC-006: throw away a partial transfer kept from an earlier run instead of continuing it.
+    fresh: StrictBool = False
 
 
-def download_payload(row, height, rights):
+def download_state(key):
+    """A partial download kept for this project (SRC-006): {height, bytes, totalBytes}, or None."""
+    from engine.download import staged_record
+    from .store import download_staging
+    kept = staged_record(download_staging(key))
+    return dict(height=kept["height"],bytes=kept["bytes"],totalBytes=kept.get("totalBytes")) if kept else None
+
+
+def download_payload(row, height, rights, replace=False, fresh=False):
     from engine.download import identifier
     if rights is not True:
         raise HTTPException(403,"Confirm permission to download and edit this source")
@@ -184,10 +196,15 @@ def download_payload(row, height, rights):
         durations.project(row["duration"],json.loads(row["config"])["language"])
     except ValueError as exc:
         raise HTTPException(422,str(exc)) from exc
-    if row["source"]:
+    if row["source"] and not replace:
         raise HTTPException(409,"A source is already attached; the downloader will not replace it")
-    return dict(video=row["video"],duration=row["duration"],language=json.loads(row["config"])["language"],
-                height=height,rights=True)
+    payload = dict(video=row["video"],duration=row["duration"],language=json.loads(row["config"])["language"],
+                   height=height,rights=True)
+    if row["source"]:
+        payload["replaces"] = row["source"]
+    if fresh:
+        payload["fresh"] = True
+    return payload
 
 
 def refuse_in_local_files_mode():
@@ -201,11 +218,31 @@ def download_source(key: str, body: DownloadRequest):
     refuse_in_local_files_mode()
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
-        payload = download_payload(required(db,"projects",key),body.height,body.rights)
+        payload = download_payload(required(db,"projects",key),body.height,body.rights,body.replace,body.fresh)
+        if payload.get("replaces") and db.execute(
+                "SELECT 1 FROM jobs WHERE project=? AND state IN ('queued','running','cancelling')",(key,)).fetchone():
+            raise HTTPException(409,"Wait for this project's running work to finish before replacing its source")
         try:
             return {"job":enqueue(db,key,"source-download",payload)}
         except sqlite3.IntegrityError as exc:
             raise HTTPException(409,"A source download is already active") from exc
+
+
+@app.delete("/api/projects/{key}/download")
+def discard_download(key: str):
+    """Throw away the partial download kept for Resume (SRC-006). Refused while a download is active."""
+    from engine.download import clear_staging, staged_bytes
+    from .store import download_staging
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        required(db,"projects",key)
+        if db.execute("SELECT 1 FROM jobs WHERE project=? AND kind='source-download' AND state IN ('queued','running','cancelling')",
+                      (key,)).fetchone():
+            raise HTTPException(409,"Pause the download before discarding it")
+        folder = download_staging(key)
+        freed = staged_bytes(folder)
+        clear_staging(folder)
+    return {"discarded":True,"freedBytes":freed}
 
 
 def public_metadata(identifier):
@@ -704,7 +741,8 @@ def project(key: str):
                                       feedback=feedback.get(clip["id"])))
         info["jobs"] = [dict(j) for j in db.execute(
             """SELECT jobs.id,kind,state,stage,detail,attempt,due AS retryAt,
-                      json_extract(payload,'$.localOnly') AS localOnly,json_extract(payload,'$.selector') AS selector FROM jobs
+                      json_extract(payload,'$.localOnly') AS localOnly,json_extract(payload,'$.selector') AS selector,
+                      json_extract(payload,'$.height') AS height,json_extract(payload,'$.replaces') IS NOT NULL AS replaces FROM jobs
                LEFT JOIN job_schedule ON job_schedule.job=jobs.id
                WHERE project=? ORDER BY created DESC LIMIT 20""",(key,))]
         for job in info["jobs"]:
@@ -713,6 +751,7 @@ def project(key: str):
         source_path = root()/"assets"/key/row["source"] if row["source"] else None
         info["sourceFile"] = dict(name=row["source"],bytes=source_path.stat().st_size) \
             if source_path and source_path.is_file() else None
+        info["partialDownload"] = download_state(key)
         info["hasTranscript"] = transcript_file(db,row) is not None
         info["externalAnalysisAllowed"] = row["video"]!=LOCAL_ONLY_VIDEO
         return info
@@ -738,7 +777,8 @@ def delete_project(key: str):
         for table in ("jobs","clips","asset_metadata","layout_plans"):
             db.execute(f"DELETE FROM {table} WHERE project=?",(key,))
         db.execute("DELETE FROM projects WHERE id=?",(key,))
-    folders = [root()/"assets"/key,*(root()/"jobs"/job for job in jobs)]
+    from .store import download_staging
+    folders = [root()/"assets"/key,download_staging(key),*(root()/"jobs"/job for job in jobs)]
     freed = sum(path.stat().st_size for folder in folders if folder.is_dir() for path in folder.rglob("*") if path.is_file())
     for folder in folders:
         shutil.rmtree(folder,ignore_errors=True)
@@ -1589,7 +1629,9 @@ def retry(key: str, body: RetryInput | None = None):
         if row["kind"]=="analysis":
             require_provider(payload["config"]["mode"])
         if row["kind"]=="source-download":
-            payload = download_payload(required(db,"projects",row["project"]),payload["height"],payload.get("rights"))
+            # A retry continues the kept bytes; it never repeats a "start over" (SRC-006).
+            payload = download_payload(required(db,"projects",row["project"]),payload["height"],payload.get("rights"),
+                                       replace=bool(payload.get("replaces")))
         if row["kind"]=="transcript-highlights":
             if payload.get("selector")=="local" and not payload.get("localOnly"):
                 if not local_selector_status()["ready"]:
