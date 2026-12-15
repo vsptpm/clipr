@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint (December 15):** restart Studio, with approval, onto the commit of the December 15 entry and run one long authorised 1080p download with a pause and a resume (SRC-006). Then the owner's review of the previews (UIX-058).
+- **Next checkpoint (December 15):** in the Studio restarted onto `64db65b`, run one long authorised 1080p download with a pause and a resume (SRC-006). Then the owner's review of the previews (UIX-058).
 - **Earlier checkpoint:** Development frozen (December 11, session concluded). The isolated dev Studio (3020, release `rc3-65957fbfd6c4`) is in owner production testing. Stable release blockers before any rollout: INF-021, INF-022, TST-012. Start and stop with `~/Clipr/bin/clipr`. Do not update the checkout at `~/Projects/clipr` while the live Studio runs from it. Before that: editorial intelligence programme done (December 11): owner decisions on EVL-022 and a fresh vlog next (EVL-026). Earlier: Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
@@ -36,7 +36,9 @@ Tasks: SRC-006, SRC-007, SRC-008, UIX-058, UIX-059; found: TST-013, INF-023.
 
 **Environment change.** `yt-dlp[default]==2026.12.6` from `requirements-download.txt` installed into `.venv`; it was missing, so no download could have run on this computer.
 
-**Not done.** No Studio restart. No long 1080p run in Studio. No live redownload. Nothing on the Mac. The rest of the design audit is listed under UIX-059.
+**Restart after the work (owner approved).** Restarted with the owner's approval on December 15 at 16:12 onto `64db65b`: queue idle, database copied by hand first (INF-023), five tables equal after the start, `/api/runtime` unchanged, the project answer carries `partialDownload`. Backup: `storage/studio/backups/pre-restart-20261215b/`. No job ran in it.
+
+**Not done.** No long 1080p run in Studio. No live redownload. Nothing on the Mac. The rest of the design audit is listed under UIX-059.
 
 
 ## December 11, 2026 · Session concluded; development frozen
