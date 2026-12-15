@@ -67,6 +67,7 @@ type Project = {
 type Status = {
   gemini: { ready: boolean; transcriptReady?: boolean; detail: string; state?: string; retryAt?: number }; worker: { active: boolean };
   localSelector?: { configured: boolean; ready: boolean; model?: string; detail: string };
+  faceDetector?: { ready: boolean; detail: string };
   storage: { path: string; usedBytes: number; freeBytes: number };
   limits: {nativeSeconds: number; englishSeconds: number; otherSeconds: number; mediaSeconds: number};
 };
@@ -643,6 +644,7 @@ export default function Studio() {
     return <details className="findClips" open={open} onToggle={event => { const now = event.currentTarget.open; setModesOpen(now===byDefault ? null : now); }} data-find-clips>
       <summary><Sparkles size={16}/><strong>Find clips</strong>
         <span className="findClipsHint">Fast offline and Smart offline run on this computer. Gemini-assisted sends the video or transcript to Google.</span>
+        <span className="disclosureLabel" aria-hidden="true">{open ? "Hide" : "Choose a method"}</span>
         <ChevronDown size={16} className="disclosureIcon"/></summary>
       <div className="modeGrid">
         <article className="modeCard" data-mode="fast">
@@ -845,6 +847,7 @@ export default function Studio() {
             <div className="panel"><h2>Local services</h2>{status ? <dl className="metrics">
               <div><dt>Processing worker</dt><dd>{status.worker.active ? "Online" : "Offline"}</dd></div>
               <div><dt>Gemini routing</dt><dd>{status.gemini.state==="cooldown" ? "Requests paused" : status.gemini.ready ? "Configured · availability unverified" : "Needs setup"}</dd></div>
+              <div><dt>Face detector</dt><dd data-face-detector>{status.faceDetector ? status.faceDetector.ready ? "Ready" : `Not set up · ${status.faceDetector.detail}` : "Unknown"}</dd></div>
               <div><dt>Experimental local AI</dt><dd>{status.localSelector?.ready ? "Ready" : status.localSelector?.configured ? "Configured · not ready" : "Not set up"}</dd></div>
               <div><dt>Local storage</dt><dd>{size(status.storage.usedBytes)} used · {size(status.storage.freeBytes)} free</dd></div>
             </dl> : <LoadingState label="Loading services"/>}{status && !status.gemini.ready ? <p className="hint">{status.gemini.detail}</p> : null}</div>
@@ -861,7 +864,7 @@ export default function Studio() {
               <div><dt>Gemini-assisted: Analyse video</dt><dd><WhereBadge where="video"/></dd></div>
               <div><dt>Gemini-assisted: Highlights from transcript</dt><dd><WhereBadge where="transcript"/></dd></div></dl>
               <p className="hint">Gemini runs only after you confirm each request.</p></div>
-            <DefaultLayoutSettings request={request}/>
+            <DefaultLayoutSettings request={request} faceReady={status?.faceDetector?.ready}/>
             <YouTubeSettings/>
           </div>
           <SystemPanel/>
@@ -943,10 +946,12 @@ export default function Studio() {
             <StoryEditor key={editing.id+editing.revision} initial={editing.timeline} duration={detail.duration}
               source={source} existingCaptions={editing.generatedSegmentCaptions} mapStory={mapStory} placeCaptions={placeCaptions}
               review={editing.captionFidelity} warning={editing.editorialCompleteness?.reason} onDirty={() => setDraftDirty(true)}
-              rebuild={rebuildOption} planLayout={planLayout} savedLayout={savedLayout} onSave={saveTimeline} busy={working}/>
+              rebuild={rebuildOption} planLayout={planLayout} savedLayout={savedLayout} onSave={saveTimeline} busy={working}
+              faceReady={status?.faceDetector?.ready}/>
             : <HighlightEditor key={editing.id+editing.revision} initial={editing.timeline} generatedCaptions={editing.generatedCaptions}
               source={source} videoId={detail.video} review={editing.captionFidelity} warning={editing.editorialCompleteness?.reason}
               placeCaptions={placeCaptions} duration={detail.duration} busy={working} onDirty={() => setDraftDirty(true)}
+              faceReady={status?.faceDetector?.ready}
               rebuild={rebuildOption} planLayout={planLayout} savedLayout={savedLayout} onSave={saveTimeline} onStory={draft => act(async () => {
                 const timeline = await mapStory(draft);
                 setDraftDirty(true);
@@ -1013,8 +1018,8 @@ export default function Studio() {
             <button aria-pressed={projectTab==="activity"} onClick={() => setProjectTab("activity")}><Activity size={15}/> Processing</button>
           </div>
           {projectTab==="clips" && detail.selectionSummary && detail.selectionSummary.shortfall>0 ?
-            <p className="hint" data-selection-summary>{detail.selectionSummary.sentence}. Clipr does not fill the gap with
-              moments it cannot establish; create manual clips for anything missing.</p> : null}
+            <p className="hint listNote" data-selection-summary>{detail.selectionSummary.sentence}. Gaps are not filled with guesses;
+              mark missing moments yourself under Source assets.</p> : null}
           {projectTab==="source" ? <section className="panel assets">
             <h2>Source assets</h2>
             {source ? <SourcePlayback key={source} source={source} duration={detail.duration} working={working}
@@ -1095,7 +1100,9 @@ export default function Studio() {
             </details> : null}
           </section> : projectTab==="activity" ? <section className="panel jobs"><h2>Processing</h2>
             {detail.jobs.length ? detail.jobs.map(job => <div className="job" key={job.id} data-job-state={job.state}>
-              <strong>{jobName(job)}</strong>
+              <strong>{jobName(job)}{job.kind==="source-download" && job.height ? ` · ${job.height}p` : ""}
+                {job.progress?.startedAt ? <time className="jobWhen" data-job-when dateTime={new Date(job.progress.startedAt*1000).toISOString()}>
+                  {new Date(job.progress.startedAt*1000).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</time> : null}</strong>
               <StatusPill state={job.state} stage={job.stage}/>
               <div className="jobActions">
               {isActive(job) && job.state!=="cancelling" ? <button className="button" disabled={working}
@@ -1138,11 +1145,11 @@ export default function Studio() {
                 {(() => {
                   const earlier = detail.clips.filter(clip => earlierVersion(clip) || DEVELOPMENT.test(detail.title ?? "") || DEVELOPMENT.test(clip.timeline.title));
                   // Decisions on earlier clips are history. They are not a measure of the engine now (UIX-032).
-                  return earlier.length ? <p className="hint" data-earlier-clips={earlier.length}>
+                  return earlier.length ? <p className="hint listNote" data-earlier-clips={earlier.length}>
                     {earlier.length===1 && detail.clips.length===1 ? "This clip was" : earlier.length===detail.clips.length ? `All ${earlier.length} clips were` :
                       `${earlier.length} of ${detail.clips.length} clips were`} made
-                    by an earlier version of Clipr or during a development check. Approvals and rejections on them describe that work,
-                    not how the current engine performs. Clips you make now are marked New.</p> : null;
+                    by an earlier version of Clipr or during a development check. Decisions on them are history,
+                    not how the current engine performs.</p> : null;
                 })()}
                 {walls.length ? <div className="captionWall" data-rebuild-old>
                   <span>{walls.length} {walls.length===1 ? "clip has" : "clips have"} old captions too long for one two-line screen.</span>

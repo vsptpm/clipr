@@ -37,7 +37,7 @@ export function PlayerBar({media,playing,at,length,playLabel,status,disabled,onT
       style={{"--played":played+"%"} as React.CSSProperties} onChange={event => onSeek(Number(event.target.value))}/>
     <div className="monitorControls">
       <button className="button playerPlay" type="button" disabled={disabled} onClick={onToggle}>
-        {playing ? <><Pause size={14}/>Pause</> : <><Play size={14}/>{playLabel}</>}</button>
+        {playing ? <><Pause size={14}/><b>Pause</b></> : <><Play size={14}/><b>{playLabel}</b></>}</button>
       {status!==undefined ? <span className="playerStatus" aria-live="polite">{status}</span> : null}
       <span className="monitorTime">{clock(at,true)} / {clock(total,true)}</span>
       <span className="playerTools">

@@ -2,7 +2,7 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { PanelLeft, PanelRight, Pause, Play, Plus, Redo2, RefreshCw, Scissors, TriangleAlert, Undo2 } from "lucide-react";
-import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, layoutHint, PANEL_LIMITS, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
+import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, FaceDetectorNote, layoutHint, PANEL_LIMITS, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
   Splitter, useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions, type SavedLayout } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { PlayerBar, PlayHint, TheatreClose, useTheatre } from "./player-bar";
@@ -156,8 +156,8 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
   </div>;
 }
 
-export function HighlightEditor({ initial, generatedCaptions, duration, source, videoId, review, warning, busy, onDirty, onSave, onStory, onShots, placeCaptions, rebuild, planLayout, savedLayout }: {
-  placeCaptions?: PlaceCaptions; rebuild?: RebuildCaptions; planLayout?: PlanLayout; savedLayout?: SavedLayout;
+export function HighlightEditor({ initial, generatedCaptions, duration, source, videoId, review, warning, busy, onDirty, onSave, onStory, onShots, placeCaptions, rebuild, planLayout, savedLayout, faceReady }: {
+  faceReady?: boolean; placeCaptions?: PlaceCaptions; rebuild?: RebuildCaptions; planLayout?: PlanLayout; savedLayout?: SavedLayout;
   initial: Timeline; generatedCaptions: Cue[]; duration: number; busy: boolean;
   source?: string; videoId: string; review?: CaptionReview | null; warning?: string;
   onDirty: () => void;
@@ -237,6 +237,7 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
     onChange={event => change({framing:{mode:event.target.value as NonNullable<Timeline["framing"]>["mode"]}})}>
     {LAYOUT_CHOICES.map(([id,label]) => <option key={id} value={id}>{label}</option>)}</select></label>
     <p className="hint" data-layout-hint>{layoutHint(draft.framing?.mode || "center")}</p>
+    <FaceDetectorNote mode={draft.framing?.mode || "center"} ready={faceReady}/>
     {draft.framing?.mode==="split" ? <><label>Top subject<input type="range" min="0" max="1" step=".01" value={draft.framing.left ?? .25}
       onChange={event => change({framing:{mode:"split",left:event.target.valueAsNumber,right:draft.framing?.right}},"split-top")}/></label>
       <label>Bottom subject<input type="range" min="0" max="1" step=".01" value={draft.framing.right ?? .75}

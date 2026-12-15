@@ -28,9 +28,15 @@ def automatic_framing(source, meta, clip, framing="auto", fallback="fit"):
     picture when nothing can be cropped safely. Returns (framing, warning or None, group-framing report or None).
     Used by the export and, read-only, by the editor's layout preview (UIX-029)."""
     split = {} if framing=="auto" else None
-    points,warning = track_faces(source,meta,clip,two_subjects=split)
+    # Follow one face keeps the face wherever there is one and shows the whole picture elsewhere (RFM-016). Automatic
+    # still needs the face throughout, because it has the split and per-shot group layouts to try first.
+    gaps = [] if framing=="track" else None
+    points,warning = track_faces(source,meta,clip,two_subjects=split,gaps=gaps)
     if points:
-        return dict(mode="track",keyframes=points),None,None
+        planned = dict(mode="track",keyframes=points)
+        if gaps:
+            planned["fitRanges"] = gaps
+        return planned,warning,None
     if split:
         return split,None,None
     report = None

@@ -22,7 +22,68 @@ def smooth(samples, window=5):
     return result
 
 
-def track_faces(source, meta, clip, *, two_subjects=None, model=None, allow_speaker=True, samples=None):
+PARTIAL = "A single face was followed for part of the clip; the rest shows the whole picture"
+
+
+def partial_track(found, scene_cuts, duration, fps, max_gap):
+    """Follow one face where there is one (RFM-016). `found` holds (seconds, centre) samples with exactly one face.
+    Samples closer together than `max_gap` and not separated by a picture cut form a stretch; stretches shorter than
+    a second are ignored. Returns (keyframes, whole-picture ranges), both clip-relative, or ([], []) when no stretch
+    is long enough to follow. The ranges are the parts of the clip outside every stretch."""
+    step = 1/fps
+    runs = []
+    for sample in found:
+        last = runs[-1][-1][0] if runs else None
+        if runs and sample[0]-last<=max_gap and not any(last<cut<=sample[0] for cut in scene_cuts):
+            runs[-1].append(sample)
+        else:
+            runs.append([sample])
+
+    def edge(at, direction):
+        # A picture cut next to the stretch is its true edge; otherwise the face appeared or left between two samples.
+        cuts = [cut for cut in scene_cuts if (at-2*step<=cut<=at if direction<0 else at<cut<=at+2*step)]
+        if cuts:
+            return max(cuts) if direction<0 else min(cuts)
+        if direction<0:
+            return 0 if at<=1.5*step else at-step/2
+        return duration if at>=duration-1.5*step else at+step/2
+
+    stride = max(1,round(fps))
+    keyframes = []
+    ranges = []
+    covered = 0
+    for run in runs:
+        if run[-1][0]-run[0][0]<1:
+            continue
+        start = max(covered,edge(run[0][0],-1))
+        end = min(duration,max(start,edge(run[-1][0],1)))
+        if start-covered>=0.2:
+            ranges.append([round(covered,3),round(start,3)])
+        stable = smooth(run)
+        if keyframes:
+            # Hold each stretch's own position up to its edge, so no pan from the other stretch shows.
+            hold = start-0.01
+            if hold>keyframes[-1][0]:
+                keyframes.append((hold,keyframes[-1][1]))
+            if keyframes[-1][0]<start<stable[0][0]:
+                keyframes.append((start,stable[0][1]))
+        keyframes.extend(stable[::stride])
+        if keyframes[-1]!=stable[-1]:
+            keyframes.append(stable[-1])
+        covered = end
+    if not keyframes:
+        return [],[]
+    if duration-covered>=0.2:
+        ranges.append([round(covered,3),round(duration,3)])
+    if len(keyframes)>240 or len(ranges)>120:
+        return [],[]
+    return keyframes,ranges
+
+
+def track_faces(source, meta, clip, *, two_subjects=None, model=None, allow_speaker=True, samples=None, gaps=None):
+    """Keyframes that keep one face in a portrait crop. Without `gaps` the face must be present for the whole clip.
+    With `gaps` (a list) a clip where the face is present only some of the time is still followed there, and the list
+    receives the clip-relative ranges that should show the whole picture instead (RFM-016)."""
     try:
         import cv2
         import numpy as np
@@ -102,6 +163,11 @@ def track_faces(source, meta, clip, *, two_subjects=None, model=None, allow_spea
         if all(abs(a-left_centre)<=0.12 and abs(b-right_centre)<=0.12 for a,b in pairs):
             two_subjects.update(mode="split",left=left_centre,right=right_centre)
     if len(found)<max(2,len(frames)//size*0.6) or any(b-a>max_gap for a,b in zip(times,times[1:])):
+        if gaps is not None:
+            keyframes,ranges = partial_track(found,scene_cuts,duration,fps,max_gap)
+            if keyframes:
+                gaps.extend(ranges)
+                return keyframes,PARTIAL if ranges else None
         return [],"Insufficient single-face coverage"
     # One keyframe per second keeps the FFmpeg crop expression small.
     stride = max(1,round(fps))

@@ -4,7 +4,7 @@
  * clip, and the layout new clips start on. Only cut layouts change: cut times, captions, edits and approvals stay, and
  * existing exports stay linked but are marked outdated. Nothing here transcribes, analyses or calls a provider. */
 import { useEffect, useState } from "react";
-import { LAYOUT_CHOICES } from "./editor-tools";
+import { FaceDetectorNote, LAYOUT_CHOICES } from "./editor-tools";
 
 type Request = <T>(path: string, method?: string, body?: object) => Promise<T>;
 type Counts = { clips: number; cuts: number; keptManual: number; considered: number; applied: boolean };
@@ -65,7 +65,7 @@ export function ProjectLayoutBatch({project, automaticClips, request, act, disab
 }
 
 /** Settings: the layout new clips start on. Existing clips are not changed. */
-export function DefaultLayoutSettings({request}: {request: Request}) {
+export function DefaultLayoutSettings({request, faceReady}: {request: Request; faceReady?: boolean}) {
   const [layout, setLayout] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   useEffect(() => {
@@ -80,6 +80,7 @@ export function DefaultLayoutSettings({request}: {request: Request}) {
         .then(saved => { setLayout(saved.defaultLayout); setMessage("Saved."); })
         .catch((failure: Error) => setMessage(failure.message));
     }}>{LAYOUT_CHOICES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label> : null}
+    {layout ? <FaceDetectorNote mode={layout} ready={faceReady}/> : null}
     <p className="hint">{message || "Clips found from now on start with this layout. Existing clips keep theirs; change them from a project's clip list."}</p>
   </div>;
 }

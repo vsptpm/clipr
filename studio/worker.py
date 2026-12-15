@@ -363,8 +363,41 @@ def run_job(job, pending=None):
                 transition(db,key,"completed","completed","Saved an earlier revision; render the current edit to publish it")
                 return
             record_export_identity(db,payload["clip"],media)
+            completion_detail = framing_note(result.with_name("report.json"))
         transition(db,key,"completed","completed",completion_detail)
     return True
+
+
+FRAMING_NOTES = (
+    ("face model unavailable","The face detector is not set up on this computer, so this clip shows the whole picture "
+                              "over a blurred background. Set CLIPR_FACE_MODEL to use this layout."),
+    ("face model could not be loaded","The face detector could not be loaded, so this clip shows the whole picture "
+                                      "over a blurred background."),
+    ("OpenCV unavailable","The face detector is not installed on this computer, so this clip shows the whole picture "
+                          "over a blurred background."),
+    ("inference unavailable","The face detector could not run, so this clip shows the whole picture over a blurred "
+                             "background."),
+    ("Insufficient single-face coverage","No single face could be followed in this clip, so it shows the whole "
+                                         "picture over a blurred background."),
+    ("Too many camera cuts","This clip has too many camera cuts to follow a face, so it shows the whole picture over "
+                            "a blurred background."),
+    ("followed for part of the clip","A face was followed where there is one; the rest of the clip shows the whole "
+                                     "picture over a blurred background."),
+)
+
+
+def framing_note(report):
+    """A plain sentence for the finished export when the chosen layout could not be applied as asked (RFM-017).
+    Reads the engine's own warnings; an export that was framed as asked gets no note."""
+    try:
+        warnings = json.loads(Path(report).read_text(encoding="utf-8")).get("warnings",[])
+    except (OSError,ValueError,AttributeError):
+        return ""
+    for warning in warnings:
+        for marker,sentence in FRAMING_NOTES:
+            if marker in str(warning):
+                return sentence
+    return ""
 
 
 def engine_environment(base=None):

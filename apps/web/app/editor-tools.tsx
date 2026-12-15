@@ -217,6 +217,14 @@ export function applyLayoutToCuts<T extends {framing?: Framing}>(cuts: T[], fram
 }
 export const layoutHint = (mode: string) => LAYOUT_CHOICES.find(([id]) => id===mode)?.[2] ?? "";
 
+/** Automatic crop and Follow one face need the local face detector. Without it both export the whole picture over a
+ *  blurred background, so say so where the layout is chosen instead of leaving it to be discovered (RFM-017). */
+export function FaceDetectorNote({mode, ready}: {mode: string; ready?: boolean}) {
+  if (ready!==false || mode!=="auto" && mode!=="track") return null;
+  return <p className="notice" role="status" data-face-detector-note>The face detector is not set up on this computer, so this
+    layout exports the whole picture over a blurred background. Choose Manual crop to pick the crop yourself.</p>;
+}
+
 /** The split-screen layout as the export builds it (UIX-027): each half scales the source to cover a 1080 × 960
  *  panel and crops around the chosen subject (`left` for the top half, `right` for the bottom), with the export's
  *  vertical headroom. Drawn from the one preview video, so sound and time stay with it. */

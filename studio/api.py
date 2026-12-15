@@ -147,6 +147,18 @@ def local_language_refusal(config):
     return local_selector.language_refusal(config.get("language"))
 
 
+def face_detector_status():
+    """Whether Automatic crop and Follow one face can find faces here (RFM-017): the optional OpenCV package and the
+    local YuNet model file. Reads files only; nothing is loaded or downloaded."""
+    from importlib.util import find_spec
+    model = Path(os.getenv("CLIPR_FACE_MODEL") or "models/face_detection_yunet_2026may.onnx")
+    if not model.is_file():
+        return dict(ready=False,detail="Face model not found (CLIPR_FACE_MODEL)")
+    if find_spec("cv2") is None:
+        return dict(ready=False,detail="OpenCV is not installed")
+    return dict(ready=True,detail="Ready")
+
+
 def local_selector_status():
     """Whether the experimental local selector can run: configured, runtime present and the model on disk. Reads files only."""
     from engine import local_selector
@@ -463,7 +475,7 @@ def status():
     # Saved-answer regression fixtures require no provider; real transcript routing has its own
     # capability-qualified candidates and cooldowns, independent of native video routing.
     gemini["transcriptReady"] = bool(os.getenv("CLIPR_STUDIO_HIGHLIGHT_ANSWERS")) or ready and snapshot("highlights")["ready"]
-    return dict(gemini=gemini,localSelector=local_selector_status(),
+    return dict(gemini=gemini,localSelector=local_selector_status(),faceDetector=face_detector_status(),
                 worker=dict(active=time.time()-seen<15),
                 limits=durations.studio_policy(),
                 storage=dict(path=str(store),usedBytes=used,freeBytes=shutil.disk_usage(store).free))

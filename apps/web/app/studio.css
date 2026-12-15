@@ -936,3 +936,29 @@ kbd { padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 4px
 @media (prefers-reduced-motion: reduce) { .candidatePlay { transition: none; } }
 @media (max-width: 640px) { .candidate, .reviewSection .candidate { grid-template-columns: 92px minmax(0,1fr); } }
 
+/* Design audit, second pass (UIX-059). */
+/* Project header: the name leads, the facts sit under it. */
+.projectIdentity > div:last-child { display: flex; flex-direction: column; min-width: 0; }
+.projectIdentity h1 { order: 1; }
+.projectIdentity .projectMeta { order: 2; margin: 6px 0 0; gap: 6px 10px; }
+/* Find clips: the summary says what a click does. */
+.disclosureLabel { flex: none; color: var(--muted); font-size: .78rem; font-weight: 500; }
+.findClips > summary { cursor: pointer; }
+.findClips > summary:hover .disclosureLabel { color: var(--ink); }
+/* Clip list notes: one quiet line each, not paragraphs. */
+.listNote { max-width: 86ch; margin: 0 0 10px; padding-left: 10px; border-left: 2px solid var(--line); font-size: .8rem; }
+/* Processing: when each job started. */
+.jobWhen { margin-left: 10px; color: var(--muted); font-size: .76rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+/* Source assets: the player across the top, then the blocks as cards in two columns. */
+.assets { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; align-items: start; }
+.assets > * { grid-column: 1 / -1; margin: 0; }
+.assets > .asset, .assets > .downloadCard { grid-column: auto; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--chrome); }
+.assets > .downloadCard[data-download-state="active"], .assets > .downloadCard[data-download-state="paused"] { grid-column: 1 / -1; border-color: var(--accent-line); }
+.assets > .asset[data-language-panel] { grid-column: 2; grid-row: span 3; }
+.assets > .asset label { width: 100%; }
+@media (max-width: 1000px) { .assets { grid-template-columns: minmax(0,1fr); } .assets > .asset[data-language-panel] { grid-row: auto; } }
+/* Player bar in a narrow monitor: the status shortens before the tools wrap. */
+.playerStatus { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.monitorTime { white-space: nowrap; }
+.playerPlay b { font-weight: inherit; }
+

@@ -3,7 +3,8 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint (December 15):** in the Studio restarted onto `64db65b`, run one long authorised 1080p download with a pause and a resume (SRC-006). Then the owner's review of the previews (UIX-058).
+- **Next checkpoint (December 15, later):** restart the Studio on 8010/3011 with the owner's approval so RFM-016, RFM-017 and the second design pass are live, then export one of the owner's clips with Automatic crop and one with Follow one face.
+- **Earlier on December 15:** in the Studio restarted onto `64db65b`, run one long authorised 1080p download with a pause and a resume (SRC-006). Then the owner's review of the previews (UIX-058).
 - **Earlier checkpoint:** Development frozen (December 11, session concluded). The isolated dev Studio (3020, release `rc3-65957fbfd6c4`) is in owner production testing. Stable release blockers before any rollout: INF-021, INF-022, TST-012. Start and stop with `~/Clipr/bin/clipr`. Do not update the checkout at `~/Projects/clipr` while the live Studio runs from it. Before that: editorial intelligence programme done (December 11): owner decisions on EVL-022 and a fresh vlog next (EVL-026). Earlier: Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
 - **Earlier milestone:** The approved V2 Travel verification is complete. Two of three observations passed structural validation, and the late arch is outside the selected clip. Review the findings before any further experiments. Independent editorial ratings remain pending. [Travel results](OBSERVATION_TRAVEL_RESULT.md) · [Historical comparison](TEMPORAL_LIVE_RESULTS.md)
 - **Product direction:** General-purpose YouTube-to-Shorts/Reels editing. Speech is one useful signal. Silent visual moments, screen content, demonstrations and sound-driven events deserve their own evidence.
@@ -39,6 +40,27 @@ Tasks: SRC-006, SRC-007, SRC-008, UIX-058, UIX-059; found: TST-013, INF-023.
 **Restart after the work (owner approved).** Restarted with the owner's approval on December 15 at 16:12 onto `64db65b`: queue idle, database copied by hand first (INF-023), five tables equal after the start, `/api/runtime` unchanged, the project answer carries `partialDownload`. Backup: `storage/studio/backups/pre-restart-20261215b/`. No job ran in it.
 
 **Not done.** No long 1080p run in Studio. No live redownload. Nothing on the Mac. The rest of the design audit is listed under UIX-059.
+
+
+## December 15, 2026 · Layouts checked and fixed; rest of the design audit (Windows computer, owner request)
+
+Tasks: RFM-016, RFM-017, UIX-059.
+
+**Check.** One clip of the mapo tofu project (0–8 s: one person for 4 s, then a chopping board) was exported in each of the six layouts through Studio's API and worker, in a sandbox copy of the data, and frames were compared. All six finished at 1080 × 1920. Blurred background, Split screen, Full picture and Manual crop matched their descriptions. Without a face model, which is how this computer was configured, Automatic crop and Follow one face were the same picture as Blurred background and the job said nothing. With the existing local YuNet file, Automatic crop cropped onto the person and returned to the whole picture at the cut; Follow one face still gave the blurred whole picture for all 8 s ("Insufficient single-face coverage").
+
+**Fix.** `engine/reframe.py`: `partial_track` follows each stretch of one second or more with a single face and returns whole-picture ranges for the rest; `track_faces(..., gaps=[])` uses it when the face is not there throughout. `engine/project.py`: Follow one face asks for it; Automatic crop does not. `studio/worker.py`: `framing_note` turns the engine's framing warnings into the finished job's detail. `studio/api.py`: `faceDetector` in `/api/status`. Interface: a notice under the layout choice in both editors and in Settings when the detector is not set up, and a Face detector row in Settings.
+
+**After the fix, same clip, sandbox.** Follow one face: face crop for 0–4.1 s, whole picture for 4.1–8 s, the same picture as Automatic crop, and the job reads "A face was followed where there is one; the rest of the clip shows the whole picture over a blurred background." Without the model both face layouts still export the blurred whole picture and the job now says the detector is not set up.
+
+**Configuration on this computer.** `CLIPR_FACE_MODEL` added to the untracked `.env`, pointing at `storage/phase2-bench/yunet.onnx` (229,738 bytes, SHA-256 `ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0`, matching the model recorded in SPRINT_10). No file was downloaded or copied.
+
+**Design audit, second pass (UIX-059).** Title above the metadata line; a visible label on the Find clips disclosure; Source assets in two columns; start times on Processing rows; shorter notes on the clip list. A one-line player bar was tried and removed: it made the story editor scroll sideways at 768 px, and a label wrapper broke nine history and shortcut checks; both were caught by the browser suite and corrected before commit. Light theme and three widths reviewed on screenshots.
+
+**Tests.** Backend on this Windows computer: 762 tests, 10 new (`tests/test_face_following.py`), all 10 pass; 63 fail, the same 63 as before this change and as on the unchanged checkout (TST-013). TypeScript clean. Browser suite on the isolated sandbox (8011/3012): the full run gave 202 of 213 checks; all 11 failures, in the history, shortcuts and workspace suites, came from this session's own player-bar changes (a label wrapper and a one-line rule) and were corrected; those three suites then passed 98 of 98. The other suites were not rerun after that correction. An earlier run of the day was invalid because code was edited while it ran and the sandbox worker refused its jobs. Sandbox provider usage: none.
+
+**Provider usage.** None.
+
+**Not done.** One clip only. No clip with two separate face stretches exported. Not live until the Studio is restarted. No owner review. The editor preview for Follow one face does not show the planned crop.
 
 
 ## December 11, 2026 · Session concluded; development frozen

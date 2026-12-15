@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { ArrowDown, ArrowUp, Copy, PanelLeft, PanelRight, Pause, Play, Plus, Redo2, RefreshCw, Trash2, TriangleAlert, Undo2 } from "lucide-react";
-import { applyLayoutToCuts, AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, layoutHint, PANEL_LIMITS, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
+import { applyLayoutToCuts, AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, FaceDetectorNote, layoutHint, PANEL_LIMITS, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
   Splitter, useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions, type SavedLayout } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { PlayerBar, PlayHint, TheatreClose, useTheatre } from "./player-bar";
@@ -217,8 +217,8 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
   </div>;
 }
 
-export function StoryEditor({ initial, duration, source, existingCaptions, mapStory, review, warning, onDirty, onSave, busy, placeCaptions, rebuild, planLayout, savedLayout }: {
-  placeCaptions?: PlaceCaptions; rebuild?: RebuildCaptions; planLayout?: PlanLayout; savedLayout?: SavedLayout;
+export function StoryEditor({ initial, duration, source, existingCaptions, mapStory, review, warning, onDirty, onSave, busy, placeCaptions, rebuild, planLayout, savedLayout, faceReady }: {
+  faceReady?: boolean; placeCaptions?: PlaceCaptions; rebuild?: RebuildCaptions; planLayout?: PlanLayout; savedLayout?: SavedLayout;
   initial: StoryTimeline; duration: number; source?: string; existingCaptions: Record<string,Cue[]>;
   mapStory: (story: StoryTimeline, signal?: AbortSignal) => Promise<StoryTimeline>;
   review?: CaptionReview | null; warning?: string;
@@ -381,6 +381,7 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
       <label>Bottom subject<input type="range" min="0" max="1" step=".01" data-split-bottom
         value={segment.framing.right ?? .75} onChange={event => edit({framing:{mode:"split",left:segment.framing?.left,right:event.target.valueAsNumber}},`split-bottom:${segment.id}`)}/></label></> : null}
     <p className="hint" data-layout-hint>{layoutHint(segment.framing?.mode ?? "full-frame")}</p>
+    <FaceDetectorNote mode={segment.framing?.mode ?? "full-frame"} ready={faceReady}/>
     {draft.segments.length>1 ? (() => {
       // RFM-013: this cut's layout for every cut of the clip. One undo step; times, captions and edits are unchanged.
       const batch = applyLayoutToCuts(draft.segments,segment.framing ?? {mode:"full-frame"},replaceManual);
