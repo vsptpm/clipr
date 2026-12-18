@@ -3,7 +3,8 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint (Publishing Package V1):** the Studio runs `1adb952`. During the owner's acceptance test, run PUB-007: one live generation on a Malayalam interview clip and one on a documentary clip, and read the output.
+- **Next checkpoint (Adaptive Visual and Music Intelligence):** the audit is written and waits for the owner. On approval start Phase 0 of [ADAPTIVE_VISUAL_MUSIC_AUDIT.md](ADAPTIVE_VISUAL_MUSIC_AUDIT.md) (EVL-027). No production code until then.
+- **Earlier next checkpoint (Publishing Package V1):** the Studio runs `1adb952`. During the owner's acceptance test, run PUB-007: one live generation on a Malayalam interview clip and one on a documentary clip, and read the output.
 - **Earlier next checkpoint (December 15, later):** restart the Studio on 8010/3011 with the owner's approval so RFM-016, RFM-017 and the second design pass are live, then export one of the owner's clips with Automatic crop and one with Follow one face.
 - **Earlier on December 15:** in the Studio restarted onto `64db65b`, run one long authorised 1080p download with a pause and a resume (SRC-006). Then the owner's review of the previews (UIX-058).
 - **Earlier checkpoint:** Development frozen (December 11, session concluded). The isolated dev Studio (3020, release `rc3-65957fbfd6c4`) is in owner production testing. Stable release blockers before any rollout: INF-021, INF-022, TST-012. Start and stop with `~/Clipr/bin/clipr`. Do not update the checkout at `~/Projects/clipr` while the live Studio runs from it. Before that: editorial intelligence programme done (December 11): owner decisions on EVL-022 and a fresh vlog next (EVL-026). Earlier: Sprint 32 closed (December 11; DSC-010: live Discover deferred, sample mode kept); owner visual acceptance of v0.1.1 candidate `3e543f7` next. Before that: Autonomous programme (December 11): Sprint 26 UI and fixes committed, not live; owner visual review of the dev Studio (http://127.0.0.1:3020), then an approved rollout. [Report](AUTONOMOUS_DEVELOPMENT_2026-12-11.md). Before that: release `v0.1.0-mvp` (December 11) on the live build `dc15cbc`. Open: owner decisions and an export on the 5 EVL-022 clips, then English rule decisions. [Release report](RELEASE_v0.1.0-mvp.md) · [MVP guide](MVP_GUIDE.md)
@@ -14,6 +15,21 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 18, 2026 · Adaptive Visual and Music Intelligence: audit and benchmark plan (Mac, owner initiative)
+
+**Tasks:** EVL-027, AUD-006, AUD-007, EDT-046, RFM-018, RFM-019, RFM-020, EVD-037, PLT-011, PLT-012, UIX-061, UIX-062, TST-014 (all added, pending; M3 except UIX-062 in M1).
+
+**Approvals:** the owner asked for the audit and plan and for implementation to wait. No restart, no provider request and no Oracle change was involved.
+
+- **Read-only audit** of `main` at `aca4be3` against the nine capabilities of the external experiment, in a worktree (`music-audit`). Three code sweeps; the claims used in the document were checked against the code.
+- **Experiment measured** with `/usr/bin/time -l` on the M4 MacBook Air (16 GB, FFmpeg 9.1): analysis 32.9 s and 405 MB with nothing cached, 23.3 s with the proxy cached; original render 4.1 s; refined render 12.1 s and 507 MB. A second analysis run gave identical tempo, phase, cut frames and positions.
+- **Clipr shot index on the source:** `python -m engine.shot_index` with `CLIPR_STATE_DIR` pointed at a scratch folder and bytecode writing off, so neither the live storage nor the checkout changed. 25.8 s, 105 MB, 52 boundaries; 17 of the 21 chorus cuts, exact to the frame, none false (EVD-037). The reference cut list is not yet hand-verified.
+- **Reference material:** the experiment's scripts, notes, `analysis.json` and `refined-geometry.json` copied to `experiments/music_short_2026-12-18`. The source video, exports and title badge stay outside Git.
+- **Also recorded, on the Mac since the last entry (December 16, owner instruction "pull the latest code and restart"):** the Mac checkout was fast-forwarded from `8312b56` to `aca4be3` and the live Studio (8010/3011) started from it after a verified snapshot (`storage/studio/backups/pre-restart-20261216-aca4be3`); the dev Studio moved to release `rc4-aca4be3ec329` after a verified snapshot that still matched after the stop. A YouTube title lookup then failed with error 500 on both Studios: the network advertised IPv6 that carried no traffic, Python tried it first and answered after about 32 s. Not a code defect of the update; not fixed in Clipr.
+- **Verification:** documents and reference files only, so no test suite was run. Provider usage: none before or after; the ledger was not touched.
+- **Not done:** anything on Windows; Clipr's own framing on the source; a listening check of the loop; the hand verification of the reference set.
+- **Next:** the owner's five decisions at the end of [ADAPTIVE_VISUAL_MUSIC_AUDIT.md](ADAPTIVE_VISUAL_MUSIC_AUDIT.md); then Phase 0 (EVL-027).
 
 ## December 15, 2026 · Resumable downloads, redownload, larger previews, design pass (Windows computer, owner request)
 

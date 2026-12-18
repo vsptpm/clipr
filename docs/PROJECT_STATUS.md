@@ -1,9 +1,16 @@
 # Clipr project status
 
-Updated December 15, 2026 (owner request on the Windows computer; the December 11 freeze is lifted for it).
+Updated December 18, 2026 (audit for the Adaptive Visual and Music Intelligence initiative; no code change).
 
 ## Current checkpoint
 
+- **December 18, 2026 · Adaptive Visual and Music Intelligence, phase 1 (audit and benchmark plan; no production code changed).**
+  - **Why:** an experiment outside Clipr made a 26.9 s music Short from the Eastern New Year Chicken Song film; the owner wants the same quality from an automated Clipr workflow.
+  - **Audit:** framing, blurred fill, shot index, stage store and manual layout controls can be extended. Music analysis, burned-in text detection and a crop window that changes width do not exist. The experiment's bar lines, chorus, lyric widths and framing keyframes were set by hand.
+  - **Measured (M4 Mac):** experiment analysis 32.9 s, original render 4.1 s, refined render 12.1 s; Clipr's shot index on the source 25.8 s, finding 17 of 21 chorus cuts (EVD-037). No provider call.
+  - **State:** proposed. Thirteen tasks recorded as pending. Implementation waits for the owner's approval.
+  - **Live Studio on the Mac:** since December 16 the Mac checkout is on `aca4be3` with the live Studio (8010/3011) started from it, and the dev Studio (8020/3020) runs release `rc4-aca4be3ec329`, by the owner's instruction. Database snapshots were taken and verified first.
+  - **Reference:** [ADAPTIVE_VISUAL_MUSIC_AUDIT.md](ADAPTIVE_VISUAL_MUSIC_AUDIT.md)
 - **December 15, 2026 · Publishing Package V1 (PUB-001 to PUB-006), branch `publishing-package-v1`.**
   - **Built:** text for a finished clip from one Gemini request (three titles, description, hashtags, tags, pinned comment, thumbnail headlines; Malayalam, English or mixed) with checks against unsupported claims; a workspace that saves the owner's edits and never replaces them without asking; thumbnails from frames of the export with a headline, Malayalam included; brand profiles; a package of MP4, JPEG, SRT, JSON and TXT as a ZIP or folder; downloads named after the clip instead of `media.mp4`.
   - **Not changed:** analysis, clip finding, editing and export. No publishing action changes a clip, its revision or its export.
