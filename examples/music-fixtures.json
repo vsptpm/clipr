@@ -1,0 +1,52 @@
+{
+ "about": "Music benchmark sources (EVL-027). Media is never in Git: copy each file to localPath under the repository root, or pass --root to tests/music_benchmark.py. The SHA-256 is checked before every run.",
+ "sources": [
+  {
+   "id": "eastern-part1",
+   "role": "development",
+   "title": "Eastern New Year Chicken Song, part 1",
+   "localPath": "storage/validation/music/eastern-part1-source.mp4",
+   "sha256": "1ee71d737d8fbbfdd5ecae762b015164f4da45ba265b7d18f94c7a56092be59c",
+   "bytes": 413260562,
+   "width": 2880,
+   "height": 2160,
+   "fps": 30,
+   "seconds": 89.815,
+   "rights": "Campaign film supplied by the owner for the Clipadi campaign. The owner's statement of authorisation for benchmark use is to be recorded here; the file, its frames and any export stay outside Git.",
+   "reference": "examples/music-eastern-reference.json"
+  },
+  {
+   "id": "eastern-part2",
+   "role": "holdout",
+   "title": "Eastern New Year Chicken Song, part 2",
+   "localPath": "storage/validation/music/eastern-part2-source.mp4",
+   "sha256": null,
+   "status": "not received",
+   "rule": "Independent holdout (owner decision, December 18, 2026), if authorised and not previously analysed. It must not be viewed, analysed or used to tune any algorithm or threshold before the acceptance run. Record the hash when the file arrives, without opening it."
+  }
+ ],
+ "referenceExports": [
+  {
+   "id": "reference-original",
+   "source": "eastern-part1",
+   "localPath": "storage/validation/music/reference-original.mp4",
+   "sha256": "6d96905790e34846f01a61962b3ce2930a89097b97b77d814f9e4b5572c6cdf3",
+   "made": "External experiment, December 18, 2026: fixed full-screen window per shot",
+   "frames": [
+    1398,
+    2205
+   ]
+  },
+  {
+   "id": "reference-refined",
+   "source": "eastern-part1",
+   "localPath": "storage/validation/music/reference-refined.mp4",
+   "sha256": "a4391c35482a79cf6af935849519c42aed6c168b4957b93209dc7531a834b596",
+   "made": "External experiment, December 18, 2026: window widens for burned-in lyrics",
+   "frames": [
+    1398,
+    2205
+   ]
+  }
+ ]
+}

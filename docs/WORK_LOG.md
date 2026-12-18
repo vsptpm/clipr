@@ -3,7 +3,7 @@
 ## Resume here
 
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
-- **Next checkpoint (Adaptive Visual and Music Intelligence):** the audit is written and waits for the owner. On approval start Phase 0 of [ADAPTIVE_VISUAL_MUSIC_AUDIT.md](ADAPTIVE_VISUAL_MUSIC_AUDIT.md) (EVL-027). No production code until then.
+- **Next checkpoint (Adaptive Visual and Music Intelligence):** Phase 0 is done and waits for the owner's choice of implementation sequence at the end of [MUSIC_BENCHMARK_PHASE0.md](MUSIC_BENCHMARK_PHASE0.md). Recommended first steps: EVD-037 and AUD-006. No production code before approval. Listening checks, the holdout and Windows runs are all still pending.
 - **Earlier next checkpoint (Publishing Package V1):** the Studio runs `1adb952`. During the owner's acceptance test, run PUB-007: one live generation on a Malayalam interview clip and one on a documentary clip, and read the output.
 - **Earlier next checkpoint (December 15, later):** restart the Studio on 8010/3011 with the owner's approval so RFM-016, RFM-017 and the second design pass are live, then export one of the owner's clips with Automatic crop and one with Follow one face.
 - **Earlier on December 15:** in the Studio restarted onto `64db65b`, run one long authorised 1080p download with a pause and a resume (SRC-006). Then the owner's review of the previews (UIX-058).
@@ -15,6 +15,26 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 18, 2026 · Adaptive Visual and Music Intelligence, Phase 0: benchmark and reference validation (Mac, owner approved)
+
+**Tasks:** EVL-027 and TST-014 (in progress); EVD-037, RFM-018, UIX-062, PLT-011 (updated, pending); RFM-021, RFM-022, PLT-013 (added, pending).
+
+**Approvals:** the owner approved Phase 0 and ruled out production code changes and any Studio restart. None was made. No provider request, no Oracle change.
+
+- **Reference set by hand:** every frame from 1396 to 2205 viewed as tiles; 20 cuts confirmed, frame 1398 found to be a flash frame and two fast zooms found not to be cuts. Lyric timing from 240 px strips of every frame of each phrase. Lead named and marked per shot on gridded frames.
+- **Tempo by a second method:** autocorrelation in three bands peaks at 1.680 s in each (142.86 bpm). A first attempt from kick intervals read 133.3 bpm, fitted badly and is recorded as rejected.
+- **Structure:** level per bar shows a 22-bar loud section from 46.63 s to 83.6 s; the 16-bar range is not marked off by loudness.
+- **Clipr's layouts, unchanged code** (`tests/music_benchmark.py bench`, `/usr/bin/time -l`, M4 MacBook Air): Automatic 6.5 s plan and 13.6 s render, 336 MB, resolved to the blurred whole picture; Follow one face 3.3 s and 15.1 s, 362 MB; Manual crop 15.4 s, 351 MB; Blurred background 14.7 s, 338 MB. Private `CLIPR_STATE_DIR` under `storage/validation/music/state`.
+- **Shot index:** 16 of 20, with per-cut scores (EVD-037).
+- **Prototypes** (`tests/crop_width_prototypes.py`): per-frame scale 13.2 s libx264 and 6.2 s VideoToolbox, 586 MB, 37.3 dB; zoom-and-pan 14.8 s and 8.4 s, 34.3 dB; joined segments 14.6 s and 5.9 s, 1,049 MB, no eased moves; crop-width commands no effect. The frame-counter error (changes one frame early) was found by per-frame PSNR and removed by using timestamps.
+- **Manual crop preview** reproduced in the browser sandbox on 8011/3012 with `tests/browser/manualcrop.mjs`; the sandbox was stopped afterwards and the live and dev Studios were not contacted.
+- **Windows:** requirement files, launcher and the package index read; nothing run on Windows.
+- **Regression guard:** `tests/test_framing_regression.py` with `examples/framing-regression-baseline.json`, recorded on `aca4be3`.
+- **Tests:** `python -m unittest discover -s tests` in the worktree, twice: 877 tests, 876 pass, 2 skipped, 1 error, `test_analysis_failure_is_readable_in_project_status` (TST-012, fails in any clean copy). TypeScript and the registered browser suites not run: no frontend or engine file changed.
+- **Provider usage:** none before or after; the live ledger was not touched. Media: the source and the two reference exports were cloned into the worktree's `storage/validation/music` (ignored by Git); the source hash is unchanged.
+- **Not done:** any listening check; the holdout; anything on Windows; cuts outside the range; baselines on rights-cleared podcast and lifestyle footage.
+- **Next:** the owner's choice of sequence. Recommended: EVD-037 and AUD-006 in parallel.
 
 ## December 18, 2026 · Adaptive Visual and Music Intelligence: audit and benchmark plan (Mac, owner initiative)
 

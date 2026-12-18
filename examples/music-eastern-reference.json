@@ -1,0 +1,479 @@
+{
+ "about": "Reference answers for the Eastern New Year Chicken Song film (part 1), 30 fps, frame numbers counted from 0. Made December 18, 2026 by reading frames, independently of the external experiment's detectors. Every value says how it was obtained. Nothing here has been confirmed by listening.",
+ "source": "eastern-part1 in examples/music-fixtures.json",
+ "fps": 30,
+ "window": {
+  "startFrame": 1398,
+  "endFrame": 2205,
+  "note": "The 16-bar range the experiment exported. A comparison range, not the only acceptable answer: see acceptableSections."
+ },
+ "cuts": {
+  "method": "Every frame from 1396 to 2205 viewed as a 96 px tile; first frame of each new shot read off; suspicious places enlarged to 320 px.",
+  "verifiedBy": "Claude (assistant), by eye, December 18, 2026",
+  "tolerance": "exact to the frame",
+  "firstFrameOfNewShot": [
+   1450,
+   1497,
+   1550,
+   1615,
+   1700,
+   1743,
+   1789,
+   1826,
+   1840,
+   1856,
+   1884,
+   1928,
+   1960,
+   1996,
+   2030,
+   2064,
+   2102,
+   2138,
+   2179,
+   2205
+  ],
+  "notCuts": [
+   {
+    "frame": 1398,
+    "what": "a single flash frame inside the shot that runs from 1348; frames 1397 and 1399 are the same continuous shot"
+   },
+   {
+    "frames": [
+     1903,
+     1907
+    ],
+    "what": "fast zoom in, continuous action"
+   },
+   {
+    "frames": [
+     2080,
+     2086
+    ],
+    "what": "fast zoom in, continuous action"
+   }
+  ],
+  "outsideWindow": "Not verified frame by frame. Whip-pan transitions near 14.3 s and 15.3 s were seen that neither detector lists."
+ },
+ "tempo": {
+  "bpm": 142.9,
+  "beatSeconds": 0.4199,
+  "beatZeroSeconds": 0.017,
+  "method": "Two measurements that share no code: projection of a spectral-flux envelope on a sinusoid (the experiment), and autocorrelation of onset envelopes in three separate bands (40-160 Hz, 0.2-2 kHz, 4-8 kHz), each peaking at a 1.680 s bar lag and a 0.420 s or 0.210 s beat lag. Kick onsets concentrate on a sixteenth-note grid at 143.0 bpm (0.69 of 1).",
+  "confirmedByEar": false,
+  "note": "A first independent attempt read 133.3 bpm from a histogram of kick intervals; it was a bad fit (about half the onsets off the grid) and is rejected by the autocorrelation at 1.800 s (-0.08 against 0.59 at 1.680 s)."
+ },
+ "bars": {
+  "beatsPerBar": 4,
+  "downbeatBeatNumbers": "111 + 4k",
+  "method": "The loud section starts at beat 111 (bass energy rises 6.7 dB between the bars starting at beats 107 and 111 and then stays within 1.4 dB until beat 197). Spectral change is largest on beats equal to 3 modulo 4 (1.21 of the mean) and the mid band repeats every 4 bars from beat 111.",
+  "confirmedByEar": false,
+  "confidence": "medium: no percussion-pattern or listening check"
+ },
+ "sections": {
+  "loudSection": {
+   "startBeat": 111,
+   "endBeat": 199,
+   "startSeconds": 46.63,
+   "endSeconds": 83.6,
+   "bars": 22
+  },
+  "phraseBars": 4,
+  "phraseStartBeats": [
+   111,
+   127,
+   143,
+   159,
+   175,
+   191
+  ],
+  "method": "RMS level per bar; lyric word NAMUKKONNU starting within 0.3 s of beats 111, 127, 143 and 159.",
+  "confirmedByEar": false
+ },
+ "acceptableSections": {
+  "rule": "A range inside the loud section that starts on a phrase start, lasts a whole number of 4-bar phrases and is 20 to 30 s long.",
+  "examples": [
+   [
+    46.63,
+    73.5
+   ],
+   [
+    53.34,
+    80.22
+   ]
+  ],
+  "note": "The experiment's range is the first. The loudness curve does not single it out: the loud section continues to 83.6 s. Its end was chosen because the lyric text stops and a cut falls there."
+ },
+ "loop": {
+  "confirmedByEar": false,
+  "note": "Bar-spectrum correlation was measured by the experiment (0.50 for the bar after the range against bar 1; 0.65 to 0.77 between bars in the same phrase position). That is a similarity figure, not evidence that the loop sounds seamless."
+ },
+ "lyrics": {
+  "method": "Bottom 43% of every frame of each phrase viewed at 240 px; whole frames for HAPPY NEW YEAR. Extents read from 720 px frames.",
+  "verifiedBy": "Claude (assistant), by eye",
+  "frameTolerance": 2,
+  "extentTolerance": 0.02,
+  "words": [
+   {
+    "text": "NAMUKKONNU",
+    "settled": [
+     1407,
+     1416
+    ],
+    "flyInFrom": 1396,
+    "extent": [
+     0.08,
+     0.89
+    ]
+   },
+   {
+    "text": "KOODANDE?",
+    "settled": [
+     1419,
+     1446
+    ],
+    "extent": [
+     0.25,
+     0.75
+    ]
+   },
+   {
+    "text": "NAMUKKONNU",
+    "settled": [
+     1605,
+     1616
+    ],
+    "flyInFrom": 1596,
+    "extent": [
+     0.08,
+     0.89
+    ],
+    "note": "stays 2 frames past the cut at 1615"
+   },
+   {
+    "text": "KOODANDE?",
+    "settled": [
+     1619,
+     1646
+    ],
+    "extent": [
+     0.25,
+     0.75
+    ]
+   },
+   {
+    "text": "HAPPY",
+    "settled": [
+     1700,
+     1711
+    ],
+    "appearsFrom": 1693,
+    "extent": [
+     0.18,
+     0.75
+    ],
+    "position": "top",
+    "note": "two copies side by side; faint again 1720-1727"
+   },
+   {
+    "text": "NEW YEAR",
+    "settled": [
+     1724,
+     1745
+    ],
+    "extent": [
+     0.26,
+     0.8
+    ],
+    "note": "stays 3 frames past the cut at 1743"
+   },
+   {
+    "text": "NAMUKKONNU",
+    "settled": [
+     1804,
+     1817
+    ],
+    "flyInFrom": 1796,
+    "extent": [
+     0.08,
+     0.89
+    ]
+   },
+   {
+    "text": "KOODANDE?",
+    "settled": [
+     1822,
+     1851
+    ],
+    "extent": [
+     0.25,
+     0.75
+    ],
+    "note": "begins 4 frames before the cut at 1826 and runs across the cut at 1840"
+   },
+   {
+    "text": "NAMUKKONNU",
+    "settled": [
+     2006,
+     2019
+    ],
+    "flyInFrom": 1998,
+    "extent": [
+     0.08,
+     0.89
+    ]
+   },
+   {
+    "text": "KOODANDE?",
+    "settled": [
+     2025,
+     2049
+    ],
+    "extent": [
+     0.25,
+     0.75
+    ],
+    "note": "begins 5 frames before the cut at 2030"
+   }
+  ]
+ },
+ "lead": {
+  "method": "The lead of each shot named and its face centre marked by eye on three gridded frames per shot (tolerance 0.04 of the width). Per-frame face boxes in music-eastern-lead-faces.json are the YuNet detection nearest that mark within 0.15, so the identity is by hand and the box is measured.",
+  "verifiedBy": "Claude (assistant), by eye",
+  "shots": [
+   {
+    "startFrame": 1398,
+    "endFrame": 1450,
+    "lead": "man in brown shirt",
+    "centreMark": 0.48
+   },
+   {
+    "startFrame": 1450,
+    "endFrame": 1497,
+    "lead": "Santa",
+    "centreMark": 0.53
+   },
+   {
+    "startFrame": 1497,
+    "endFrame": 1550,
+    "lead": "man in brown shirt",
+    "centreMark": 0.52
+   },
+   {
+    "startFrame": 1550,
+    "endFrame": 1615,
+    "lead": "Santa",
+    "centreMark": 0.48
+   },
+   {
+    "startFrame": 1615,
+    "endFrame": 1700,
+    "lead": "woman in blue top",
+    "centreMark": 0.43
+   },
+   {
+    "startFrame": 1700,
+    "endFrame": 1743,
+    "lead": "Santa",
+    "centreMark": 0.51
+   },
+   {
+    "startFrame": 1743,
+    "endFrame": 1789,
+    "lead": "man in brown shirt",
+    "centreMark": 0.44
+   },
+   {
+    "startFrame": 1789,
+    "endFrame": 1826,
+    "lead": "Santa",
+    "centreMark": 0.47
+   },
+   {
+    "startFrame": 1826,
+    "endFrame": 1840,
+    "lead": "woman in blue top",
+    "centreMark": 0.38
+   },
+   {
+    "startFrame": 1840,
+    "endFrame": 1856,
+    "lead": "Santa",
+    "centreMark": 0.45
+   },
+   {
+    "startFrame": 1856,
+    "endFrame": 1884,
+    "lead": "woman in blue top",
+    "centreMark": 0.39
+   },
+   {
+    "startFrame": 1884,
+    "endFrame": 1928,
+    "lead": "Santa",
+    "centreMark": 0.48
+   },
+   {
+    "startFrame": 1928,
+    "endFrame": 1960,
+    "lead": "woman in blue top",
+    "centreMark": 0.52
+   },
+   {
+    "startFrame": 1960,
+    "endFrame": 1996,
+    "lead": "man in brown shirt",
+    "centreMark": 0.46
+   },
+   {
+    "startFrame": 1996,
+    "endFrame": 2030,
+    "lead": "Santa",
+    "centreMark": 0.48
+   },
+   {
+    "startFrame": 2030,
+    "endFrame": 2064,
+    "lead": "woman in blue top",
+    "centreMark": 0.43
+   },
+   {
+    "startFrame": 2064,
+    "endFrame": 2102,
+    "lead": "Santa",
+    "centreMark": 0.58
+   },
+   {
+    "startFrame": 2102,
+    "endFrame": 2138,
+    "lead": "woman in blue top",
+    "centreMark": 0.37
+   },
+   {
+    "startFrame": 2138,
+    "endFrame": 2179,
+    "lead": "Santa",
+    "centreMark": 0.45
+   },
+   {
+    "startFrame": 2179,
+    "endFrame": 2205,
+    "lead": "woman in blue top",
+    "centreMark": 0.53
+   }
+  ]
+ },
+ "referenceExports": {
+  "original": {
+   "file": "reference-original",
+   "windowWidth": 0.4222,
+   "centrePerShot": [
+    [
+     1398,
+     1450,
+     0.554
+    ],
+    [
+     1450,
+     1497,
+     0.56
+    ],
+    [
+     1497,
+     1550,
+     0.557
+    ],
+    [
+     1550,
+     1615,
+     0.5
+    ],
+    [
+     1615,
+     1700,
+     0.467
+    ],
+    [
+     1700,
+     1743,
+     0.5
+    ],
+    [
+     1743,
+     1789,
+     0.539
+    ],
+    [
+     1789,
+     1826,
+     0.523
+    ],
+    [
+     1826,
+     1840,
+     0.403
+    ],
+    [
+     1840,
+     1856,
+     0.5
+    ],
+    [
+     1856,
+     1884,
+     0.376
+    ],
+    [
+     1884,
+     1928,
+     0.504
+    ],
+    [
+     1928,
+     1960,
+     0.536
+    ],
+    [
+     1960,
+     1996,
+     0.461
+    ],
+    [
+     1996,
+     2030,
+     0.5
+    ],
+    [
+     2030,
+     2064,
+     0.433
+    ],
+    [
+     2064,
+     2102,
+     0.602
+    ],
+    [
+     2102,
+     2138,
+     0.36
+    ],
+    [
+     2138,
+     2179,
+     0.442
+    ],
+    [
+     2179,
+     2205,
+     0.568
+    ]
+   ],
+   "note": "The window centres the delivered file was rendered with."
+  },
+  "refined": {
+   "file": "reference-refined",
+   "geometry": "experiments/music_short_2026-12-18/refined-geometry.json"
+  }
+ }
+}

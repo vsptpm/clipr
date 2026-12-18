@@ -1,0 +1,447 @@
+{
+ "recordedAt": "aca4be3",
+ "graphs": {
+  "podcast-track": {
+   "filters": "scale=1080:1920:force_original_aspect_ratio=increase:reset_sar=1,crop=1080:1920:x='clip(iw*(if(lt(t,1.000000),0.420000+(0.020000)*(max(t,0.000000)-0.000000)/1.000000,if(lt(t,2.500000),0.440000+(0.170000)*(max(t,1.000000)-1.000000)/1.500000,if(lt(t,2.990000),0.610000+(0.000000)*(max(t,2.500000)-2.500000)/0.490000,if(lt(t,3.000000),0.610000+(-0.230000)*(max(t,2.990000)-2.990000)/0.010000,if(lt(t,8.000000),0.380000+(0.020000)*(max(t,3.000000)-3.000000)/5.000000,0.400000))))))-ow/2,0,iw-ow)',setsar=1,fps=30",
+   "encoder": [
+    "-c:v",
+    "libx264",
+    "-threads",
+    "2",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "21",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-movflags",
+    "+faststart"
+   ]
+  },
+  "podcast-split": {
+   "filters": "split[a][b];[a]scale=1080:960:force_original_aspect_ratio=increase:reset_sar=1,crop=1080:960:x='clip(iw*0.27-ow/2,0,iw-ow)':y='(ih-oh)*0.4'[top];[b]scale=1080:960:force_original_aspect_ratio=increase:reset_sar=1,crop=1080:960:x='clip(iw*0.71-ow/2,0,iw-ow)':y='(ih-oh)*0.4'[bottom];[top][bottom]vstack,setsar=1,fps=30",
+   "encoder": [
+    "-c:v",
+    "libx264",
+    "-threads",
+    "2",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "21",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-movflags",
+    "+faststart"
+   ]
+  },
+  "podcast-split-headroom": {
+   "filters": "split[a][b];[a]scale=1080:960:force_original_aspect_ratio=increase:reset_sar=1,crop=1080:960:x='clip(iw*0.3-ow/2,0,iw-ow)':y='(ih-oh)*0.3'[top];[b]scale=1080:960:force_original_aspect_ratio=increase:reset_sar=1,crop=1080:960:x='clip(iw*0.7-ow/2,0,iw-ow)':y='(ih-oh)*0.3'[bottom];[top][bottom]vstack,setsar=1,fps=30",
+   "encoder": [
+    "-c:v",
+    "libx264",
+    "-threads",
+    "2",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "21",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-movflags",
+    "+faststart"
+   ]
+  },
+  "podcast-manual-crop": {
+   "filters": "scale=1080:1920:force_original_aspect_ratio=increase:reset_sar=1,crop=1080:1920:x='clip(iw*0.37-ow/2,0,iw-ow)',setsar=1,fps=30",
+   "encoder": [
+    "-c:v",
+    "libx264",
+    "-threads",
+    "2",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "21",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-movflags",
+    "+faststart"
+   ]
+  },
+  "podcast-default": {
+   "filters": "scale=1080:1920:force_original_aspect_ratio=increase:reset_sar=1,crop=1080:1920,setsar=1,fps=30",
+   "encoder": [
+    "-c:v",
+    "libx264",
+    "-threads",
+    "2",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "21",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-movflags",
+    "+faststart"
+   ]
+  },
+  "vlog-fit": {
+   "filters": "split[bg][fg];[bg]scale=270:480:force_original_aspect_ratio=increase:reset_sar=1,crop=270:480,boxblur=12:2,scale=1080:1920[back];[fg]scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1[front];[back][front]overlay=(W-w)/2:(H-h)/2,setsar=1,fps=30",
+   "encoder": [
+    "-c:v",
+    "libx264",
+    "-threads",
+    "2",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "21",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-movflags",
+    "+faststart"
+   ]
+  },
+  "vlog-track-with-whole-picture": {
+   "filters": "split[cropin][fitin];[cropin]scale=1080:1920:force_original_aspect_ratio=increase:reset_sar=1,crop=1080:1920:x='clip(iw*(if(lt(t,1.000000),0.420000+(0.020000)*(max(t,0.000000)-0.000000)/1.000000,if(lt(t,2.500000),0.440000+(0.170000)*(max(t,1.000000)-1.000000)/1.500000,if(lt(t,2.990000),0.610000+(0.000000)*(max(t,2.500000)-2.500000)/0.490000,if(lt(t,3.000000),0.610000+(-0.230000)*(max(t,2.990000)-2.990000)/0.010000,if(lt(t,8.000000),0.380000+(0.020000)*(max(t,3.000000)-3.000000)/5.000000,0.400000))))))-ow/2,0,iw-ow)',setsar=1[crop];[fitin]split[bg][fg];[bg]scale=270:480:force_original_aspect_ratio=increase:reset_sar=1,crop=270:480,boxblur=12:2,scale=1080:1920[back];[fg]scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1[front];[back][front]overlay=(W-w)/2:(H-h)/2,setsar=1[whole];[crop][whole]overlay=0:0:enable='between(t,3.000,5.499)+between(t,7.000,7.999)',setsar=1,fps=30",
+   "encoder": [
+    "-c:v",
+    "libx264",
+    "-threads",
+    "2",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "21",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-movflags",
+    "+faststart"
+   ]
+  },
+  "vlog-full-frame": {
+   "filters": "scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1,pad=1080:1920:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30",
+   "encoder": [
+    "-c:v",
+    "libx264",
+    "-threads",
+    "2",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "21",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-movflags",
+    "+faststart"
+   ]
+  },
+  "vlog-fit-source-crop": {
+   "filters": "crop=1920:800:0:140,split[bg][fg];[bg]scale=270:480:force_original_aspect_ratio=increase:reset_sar=1,crop=270:480,boxblur=12:2,scale=1080:1920[back];[fg]scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1[front];[back][front]overlay=(W-w)/2:(H-h)/2,setsar=1,fps=30",
+   "encoder": [
+    "-c:v",
+    "libx264",
+    "-threads",
+    "2",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "21",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-movflags",
+    "+faststart"
+   ]
+  },
+  "vlog-centre-source-crop": {
+   "filters": "crop=1920:800:0:140,scale=1080:1920:force_original_aspect_ratio=increase:reset_sar=1,crop=1080:1920:x='clip(iw*0.5-ow/2,0,iw-ow)',setsar=1,fps=30",
+   "encoder": [
+    "-c:v",
+    "libx264",
+    "-threads",
+    "2",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "21",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-movflags",
+    "+faststart"
+   ]
+  },
+  "output-720": {
+   "filters": "scale=1080:1920:force_original_aspect_ratio=increase:reset_sar=1,crop=1080:1920:x='clip(iw*0.5-ow/2,0,iw-ow)',setsar=1,fps=30,scale=720:1280",
+   "encoder": [
+    "-c:v",
+    "libx264",
+    "-threads",
+    "2",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "21",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-movflags",
+    "+faststart"
+   ]
+  },
+  "output-25fps-crf18": {
+   "filters": "split[bg][fg];[bg]scale=270:480:force_original_aspect_ratio=increase:reset_sar=1,crop=270:480,boxblur=12:2,scale=1080:1920[back];[fg]scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1[front];[back][front]overlay=(W-w)/2:(H-h)/2,setsar=1,fps=25",
+   "encoder": [
+    "-c:v",
+    "libx264",
+    "-threads",
+    "2",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "18",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-movflags",
+    "+faststart"
+   ]
+  }
+ },
+ "cropExpression": "clip(iw*(if(lt(t,1.000000),0.420000+(0.020000)*(max(t,0.000000)-0.000000)/1.000000,if(lt(t,2.500000),0.440000+(0.170000)*(max(t,1.000000)-1.000000)/1.500000,if(lt(t,2.990000),0.610000+(0.000000)*(max(t,2.500000)-2.500000)/0.490000,if(lt(t,3.000000),0.610000+(-0.230000)*(max(t,2.990000)-2.990000)/0.010000,if(lt(t,8.000000),0.380000+(0.020000)*(max(t,3.000000)-3.000000)/5.000000,0.400000))))))-ow/2,0,iw-ow)",
+ "routes": {
+  "podcast": {
+   "route": {
+    "mode": "transcript",
+    "strategy": "transcript-first",
+    "reason": "Single speech-led category and a qualifying caption track"
+   },
+   "routeWithoutCaptions": {
+    "mode": "low",
+    "strategy": "visual-first",
+    "reason": "A qualifying caption track is unavailable"
+   },
+   "style": "minimal",
+   "policy": "podcast",
+   "scoring": "education"
+  },
+  "interview": {
+   "route": {
+    "mode": "transcript",
+    "strategy": "transcript-first",
+    "reason": "Single speech-led category and a qualifying caption track"
+   },
+   "routeWithoutCaptions": {
+    "mode": "low",
+    "strategy": "visual-first",
+    "reason": "A qualifying caption track is unavailable"
+   },
+   "style": "minimal",
+   "policy": "podcast",
+   "scoring": "education"
+  },
+  "education": {
+   "route": {
+    "mode": "transcript",
+    "strategy": "transcript-first",
+    "reason": "Single speech-led category and a qualifying caption track"
+   },
+   "routeWithoutCaptions": {
+    "mode": "low",
+    "strategy": "visual-first",
+    "reason": "A qualifying caption track is unavailable"
+   },
+   "style": "educational",
+   "policy": "podcast",
+   "scoring": "education"
+  },
+  "daily-vlog": {
+   "route": {
+    "mode": "hybrid",
+    "strategy": "hybrid",
+    "reason": "Use available dialogue and verify candidate visuals selectively"
+   },
+   "routeWithoutCaptions": {
+    "mode": "low",
+    "strategy": "visual-first",
+    "reason": "A qualifying caption track is unavailable"
+   },
+   "style": "auto",
+   "policy": "vlog",
+   "scoring": "default"
+  },
+  "lifestyle": {
+   "route": {
+    "mode": "hybrid",
+    "strategy": "hybrid",
+    "reason": "Use available dialogue and verify candidate visuals selectively"
+   },
+   "routeWithoutCaptions": {
+    "mode": "low",
+    "strategy": "visual-first",
+    "reason": "A qualifying caption track is unavailable"
+   },
+   "style": "auto",
+   "policy": "vlog",
+   "scoring": "default"
+  },
+  "travel": {
+   "route": {
+    "mode": "low",
+    "strategy": "visual-first",
+    "reason": "Content hints suggest visual highlights across the source"
+   },
+   "routeWithoutCaptions": {
+    "mode": "low",
+    "strategy": "visual-first",
+    "reason": "Content hints suggest visual highlights across the source"
+   },
+   "style": "cinematic",
+   "policy": "vlog",
+   "scoring": "travel"
+  },
+  "food": {
+   "route": {
+    "mode": "hybrid",
+    "strategy": "hybrid",
+    "reason": "Use available dialogue and verify candidate visuals selectively"
+   },
+   "routeWithoutCaptions": {
+    "mode": "low",
+    "strategy": "visual-first",
+    "reason": "A qualifying caption track is unavailable"
+   },
+   "style": "creator",
+   "policy": "vlog",
+   "scoring": "transformation"
+  },
+  "beauty": {
+   "route": {
+    "mode": "hybrid",
+    "strategy": "hybrid",
+    "reason": "Use available dialogue and verify candidate visuals selectively"
+   },
+   "routeWithoutCaptions": {
+    "mode": "low",
+    "strategy": "visual-first",
+    "reason": "A qualifying caption track is unavailable"
+   },
+   "style": "creator",
+   "policy": "vlog",
+   "scoring": "transformation"
+  }
+ },
+ "categories": [
+  "beauty",
+  "behind-the-scenes",
+  "comedy",
+  "daily-vlog",
+  "education",
+  "food",
+  "gaming",
+  "interview",
+  "lifestyle",
+  "mixed",
+  "podcast",
+  "product-review",
+  "reaction",
+  "tech",
+  "travel"
+ ],
+ "scoringProfiles": {
+  "default": [
+   15,
+   15,
+   12,
+   10,
+   10,
+   8,
+   10,
+   5,
+   5,
+   10
+  ],
+  "travel": [
+   12,
+   8,
+   9,
+   4,
+   27,
+   9,
+   9,
+   6,
+   6,
+   10
+  ],
+  "education": [
+   12,
+   18,
+   14,
+   25,
+   7,
+   4,
+   8,
+   4,
+   2,
+   6
+  ],
+  "gaming": [
+   15,
+   8,
+   6,
+   5,
+   17,
+   8,
+   10,
+   5,
+   15,
+   11
+  ],
+  "comedy": [
+   12,
+   10,
+   13,
+   4,
+   6,
+   10,
+   14,
+   3,
+   13,
+   15
+  ],
+  "transformation": [
+   12,
+   8,
+   11,
+   8,
+   21,
+   5,
+   9,
+   5,
+   6,
+   15
+  ]
+ }
+}

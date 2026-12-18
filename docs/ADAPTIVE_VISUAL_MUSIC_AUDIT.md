@@ -1,6 +1,6 @@
 # Adaptive Visual and Music Intelligence: technical audit and benchmark plan
 
-December 18, 2026. Phase 1 of the initiative: audit and plan only. No production code was changed and nothing here is approved for implementation yet. Roadmap tasks: EVL-027, AUD-006, AUD-007, EDT-046, RFM-018 to RFM-020, EVD-037, PLT-011, PLT-012, UIX-061, UIX-062, TST-014.
+December 18, 2026. Phase 1 of the initiative: audit and plan only. **Later the same day Phase 0 measured and corrected several statements below** (the cut count, the shot-index figure, the range as "the chorus", and two acceptance criteria): see [MUSIC_BENCHMARK_PHASE0.md](MUSIC_BENCHMARK_PHASE0.md), which takes precedence where the two differ. No production code was changed and nothing here is approved for implementation yet. Roadmap tasks: EVL-027, AUD-006, AUD-007, EDT-046, RFM-018 to RFM-020, EVD-037, PLT-011, PLT-012, UIX-061, UIX-062, TST-014.
 
 ## Summary
 

@@ -1,9 +1,19 @@
 # Clipr project status
 
-Updated December 18, 2026 (audit for the Adaptive Visual and Music Intelligence initiative; no code change).
+Updated December 18, 2026 (Phase 0 of the Adaptive Visual and Music Intelligence initiative: benchmark and reference validation; no production code change).
 
 ## Current checkpoint
 
+- **December 18, 2026 · Adaptive Visual and Music Intelligence, Phase 0 (benchmark and reference validation; owner approved; no production code changed).**
+  - **Benchmark:** manifest with hashes, a reference set read from frames by hand, a scoring script and prototype scripts, all in the repository; media outside Git.
+  - **Clipr today on the Eastern film:** Automatic shows the whole picture over a blur for the entire clip (42% of the screen height; RFM-021). A centre Manual crop keeps the lead wholly in frame on 99.3% of frames; the original reference export 99.7%. No existing layout gives a full-screen subject and whole lyric words together.
+  - **Shot index:** 16 of 20 verified cuts; the four misses score 0.257 to 0.295 against a 0.30 threshold, with non-cut dance frames up to 0.25 (EVD-037).
+  - **Changing crop width:** works with FFmpeg filters alone at today's render cost (13 s software, 6 s hardware), matching the Python-rendered reference at 37 dB (RFM-018). It must be driven by timestamps.
+  - **Confirmed defect:** the highlight editor's preview ignores the Manual crop position; the export is correct (UIX-062). Not fixed.
+  - **Windows:** read from files and the package index only; OpenCV is not installed by any documented Windows step (PLT-011).
+  - **Tests:** 877 backend tests, 876 pass, 2 skipped, 1 error (TST-012, already recorded). 4 new regression tests pass. Provider usage: none.
+  - **Pending:** every listening check; the holdout (Eastern part 2, not received); anything on Windows; the owner's choice of implementation sequence.
+  - **Reference:** [MUSIC_BENCHMARK_PHASE0.md](MUSIC_BENCHMARK_PHASE0.md)
 - **December 18, 2026 · Adaptive Visual and Music Intelligence, phase 1 (audit and benchmark plan; no production code changed).**
   - **Why:** an experiment outside Clipr made a 26.9 s music Short from the Eastern New Year Chicken Song film; the owner wants the same quality from an automated Clipr workflow.
   - **Audit:** framing, blurred fill, shot index, stage store and manual layout controls can be extended. Music analysis, burned-in text detection and a crop window that changes width do not exist. The experiment's bar lines, chorus, lyric widths and framing keyframes were set by hand.

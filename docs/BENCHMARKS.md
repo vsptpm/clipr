@@ -1,5 +1,26 @@
 # Benchmark record
 
+## Music benchmark, Phase 0 · Eastern New Year Chicken Song, part 1 — December 18, 2026
+
+M4 MacBook Air, 16 GB, FFmpeg 9.1, measured with `/usr/bin/time -l`. One export of 807 frames (26.9 s) from a 2880×2160 source, unchanged engine code. Evaluation only; no provider call. Full account and method: [MUSIC_BENCHMARK_PHASE0.md](MUSIC_BENCHMARK_PHASE0.md).
+
+| Framing | Lead wholly in frame | Lyric words complete | Full-screen frames | Mean picture height | Plan + render | Peak memory |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Reference export, original | 99.7% | 0% | 100% | 100% | 4.1 s (hardware) | 377 MB |
+| Reference export, refined | 99.9% | 100% | 55% | 85% | 12.1 s (hardware, Python) | 507 MB |
+| Clipr Automatic (resolved to blurred whole picture) | 100% | 100% | 0% | 42% | 6.5 + 13.6 s | 336 MB |
+| Clipr Follow one face | 97.1% | 44% | 26% | 57% | 3.3 + 15.1 s | 362 MB |
+| Clipr Manual crop, centre | 99.3% | 0% | 100% | 100% | 15.4 s | 351 MB |
+| Clipr Blurred background | 100% | 100% | 0% | 42% | 14.7 s | 338 MB |
+
+| Crop-width prototype | libx264 veryfast, 2 threads | VideoToolbox | Peak memory | PSNR against the refined export |
+| --- | ---: | ---: | ---: | ---: |
+| Scale per frame and overlay | 13.2 s | 6.2 s | 586 MB | 37.3 dB (worst frame 30.6) |
+| Zoom-and-pan on a canvas | 14.8 s | 8.4 s | 553 MB | 34.3 dB (worst frame 29.4) |
+| One chain per state, joined | 14.6 s | 5.9 s | 1,049 MB | different framing |
+
+Shot index on the source: 50.4 s for two passes; 16 of 20 hand-verified cuts in the range, none false. Tempo by autocorrelation in three bands: 142.86 bpm in each. Nothing was confirmed by listening and nothing was run on Windows.
+
 ## Sprint 22 · candidate fusion on the fitness vlog — December 11, 2026
 
 The source was the owner's 49 m 52 s Malayalam fitness vlog (development data). The machine was an M4 MacBook Air, measured with `/usr/bin/time -l`. These runs are evaluation only and never part of the production route. [SPRINT_22.md](SPRINT_22.md)
