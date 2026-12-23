@@ -21,7 +21,7 @@ Start with a public YouTube URL through `python -m engine youtube`. The command 
 
 Use `python -m engine process` to render a reviewed timeline. It can reuse creator or automatic subtitle tracks and supports optional local transcription and audio alignment. See the [caption workflow and benchmark format](docs/CAPTION_PIPELINE.md).
 
-The offline Python CLI can inspect authorised MP4/MOV media and render a hand-edited timeline. It needs Python 3.10+ and FFmpeg/FFprobe with libx264, libass and the scale filter's reset_sar option. Tested with Python 3.14.3 and FFmpeg 8.1.2. The offline quickstart needs only those tools.
+The offline Python CLI can inspect authorised MP4/MOV media and render a hand-edited timeline. It needs Python 3.12+ and FFmpeg/FFprobe with libx264, libass and the scale filter's reset_sar option. Tested with Python 3.14.3 and FFmpeg 8.1.2. The offline quickstart needs only those tools.
 
 ## Try the renderer
 

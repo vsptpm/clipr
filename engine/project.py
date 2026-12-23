@@ -6,7 +6,7 @@ from contextlib import closing
 from pathlib import Path
 from uuid import uuid4
 
-from . import caption_screens, group_framing
+from . import caption_screens, group_framing, runtime
 from .caption_styles import settings as caption_settings
 from .captions import CaptionProvider, choose, language_tag, project
 from .media import probe, render, rendered_streams
@@ -68,7 +68,7 @@ def arguments(cmd):
     cmd.add_argument("--min-duration",type=float,default=1)
     cmd.add_argument("--max-duration",type=float,default=60)
     cmd.add_argument("--output",type=Path,default=Path("exports"))
-    cmd.add_argument("--cache",type=Path,default=Path("storage/transcripts/cache.sqlite3"))
+    cmd.add_argument("--cache",type=Path,default=runtime.caption_cache())
 
 
 def process(args):

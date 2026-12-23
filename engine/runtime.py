@@ -96,6 +96,34 @@ def storage_folders():
     return {"CLIPR_STUDIO_DIR": root(), "CLIPR_STATE_DIR": Path(state).resolve() if state else ROOT/"storage"/"ai"}
 
 
+def state_storage():
+    """The folder for engine state when this process was given one (`CLIPR_STATE_DIR`), else None.
+
+    A named environment always has one (`check_storage`); an ordinary checkout launched without it has none."""
+    state = os.getenv("CLIPR_STATE_DIR")
+    return Path(state).resolve() if state else None
+
+
+def caption_cache():
+    """Default caption cache (INF-021). It belongs to the environment's storage, never to the release directory.
+
+    Without `CLIPR_STATE_DIR` it is the path it always was, relative to the working directory (the Studio worker runs
+    the engine from the repository root), so an existing cache is still found."""
+    state = state_storage()
+    return state/"transcripts"/"cache.sqlite3" if state else Path("storage/transcripts/cache.sqlite3")
+
+
+def semantic_cache():
+    """Default semantic-check embedding cache (INF-021): under the environment's storage, else where it always was."""
+    state = state_storage()
+    return state/"cache"/"semantic-check" if state else ROOT/"storage"/"cache"/"semantic-check"
+
+
+# Every default location the engine writes to. tests/test_environment_caches.py fails when one of them resolves inside
+# the code root while an environment's storage is set. Add a new mutable default here, not as a path beside the code.
+MUTABLE_DEFAULTS = {"caption cache": caption_cache, "semantic-check cache": semantic_cache}
+
+
 def check_storage():
     """Refuse storage that belongs to another environment, and unmarked storage for a named environment."""
     name = environment()

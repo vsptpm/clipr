@@ -231,6 +231,16 @@ class StudioUsabilityTests(unittest.TestCase):
         self.assertFalse(ready)
         self.assertIn("GEMINI_API_KEY",detail)
 
+    def test_launcher_refuses_a_python_older_than_the_pinned_packages_support(self):
+        # PLT-013: numpy 2.5.5 in the macOS lock needs 3.12; google-genai 3.7.0 and yt-dlp need 3.11.
+        self.assertEqual(launcher.MINIMUM_PYTHON,(3,12))
+        with patch("studio.__main__.sys.version_info",(3,11,9)), patch("studio.__main__.sys.version","3.11.9 (test)"):
+            errors, _, _ = launcher.checks(build=False)
+        self.assertTrue(any("Python 3.12 or newer is required (found 3.11.9)" in error for error in errors))
+        with patch("studio.__main__.sys.version_info",(3,12,0)):
+            errors, _, _ = launcher.checks(build=False)
+        self.assertFalse(any("or newer is required" in error for error in errors))
+
     def test_gemini_status_names_a_missing_package_instead_of_raising(self):
         # BUG-004: with no `google` package at all, find_spec("google.genai") raises instead of returning None.
         for missing in (ModuleNotFoundError("No module named 'google'"),None):

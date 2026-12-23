@@ -65,11 +65,15 @@ def gemini_status():
     return True,"API key present and free-tier project confirmed"
 
 
+MINIMUM_PYTHON = (3,12)
+
+
 def checks(build=True):
     """Return (errors, warnings, notes). Errors prevent startup."""
     errors, warnings, notes = [], [], []
-    if sys.version_info<(3,10):
-        errors.append(f"Python 3.10 or newer is required (found {sys.version.split()[0]})")
+    # PLT-013: the pinned packages set the floor (google-genai 3.7.0 and yt-dlp need 3.11, numpy 2.5.5 needs 3.12).
+    if sys.version_info<MINIMUM_PYTHON:
+        errors.append(f"Python {MINIMUM_PYTHON[0]}.{MINIMUM_PYTHON[1]} or newer is required (found {sys.version.split()[0]})")
     missing = [name for name, module in (("fastapi","fastapi"),("uvicorn","uvicorn"),("python-multipart","multipart"),
                                          ("psutil","psutil")) if importlib.util.find_spec(module) is None]
     if missing:

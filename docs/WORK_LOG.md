@@ -2,7 +2,7 @@
 
 ## Resume here
 
-- **Latest (December 23, Windows):** five pending defects fixed and the backend suite passes on Windows; see the entry below. Next: the owner's acceptance test of Publishing Package V1, then PUB-007; on the Mac, INF-021 and a check of INF-022 and UIX-056 in a real release.
+- **Latest (December 23, Windows):** five pending defects fixed and the backend suite passes on Windows; see the entry below. Next: the owner's acceptance test of Publishing Package V1, then PUB-007; on the Mac, a check of INF-021, INF-022 and UIX-056 in a real release.
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
 - **Next checkpoint (Adaptive Visual and Music Intelligence):** Phase 0 is done and waits for the owner's choice of implementation sequence at the end of [MUSIC_BENCHMARK_PHASE0.md](MUSIC_BENCHMARK_PHASE0.md). Recommended first steps: EVD-037 and AUD-006. No production code before approval. Listening checks, the holdout and Windows runs are all still pending.
 - **Earlier next checkpoint (Publishing Package V1):** the Studio runs `1adb952`. During the owner's acceptance test, run PUB-007: one live generation on a Malayalam interview clip and one on a documentary clip, and read the output.
@@ -16,6 +16,24 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 23, 2026 · Windows maintenance, second batch: environment-owned caches and the launcher's Python minimum (Windows, owner request)
+
+**Tasks:** INF-021, PLT-013.
+
+**Changes:**
+- `engine/runtime.py`: `state_storage()`, `caption_cache()`, `semantic_cache()` and the list `MUTABLE_DEFAULTS`. With `CLIPR_STATE_DIR` set the two caches are under it; without it they are where they were (the caption cache stays relative to the working folder, which the worker sets to the code folder).
+- `engine/project.py`, `engine/transcript.py`, `engine/semantic_check.py`: the defaults come from those functions; an explicit `--cache` or argument still wins.
+- `studio/__main__.py`: `MINIMUM_PYTHON = (3,12)`; `README.md` says 3.12.
+- Tests: `tests/test_environment_caches.py` (9), one launcher test in `tests/test_validation.py`.
+
+**Verification:** Backend on Windows with the project's `.venv`: 900 tests, 0 failures, 0 errors, 13 skipped, run twice. Browser suite on the isolated sandbox (8011/3012) on the final tree: 20 of 20 suites, 235 checks, 0 failed; sandbox provider usage none. The `.env` on this computer does not set `CLIPR_STATE_DIR`, so its caches do not move. Provider usage: none. The Studio was not started.
+
+**Not verified:** a named environment on a real release on the Mac (the release folder staying unchanged is the first half of INF-021's criterion). In an environment the caption cache starts empty in its new place; the file inside release `rc2-5c4ea9c30e50` was recorded as holding no rows.
+
+**Left as found:** `engine/project.py --output` default, `studio/expiry.py` and `studio/feedback_summary.py` relative defaults, `CLIPR_OLLAMA_BIN` not set by the launcher (all noted in INF-021's row).
+
+**Note for a restart:** engine files changed, so the code hash changed; a running worker would refuse jobs until restarted. No Studio is running on this computer.
 
 ## December 23, 2026 · Windows maintenance: pending defects and the Windows test suite (Windows, owner request)
 

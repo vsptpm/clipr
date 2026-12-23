@@ -19,7 +19,7 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from uuid import uuid4
 
-from . import long_form
+from . import long_form, runtime
 from .captions import language_tag, parse
 from .media import INPUT
 from .stages import Store
@@ -407,7 +407,7 @@ def recognise_route(source, sha, duration, language, model_id, recogniser, store
 def build(source=None, *, language="auto", subtitles=None, automatic=False, video=None, model=None, recogniser=None,
           backend="faster-whisper", model_id=None, duration=None, store=None, run_id=None, attempts=3, allow_partial=False, refresh=False,
           retry_failed=False,
-          caption_cache="storage/transcripts/cache.sqlite3"):
+          caption_cache=None):
     """Return the whole-source transcript, reusing a compatible one. Raises ValueError naming every route that failed."""
     from .duration import check
     language = "auto" if language == "auto" else language_tag(language)
@@ -463,7 +463,7 @@ def build(source=None, *, language="auto", subtitles=None, automatic=False, vide
                     rows, origin = subtitle_route(subtitles, language, automatic)
                     extra = dict(detected=None if language == "auto" else language, detectedBy=None if language == "auto" else "declared")
                 elif route == "youtube-captions":
-                    rows, origin = youtube_route(video, language, caption_cache)
+                    rows, origin = youtube_route(video, language, caption_cache or runtime.caption_cache())
                     extra = dict(detected=origin["trackLanguage"], detectedBy="declared")
                 else:
                     rows, origin, extra = recognise_route(source, revision, duration, language, model_id, recogniser,

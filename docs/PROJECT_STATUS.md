@@ -11,6 +11,7 @@ Updated December 23, 2026 (Windows maintenance: pending defects fixed and the ba
   - **Run the backend suite with the project's `.venv`** (`.venv\Scripts\python.exe -m unittest discover -s tests`): the system Python on this computer lacks the packages.
   - **Not live:** the Studio on this computer is stopped; the changes take effect at its next start.
   - **New:** INF-024 and PLT-014 (pending); BUG-004 (fixed).
+  - **Second batch:** caches belong to the environment's storage when it has one, unchanged in a checkout (INF-021, built, to be checked in a real release on the Mac); launcher minimum Python 3.12 (PLT-013). Backend on Windows with the project's `.venv`: 900 tests, 0 failures, 0 errors, 13 skipped, run twice. Browser suite on the isolated sandbox (8011/3012) on the final tree: 20 of 20 suites, 235 checks, 0 failed; sandbox provider usage none.
 - **December 18, 2026 · Adaptive Visual and Music Intelligence, Phase 0 (benchmark and reference validation; owner approved; no production code changed).**
   - **Benchmark:** manifest with hashes, a reference set read from frames by hand, a scoring script and prototype scripts, all in the repository; media outside Git.
   - **Clipr today on the Eastern film:** Automatic shows the whole picture over a blur for the entire clip (42% of the screen height; RFM-021). A centre Manual crop keeps the lead wholly in frame on 99.3% of frames; the original reference export 99.7%. No existing layout gives a full-screen subject and whole lyric words together.

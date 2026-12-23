@@ -26,6 +26,7 @@ import unicodedata
 from pathlib import Path
 
 from . import highlights, local_selector
+from .runtime import semantic_cache
 
 ROOT = Path(__file__).resolve().parents[1]
 PROMPT_VERSION = "semantic-check-v1"
@@ -293,6 +294,8 @@ class Memory:
 
 def run(pool, model, top, cache_folder=DEFAULT_CACHE, weight=DEFAULT_WEIGHT):
     """Check the top `top` candidates with a pinned local model and return the full report."""
+    if cache_folder is DEFAULT_CACHE:       # the default belongs to the environment's storage (INF-021)
+        cache_folder = semantic_cache()
     import resource
     rules = local_selector.settings() | dict(model=model, output=OUTPUT_TOKENS)
     verified = local_selector.verify(rules["models"], model)
@@ -380,7 +383,7 @@ def main(argv=None):
     parser.add_argument("--model", default="gemma3:4b-it-q4_K_M")
     parser.add_argument("--top", type=int, default=25)
     parser.add_argument("--weight", type=float, default=DEFAULT_WEIGHT)
-    parser.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
+    parser.add_argument("--cache", type=Path, default=semantic_cache())
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     if args.pool:
