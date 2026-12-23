@@ -29,6 +29,7 @@ export function PlayerBar({media,playing,at,length,playLabel,status,disabled,onT
   disabled?: boolean; onToggle: () => void; onSeek: (time: number) => void; theatre: boolean; onTheatre: (on: boolean) => void;
 }) {
   const [muted,setMuted] = useState(false);
+  const [volume,setVolume] = useState(1);
   const total = Number.isFinite(length) && length>0 ? length : 0;
   const played = total ? Math.min(100,Math.max(0,at/total*100)) : 0;
   return <div className="playerBar" data-player-bar>
@@ -41,9 +42,25 @@ export function PlayerBar({media,playing,at,length,playLabel,status,disabled,onT
       {status!==undefined ? <span className="playerStatus" aria-live="polite">{status}</span> : null}
       <span className="monitorTime">{clock(at,true)} / {clock(total,true)}</span>
       <span className="playerTools">
-        <button className="iconButton" type="button" aria-pressed={muted} aria-label={muted ? "Turn sound on" : "Mute"} title={muted ? "Turn sound on" : "Mute"}
-          onClick={() => { const next = !muted; if (media.current) media.current.muted = next; setMuted(next); }}>
-          {muted ? <VolumeX size={16}/> : <Volume2 size={16}/>}</button>
+        {/* UIX-005: the volume slider opens beside the sound button on hover or keyboard focus. Zero is mute; above zero turns the sound on. */}
+        <span className="playerSound">
+          <input className="playerVolume" type="range" min={0} max={1} step={0.05} value={muted ? 0 : volume} data-player-volume
+            aria-label="Volume" aria-valuetext={`${Math.round((muted ? 0 : volume)*100)}%`} title="Volume"
+            onChange={event => {
+              const next = Math.min(1,Math.max(0,Number(event.target.value)));
+              if (media.current) { media.current.volume = next; media.current.muted = next===0; }
+              setVolume(next); setMuted(next===0);
+            }}/>
+          <button className="iconButton" type="button" data-player-mute aria-pressed={muted} aria-label={muted ? "Turn sound on" : "Mute"} title={muted ? "Turn sound on" : "Mute"}
+            onClick={() => {
+              const next = !muted;
+              // Turning the sound back on from a slider left at zero restores full volume, so the button always does something.
+              const level = !next && volume===0 ? 1 : volume;
+              if (media.current) { media.current.muted = next; media.current.volume = level; }
+              setMuted(next); setVolume(level);
+            }}>
+            {muted ? <VolumeX size={16}/> : <Volume2 size={16}/>}</button>
+        </span>
         <button className="iconButton" type="button" data-theatre-toggle aria-pressed={theatre} aria-label={theatre ? "Leave large view" : "Large view"}
           title={theatre ? "Leave large view (Esc)" : "Large view"} onClick={() => onTheatre(!theatre)}>
           {theatre ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}</button>

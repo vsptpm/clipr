@@ -159,6 +159,96 @@ class WorkerResourceTests(unittest.TestCase):
                         process.kill()
                         process.wait()
 
+    @unittest.skipUnless(sys.platform=="win32","Windows process contract: a dead parent's children keep its number, "
+                         "so the worker records each stage process it starts (INF-024)")
+    def test_restart_ends_a_recorded_stage_process_left_by_a_killed_worker_on_windows_and_only_that_one(self):
+        # INF-024: the Windows equivalent of the test above. A stand-in worker starts a long-sleeping process, records
+        # it exactly as the worker does (`record_stage`) and is then killed outright.
+        import json
+        from studio.store import root
+        from studio.worker import STAGE_RECORD
+        code_root = Path(__file__).resolve().parents[1]
+        sleeper = [sys.executable,"-c","import time; time.sleep(120)"]
+        stand_in = ("import subprocess,sys,time\n"
+                    "from studio.worker import record_stage\n"
+                    "child = subprocess.Popen([sys.executable,'-c','import time; time.sleep(120)'])\n"
+                    "print(child.pid if record_stage(sys.argv[1],child) else 0,flush=True)\n"
+                    "time.sleep(120)\n")
+        started, watched = [], []
+        with temporary_studio() as tmp, patch.dict(os.environ,{"CLIPR_STUDIO_DIR":str(Path(tmp)/"studio"),
+                "CLIPR_STATE_DIR":str(Path(tmp)/"state")}), TestClient(app) as client:
+            project = client.post("/api/projects",json={"duration":60,"title":"Orphan","local":True}).json()["id"]
+            with database() as db:
+                job = enqueue(db,project,"render",{})
+            claim()
+            folder = root()/"jobs"/job
+            folder.mkdir(parents=True,exist_ok=True)
+            def worker_with_stage():
+                parent = subprocess.Popen([sys.executable,"-c",stand_in,job],stdout=subprocess.PIPE,text=True,
+                                          cwd=code_root,env=dict(os.environ))
+                started.append(parent)
+                pid = int(parent.stdout.readline() or 0)
+                self.assertTrue(pid,"the stand-in worker recorded its stage process")
+                stage = psutil.Process(pid)
+                watched.append(stage)
+                note = json.loads((folder/STAGE_RECORD.replace("*",str(pid))).read_text(encoding="utf-8"))
+                return parent, stage, note
+            try:
+                killed, orphan, note = worker_with_stage()
+                living, kept, kept_note = worker_with_stage()
+                bystander = subprocess.Popen(sleeper)   # started by nobody's worker, recorded nowhere
+                started.append(bystander)
+                reused = subprocess.Popen(sleeper)      # its number is in a note, but for a process created earlier
+                started.append(reused)
+                (folder/STAGE_RECORD.replace("*",str(reused.pid))).write_text(json.dumps({
+                    "pid":reused.pid,"created":psutil.Process(reused.pid).create_time()-5,
+                    "worker":note["worker"],"workerCreated":note["workerCreated"]}),encoding="utf-8")
+                time.sleep(1)                           # the venv launcher starts the real interpreter as a child
+                watched.extend(orphan.children(recursive=True))
+                family = [orphan,*orphan.children(recursive=True)]
+                killed.kill()
+                killed.wait()
+                for _ in range(100):
+                    if not psutil.pid_exists(note["worker"]):
+                        break
+                    time.sleep(0.1)
+                self.assertFalse(psutil.pid_exists(note["worker"]),"the stand-in worker is gone")
+                self.assertTrue(orphan.is_running(),"its stage process outlived it: the defect being covered")
+                self.assertNotEqual(orphan.ppid(),1)
+                with patch("studio.worker.queued",return_value=False):
+                    work(once=True)
+                psutil.wait_procs(family,timeout=5)
+                self.assertFalse(any(process.is_running() for process in family),
+                                 "the killed worker's stage process and its children were ended")
+                self.assertTrue(kept.is_running(),"a stage process whose worker is alive is left alone")
+                self.assertIsNone(living.poll())
+                self.assertIsNone(bystander.poll(),"a process no worker recorded is left alone")
+                self.assertIsNone(reused.poll(),"a process with a recorded number but another creation time is left alone")
+                self.assertEqual([path.name for path in folder.glob(STAGE_RECORD)],
+                                 [STAGE_RECORD.replace("*",str(kept.pid))],"only the live worker's note remains")
+                self.assertEqual(end_orphans(job),0)
+                self.assertTrue(kept.is_running())
+                with database() as db:
+                    self.assertEqual(db.execute("SELECT state FROM jobs WHERE id=?",(job,)).fetchone()[0],"failed")
+            finally:
+                for process in watched:
+                    try:
+                        watched.extend(process.children(recursive=True))
+                    except psutil.Error:
+                        pass
+                for process in started:
+                    if process.poll() is None:
+                        process.kill()
+                    process.wait()
+                    if process.stdout:
+                        process.stdout.close()
+                for process in watched:
+                    try:
+                        process.kill()
+                    except psutil.Error:
+                        pass
+                psutil.wait_procs(watched,timeout=5)
+
     def test_render_first_is_opt_in_and_only_changes_which_queued_job_is_claimed(self):
         # INF-013/INF-015: by default jobs are claimed in creation order; with the flag a queued render goes first.
         for flag, expected in (("", "transcript-highlights"), ("1", "render")):

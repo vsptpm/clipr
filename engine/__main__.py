@@ -2,7 +2,6 @@ import argparse
 import json
 import sys
 import subprocess
-import tempfile
 import time
 from pathlib import Path
 from uuid import uuid4
@@ -65,8 +64,9 @@ def main():
     root = args.output.resolve()
     root.mkdir(parents=True, exist_ok=True)
     destination = root / f"run-{uuid4().hex}"
-    with tempfile.TemporaryDirectory(dir=root) as tmp:
-        work = Path(tmp)
+    from .workspace import workspace
+    # LFA-012: an owned, marked folder, so a render that is stopped leaves nothing after the next sweep of this folder.
+    with workspace("export", root=root) as work:
         batch = work / "batch"
         batch.mkdir()
         for i, clip in enumerate(clips, 1):

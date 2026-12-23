@@ -311,6 +311,11 @@ def media_version(clip):
 
 def state(db, key):
     clip, project = clip_and_project(db,key)
+    # The job is read before the package (PUB-009). The two reads are separate snapshots with a probe of the export
+    # between them, and the worker writes the text and "completed" together. Read in this order, a reply can show a
+    # job still running beside its finished text (the page asks once more), never a completed job without its text.
+    job = db.execute("SELECT id,state,stage,detail,payload,created FROM jobs WHERE project=? AND kind=? ORDER BY created DESC LIMIT 5",(project["id"],KIND)).fetchall()
+    job = next((item for item in job if json.loads(item["payload"]).get("clip")==key),None)
     data = stored(db,clip)
     profile = brand(db,data.get("brand"))
     details = context(db,clip,project,profile,data.get("sourceChannel") or "")
@@ -328,8 +333,6 @@ def state(db, key):
     has_text = any(item["text"] for item in details["segments"])
     stale = bool(generated and generated.get("contentKey")!=metadata.content_key(details))
     picture = data.get("thumbnail")
-    job = db.execute("SELECT id,state,stage,detail,payload,created FROM jobs WHERE project=? AND kind=? ORDER BY created DESC LIMIT 5",(project["id"],KIND)).fetchall()
-    job = next((item for item in job if json.loads(item["payload"]).get("clip")==key),None)
     default = default_stems(db,project)[key]
     local_only = _local_only(project)
     return dict(clip=key,project=project["id"],title=timeline.get("title") or "",revision=clip["revision"],kind=details["kind"],

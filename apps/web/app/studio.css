@@ -892,6 +892,15 @@ kbd { padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 4px
 .playerBar .monitorControls { padding: 4px 0 0; justify-content: flex-start; flex-wrap: wrap; }
 .playerTools { display: inline-flex; gap: 2px; margin-left: auto; }
 .playerStatus { color: var(--muted); }
+/* UIX-005: the volume slider opens over the row, left of the sound button, on hover or keyboard focus. It is out of the
+   flow, so the controls never move or wrap under the pointer. Touch screens have no hover: there it sits in the row. */
+.playerSound { position: relative; display: inline-flex; align-items: center; }
+.playerSound .playerVolume { position: absolute; right: 100%; top: 50%; z-index: 2; transform: translateY(-50%); width: 84px; min-height: 0; height: 26px;
+  margin: 0; padding: 0 6px; border: 0; border-radius: 6px; background: var(--surface); opacity: 0; pointer-events: none; cursor: pointer; }
+.playerSound:hover .playerVolume, .playerSound:focus-within .playerVolume { opacity: 1; pointer-events: auto; }
+@media (hover: none) {
+  .playerSound .playerVolume { position: static; transform: none; width: 64px; padding: 0; margin-right: 6px; background: transparent; opacity: 1; pointer-events: auto; }
+}
 .playerScrub { -webkit-appearance: none; appearance: none; width: 100%; height: 16px; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .playerScrub::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(to right,var(--accent) var(--played,0%),var(--track) var(--played,0%)); }
 .playerScrub::-moz-range-track { height: 5px; border-radius: 3px; background: var(--track); }

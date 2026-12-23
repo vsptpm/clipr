@@ -173,7 +173,9 @@ def end_orphans(key):
     a Python process running `-m engine…` that names this job's folder (a unique job ID under this Studio's root, so
     another Studio or sandbox is never matched) and whose parent is gone (re-parented to launchd, PID 1). A shell, an
     editor or any other process that merely mentions the folder is left alone (final review, Dec 11). The ffmpeg or
-    other children of an orphaned stage command are ended with it. Returns the number of processes ended."""
+    other children of an orphaned stage command are ended with it. On Windows, where no process is ever re-parented,
+    the stage processes a dead worker recorded are ended instead (`recorded_orphans`, INF-024). Returns the number of
+    processes ended."""
     folder = str(root()/"jobs"/key)
     found = []
     for process in psutil.process_iter(["pid","ppid","name","cmdline"]):
@@ -187,6 +189,8 @@ def end_orphans(key):
                 found.extend(process.children(recursive=True))
         except (psutil.NoSuchProcess,psutil.AccessDenied,psutil.ZombieProcess):
             continue
+    if os.name=="nt":
+        found.extend(recorded_orphans(key))   # INF-024: no process is ever re-parented to PID 1 on Windows
     for process in found:
         try:
             process.kill()
@@ -194,6 +198,73 @@ def end_orphans(key):
             pass
     psutil.wait_procs(found,timeout=3)
     return len(found)
+
+
+STAGE_RECORD = "stage-process-*.json"
+
+
+def record_stage(key, process):
+    """Windows only (INF-024): note which process this worker started for a job, so that the next worker can end it
+    when this one is killed outright. Windows keeps a dead parent's number on its children and never re-parents them to
+    PID 1, so `end_orphans` cannot recognise them the POSIX way. The note holds the process ID and creation time of
+    both the stage process and this worker: together they name one process exactly, even after Windows reuses the ID.
+    Returns the note's path, or None when nothing was recorded (not Windows, or the note could not be written)."""
+    if os.name!="nt":
+        return None
+    try:
+        path = root()/"jobs"/key/STAGE_RECORD.replace("*",str(process.pid))
+        path.write_text(json.dumps({"pid":process.pid,"created":psutil.Process(process.pid).create_time(),
+                                    "worker":os.getpid(),"workerCreated":psutil.Process().create_time()}),
+                        encoding="utf-8")
+        return path
+    except (psutil.Error,OSError,AttributeError,TypeError,ValueError):
+        return None     # the note is best effort: failing to write it must never fail the job
+
+
+def forget_stage(path):
+    """Remove the note `record_stage` wrote, once its process has ended."""
+    if path is not None:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def recorded_orphans(key):
+    """The processes `record_stage` noted for this job whose worker is gone, each with its children (INF-024).
+
+    A process is returned only when all of these hold: a note in this job's own folder names it; a process with that
+    ID exists now and was created at exactly the recorded time (so it is that process, not a later one given the same
+    ID); and no process with the recording worker's ID and creation time exists (that worker is dead). Anything
+    uncertain (an unreadable note, a process that cannot be inspected, a worker that may be alive) ends nothing. Notes
+    of a dead worker are removed; a live worker's notes are left for it."""
+    found = []
+    for path in sorted((root()/"jobs"/key).glob(STAGE_RECORD)):
+        try:
+            note = json.loads(path.read_text(encoding="utf-8"))
+            pid, created = int(note["pid"]), float(note["created"])
+            worker, worker_created = int(note["worker"]), float(note["workerCreated"])
+        except (OSError,ValueError,KeyError,TypeError):
+            forget_stage(path)                  # not a note this code can act on
+            continue
+        try:
+            if psutil.Process(worker).create_time()==worker_created:
+                continue                        # the worker that started it is alive (or is this one)
+        except psutil.NoSuchProcess:
+            pass
+        except psutil.Error:
+            continue                            # cannot tell whether that worker is alive: end nothing
+        try:
+            process = psutil.Process(pid)
+            if pid!=os.getpid() and process.create_time()==created:
+                found.append(process)
+                found.extend(process.children(recursive=True))
+        except psutil.NoSuchProcess:
+            pass
+        except psutil.Error:
+            continue                            # cannot inspect it: end nothing and keep the note
+        forget_stage(path)
+    return found
 
 
 def execute(job):
@@ -300,6 +371,7 @@ def run_job(job, pending=None):
         # INF-020: the engine runs from this worker's own code root, with its expected code identity.
         process = subprocess.Popen(command,stdout=log,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,cwd=CODE_ROOT,
                                    env=engine_environment(environment))
+        noted = record_stage(key,process)
         tick = 0
         try:
             while process.poll() is None:
@@ -324,6 +396,7 @@ def run_job(job, pending=None):
         finally:
             if process.poll() is None:
                 stop(process)
+            forget_stage(noted)
             sweep(folder)
             if measured is not None:
                 measured.unlink(missing_ok=True)
@@ -471,6 +544,7 @@ def supervise(key, command, log_path, stage, progress, timeout_seconds=None):
     with log_path.open("xb") as log:
         process = subprocess.Popen(command,stdout=log,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,cwd=CODE_ROOT,
                                    env=engine_environment())
+        noted = record_stage(key,process)
         try:
             while process.poll() is None:
                 if tick%5==0:   # the stage store is read every two seconds, the cancel flag every 0.4 s
@@ -501,6 +575,7 @@ def supervise(key, command, log_path, stage, progress, timeout_seconds=None):
         finally:
             if process.poll() is None:
                 stop(process)
+            forget_stage(noted)
             sweep(log_path.parent)
     return process.returncode
 

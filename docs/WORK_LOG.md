@@ -2,6 +2,7 @@
 
 ## Resume here
 
+- **Latest (December 23, Windows, third entry of the day):** offline development wave, see the entry below. Open after it: only work that needs the owner's ratings, the Mac, a provider or footage that is not on the Windows computer. Owner decisions wanted: the sandbox retention rule (INF-016) and the next step for music analysis (AUD-006).
 - **Latest (December 23, Windows):** five pending defects fixed and the backend suite passes on Windows; see the entry below. Next: the owner's acceptance test of Publishing Package V1, then PUB-007; on the Mac, a check of INF-021, INF-022 and UIX-056 in a real release.
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
 - **Next checkpoint (Adaptive Visual and Music Intelligence):** Phase 0 is done and waits for the owner's choice of implementation sequence at the end of [MUSIC_BENCHMARK_PHASE0.md](MUSIC_BENCHMARK_PHASE0.md). Recommended first steps: EVD-037 and AUD-006. No production code before approval. Listening checks, the holdout and Windows runs are all still pending.
@@ -16,6 +17,29 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 23, 2026 · Offline development wave (Windows, owner request)
+
+**Tasks:** UIX-002, UIX-003, UIX-004, UIX-005, UIX-008, EVD-019, EVD-033, EVD-034, PRV-011, LFA-011, LFA-012, INF-016, INF-024, AUD-006, TST-014, RFM-022. New: PUB-009 (fixed), PUB-010, TST-015.
+
+**Request:** "finish what is left for development". Most open tasks need the owner's ratings, the Mac, a provider or footage that is not here; the wave took what could be built and verified on this computer. Five agents worked on separate files; the combined tree was reviewed and verified afterwards.
+
+**Changes:**
+- Editor (`apps/web/app`): `aria-valuemax` on the end handle; arrow keys ignored on a focused button, link or summary; the draft is clean again when undo returns to the opening state; a volume slider on the player bar; `#project=<id>&tab=…` in the address, followed on load and on Back and Forward. New browser suite `a11y` (12 checks).
+- `studio/publishing.py`: the status reads the job before the package (PUB-009).
+- `studio/worker.py`: Windows-only notes of stage processes and `recorded_orphans`; writing a note is best effort and cannot fail a job.
+- `studio/system_status.py`: `sandboxes` storage category. `tests/run_browser_regression.py`: `prune_sandboxes`, called only when `CLIPR_REGRESSION_KEEP` is set.
+- `engine/music.py` (new, called by nothing), `engine/audio_events.py` (streamed), `engine/observation_contract.py` (`clockDigits` diagnostic), `engine/routing.py` and `engine/provider_health.py` (catalogue age), `engine/stages.py` (`prune`, dry run by default), `engine/__main__.py` and `engine/caption_placement.py` (owned folders), `engine/visual_events.py` and `tests/visual_benchmark.py` (resume), `engine/reframe.py` (a cut exactly two samples away).
+
+**The publishing defect (PUB-009):** in one full browser run the check "no publishing action re-exported or changed the clip" timed out: the server had the text, the page showed none. The kept sandbox's access log shows the page read the status once after starting the job and never again; that happens only when the reply says the job is not active. The status read the package, ran ffprobe on the export, then read the job, in separate snapshots; the worker committed text and "completed" in between. The reply bodies are not logged, so the torn reply is inferred; it is the only one that fits the log and the screenshot. The defect dates from `c3d4889`. A unit test now finishes the job between the two reads; it failed before the fix and passes after.
+
+**Verification:** Backend on Windows with the project's `.venv`: 968 tests, 0 failures, 0 errors, 13 skipped on the final tree (967 before the PUB-009 test was added; one run in between gave 25 errors, all from that new test leaving the worker's connection on another thread, corrected in the test). TypeScript clean. Browser suite on the isolated sandbox (8011/3012), 21 suites and 247 checks, three full runs: 246 of 247 (the failure that led to PUB-009), then 247 of 247, then 247 of 247 with the fix; `publishing` alone 16 of 16 three more times. Sandbox provider usage none. The one failed check is described above. Provider usage: none. No Gemini or YouTube request, no download, no model, no dependency. The Studio was not started; `storage/studio` was not touched; no sandbox folder was removed (22 before the wave; the runs of the wave added their own).
+
+**Not verified:** anything on macOS or Linux; the music analysis on real music or the benchmark film; audio events with the real model; a real render killed mid-export on Windows; the vision benchmark with a real model; the volume control and deep links by a person.
+
+**Known limits recorded in the rows:** music analysis answers double or half tempo on synthetic drum patterns and does not follow drift; only the latest review key is kept (UIX-060, earlier today); stage pruning is by age only.
+
+**Decisions wanted from the owner:** the sandbox retention rule (INF-016); the next step for AUD-006.
 
 ## December 23, 2026 · Windows maintenance, second batch: environment-owned caches and the launcher's Python minimum (Windows, owner request)
 

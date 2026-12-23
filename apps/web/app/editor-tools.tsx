@@ -29,6 +29,14 @@ export function useHistory<T>(initial: T, limit = 80) {
   return {present:state.present,set,undo,redo,canUndo:state.past.length>0,canRedo:state.future.length>0};
 }
 
+/** UIX-004: report when undo has brought the draft back to the very state the editor opened with, so the owner of the
+ *  unsaved-changes flag can clear it. Undo restores the opening object itself, so identity is the test; retyping the
+ *  old values by hand is still an edit. */
+export function useCleanAtStart<T>(present: T, initial: T, onClean?: () => void) {
+  const clean = useEffectEvent(() => onClean?.());
+  useEffect(() => { if (present===initial) clean(); },[present,initial]);
+}
+
 /** Follow one pointer from press to release. `move` starts after a small threshold so a click stays a click. */
 export function dragGesture(event: ReactPointerEvent<HTMLElement>, move: (dx: number, x: number) => void,
   end?: (moved: boolean) => void) {
@@ -79,7 +87,8 @@ export function useEditorShortcuts(actions: Actions) {
     // A focused control keeps Space and the arrows for itself.
     const control = target?.closest("button,a,summary,input,[role=tab],[role=slider],[role=separator]");
     if (key==="k" || key===" " && !control) { event.preventDefault(); actions.toggle?.(); }
-    else if ((key==="arrowleft" || key==="arrowright") && !target?.closest("input,[role=tab],[role=slider],[role=separator]")) {
+    // UIX-003: the arrows seek only from the page itself, never while a button, link, summary or other control has focus.
+    else if ((key==="arrowleft" || key==="arrowright") && !control) {
       event.preventDefault();
       actions.seekBy?.((key==="arrowleft" ? -1 : 1)*(event.shiftKey ? 5 : 1));
     } else if (key==="delete" && actions.remove &&

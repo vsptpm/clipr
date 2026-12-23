@@ -27,6 +27,11 @@ class SystemStatus(unittest.TestCase):
                                                 "CLIPR_STUDIO_RENDER_FIRST": ""})
         self.env.start()
         from studio import api, system_status
+        # INF-016: the sandbox category reads the code folder's storage/regression; tests measure a temporary one.
+        self.sandboxes = Path(self.temp.name)/"regression"
+        sandboxes = mock.patch.object(system_status, "sandbox_store", return_value=self.sandboxes)
+        sandboxes.start()
+        self.addCleanup(sandboxes.stop)
         system_status._storage_cache.clear(); system_status._database_cache.clear()
         self.client = TestClient(api.app)
         self.status = system_status
@@ -67,7 +72,10 @@ class SystemStatus(unittest.TestCase):
         self.seed()
         body = self.client.get("/api/system").json()
         cats = {c["key"]: c for c in body["storage"]["categories"]}
-        self.assertEqual(set(cats), {"source", "posters", "exports", "transcripts", "temporary", "models", "caches"})
+        self.assertEqual(set(cats), {"source", "posters", "exports", "transcripts", "temporary", "models", "caches",
+                                     "sandboxes"})
+        self.assertEqual((cats["sandboxes"]["bytes"], cats["sandboxes"]["files"]), (0, 0))
+        self.assertIn("No browser test sandboxes", cats["sandboxes"]["note"])
         self.assertEqual(cats["source"]["bytes"], 1000)
         self.assertEqual(cats["posters"]["bytes"], 10)
         self.assertEqual(cats["exports"]["bytes"], 300)
@@ -77,6 +85,26 @@ class SystemStatus(unittest.TestCase):
         self.assertEqual(body["storage"]["leftoverJobFolders"], 1)
         self.assertEqual([k for k, c in cats.items() if c["disposable"]], ["temporary"])
         self.assertIn("Nothing is deleted automatically", body["policy"])
+
+    def test_browser_test_sandboxes_are_measured_and_never_changed(self):
+        # INF-016: disk held by sandboxes of failed browser test runs is reported; only `run-*` folders are counted.
+        run = self.sandboxes/"run-20261211-101010-abc123"
+        (run/"studio"/"jobs").mkdir(parents=True)
+        (run/"studio"/"jobs"/"clip.mp4").write_bytes(b"c"*700)
+        (run/"build.log").write_bytes(b"l"*30)
+        (self.sandboxes/"run-20261212-101010-def456").mkdir()
+        (self.sandboxes/"notes.txt").write_bytes(b"n"*5)            # not a sandbox: not counted
+        (self.sandboxes/"other").mkdir()
+        (self.sandboxes/"other"/"big.bin").write_bytes(b"o"*900)    # not a sandbox: not counted
+        before = snapshot(self.sandboxes)
+        body = self.client.get("/api/system").json()
+        cats = {c["key"]: c for c in body["storage"]["categories"]}
+        self.assertEqual((cats["sandboxes"]["bytes"], cats["sandboxes"]["files"]), (730, 2))
+        self.assertEqual(cats["sandboxes"]["label"], "Browser test sandboxes")
+        self.assertIn("2 folder(s)", cats["sandboxes"]["note"])
+        self.assertFalse(cats["sandboxes"]["disposable"])
+        self.assertEqual(set(cats["sandboxes"]), set(cats["source"]), "the same fields as every other category")
+        self.assertEqual(snapshot(self.sandboxes), before, "measured only")
 
     def test_storage_is_cached(self):
         self.seed()

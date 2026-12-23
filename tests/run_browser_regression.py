@@ -11,6 +11,7 @@ footage only. Everything it writes lives under storage/regression, which Git ign
 import argparse
 import json
 import os
+import re
 import shutil
 import signal
 import socket
@@ -49,6 +50,7 @@ SUITES = {
     "originalurl":"browser/originalurl.mjs",
     "publishing":"browser/publishing.mjs",
     "manualcrop":"browser/manualcrop.mjs",
+    "a11y":"browser/a11y.mjs",
 }
 # TST-010: seconds one suite may run before its process tree is stopped and it is marked failed.
 SUITE_TIMEOUT = int(os.getenv("CLIPR_BROWSER_SUITE_TIMEOUT","900"))
@@ -186,6 +188,50 @@ def fetch(url):
         return json.loads(response.read())
 
 
+SANDBOX_NAME = re.compile(r"run-(\d{8}-\d{6})-[0-9a-f]{6}")    # the name `main` gives a sandbox folder
+SANDBOX_KEEP = 5                    # or CLIPR_REGRESSION_KEEP
+SANDBOX_MIN_AGE_SECONDS = 86400     # a sandbox made in the last day is never removed: it may still be running
+
+
+def prune_sandboxes(base, current=None, keep=None, now=None):
+    """Remove old sandbox folders a failed or kept run left under storage/regression (INF-016). Returns the removed paths.
+
+    The newest `keep` folders (default 5, or CLIPR_REGRESSION_KEEP) are kept, not counting `current`, the folder of the
+    run that is starting, which is never touched. A folder is removed only when it is a real folder (not a link or a
+    junction) directly inside `base`, its name is exactly the runner's own `run-YYYYMMDD-HHMMSS-xxxxxx`, and that time
+    is more than a day ago. Links inside a removed folder are unlinked, never followed. An unreadable setting or
+    anything unexpected removes nothing."""
+    try:
+        keep = int(os.getenv("CLIPR_REGRESSION_KEEP",SANDBOX_KEEP)) if keep is None else int(keep)
+        home = Path(base).resolve(strict=True)
+        entries = list(os.scandir(home))
+    except (OSError,ValueError):
+        return []
+    if keep<0:
+        return []
+    now = time.time() if now is None else now
+    mine = Path(current).resolve() if current is not None else None
+    found = []
+    for entry in entries:
+        match = SANDBOX_NAME.fullmatch(entry.name)
+        path = home/entry.name
+        try:
+            if (not match or entry.is_symlink() or getattr(os.path,"isjunction",lambda _:False)(entry.path)
+                    or not entry.is_dir(follow_symlinks=False) or path.resolve(strict=True)!=path or path==mine):
+                continue
+            made = time.mktime(time.strptime(match[1],"%Y%m%d-%H%M%S"))
+        except (OSError,ValueError,OverflowError):
+            continue
+        found.append((entry.name,made,path))
+    removed = []
+    for _,made,path in sorted(found,reverse=True)[keep:]:
+        if now-made>SANDBOX_MIN_AGE_SECONDS:
+            shutil.rmtree(path,ignore_errors=True)
+            if not path.exists():
+                removed.append(path)
+    return removed
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("suites",nargs="*",help="Suites to run: "+", ".join(SUITES)+". Default: all")
@@ -213,6 +259,10 @@ def main():
 
     out = ROOT/"storage"/"regression"/f"run-{time.strftime('%Y%m%d-%H%M%S')}-{uuid4().hex[:6]}"
     (out/"artifacts").mkdir(parents=True)
+    # Off unless the owner sets a keep count: old sandboxes are only removed under an owner-approved rule (INF-016).
+    pruned = prune_sandboxes(out.parent,out) if os.getenv("CLIPR_REGRESSION_KEEP") else []
+    if pruned:
+        print(f"Removed {len(pruned)} sandbox folder(s) of earlier runs; the newest are kept (CLIPR_REGRESSION_KEEP)",flush=True)
     environment = dict(os.environ,
         CLIPR_STUDIO_DIR=str(out/"studio"),CLIPR_STATE_DIR=str(out/"state"),
         CLIPR_STUDIO_ORIGIN_REGEX=rf"http://(127\.0\.0\.1|localhost):{WEB_PORT}",

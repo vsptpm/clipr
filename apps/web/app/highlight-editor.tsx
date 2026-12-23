@@ -3,7 +3,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { PanelLeft, PanelRight, Pause, Play, Plus, Redo2, RefreshCw, Scissors, TriangleAlert, Undo2 } from "lucide-react";
 import { AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, FaceDetectorNote, layoutHint, PANEL_LIMITS, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
-  Splitter, useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions, type SavedLayout } from "./editor-tools";
+  Splitter, useCleanAtStart, useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions, type SavedLayout } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { PlayerBar, PlayHint, TheatreClose, useTheatre } from "./player-bar";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
@@ -157,16 +157,19 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
   </div>;
 }
 
-export function HighlightEditor({ initial, generatedCaptions, duration, source, videoId, review, warning, busy, onDirty, onSave, onStory, onShots, placeCaptions, rebuild, planLayout, savedLayout, faceReady }: {
+export function HighlightEditor({ initial, generatedCaptions, duration, source, videoId, review, warning, busy, onDirty, onClean, onSave, onStory, onShots, placeCaptions, rebuild, planLayout, savedLayout, faceReady }: {
   faceReady?: boolean; placeCaptions?: PlaceCaptions; rebuild?: RebuildCaptions; planLayout?: PlanLayout; savedLayout?: SavedLayout;
   initial: Timeline; generatedCaptions: Cue[]; duration: number; busy: boolean;
   source?: string; videoId: string; review?: CaptionReview | null; warning?: string;
   onDirty: () => void;
+  /** Undo has returned the draft to the timeline the editor opened with (UIX-004). */
+  onClean?: () => void;
   onSave: (timeline: Timeline) => Promise<void>; onStory: (timeline: Timeline) => Promise<void>;
   onShots?: (timeline: Timeline) => Promise<void>;
 }) {
   const history = useHistory(initial);
   const draft = history.present;
+  useCleanAtStart(draft,initial,onClean);
   const [panels,togglePanel,resizePanel] = usePanels();
   const player = useRef<{toggle: () => void}>(null);
   const [invalid, setInvalid] = useState("");
@@ -352,7 +355,7 @@ export function HighlightEditor({ initial, generatedCaptions, duration, source, 
     <section className="timelinePanel"><h2 title="Labels and trim handles show source time. Drag an edge to trim. Captions stay on the same source moment.">Timeline <small>{clock(Math.max(0,span),true)} output</small>
       <span className="timeReadout">Output {clock(playhead,true)} · Source {clock(draft.startSeconds+playhead,true)}</span></h2>
       <TimeRuler duration={Math.max(0,span)} playhead={Math.min(playhead,Math.max(0,span))} seek={source ? scrub : undefined}>
-        <SegmentTrack selected="highlight" onSelect={() => scrub(0)} onTrim={trim} blocks={[{id:"highlight",label:"Highlight",
+        <SegmentTrack selected="highlight" sourceDuration={duration} onSelect={() => scrub(0)} onTrim={trim} blocks={[{id:"highlight",label:"Highlight",
           sourceStart:draft.startSeconds,sourceEnd:draft.endSeconds,speed:1,duration:Math.max(0,span)}]}/>
         <div className="captionTrack" role="group" aria-label="Caption track">{span>0 ? shown?.map((cue,index) =>
           <i key={index} title={cue.text} style={{left:`${100*cue.start/span}%`,width:`${100*(cue.end-cue.start)/span}%`}}/>) : null}</div>

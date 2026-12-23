@@ -41,7 +41,10 @@ def partial_track(found, scene_cuts, duration, fps, max_gap):
 
     def edge(at, direction):
         # A picture cut next to the stretch is its true edge; otherwise the face appeared or left between two samples.
-        cuts = [cut for cut in scene_cuts if (at-2*step<=cut<=at if direction<0 else at<cut<=at+2*step)]
+        # A cut exactly two samples away counts (RFM-022): sample and cut times are separate divisions by the
+        # sampling rate, so without the margin the comparison missed it at rates that are not a power of two.
+        reach = 2*step+1e-6
+        cuts = [cut for cut in scene_cuts if (at-reach<=cut<=at if direction<0 else at<cut<=at+reach)]
         if cuts:
             return max(cuts) if direction<0 else min(cuts)
         if direction<0:

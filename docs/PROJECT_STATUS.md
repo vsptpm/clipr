@@ -1,9 +1,18 @@
 # Clipr project status
 
-Updated December 23, 2026 (Windows maintenance: pending defects fixed and the backend suite passing on Windows; no Studio start, no provider request).
+Updated December 23, 2026 (offline development wave on the Windows computer; no Studio start, no provider request).
 
 ## Current checkpoint
 
+- **December 23, 2026 · Offline development wave (owner request; Studio not started, no provider request).**
+  - **Editor:** end trim handle maximum, arrow keys on a focused button, the edited mark after a full undo, a volume control on the monitor, links to a project and its tab (UIX-002, UIX-003, UIX-004, UIX-005, UIX-008).
+  - **Publishing defect fixed:** the status could answer "completed" with no text, leaving the page empty until a reload; only clips with an export were exposed (PUB-009).
+  - **Windows:** stage processes left by a killed worker are ended at the next start (INF-024).
+  - **Engine, opt-in or diagnostic only:** clock-digit label (EVD-019), streamed audio events (EVD-034), catalogue age (PRV-011), stage store pruning by command (LFA-011), owned temporary folders (LFA-012), resumable vision benchmark (EVD-033).
+  - **Music analysis (AUD-006):** `engine/music.py`, called by nothing; exact on click tracks, octave errors on synthetic drum patterns, no real music analysed.
+  - **Off until the owner approves:** removal of old browser sandboxes (INF-016).
+  - **Tests:** Backend on Windows with the project's `.venv`: 968 tests, 0 failures, 0 errors, 13 skipped on the final tree (967 before the PUB-009 test was added; one run in between gave 25 errors, all from that new test leaving the worker's connection on another thread, corrected in the test). TypeScript clean. Browser suite on the isolated sandbox (8011/3012), 21 suites and 247 checks, three full runs: 246 of 247 (the failure that led to PUB-009), then 247 of 247, then 247 of 247 with the fix; `publishing` alone 16 of 16 three more times. Sandbox provider usage none.
+  - **Not live:** the Studio on this computer is stopped; engine and Studio files changed, so the next start runs the new code.
 - **December 23, 2026 · Windows maintenance (owner request; Studio not started, no provider request).**
   - **Fixed:** Manual crop position in the highlight preview (UIX-062); review key lost during a save (UIX-060); database snapshot tool on Windows (INF-023); self-contained Gemini status test (TST-012); Windows backend suite (TST-013).
   - **Built, to be checked in a real release on the Mac:** release identity in backups (INF-022), model total in the System panel (UIX-056). Browser suites now stop after 900 s (TST-010).

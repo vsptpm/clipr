@@ -60,6 +60,12 @@ def model_stores():
     return [folder for folder in found if not any(other in folder.parents for other in found)]
 
 
+def sandbox_store():
+    """Where the browser regression runner keeps its sandboxes (tests/run_browser_regression.py): the code folder's own
+    storage/regression. A checkout that has run the suites has one; a release folder does not."""
+    return Path(__file__).resolve().parents[1]/"storage"/"regression"
+
+
 def state_dir():
     return Path(os.getenv("CLIPR_STATE_DIR", Path(__file__).resolve().parents[1]/"storage"/"ai"))
 
@@ -118,7 +124,8 @@ def _reader(path):
 
 
 def _storage(store):
-    sizes = {name: [0, 0] for name in ("source", "posters", "exports", "transcripts", "temporary", "models", "caches")}
+    sizes = {name: [0, 0] for name in ("source", "posters", "exports", "transcripts", "temporary", "models", "caches",
+                                         "sandboxes")}
 
     def add(name, size, files=1):
         sizes[name][0] += size
@@ -169,15 +176,24 @@ def _storage(store):
     for entry in _entries(state_dir()):
         if entry.is_file(follow_symlinks=False) and ".sqlite3" in entry.name:
             add("caches", _size(entry))
+    # INF-016: sandboxes of failed or kept browser test runs, measured only. The runner prunes them, never Studio.
+    kept = [entry for entry in _entries(sandbox_store())
+            if entry.name.startswith("run-") and entry.is_dir(follow_symlinks=False)]
+    for entry in kept:
+        add("sandboxes", *_walk(entry.path))
 
     labels = dict(source="Source media", posters="Posters and thumbnails", exports="Exports and job outputs",
-                  transcripts="Transcripts", temporary="Temporary artifacts", models="Local models", caches="Caches")
+                  transcripts="Transcripts", temporary="Temporary artifacts", models="Local models", caches="Caches",
+                  sandboxes="Browser test sandboxes")
     notes = dict(source="Owner media. Kept.", posters="Generated previews of your sources.",
                  exports="Rendered clips and job reports. Kept.", transcripts="Saved speech transcripts. Kept.",
                  temporary=f"Staged uploads, render progress and {leftovers} folder(s) of failed or cancelled jobs. "
                            "Candidates for cleanup only.",
                  models="Speech and selector models. Kept." if models else "No models folder on this computer.",
-                 caches="Provider routing and stage caches.")
+                 caches="Provider routing and stage caches.",
+                 sandboxes=f"{len(kept)} folder(s) of failed or kept browser test runs in storage/regression. The test "
+                           "runner keeps the newest and removes older ones." if kept
+                           else "No browser test sandboxes on this computer.")
     return dict(categories=[dict(key=key, label=labels[key], bytes=value[0], files=value[1], disposable=key == "temporary",
                                  note=notes[key]) for key, value in sizes.items()],
                 leftoverJobFolders=leftovers)

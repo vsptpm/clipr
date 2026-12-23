@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { ArrowDown, ArrowUp, Copy, PanelLeft, PanelRight, Pause, Play, Plus, Redo2, RefreshCw, Trash2, TriangleAlert, Undo2 } from "lucide-react";
 import { applyLayoutToCuts, AutoLayoutPlan, commandKey, cropPosition, LAYOUT_CHOICES, LayoutBadge, FaceDetectorNote, layoutHint, PANEL_LIMITS, planFor, ShortcutHelp, showsWholePicture, SplitPreview,
-  Splitter, useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions, type SavedLayout } from "./editor-tools";
+  Splitter, useCleanAtStart, useEditorShortcuts, useHistory, useLayoutPlan, usePanels, type PlanLayout, type RebuildCaptions, type SavedLayout } from "./editor-tools";
 import { SegmentTrack, type Edge } from "./segment-track";
 import { PlayerBar, PlayHint, TheatreClose, useTheatre } from "./player-bar";
 import { CaptionCueList, CaptionPlacementNote, CaptionPositionSelect, CaptionReviewNotice, captionPosition, trimCue, useCaptionPlacement,
@@ -217,16 +217,19 @@ export function StoryPlayback({ source, mapping, segments, seek, onPosition, pla
   </div>;
 }
 
-export function StoryEditor({ initial, duration, source, existingCaptions, mapStory, review, warning, onDirty, onSave, busy, placeCaptions, rebuild, planLayout, savedLayout, faceReady }: {
+export function StoryEditor({ initial, duration, source, existingCaptions, mapStory, review, warning, onDirty, onClean, onSave, busy, placeCaptions, rebuild, planLayout, savedLayout, faceReady }: {
   faceReady?: boolean; placeCaptions?: PlaceCaptions; rebuild?: RebuildCaptions; planLayout?: PlanLayout; savedLayout?: SavedLayout;
   initial: StoryTimeline; duration: number; source?: string; existingCaptions: Record<string,Cue[]>;
   mapStory: (story: StoryTimeline, signal?: AbortSignal) => Promise<StoryTimeline>;
   review?: CaptionReview | null; warning?: string;
   onDirty: () => void;
+  /** Undo has returned the draft to the timeline the editor opened with (UIX-004). */
+  onClean?: () => void;
   onSave: (story: StoryTimeline) => Promise<void>; busy: boolean;
 }) {
   const history = useHistory(initial);
   const draft = history.present;
+  useCleanAtStart(draft,initial,onClean);
   const [selected, setSelected] = useState(initial.segments[0].id);
   const [panels,togglePanel,resizePanel] = usePanels();
   const player = useRef<PlaybackHandle>(null);
@@ -530,7 +533,7 @@ export function StoryEditor({ initial, duration, source, existingCaptions, mapSt
       <h2 title="Block widths show output time. Labels and trim handles show source time. Drag a block to reorder, or an edge to trim.">Timeline <small>{seconds(total)} output</small>
         <span className="timeReadout">Output {clock(playhead,true)} · Source {clock(sourceAt,true)}</span></h2>
       <TimeRuler duration={total} playhead={playhead} seek={source && mapping ? scrub : undefined}>
-        <SegmentTrack selected={segment.id} onSelect={select} onTrim={trim} onReorder={reorder}
+        <SegmentTrack selected={segment.id} sourceDuration={duration} onSelect={select} onTrim={trim} onReorder={reorder}
           blocks={cuts.map((cut,i) => ({id:cut.id,label:`${i+1} ${draft.segments.find(item=>item.id===cut.id)?.purpose || "Segment"}`,
             sourceStart:cut.sourceStartSeconds,sourceEnd:cut.sourceEndSeconds,speed:cut.effectiveSpeed,duration:cut.durationSeconds}))}/>
         <div className="captionTrack" role="group" aria-label="Caption track">

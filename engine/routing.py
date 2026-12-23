@@ -32,6 +32,9 @@ def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest()
 
 
+CATALOGUE_SCHEMA = 1
+
+
 class Deferred(ValueError):
     def __init__(self, reason, until):
         super().__init__(reason)
@@ -64,6 +67,7 @@ class Router:
         CREATE TABLE IF NOT EXISTS jobs(key TEXT PRIMARY KEY, payload TEXT, due REAL, state TEXT, detail TEXT);
         CREATE TABLE IF NOT EXISTS results(key TEXT PRIMARY KEY, value TEXT);
         CREATE TABLE IF NOT EXISTS youtube_usage(at REAL, seconds REAL);
+        CREATE TABLE IF NOT EXISTS catalogue_meta(key TEXT PRIMARY KEY, value);
         """)
 
     def catalogue(self, listed):
@@ -78,6 +82,9 @@ class Router:
             self.db.execute("DELETE FROM evidence WHERE id IN (SELECT id FROM models WHERE available=0)")
             # A deliberate metadata refresh permits one new attempt after a model-not-found response.
             self.db.execute("DELETE FROM provider_failures WHERE code=404")
+            # PRV-011: when the listing last succeeded, so readiness can state the catalogue's age. No secret is stored.
+            self.db.executemany("INSERT OR REPLACE INTO catalogue_meta VALUES(?,?)",
+                                (("refreshedAt",time.time()),("schemaVersion",CATALOGUE_SCHEMA)))
 
     def record(self, model, feature, passed, detail):
         with self.db:

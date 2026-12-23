@@ -202,6 +202,27 @@ class PublishingStudio(unittest.TestCase):
         self.assertEqual(self.client.put("/api/clips/c1/publishing",json=dict(fields=dict(tags=["t"*300,"u"*300]))).status_code,422)
         self.assertEqual(self.client.put("/api/clips/c1/publishing",json=dict(fields=dict(titles=["a","b"]))).status_code,422)
 
+    def test_a_read_that_overlaps_the_worker_never_shows_a_completed_job_without_its_text(self):
+        # PUB-009: the status read takes the package and the job in separate snapshots, with a probe of the export
+        # between them. A reply that says "completed" beside the text from before it stops the page from polling.
+        from studio import publishing
+        from studio.worker import close_reader, work
+        self.assertEqual(self.client.post("/api/clips/c1/publishing/generate",json=dict(consent=True,language="en")).status_code,202)
+        real, ran = publishing.context, []
+        def racing(*args, **kwargs):
+            if not ran:
+                ran.append(1)
+                work(once=True)                                         # the worker finishes while this read is half done
+                close_reader()      # this runs on the request's thread: do not leave the worker's connection bound to it
+            return real(*args, **kwargs)
+        with patch.object(publishing,"context",racing):
+            state = self.state()
+        self.assertEqual(ran,[1])
+        self.assertFalse(state["job"]["state"]=="completed" and not state["package"]["generated"],state["job"])
+        after = self.state()
+        self.assertEqual(after["job"]["state"],"completed")
+        self.assertTrue(after["package"]["generated"])
+
     def test_publishing_never_changes_the_clip_or_its_export(self):
         video = self.export()
         with self.database() as db:

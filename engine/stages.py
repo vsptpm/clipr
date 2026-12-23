@@ -310,3 +310,90 @@ class Store:
             plan, done=[stage["key"] for stage in stages if stage["state"] == "completed"],
             failed={stage["key"]: stage["attempts"] for stage in stages if stage["state"] == "failed"},
             tokens_left=tokens_left, youtube_left=youtube_left, requests_left=requests_left, attempts=attempts)
+
+    # ---- housekeeping ---------------------------------------------------------------------------------
+
+    def prune(self, older_than, apply=False, now=None):
+        """List, and with `apply` delete, the runs and stage results nothing has used for `older_than` seconds (LFA-011).
+
+        Nothing calls this automatically, and without `apply` it only reads. A replaced source or changed settings give
+        new stage keys, so the old results are simply never declared again; an abandoned run is one nobody finished.
+        Both are recognised the same way: by having had no activity since the cutoff. Kept, whatever their age:
+        every run declared, cancelled or finished since the cutoff, or with a stage that changed since then; every
+        stage of a kept run; every stage a live process holds, with its run; and every stage a kept stage read.
+        """
+        if not older_than > 0:
+            raise ValueError("Give a positive age in seconds")
+        now = time.time() if now is None else now
+        cutoff = now-older_than
+        self.db.execute("BEGIN IMMEDIATE" if apply else "BEGIN")
+        try:
+            stages = {row["key"]: row for row in self.db.execute(
+                "SELECT key,source,kind,state,owner,run,beat,needs,reads,updated,length(value) AS size FROM stages")}
+            runs = {row["id"]: row for row in self.db.execute("SELECT id,source,state,updated FROM runs")}
+            members = {}
+            for row in self.db.execute("SELECT run,key FROM run_stages"):
+                members.setdefault(row["run"], set()).add(row["key"])
+            held = {key for key, row in stages.items() if row["state"] == "running" and self.held(row, now)}
+            recent = {key for key, row in stages.items() if (row["updated"] or 0) >= cutoff} | held
+            kept_runs = {run for run, row in runs.items() if (row["updated"] or 0) >= cutoff or members.get(run, set()) & recent}
+            kept_runs |= {stages[key]["run"] for key in held if stages[key]["run"] in runs}
+            kept, queue = set(), [*recent, *(key for run in kept_runs for key in members.get(run, ()))]
+            while queue:
+                key = queue.pop()
+                if key in kept or key not in stages:
+                    continue
+                kept.add(key)
+                queue.extend(self.inputs(stages[key]))
+            old_runs = sorted((run for run in runs if run not in kept_runs), key=lambda run: (runs[run]["updated"] or 0, run))
+            old_stages = sorted((key for key in stages if key not in kept), key=lambda key: (stages[key]["updated"] or 0, key))
+            if apply:
+                self.db.executemany("DELETE FROM run_stages WHERE run=?", [(run,) for run in old_runs])
+                self.db.executemany("DELETE FROM runs WHERE id=?", [(run,) for run in old_runs])
+                self.db.executemany("DELETE FROM run_stages WHERE key=?", [(key,) for key in old_stages])
+                self.db.executemany("DELETE FROM stages WHERE key=?", [(key,) for key in old_stages])
+            self.db.execute("COMMIT")
+        except BaseException:
+            self.db.execute("ROLLBACK")
+            raise
+        return dict(applied=bool(apply), cutoff=cutoff,
+                    runs=[dict(id=run, source=runs[run]["source"], state=runs[run]["state"], updated=runs[run]["updated"]) for run in old_runs],
+                    stages=[dict(key=key, source=stages[key]["source"], kind=stages[key]["kind"], state=stages[key]["state"],
+                                 updated=stages[key]["updated"], bytes=stages[key]["size"] or 0) for key in old_stages],
+                    bytes=sum(stages[key]["size"] or 0 for key in old_stages),
+                    kept=dict(runs=len(kept_runs), stages=len(kept)))
+
+
+def main(argv=None):
+    """`python -m engine.stages prune --older-than-days N [--apply]`. Without --apply nothing is deleted."""
+    import argparse
+    from pathlib import Path
+    parser = argparse.ArgumentParser(description="Stage store housekeeping. Nothing here runs automatically.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    prune = commands.add_parser("prune", help="List the runs and stage results unused for a given time; delete them only with --apply")
+    prune.add_argument("--older-than-days", type=float, required=True, help="Remove only what has had no activity for this many days")
+    prune.add_argument("--apply", action="store_true", help="Delete what is listed. Without this flag the command only reports")
+    prune.add_argument("--store", type=Path, help="Stage store file (default: the configured state folder's stages.sqlite3)")
+    args = parser.parse_args(argv)
+    if not args.older_than_days > 0:
+        parser.error("--older-than-days must be positive")
+    path = args.store or state_dir()/"stages.sqlite3"
+    if not Path(path).is_file():
+        print(f"No stage store at {path}; nothing to prune.")
+        return 0
+    with Store(path) as store:
+        report = store.prune(args.older_than_days*86400, apply=args.apply)
+    verb = "Removed" if report["applied"] else "Would remove"
+    for run in report["runs"]:
+        print(f"{verb} run {run['id']} ({run['state']}, source {run['source']}, last change {time.strftime('%Y-%m-%d %H:%M', time.localtime(run['updated'] or 0))})")
+    for stage in report["stages"]:
+        print(f"{verb} stage {stage['key']} ({stage['kind']}, {stage['state']}, source {stage['source']}, {stage['bytes']} bytes, "
+              f"last change {time.strftime('%Y-%m-%d %H:%M', time.localtime(stage['updated'] or 0))})")
+    print(f"{verb} {len(report['runs'])} runs and {len(report['stages'])} stage results ({report['bytes']} bytes of results); "
+          f"kept {report['kept']['runs']} runs and {report['kept']['stages']} stages."
+          + ("" if report["applied"] else " Nothing was deleted: add --apply to delete."))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

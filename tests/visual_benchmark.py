@@ -1,6 +1,6 @@
 """EVD-027 phase 4: the autonomous visual pipeline on one source, measured, then scored against a reviewed interval.
 
-    python tests/visual_benchmark.py SOURCE --model qwen3.5:2b-q4_K_M --output out.json [--reference 862:880]
+    python tests/visual_benchmark.py SOURCE --model qwen3.5:2b-q4_K_M --output out.json [--reference 862:880] [--resume answers.json]
 
 The pipeline (`engine.visual_events`) runs first, with no knowledge of any reviewed event. `--reference` is read only
 after it has finished, to score recall and timing. On the owner's Paalukachal vlog the reference is the milk boil-over
@@ -9,6 +9,7 @@ only counts are reported: false positives need a person to look at the frames.
 """
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -23,8 +24,36 @@ def overlaps(a0, a1, b0, b1):
     return a0 <= b1 and b0 <= a1
 
 
+def load_answers(path, model, digest):
+    """Survey answers of an interrupted run (EVD-033), keyed for `visual_events.survey`. Empty if there is no file.
+
+    Reads the progress file `save_answers` writes, or the report of a run that was stopped. Answers from another model
+    are refused, and a window that failed (an empty answer) is not carried over, so it is asked again.
+    """
+    path = Path(path)
+    if not path.is_file():
+        return {}
+    document = json.loads(path.read_text(encoding="utf-8"))
+    if (document.get("model"), document.get("digest")) != (model, digest):
+        raise ValueError(f"{path} holds answers from another model ({document.get('model')}); they cannot be resumed with {model}")
+    return {visual_events.window_key(row): row["answer"] for row in document.get("survey", []) if row.get("answer")}
+
+
+def save_answers(path, model, digest, duration, windows, records):
+    """Write the answers so far, whole and then swapped in, so a stop mid-write leaves the previous file."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(path.name+".partial")
+    partial.write_text(json.dumps(dict(model=model, digest=digest, durationSeconds=duration, windows=windows, complete=len(records) == windows,
+                                       survey=[{k: r[k] for k in ("start", "end", "frames", "answer")} for r in records]),
+                                  indent=1, ensure_ascii=False), encoding="utf-8")
+    os.replace(partial, path)
+
+
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--resume", type=Path, help="File for survey answers, written after every window. If it exists, the windows "
+                                                    "it already answers are not asked again. It may be a stopped run's report")
     parser.add_argument("source", type=Path)
     parser.add_argument("--model", required=True)
     parser.add_argument("--output", type=Path, required=True)
@@ -51,7 +80,13 @@ def main():
                     failures.append(str(exc))
                     return {}, dict(error=str(exc))
             windows = visual_events.plan(duration, options.max_calls)
-            records = visual_events.survey(options.source, windows, safe, keep=options.keep_frames)
+            if options.resume:
+                answered = load_answers(options.resume, options.model, verified["digest"])
+                records = visual_events.survey(
+                    options.source, windows, safe, keep=options.keep_frames, answered=answered,
+                    saved=lambda done: save_answers(options.resume, options.model, verified["digest"], duration, len(windows), done))
+            else:
+                records = visual_events.survey(options.source, windows, safe, keep=options.keep_frames)
             surveyed = time.monotonic()
             picked = visual_events.nominate([r for r in records if r["answer"]], options.nominations)
             checks = [(r, visual_events.verify(options.source, r, safe, duration=duration)) for r in picked]
@@ -60,7 +95,7 @@ def main():
     usage = [r["usage"] for r in records]+[u for _, c in checks for u in c["usage"]]
     report = dict(model=options.model, digest=verified["digest"], durationSeconds=duration, windows=len(windows),
                   seconds=dict(survey=round(surveyed-started, 1), verify=round(finished-surveyed, 1), total=round(finished-started, 1)),
-                  calls=len(usage), failures=failures,
+                  calls=sum(not u.get("reused") for u in usage), failures=failures,
                   tokens=dict(prompt=sum(u.get("promptTokens") or 0 for u in usage), output=sum(u.get("outputTokens") or 0 for u in usage)),
                   perSurveySeconds=[r["usage"].get("seconds") for r in records],
                   memory={k: v for k, v in sampler.report().items() if k != "baseline"} | dict(baseline=sampler.baseline),
@@ -73,6 +108,9 @@ def main():
                                states=[[s["t"], s["state"]] for s in c["states"]]) for r, c in checks],
                   candidates=[{k: c[k] for k in ("id", "startSeconds", "endSeconds", "title", "rationale")} | dict(clip=c["clip"]) for c in candidates],
                   survey=[{k: r[k] for k in ("start", "end", "frames", "answer")} for r in records], evidence=items)
+    if options.resume:
+        # Times, tokens and memory above cover only the windows asked in this session.
+        report["resumed"] = dict(reusedWindows=sum(bool(r["usage"].get("reused")) for r in records))
     if options.reference:
         a, b = (float(x) for x in options.reference.split(":"))
         inside = [r for r in records if overlaps(r["start"], r["end"], a, b)]

@@ -277,6 +277,28 @@ function localLanguageOk(project: { language?: LanguageState }) {
   return !applied || applied.toLowerCase().split(/[-_]/)[0]==="en";
 }
 
+// UIX-008: deep links. The open project and its tab are kept in the URL hash, as #project=<id>&tab=<source|activity>.
+type ProjectTab = "clips" | "source" | "activity";
+type ProjectLink = { id: string | null; tab: ProjectTab };
+
+/** What the address names. An empty hash is the dashboard; any other hash that names no project (the skip link's
+ *  #main-content) is not a link and gives null. */
+function readLink(): ProjectLink | null {
+  const hash = window.location.hash.replace(/^#/,"");
+  if (!hash) return {id:null,tab:"clips"};
+  const fields = new URLSearchParams(hash);
+  const id = fields.get("project");
+  if (!id) return null;
+  const tab = fields.get("tab");
+  return {id,tab:tab==="source" || tab==="activity" ? tab : "clips"};
+}
+
+function linkUrl(id: string | null, tab: ProjectTab) {
+  const fields = new URLSearchParams();
+  if (id) { fields.set("project",id); if (tab!=="clips") fields.set("tab",tab); }
+  return window.location.pathname+window.location.search+(id ? "#"+fields.toString() : "");
+}
+
 export default function Studio() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -289,12 +311,15 @@ export default function Studio() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Clip | null>(null);
   const [draftDirty,setDraftDirty] = useState(false);
+  /** UIX-004: a timeline the editor was opened on that is itself not saved (a payoff edit, a conversion to a story).
+   *  Undoing every edit made on top of it does not make the draft saved. */
+  const unsavedStart = useRef<object | null>(null);
   /** PUB-003: the clip whose publishing package is open. It takes the place of the project view, as the editor does. */
   const [publishing,setPublishing] = useState<string | null>(null);
   const [previewId, setPreview] = useState<string | null>(null);
   const [exportedIds,setExportedIds] = useState<Set<string>>(() => new Set());
   const [view,setView] = useState<"projects"|"settings"|"discover">("projects");
-  const [projectTab,setProjectTab] = useState<"clips"|"source"|"activity">("clips");
+  const [projectTab,setProjectTab] = useState<ProjectTab>("clips");
   /** The Find clips panel (UIX-044): open on request, otherwise open while the project has no clips. */
   const [modesOpen,setModesOpen] = useState<boolean | null>(null);
   /** Fast review (UIX-050): which decisions the clip list shows, and whether a decision moves on to the next clip. */
@@ -380,6 +405,12 @@ export default function Studio() {
     window.addEventListener("beforeunload",warn);
     return () => window.removeEventListener("beforeunload",warn);
   },[draftDirty]);
+
+  /** UIX-004: undo brought the open draft back to the timeline the editor opened with. That is the saved revision
+   *  unless the editor was opened on an unsaved timeline. */
+  function cleanDraft() {
+    if (editing && editing.timeline!==unsavedStart.current) setDraftDirty(false);
+  }
 
   function leaveEditor(run: () => void) {
     if (!draftDirty) { run(); return; }
@@ -476,6 +507,48 @@ export default function Studio() {
     setReviewFilter("all");
     setError("");
   }
+
+  // ---- UIX-008: deep links -------------------------------------------------------------------------------------
+  /** False until the address the page was opened with has been followed; nothing is written to the address before. */
+  const [linkReady,setLinkReady] = useState(false);
+  const linkRequest = useRef(0);
+  /** Show what a link names, as a click on the project would. Unsaved editor changes are asked about first. */
+  const applyLink = useEffectEvent((id: string | null, tab: ProjectTab) => {
+    if (id===selected) { if (id && tab!==projectTab) setProjectTab(tab); return; }
+    // Until the owner answers, the address keeps naming what is on the screen.
+    if (draftDirty) window.history.replaceState(null,"",linkUrl(selected,selected ? projectTab : "clips"));
+    leaveEditor(() => { navigate(id); if (id) setProjectTab(tab); });
+  });
+  /** Follow a link from the address bar or from Back and Forward. The id is checked against the server's list first,
+   *  so an unknown or deleted project lands on the dashboard, with a clean address and no error. */
+  const followLink = useEffectEvent(async (link: ProjectLink) => {
+    const sequence = ++linkRequest.current;
+    let known = false;
+    if (link.id) {
+      try { known = (await request<Project[]>("projects")).some(project => project.id===link.id); }
+      catch { known = false; }
+      if (sequence!==linkRequest.current) return;
+      if (!known) window.history.replaceState(null,"",linkUrl(null,"clips"));
+    }
+    applyLink(known ? link.id : null,link.tab);
+    setLinkReady(true);
+  });
+  useEffect(() => {
+    const opened = readLink();
+    if (opened?.id) void followLink(opened); else setLinkReady(true);
+    const moved = () => { const link = readLink(); if (link) void followLink(link); };
+    window.addEventListener("popstate",moved);
+    return () => { window.removeEventListener("popstate",moved); linkRequest.current++; };
+  },[]);
+  // Opening another project adds a history entry, so Back returns to where the owner was; a tab change replaces it.
+  useEffect(() => {
+    if (!linkReady) return;
+    const shown = readLink() ?? {id:null,tab:"clips"};
+    const tab = selected ? projectTab : "clips";
+    if (shown.id===selected && shown.tab===tab) return;
+    if (shown.id===selected) window.history.replaceState(null,"",linkUrl(selected,tab));
+    else window.history.pushState(null,"",linkUrl(selected,tab));
+  },[linkReady,selected,projectTab]);
 
   function openUsage() {
     navigate(null);
@@ -818,7 +891,9 @@ export default function Studio() {
             <button className="button" onClick={() => choosePreview(clip)}><CirclePlay size={15}/>Preview</button>
             <button className="button" onClick={() => choosePreview(clip,true)}><Pencil size={14}/>Edit</button>
             {clip.editorialRefinement ? <button className="button" onClick={() => {
-              choosePreview({...clip,timeline:clip.editorialRefinement?.timeline ?? clip.timeline},true);
+              const timeline = clip.editorialRefinement?.timeline ?? clip.timeline;
+              unsavedStart.current = timeline;
+              choosePreview({...clip,timeline},true);
               setDraftDirty(true);
             }}>Review payoff edit</button> : null}
           </div>
@@ -988,18 +1063,22 @@ export default function Studio() {
             <StoryEditor key={editing.id+editing.revision} initial={editing.timeline} duration={detail.duration}
               source={source} existingCaptions={editing.generatedSegmentCaptions} mapStory={mapStory} placeCaptions={placeCaptions}
               review={editing.captionFidelity} warning={editing.editorialCompleteness?.reason} onDirty={() => setDraftDirty(true)}
+              onClean={cleanDraft}
               rebuild={rebuildOption} planLayout={planLayout} savedLayout={savedLayout} onSave={saveTimeline} busy={working}
               faceReady={status?.faceDetector?.ready}/>
             : <HighlightEditor key={editing.id+editing.revision} initial={editing.timeline} generatedCaptions={editing.generatedCaptions}
               source={source} videoId={detail.video} review={editing.captionFidelity} warning={editing.editorialCompleteness?.reason}
               placeCaptions={placeCaptions} duration={detail.duration} busy={working} onDirty={() => setDraftDirty(true)}
+              onClean={cleanDraft}
               faceReady={status?.faceDetector?.ready}
               rebuild={rebuildOption} planLayout={planLayout} savedLayout={savedLayout} onSave={saveTimeline} onStory={draft => act(async () => {
                 const timeline = await mapStory(draft);
+                unsavedStart.current = timeline;
                 setDraftDirty(true);
                 setEditing({...editing,timeline});
               })} onShots={draft=>act(async()=>{
                 const timeline = await request<StoryTimeline>(`projects/${detail.id}/shot-framing`,"POST",draft);
+                unsavedStart.current = timeline;
                 setDraftDirty(true);
                 setEditing({...editing,timeline});
               },"Shot framing ready to review")}/>}

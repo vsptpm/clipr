@@ -12,8 +12,10 @@ export type Edge = "start" | "end";
 /** Output segments drawn to scale. Widths are output durations; the labels and trim handles are source times.
  *  Dragging a handle trims the source range. Dragging a body reorders. Buttons and numeric fields elsewhere
  *  remain the precise alternative. */
-export function SegmentTrack({blocks,selected,onSelect,onTrim,onReorder}: {
+export function SegmentTrack({blocks,selected,sourceDuration,onSelect,onTrim,onReorder}: {
   blocks: Block[]; selected: string;
+  /** Length of the source in seconds: the furthest an end handle can go (UIX-002). */
+  sourceDuration: number;
   onSelect: (id: string) => void;
   onTrim: (id: string, edge: Edge, sourceSeconds: number, group: string) => void;
   onReorder?: (from: number, to: number) => void;
@@ -65,7 +67,7 @@ export function SegmentTrack({blocks,selected,onSelect,onTrim,onReorder}: {
       const range = `${clock(block.sourceStart,true)}–${clock(block.sourceEnd,true)}`;
       const handle = (edge: Edge) => <span className={`trimHandle ${edge}`} role="slider" tabIndex={0}
         aria-label={`${block.label} source ${edge}`} aria-orientation="horizontal"
-        aria-valuemin={edge==="start" ? 0 : block.sourceStart} aria-valuemax={edge==="start" ? block.sourceEnd : undefined}
+        aria-valuemin={edge==="start" ? 0 : block.sourceStart} aria-valuemax={edge==="start" ? block.sourceEnd : Math.max(sourceDuration,block.sourceEnd)}
         aria-valuenow={edge==="start" ? block.sourceStart : block.sourceEnd}
         aria-valuetext={`${clock(edge==="start" ? block.sourceStart : block.sourceEnd,true)} in the source`}
         title={`Drag to trim the source ${edge}`} onPointerDown={event => trim(event,block,edge)} onKeyDown={event => nudge(event,block,edge)}/>;

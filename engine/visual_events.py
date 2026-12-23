@@ -102,12 +102,24 @@ def plan(duration, max_calls=240, frames=4, shortest=4.0, longest=20.0):
     return out
 
 
-def survey(source, windows, ask, keep=None, report=None):
-    """Stage 1 over every window. `ask(system, user, schema, images)` returns (answer, usage). Returns per-window records."""
+def window_key(window):
+    return (window["start"], window["end"], tuple(window["frames"]))
+
+
+def survey(source, windows, ask, keep=None, report=None, answered=None, saved=None):
+    """Stage 1 over every window. `ask(system, user, schema, images)` returns (answer, usage). Returns per-window records.
+
+    Resuming (EVD-033), both optional: `answered` maps `window_key` to an answer from an earlier run of the same plan,
+    and a window with a non-empty answer there is not decoded or asked again; `saved(records)` is called after every
+    newly asked window so the caller can write the answers so far.
+    """
     out = []
     for number, window in enumerate(windows):
         if report:
             report(number/max(1, len(windows)), f"Looking at part {number+1} of {len(windows)}")
+        if answered and answered.get(window_key(window)):
+            out.append(dict(window, answer=answered[window_key(window)], usage=dict(reused=True)))
+            continue
         frames = [frame_at(source, t) for t in window["frames"]]
         image = jpeg(grid(frames, window["frames"]))
         if keep:
@@ -116,6 +128,8 @@ def survey(source, windows, ask, keep=None, report=None):
         answer, usage = ask(SURVEY_SYSTEM, f"Frames 1-4 at {', '.join(clock(t) for t in window['frames'])}.", SURVEY_SCHEMA,
                             [base64.b64encode(image).decode()])
         out.append(dict(window, answer=answer, usage=usage))
+        if saved:
+            saved(out)
     return out
 
 

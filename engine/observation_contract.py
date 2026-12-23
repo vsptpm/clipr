@@ -5,7 +5,7 @@ import math
 import re
 from collections import Counter
 
-from .clock_timestamps import FIELDS as CLOCK_FIELDS, SAFE as SAFE_CLOCK, cross_check
+from .clock_timestamps import FIELDS as CLOCK_FIELDS, SAFE as SAFE_CLOCK, clock_diagnosis, clock_reading, cross_check
 from .routing import digest
 
 KINDS = ("hook","introduction","action","demonstration","state-change","transition","discovery",
@@ -86,6 +86,7 @@ def validate_rows(rows, video, duration, *, provider=False, bounds=(), revision=
     kept = {}
     issues = []
     normalisations = []
+    clock_digits = []
     counts = Counter()
     rejected_rows = 0
 
@@ -199,6 +200,15 @@ def validate_rows(rows, video, duration, *, provider=False, bounds=(), revision=
             rejected_rows += 1
             continue
         kept[identifier] = dict(details,id=identifier,videoId=video,sourceVersion=revision,origin=origin)
+        # EVD-019: a label on an accepted time whose digits also read as a clock time inside the source (103 as
+        # 1:03). Nothing is changed or rejected by it, and the kept rows above are already final.
+        for field in TIME_FIELDS:
+            if len(clock_digits)<MAX_DIAGNOSTICS and clock_diagnosis(details[field],duration)=="ambiguous-clock-digits":
+                entry = dict(row=index,field=field,label="ambiguous-clock-digits",seconds=details[field],
+                             clockSeconds=clock_reading(details[field]))
+                if clock:
+                    entry["clockFieldAgrees"] = True
+                clock_digits.append(entry)
     excess = max(0,(len(rows) if row_count is None else row_count)-MAX_ROWS)
     if excess:
         counts["observation-limit"] = excess
@@ -206,4 +216,4 @@ def validate_rows(rows, video, duration, *, provider=False, bounds=(), revision=
             issues.append(dict(id="limit:timedObservations",row=None,reason="observation-limit",
                                field="timedObservations",received=excess))
     return list(kept.values()),dict(counts=dict(counts),rejectedRows=rejected_rows+excess,
-                                    issues=issues,normalisations=normalisations)
+                                    issues=issues,normalisations=normalisations,clockDigits=clock_digits)

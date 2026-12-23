@@ -64,21 +64,18 @@ def rendered_sizes(clip, style, duration):
     The captions are drawn alone on a black canvas with the export's own subtitle file, so wrapping and
     line count are exact. A cue that cannot be measured is None and falls back to the estimate in `box`.
     """
-    import shutil
-    import tempfile
     import numpy as np
     from .media import video_filters
+    from .workspace import workspace
     captions = clip["captions"]
-    work = Path(tempfile.mkdtemp(prefix="clipr-captions-"))
-    try:
+    # LFA-012: an owned, marked folder (engine.workspace), swept later if this process is stopped mid-measurement.
+    with workspace("captions") as work:
         appearance = dict(clip.get("captionAppearance") or {}, position=TEMPLATES[style["template"]]["position"])
         filters = video_filters(dict(captions=captions, captionAppearance=appearance, framing={"mode": "full-frame"}, output={}), work)
         filters = filters.replace(",fps=30", "")+f",scale={ANALYSIS[0]}:{ANALYSIS[1]}:flags=area,format=gray"
         result = subprocess.run(
             ["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i", f"color=black:s={WIDTH}x{HEIGHT}:r={RATE}:d={duration:.3f}",
              "-vf", filters, "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, cwd=work, timeout=300)
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
     if result.returncode:
         return [None]*len(captions)
     size = ANALYSIS[0]*ANALYSIS[1]
