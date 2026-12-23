@@ -12,7 +12,7 @@ from engine import highlights
 from engine.provider_health import snapshot
 from engine.routing import ProviderPaused, Router
 from studio.api import app
-from studio.worker import explain
+from studio.worker import close_reader, explain
 from fastapi.testclient import TestClient
 
 
@@ -20,6 +20,7 @@ class ResilienceTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
+        self.addCleanup(close_reader)          # runs before the folder is removed: Windows cannot delete an open database
         self.path = Path(self.tmp.name)
         env = patch.dict(os.environ,dict(CLIPR_STATE_DIR=str(self.path/'ai'),
             CLIPR_STUDIO_DIR=str(self.path/'studio'),GEMINI_API_KEY='',CLIPR_STUDIO_HIGHLIGHT_ANSWERS=''))

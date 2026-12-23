@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from studio import worker
 from studio.store import database
+from tests.studio_support import temporary_studio
 
 
 class IdleWorkerTests(unittest.TestCase):
@@ -52,7 +53,7 @@ class IdleWorkerTests(unittest.TestCase):
 
     def test_a_new_studio_folder_gets_a_new_connection(self):
         self.assertFalse(worker.queued())
-        with tempfile.TemporaryDirectory() as other, patch.dict(os.environ, {"CLIPR_STUDIO_DIR": other}):
+        with temporary_studio() as other, patch.dict(os.environ, {"CLIPR_STUDIO_DIR": other}):
             with database():
                 pass
             self.assertFalse(worker.queued())

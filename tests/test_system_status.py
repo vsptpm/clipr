@@ -146,6 +146,98 @@ class SystemStatus(unittest.TestCase):
         self.assertEqual(len(health["models"]), 3)
         self.assertTrue(all(m["status"] for m in health["models"]))
 
+    def models(self):
+        self.status._storage_cache.clear()
+        body = self.client.get("/api/system").json()
+        return ({c["key"]: c for c in body["storage"]["categories"]}["models"],
+                {m["name"].split(" (")[0]: m["available"] for m in body["health"]["models"]})
+
+    def test_models_of_an_isolated_environment_are_measured_and_agree_with_health(self):
+        """UIX-056: a release folder has no storage/models. The models are beside the Studio folder (a link to the shared
+        folder in an environment), where the health section looks."""
+        release = Path(self.temp.name)/"release"                  # a code folder without storage/models
+        with mock.patch.object(self.status, "model_store", return_value=release/"storage"/"models"), \
+                mock.patch.dict(os.environ, {"CLIPR_STUDIO_SHERPA_MODEL": "", "CLIPR_STUDIO_WHISPER_MODEL": ""}):
+            category, health = self.models()
+            self.assertEqual((category["bytes"], category["files"]), (0, 0))
+            self.assertIn("No models folder", category["note"])
+            self.assertEqual((health["Whisper Small"], health["Sherpa Malayalam"]), (False, False))
+
+            shared = Path(self.temp.name)/"models"                # <environment>/storage/models, beside storage/studio
+            (shared/"faster-whisper-small").mkdir(parents=True)
+            (shared/"faster-whisper-small"/"model.bin").write_bytes(b"w"*500)
+            (shared/"sherpa-ml").mkdir()
+            (shared/"sherpa-ml"/"model.int8.onnx").write_bytes(b"s"*70)
+            category, health = self.models()
+            self.assertEqual((category["bytes"], category["files"]), (570, 2))
+            self.assertEqual(category["note"], "Speech and selector models. Kept.")
+            self.assertEqual((health["Whisper Small"], health["Sherpa Malayalam"]), (True, True))
+
+            # The environment's configuration names the Sherpa folder inside the shared folder: counted once.
+            with mock.patch.dict(os.environ, {"CLIPR_STUDIO_SHERPA_MODEL": str(shared/"sherpa-ml"),
+                                              "CLIPR_STUDIO_WHISPER_MODEL": str(shared/"faster-whisper-small")}):
+                category, health = self.models()
+                self.assertEqual((category["bytes"], category["files"]), (570, 2))
+                self.assertTrue(health["Sherpa Malayalam"])
+
+            # A model folder configured outside the shared folder is one the environment uses too.
+            other = Path(self.temp.name)/"elsewhere"/"sherpa"
+            other.mkdir(parents=True)
+            (other/"model.onnx").write_bytes(b"o"*9)
+            with mock.patch.dict(os.environ, {"CLIPR_STUDIO_SHERPA_MODEL": str(other)}):
+                category, health = self.models()
+                self.assertEqual((category["bytes"], category["files"]), (579, 3))
+                self.assertTrue(health["Sherpa Malayalam"])
+
+    def test_a_models_folder_reached_by_two_paths_is_counted_once(self):
+        shared = Path(self.temp.name)/"models"
+        shared.mkdir()
+        (shared/"a.bin").write_bytes(b"a"*40)
+        spelled = Path(self.temp.name)/"studio"/".."/"models"     # the same folder, written another way
+        with mock.patch.object(self.status, "model_store", return_value=spelled), \
+                mock.patch.dict(os.environ, {"CLIPR_STUDIO_SHERPA_MODEL": "", "CLIPR_STUDIO_WHISPER_MODEL": ""}):
+            self.assertEqual(self.status.model_stores(), [shared.resolve()])
+            category, _ = self.models()
+            self.assertEqual((category["bytes"], category["files"]), (40, 1))
+
+    def test_a_linked_models_folder_is_counted_once(self):
+        shared = Path(self.temp.name)/"models"
+        shared.mkdir()
+        (shared/"a.bin").write_bytes(b"a"*40)
+        link = Path(self.temp.name)/"link"/"models"
+        link.parent.mkdir()
+        try:
+            link.symlink_to(shared, target_is_directory=True)     # as <environment>/storage/models -> ~/Clipr/models
+        except (OSError, NotImplementedError) as exc:
+            if os.name != "nt":
+                raise
+            try:                                                  # Windows without Developer Mode: a junction instead
+                import _winapi
+                _winapi.CreateJunction(str(shared), str(link))
+            except (ImportError, OSError) as failed:
+                self.skipTest(f"Windows: this account can create neither a symbolic link ({exc}) nor a junction ({failed})")
+        with mock.patch.object(self.status, "model_store", return_value=link), \
+                mock.patch.dict(os.environ, {"CLIPR_STUDIO_SHERPA_MODEL": "", "CLIPR_STUDIO_WHISPER_MODEL": ""}):
+            self.assertEqual(self.status.model_stores(), [shared.resolve()])
+            category, _ = self.models()
+            self.assertEqual((category["bytes"], category["files"]), (40, 1))
+
+    def test_in_a_checkout_the_code_folders_models_are_measured_as_before(self):
+        """Default storage in a checkout: <code folder>/storage/studio with <code folder>/storage/models beside it. The
+        one folder is measured once, exactly as before."""
+        code = Path(self.temp.name)/"checkout"
+        (code/"storage"/"models"/"yamnet").mkdir(parents=True)
+        (code/"storage"/"models"/"yamnet"/"m.tflite").write_bytes(b"y"*33)
+        (code/"storage"/"models"/"top.bin").write_bytes(b"t"*11)
+        with mock.patch.object(self.status, "model_store", return_value=code/"storage"/"models"), \
+                mock.patch.dict(os.environ, {"CLIPR_STUDIO_DIR": str(code/"storage"/"studio"),
+                                             "CLIPR_STUDIO_SHERPA_MODEL": "", "CLIPR_STUDIO_WHISPER_MODEL": ""}):
+            self.assertEqual(self.status.model_stores(), [(code/"storage"/"models").resolve()])
+            self.assertEqual(self.status._walk(self.status.model_store()), (44, 2))        # what was measured before
+            category, _ = self.models()
+            self.assertEqual((category["bytes"], category["files"]), (44, 2))
+            self.assertEqual(category["note"], "Speech and selector models. Kept.")
+
     def test_never_deletes_or_creates_anything(self):
         self.seed()
         before, state = snapshot(self.root), snapshot(self.state)

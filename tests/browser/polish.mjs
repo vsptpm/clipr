@@ -153,6 +153,17 @@ await suite('polish',async t=>{
     await t.waitFor(`document.querySelector('.preview .statusPill')?.textContent.trim()==='Undecided'`,10,'undecided from the preview');
     t.equal(await decision('Uncertain pick'),'pending','Undecide in the preview');
     await t.blur();
+    // UIX-060: R pressed straight after A, while the approval is still saving, is kept and applied when the save ends.
+    await press('a',65,'a');
+    await press('r',82,'r');
+    await t.waitFor(`document.querySelector('.preview .statusPill')?.textContent.trim()==='Rejected'`,10,'R pressed during the save is applied');
+    t.equal(await decision('Uncertain pick'),'rejected','A then R without a pause ends rejected');
+    await delay(600);
+    t.equal(await decision('Uncertain pick'),'rejected','the queued key is applied once');
+    await t.click('Undecide','.preview .reviewBar button');
+    await t.waitFor(`document.querySelector('.preview .statusPill')?.textContent.trim()==='Undecided'`,10,'undecided again');
+    t.equal(await decision('Uncertain pick'),'pending','Undecide after the quick A then R');
+    await t.blur();
     await press('ArrowUp',38);
     await t.waitFor("document.querySelector('.previewCount')?.textContent==='1 of 2'",5,'previous clip previewed');
     await press('e',69,'e');

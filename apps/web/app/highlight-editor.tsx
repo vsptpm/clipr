@@ -50,7 +50,8 @@ export function HighlightPlayback({source,timeline,seek,onPosition,placed,ref}: 
   const [aspect,setAspect] = useState(16/9);
   // Planned Automatic layouts (UIX-029) are cut-relative: whole-picture shots and the crop follow the output time.
   const fitted = showsWholePicture(timeline.framing,at);
-  const crop = fitted ? undefined : cropPosition(timeline.framing?.keyframes?.length ? timeline.framing : undefined,at,aspect);
+  // UIX-062: a Manual crop follows its position slider, as the story editor's preview and the export do.
+  const crop = fitted ? undefined : cropPosition(timeline.framing?.keyframes?.length || timeline.framing?.mode==="center" ? timeline.framing : undefined,at,aspect);
   useEffect(()=>{
     const canvas = backdrop.current, video = media.current;
     if (!fitted || !canvas || !video) return;

@@ -9,7 +9,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from studio.api import app
-from studio.worker import work
+from studio.worker import close_reader, work
 
 stamp = lambda t: f"00:{int(t)//60:02d}:{int(t)%60:02d},{int(t*1000)%1000:03d}"
 CUES = "".join(f"{n+1}\n{stamp(n*5)} --> {stamp(n*5+4.5)}\nSentence number {n} talks about topic {n % 7} here.\n\n" for n in range(60))
@@ -25,6 +25,7 @@ class StudioLocalSelectorTests(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
+        self.addCleanup(close_reader)          # runs before the folder is removed: Windows cannot delete an open database
         env = patch.dict(os.environ, {"CLIPR_STUDIO_DIR": str(Path(self.folder.name)/"studio"), "CLIPR_STATE_DIR": str(Path(self.folder.name)/"ai"),
                                       "CLIPR_STUDIO_HIGHLIGHT_ANSWERS": "", "GEMINI_API_KEY": "", "CLIPR_LOCAL_SELECTOR_MODEL": ""})
         env.start()

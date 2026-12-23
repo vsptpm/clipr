@@ -17,6 +17,7 @@ except ImportError:
 
 from engine.caption_styles import TEMPLATES, header, settings
 from engine.media import caption_lines
+from tests.studio_support import temporary_studio
 
 def configured_provider():
     os.environ.update(GEMINI_API_KEY="fixture",CLIPR_GEMINI_FREE_PROJECT="1")
@@ -79,7 +80,7 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(claim()["id"],analysis)
 
     def test_review_cancel_retry_and_real_render(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{
+        with temporary_studio() as tmp, patch.dict(os.environ,{
             "CLIPR_STUDIO_DIR":tmp,"CLIPR_STATE_DIR":str(Path(tmp)/"ai")}), TestClient(app) as client:
             video_id = "OHOpb2fS-cM"
             payload = dict(url="https://youtu.be/"+video_id,duration=3,config={"caption":"dynamic"})
@@ -187,7 +188,7 @@ class TranscriptHighlightJobTests(unittest.TestCase):
     def test_external_consent_and_local_transcript(self):
         from studio.external_processing import LOCAL_ONLY_VIDEO
 
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{
+        with temporary_studio() as tmp, patch.dict(os.environ,{
             "CLIPR_STUDIO_DIR":str(Path(tmp)/"studio"),"CLIPR_STATE_DIR":str(Path(tmp)/"ai"),
             "CLIPR_STUDIO_HIGHLIGHT_ANSWERS":"","GEMINI_API_KEY":"",
         }), TestClient(app) as client:
@@ -231,7 +232,7 @@ class TranscriptHighlightJobTests(unittest.TestCase):
     def test_worker_blocks_known_restricted_file_before_provider(self):
         from studio.external_processing import LOCAL_ONLY_MEDIA, LOCAL_ONLY_REASON
 
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{
+        with temporary_studio() as tmp, patch.dict(os.environ,{
             "CLIPR_STUDIO_DIR":str(Path(tmp)/"studio"),"CLIPR_STATE_DIR":str(Path(tmp)/"ai"),
             "CLIPR_STUDIO_HIGHLIGHT_ANSWERS":"",
         }), TestClient(app) as client:
@@ -265,7 +266,7 @@ class TranscriptHighlightJobTests(unittest.TestCase):
             dict(startRow="r00002",endRow="r00006",title="First moment",reason="Saved answer",topic="one",score=80),
             dict(startRow="r00020",endRow="r00025",title="Second moment",reason="Saved answer",topic="two",score=70),
             dict(startRow="r00030",endRow="r99999",title="No such row",reason="Saved answer",topic="three",score=99)]}}
-        with tempfile.TemporaryDirectory() as tmp:
+        with temporary_studio() as tmp:
             saved = Path(tmp)/"answers.json"
             saved.write_text(json.dumps(answers),encoding="utf-8")
             with patch.dict(os.environ,{"CLIPR_STUDIO_DIR":str(Path(tmp)/"studio"),"CLIPR_STATE_DIR":str(Path(tmp)/"ai"),
@@ -321,7 +322,7 @@ class TranscriptHighlightJobTests(unittest.TestCase):
         pick = lambda row, title, score: dict(startRow=f"r{row:05d}",endRow=f"r{row+4:05d}",title=title,reason="Saved answer",topic=title.lower(),score=score)
         good = {"0":{"highlights":[pick(10,"Opening idea",80)]},"1":{"highlights":[pick(400,"Middle idea",90)]},"2":{"highlights":[pick(690,"Closing idea",70)]}}
         failing = dict(good,**{"1":{"error":"Provider request failed (503)"}})
-        with tempfile.TemporaryDirectory() as tmp:
+        with temporary_studio() as tmp:
             saved = Path(tmp)/"answers.json"
             with patch.dict(os.environ,{"CLIPR_STUDIO_DIR":str(Path(tmp)/"studio"),"CLIPR_STATE_DIR":str(Path(tmp)/"ai"),
                                         "CLIPR_STUDIO_HIGHLIGHT_ANSWERS":str(saved)}), TestClient(app) as client:

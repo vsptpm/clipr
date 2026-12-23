@@ -490,7 +490,13 @@ export default function Studio() {
 
   /** One decision on a clip, from its card, the preview or a review key. */
   function decide(clip: Clip, decision: "approved" | "rejected" | "pending", then?: () => void) {
-    return act(async () => { await request("clips/"+clip.id,"PATCH",{revision:clip.revision,timeline:clip.timeline,decision}); then?.(); },
+    lastDecision.current = {id:clip.id,decision,at:Date.now()};
+    return act(async () => {
+      // A decision that was not saved takes a review key waiting behind it with it (UIX-060).
+      try { await request("clips/"+clip.id,"PATCH",{revision:clip.revision,timeline:clip.timeline,decision}); }
+      catch (failure) { queuedReviewKey.current = null; lastDecision.current = null; throw failure; }
+      then?.();
+    },
       decision==="approved" ? "Clip approved" : decision==="rejected" ? "Clip rejected. Add a reason on its card if you like." : "Decision cleared");
   }
 
@@ -596,6 +602,27 @@ export default function Studio() {
     void decide(clip,decision,next ? () => showClip(next) : undefined);
   }
 
+  /** UIX-060: the latest A or R pressed while a save was running. It is applied once, when the save ends, to the clip
+   *  previewed then, as if it had been pressed then. Leaving the project or the Clips tab, or moving the preview by hand, drops it. */
+  const queuedReviewKey = useRef<{decision: "approved" | "rejected"; project: string; at: number} | null>(null);
+  /** The decision last sent, so a queued key waits for the project that shows it and never saves over an older revision. */
+  const lastDecision = useRef<{id: string; decision: string; at: number} | null>(null);
+  const applyQueuedReviewKey = useEffectEvent(() => {
+    if (working) return;
+    // The save has ended, but the project on screen may not show it yet (a background reload can replace the save's own).
+    const sent = lastDecision.current;
+    const unseen = !!sent && Date.now()-sent.at<10000 && !!detail?.clips.some(clip => clip.id===sent.id && clip.decision!==sent.decision);
+    if (!unseen) lastDecision.current = null;
+    const queued = queuedReviewKey.current;
+    if (!queued) return;
+    if (editing || publishing || view!=="projects" || projectTab!=="clips" || detail?.id!==queued.project || !preview ||
+        Date.now()-queued.at>10000 || document.querySelector("dialog[open],details.menu[open]")) { queuedReviewKey.current = null; return; }
+    if (unseen) return;   // wait for the copy that shows the saved decision; this runs again when it arrives
+    queuedReviewKey.current = null;
+    if (preview.decision!==queued.decision) reviewDecide(preview,queued.decision);
+  });
+  useEffect(() => { applyQueuedReviewKey(); },[working,detail,editing,publishing,view,projectTab]);
+
   // Review keys (UIX-048): only on the Clips tab, never in the editor, a dialog or a field. The editor keeps its own keys.
   const reviewKey = useEffectEvent((event: KeyboardEvent) => {
     if (editing || publishing || view!=="projects" || !detail || projectTab!=="clips" || event.defaultPrevented) return;
@@ -609,18 +636,24 @@ export default function Studio() {
       if (key==="Escape" && menu) { event.preventDefault(); menu.open = false; menu.querySelector("summary")?.focus(); }
       return;
     }
-    if (key==="Escape") { event.preventDefault(); setPreview(null); return; }
+    if (key==="Escape") { event.preventDefault(); queuedReviewKey.current = null; setPreview(null); return; }
     // Controls with their own keys keep them: buttons, disclosures, links, media and widgets.
     if (target?.closest("button,summary,a[href],video,audio,iframe,[role=slider],[role=separator],[role=tab],[role=menuitem],[role=option]")) return;
     // Review keys act only while a clip is previewed, so ↑ ↓ scroll the page as usual otherwise.
     if (key==="ArrowDown" || key==="ArrowUp") {
       event.preventDefault();
+      queuedReviewKey.current = null;
       const next = previewIndex<0 ? 0 : Math.min(reviewOrder.length-1,Math.max(0,previewIndex+(key==="ArrowDown" ? 1 : -1)));
       showClip(reviewOrder[next]);
     }
-    else if (key==="a" && preview.decision!=="approved" && !working) { event.preventDefault(); reviewDecide(preview,"approved"); }
-    else if (key==="r" && preview.decision!=="rejected" && !working) { event.preventDefault(); reviewDecide(preview,"rejected"); }
-    else if (key==="e") { event.preventDefault(); choosePreview(preview,true); }
+    else if ((key==="a" || key==="r") && working) {
+      // UIX-060: a save is running. Keep the latest key and apply it when the save ends.
+      event.preventDefault();
+      queuedReviewKey.current = {decision:key==="a" ? "approved" : "rejected",project:detail.id,at:Date.now()};
+    }
+    else if (key==="a" && preview.decision!=="approved") { event.preventDefault(); reviewDecide(preview,"approved"); }
+    else if (key==="r" && preview.decision!=="rejected") { event.preventDefault(); reviewDecide(preview,"rejected"); }
+    else if (key==="e") { event.preventDefault(); queuedReviewKey.current = null; choosePreview(preview,true); }
   });
   useEffect(() => {
     const listener = (event: KeyboardEvent) => reviewKey(event);

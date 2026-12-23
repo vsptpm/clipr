@@ -2,6 +2,7 @@
 (OK, Failed, Stale or Not recorded) without any secret."""
 import json
 import os
+import subprocess
 import tempfile
 import time
 import unittest
@@ -95,7 +96,8 @@ class BackupRegistry(unittest.TestCase):
         backup.verify(self.dest/"s.sqlite3")
         self.assertNotIn(SECRET, (self.root/"backups.jsonl").read_text())
         self.assertNotIn(SECRET, self.client.get("/api/system").text)
-        self.assertEqual(set(self.entries()[0]), {"event", "at", "takenAt", "destination", "files", "bytes", "verification", "commit"})
+        self.assertEqual(set(self.entries()[0]), {"event", "at", "takenAt", "destination", "files", "bytes", "verification", "commit",
+                                                  "environment", "release", "revision", "code"})
 
     def test_stale_after_seven_days_and_tail_read(self):
         backup.snapshot(self.dest/"s.sqlite3")
@@ -158,6 +160,90 @@ class BackupRegistry(unittest.TestCase):
     def test_compare_accepts_the_backup_folder(self):
         backup.snapshot(self.dest)                                 # folder form: DEST/studio.sqlite3
         self.assertTrue(backup.compare(self.dest)["same"])
+
+    def release_folder(self, record=True):
+        """A folder laid out like a release: engine/ and studio/ code, RELEASE.json, no Git files."""
+        from engine import runtime
+        folder = Path(self.temp.name)/"releases"/"candidate-0123abc"
+        for name in ("engine", "studio"):
+            (folder/name).mkdir(parents=True)
+            (folder/name/"__init__.py").write_text(f"# {name}\n", encoding="utf-8")
+        revision = "0123abc4567890def0123abc4567890def012345"
+        if record:
+            (folder/runtime.RELEASE_FILE).write_text(json.dumps(dict(release=folder.name, revision=revision, short=revision[:7],
+                                                                     code=runtime.code_hash(folder))), encoding="utf-8")
+        return folder, revision
+
+    def test_a_snapshot_in_a_release_folder_records_the_release_identity(self):
+        """INF-022: a release folder has no Git files; its RELEASE.json says what it is."""
+        from engine import runtime
+        folder, revision = self.release_folder()
+        self.assertFalse((folder/".git").exists())
+        with mock.patch.object(backup, "REPO", folder), mock.patch.dict(os.environ, {"CLIPR_ENVIRONMENT": "dev"}), \
+                mock.patch.object(backup, "git_head", return_value=None) as git:   # as git answers outside a repository
+            backup.snapshot(self.dest/"s.sqlite3")
+            backup.verify(self.dest/"s.sqlite3")
+        self.assertTrue(git.called)
+        for entry in self.entries():
+            self.assertEqual(entry["verification"]["result"], "ok", entry)
+            self.assertEqual(entry["environment"], "dev")
+            self.assertEqual(entry["release"], "candidate-0123abc")
+            self.assertEqual(entry["revision"], revision)
+            self.assertEqual(entry["code"], runtime.code_hash(folder))
+            self.assertEqual(entry["code"], json.loads((folder/runtime.RELEASE_FILE).read_text())["code"])
+            self.assertEqual(entry["commit"], revision[:12])       # no longer null
+        self.assertEqual(self.panel()["status"], "OK")
+
+    def test_git_finds_no_commit_in_a_folder_without_git_files(self):
+        folder, revision = self.release_folder()
+        with mock.patch.object(backup, "REPO", folder):
+            if backup.git_head() is not None:
+                self.skipTest("the temporary folder is inside a Git repository on this computer")
+            found = backup.identity()
+        self.assertEqual((found["release"], found["revision"], found["commit"]), (folder.name, revision, revision[:12]))
+
+    def test_a_snapshot_in_a_checkout_records_the_commit_and_code_hash(self):
+        from engine import runtime
+        try:
+            head = subprocess.run(["git", "-C", str(backup.REPO), "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            head = None
+        if not (backup.REPO/".git").exists() or head is None or head.returncode:
+            self.skipTest("the code folder is not a Git checkout, or git is not installed")
+        self.assertIsNone(runtime.release(backup.REPO))
+        with mock.patch.dict(os.environ):
+            os.environ.pop("CLIPR_ENVIRONMENT", None)
+            backup.snapshot(self.dest/"s.sqlite3")
+        [entry] = self.entries()
+        self.assertIsNone(entry["environment"])
+        self.assertIsNone(entry["release"])
+        self.assertEqual(entry["revision"], head.stdout.strip())
+        self.assertRegex(entry["revision"], r"^[0-9a-f]{40}$")
+        self.assertTrue(entry["revision"].startswith(entry["commit"]))
+        self.assertGreaterEqual(len(entry["commit"]), 12)
+        self.assertEqual(entry["code"], runtime.code_hash())
+        self.assertRegex(entry["code"], r"^[0-9a-f]{64}$")
+
+    def test_a_folder_with_neither_git_files_nor_a_release_record_still_records_the_code_hash(self):
+        from engine import runtime
+        folder, _ = self.release_folder(record=False)
+        with mock.patch.object(backup, "REPO", folder), mock.patch.object(backup, "git_head", return_value=None):
+            backup.snapshot(self.dest/"s.sqlite3")
+        [entry] = self.entries()
+        self.assertEqual((entry["release"], entry["revision"], entry["commit"]), (None, None, None))
+        self.assertEqual(entry["code"], runtime.code_hash(folder))
+
+    def test_entries_written_before_the_identity_fields_still_load(self):
+        backup.snapshot(self.dest/"s.sqlite3")
+        entry = self.entries()[0]
+        old = {key: value for key, value in entry.items() if key not in ("environment", "release", "revision", "code")}
+        old["commit"] = None                                       # as recorded in a release folder before INF-022
+        (self.root/"backups.jsonl").write_text(json.dumps(old)+"\n")
+        panel = self.panel()
+        self.assertEqual((panel["status"], panel["result"], panel["destination"]), ("OK", "ok", entry["destination"]))
+        backup.verify(self.dest/"s.sqlite3")                       # a new line beside the old one
+        self.assertEqual([set(e) >= {"environment", "release", "revision", "code"} for e in self.entries()], [False, True])
+        self.assertEqual(self.panel()["status"], "OK")
 
 
 if __name__ == "__main__":

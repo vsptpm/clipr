@@ -3,6 +3,7 @@ import json
 import os
 import sqlite3
 import stat
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,6 +17,14 @@ def tree(folder, files):
         path = Path(folder)/name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
+
+
+# The environment launcher (studio/environment.py, INF-020) is built for macOS and Linux. TST-013: each test below that
+# cannot run on Windows says which POSIX feature it needs.
+POSIX_MODES = unittest.skipIf(sys.platform == "win32", "POSIX file modes: a private config.env is mode 600, which Windows "
+                              "cannot set or report (chmod only toggles read-only there)")
+POSIX_LINKS = unittest.skipIf(sys.platform == "win32", "the launcher's `create` makes symbolic links (storage/models, "
+                              "current), which need a privilege on Windows, and a mode-600 config.env")
 
 
 class CodeIdentityTests(unittest.TestCase):
@@ -108,6 +117,7 @@ class StorageAndConfigurationTests(unittest.TestCase):
             os.environ.pop("CLIPR_ENVIRONMENT", None)
             runtime.check_storage()
 
+    @POSIX_MODES
     def test_a_named_environment_reads_only_its_own_private_file(self):
         from engine import routing
         with self.env(CLIPR_ENVIRONMENT="dev"):
@@ -151,6 +161,7 @@ class LauncherTests(unittest.TestCase):
         (folder/runtime.RELEASE_FILE).write_text(json.dumps({"release": name, "revision": "abc", "code": runtime.code_hash(folder)}))
         return folder
 
+    @POSIX_LINKS
     def test_create_makes_private_config_marked_storage_and_shared_models(self):
         self.fake_release("r1")
         source = self.home/"old"/"studio"
@@ -176,6 +187,7 @@ class LauncherTests(unittest.TestCase):
         with self.assertRaisesRegex(self.env.EnvironmentError_, "overlap"):
             self.env.create("other", "r1", 8020, 3999)
 
+    @POSIX_LINKS
     def test_verify_lists_every_isolation_problem(self):
         release = self.fake_release("r1")
         self.env.create("dev", "r1", 8020, 3020)
@@ -187,6 +199,7 @@ class LauncherTests(unittest.TestCase):
         self.assertIn("release r1 was modified after it was built", problems)
         self.assertIn("config.env is readable by others", problems)
 
+    @POSIX_LINKS
     def test_the_clean_environment_holds_only_essentials_and_this_configuration(self):
         self.fake_release("r1")
         self.env.create("dev", "r1", 8020, 3020)
@@ -197,6 +210,8 @@ class LauncherTests(unittest.TestCase):
         self.assertNotIn("PYTHONPATH", values)
         self.assertEqual(values["CLIPR_ENV_FILE"], str(self.home/"environments"/"dev"/"config.env"))
 
+    @unittest.skipIf(sys.platform == "win32", "POSIX paths: the audit looks for the old environment's path as written in "
+                     "a POSIX venv (/old/venv under lib/pythonX.Y/site-packages); a Windows path has another spelling")
     def test_a_cloned_environment_that_still_names_its_source_is_found(self):
         venv = self.home/"venv"
         site = venv/self.env.SITE

@@ -8,8 +8,8 @@
 DEST may also be a folder (existing, or a path without a suffix): the copy is then DEST/studio.sqlite3. A snapshot is
 verified as soon as it is written (SQLite integrity_check plus the copy's table hashes against its manifest) and the
 result is appended to the backup registry, `<Studio folder>/backups.jsonl`, which the System panel reads. The registry
-holds only times, the destination path, file counts and sizes, the result and the Clipr commit: never configuration,
-credentials or anything from .env.
+holds only times, the destination path, file counts and sizes, the result and what the snapshot was taken under (the
+environment name, release, revision, code hash and Clipr commit): never configuration, credentials or anything from .env.
 
 On December 9 a backup was taken on the same connection that held `BEGIN IMMEDIATE` to keep the queue still. The
 backup waited on that connection's own lock, the worker timed out with "database is locked" and the launcher stopped
@@ -26,6 +26,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+from contextlib import closing
 from pathlib import Path
 
 from .store import root
@@ -37,7 +38,10 @@ REPO = Path(__file__).resolve().parents[1]
 
 def reader(path, immutable=False):
     """A read-only connection. immutable=1 also tells SQLite the file cannot change, so it takes no lock and creates no
-    -wal or -shm file beside it: used to verify a finished snapshot without touching it."""
+    -wal or -shm file beside it: used to verify a finished snapshot without touching it.
+
+    Callers close it (`with closing(reader(...))`). `with connection:` only ends a transaction and leaves the file open
+    until the connection is collected, and on Windows an open file cannot be renamed or removed (INF-023)."""
     mode = "ro&immutable=1" if immutable else "ro"
     return sqlite3.connect(f"file:{Path(path).resolve()}?mode={mode}", uri=True, timeout=5, isolation_level=None)
 
@@ -48,7 +52,7 @@ def tables(db):
 
 def hashes(path, immutable=False):
     """{table: {rows, sha256}} of every table, in primary-key order, read in one read transaction."""
-    with reader(path, immutable) as db:
+    with closing(reader(path, immutable)) as db:
         db.execute("BEGIN")
         try:
             result = {}
@@ -66,7 +70,7 @@ def hashes(path, immutable=False):
 def check(path=None):
     """Live jobs, read without a lock. A job can be queued a moment later: compare after the stop to catch that."""
     path = path or root()/"studio.sqlite3"
-    with reader(path) as db:
+    with closing(reader(path)) as db:
         rows = db.execute(f"SELECT state, COUNT(*) FROM jobs WHERE state IN ({','.join('?'*len(LIVE_STATES))}) GROUP BY state",
                           LIVE_STATES).fetchall()
     live = {state: count for state, count in rows}
@@ -87,14 +91,38 @@ def registry_path():
     return root()/REGISTRY
 
 
-def commit():
-    """The Clipr commit, if git answers within two seconds; None otherwise."""
+def git_head(short=False):
+    """The Git commit of the code folder, if git answers within two seconds; None otherwise (a release folder has no
+    Git files)."""
     try:
-        done = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True,
-                              timeout=2)
+        done = subprocess.run(["git", "-C", str(REPO), "rev-parse", *(["--short=12"] if short else []), "HEAD"],
+                              capture_output=True, text=True, timeout=2)
     except (OSError, subprocess.SubprocessError):
         return None
     return done.stdout.strip() or None if done.returncode == 0 else None
+
+
+def commit():
+    """The Clipr commit, if git answers within two seconds; None otherwise."""
+    return git_head(short=True)
+
+
+def identity():
+    """What a snapshot is taken under (INF-022): the environment name, the release and revision from the code folder's
+    RELEASE.json (engine.runtime, as /api/runtime and the export record use), and the hash of the code files. A
+    checkout has no release record: its release is None and its revision is the Git commit. `commit` stays for older
+    readers; in a release folder, where git has nothing to read, it is the release's revision."""
+    from engine import runtime
+    record = runtime.release(REPO) or {}
+    try:
+        code = runtime.code_hash(REPO)
+    except OSError:
+        code = None
+    recorded = record.get("revision") if isinstance(record.get("revision"), str) else None
+    short = commit()
+    revision = recorded or (git_head() if short else None)
+    return dict(environment=runtime.environment(), release=record.get("release"), revision=revision, code=code,
+                commit=short or (recorded[:12] if recorded else None))
 
 
 def verification(dest):
@@ -111,7 +139,7 @@ def verification(dest):
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         result["takenAt"] = manifest.get("takenAt")
-        with reader(dest, immutable=True) as copy:
+        with closing(reader(dest, immutable=True)) as copy:
             integrity = copy.execute("PRAGMA integrity_check").fetchone()[0]
         if integrity != "ok":
             return dict(result, ok=False, detail=f"integrity_check: {integrity[:120]}")
@@ -128,7 +156,7 @@ def record(event, checked):
     """Append one line to the registry, flushed and fsynced. Only the fields named here are written."""
     entry = dict(event=event, at=now_iso(), takenAt=checked.get("takenAt"), destination=checked["destination"],
                  files=checked["files"], bytes=checked["bytes"],
-                 verification=dict(result="ok" if checked["ok"] else "failed", detail=checked["detail"]), commit=commit())
+                 verification=dict(result="ok" if checked["ok"] else "failed", detail=checked["detail"]), **identity())
     line = json.dumps(entry, ensure_ascii=False)+"\n"
     with open(registry_path(), "a", encoding="utf-8") as handle:
         handle.write(line)
@@ -158,17 +186,14 @@ def snapshot(dest, path=None):
             leftover.unlink(missing_ok=True)
         target = sqlite3.connect(staged)
         try:
-            with reader(path) as source:
+            with closing(reader(path)) as source:
                 source.backup(target, pages=256, sleep=0.01)    # in steps, so a writer is never held up for long
             target.execute("PRAGMA journal_mode=DELETE")         # one self-contained file: no -wal or -shm beside the copy
             target.commit()
         finally:
             target.close()
-        copy = sqlite3.connect(f"file:{staged.resolve()}?mode=ro", uri=True)
-        try:
+        with closing(reader(staged)) as copy:
             integrity = copy.execute("PRAGMA integrity_check").fetchone()[0]
-        finally:
-            copy.close()
         manifest = dict(source=str(path), snapshot=str(dest), takenAt=time.strftime("%Y-%m-%dT%H:%M:%S%z"), integrity=integrity,
                         seconds=round(time.monotonic()-started, 3), queue=check(staged), tables=hashes(staged))
         staged_manifest.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
@@ -176,7 +201,10 @@ def snapshot(dest, path=None):
         os.replace(staged_manifest, Path(str(dest)+".json"))
     except BaseException:
         for leftover in (staged, staged_manifest):
-            leftover.unlink(missing_ok=True)
+            try:
+                leftover.unlink(missing_ok=True)
+            except OSError:
+                pass    # the failure being raised is the one to report; the next file is still removed
         raise
     manifest["registry"] = record("snapshot", verification(dest))
     return manifest

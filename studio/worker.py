@@ -114,6 +114,17 @@ def queued():
         return True
 
 
+def close_reader():
+    """Close the connection `queued` keeps open; the next `queued` opens a new one. The worker itself never calls this.
+
+    Windows refuses to delete a database file that is still open, so anything that removes a Studio folder in the same
+    process (the tests' temporary folders, TST-013) closes the connection first.
+    """
+    for db in _reader.values():
+        db.close()
+    _reader.clear()
+
+
 def claim():
     with database() as db:
         db.execute("BEGIN IMMEDIATE")

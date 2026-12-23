@@ -15,6 +15,7 @@ from engine import download
 from studio.api import app
 from studio.store import database
 from studio.worker import claim, execute, work
+from tests.studio_support import temporary_studio
 
 VIDEO='OHOpb2fS-cM'
 
@@ -356,7 +357,7 @@ class DownloadTests(unittest.TestCase):
             self.assertEqual(detail['jobs'][0]['state'],'completed')
 
     def test_interrupted_worker_removes_unattached_validated_media_on_recovery(self):
-        with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,{'CLIPR_STUDIO_DIR':tmp,'CLIPR_STATE_DIR':tmp}),TestClient(app) as c:
+        with temporary_studio() as tmp,patch.dict(os.environ,{'CLIPR_STUDIO_DIR':tmp,'CLIPR_STATE_DIR':tmp}),TestClient(app) as c:
             key=self.project(c)
             job=c.post(f'/api/projects/{key}/download',json={'rights':True}).json()['job']
             claim()

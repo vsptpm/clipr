@@ -15,6 +15,7 @@ from studio.api import app
 from studio.store import database, enqueue
 from studio.worker import claim, end_orphans, supervise, work
 from studio.__main__ import port_free
+from tests.studio_support import temporary_studio
 
 
 class WorkerResourceTests(unittest.TestCase):
@@ -35,7 +36,7 @@ class WorkerResourceTests(unittest.TestCase):
     def test_export_is_refused_before_launch_when_disk_or_memory_is_exhausted(self):
         for setting, value, detail in (("CLIPR_LOCAL_MIN_FREE_BYTES",str(2**62),"free disk"),
                                        ("CLIPR_LOCAL_MAX_MEMORY_BYTES","1","memory")):
-            with self.subTest(setting=setting), tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {
+            with self.subTest(setting=setting), temporary_studio() as tmp, patch.dict(os.environ, {
                     "CLIPR_STUDIO_DIR":str(Path(tmp)/"studio"), "CLIPR_STATE_DIR":str(Path(tmp)/"state"),
                     setting:value}), TestClient(app) as client:
                 project = client.post("/api/projects",json={"duration":60,"title":"Resource control","local":True}).json()
@@ -104,6 +105,8 @@ class WorkerResourceTests(unittest.TestCase):
                         child.wait()
                     child.stderr.close()
 
+    @unittest.skipIf(sys.platform=="win32","POSIX process contract: the orphan is made with /bin/sh and recognised by "
+                     "re-parenting to PID 1; on Windows the launcher's Job Object ends stage processes with the worker")
     def test_restart_ends_a_stage_process_left_by_a_killed_worker_and_only_that_one(self):
         # INF-014: a worker killed outright leaves its stage command running; the next worker ends it.
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"CLIPR_STUDIO_DIR":str(Path(tmp)/"studio"),

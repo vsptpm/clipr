@@ -38,8 +38,26 @@ def models_dir():
 
 
 def model_store():
-    """The repository's model folder, measured for the storage summary."""
+    """The code folder's own model folder. A checkout has one; a release folder does not."""
     return Path(__file__).resolve().parents[1]/"storage"/"models"
+
+
+def model_stores():
+    """The model folders this Studio uses, measured for the storage summary (UIX-056): the folder beside the Studio
+    folder that the health section and store.speech_model read (in an isolated environment a link to the shared models
+    folder), the code folder's own, and the Sherpa and Whisper folders when configuration names them. Each existing
+    folder is returned once, by its real path, and a folder inside another one is left out, so nothing is counted
+    twice."""
+    named = [os.getenv("CLIPR_STUDIO_SHERPA_MODEL"), os.getenv("CLIPR_STUDIO_WHISPER_MODEL")]
+    found = []
+    for folder in (models_dir(), model_store(), *(Path(value) for value in named if value)):
+        try:
+            real = folder.resolve()
+        except OSError:
+            continue
+        if real.is_dir() and real not in found:
+            found.append(real)
+    return [folder for folder in found if not any(other in folder.parents for other in found)]
 
 
 def state_dir():
@@ -145,9 +163,9 @@ def _storage(store):
         if entry.name.startswith("clipr-export-") and entry.is_dir(follow_symlinks=False):
             add("temporary", *_walk(entry.path))
 
-    models = model_store()
-    if models.is_dir():
-        add("models", *_walk(models))
+    models = model_stores()
+    for folder in models:
+        add("models", *_walk(folder))
     for entry in _entries(state_dir()):
         if entry.is_file(follow_symlinks=False) and ".sqlite3" in entry.name:
             add("caches", _size(entry))
@@ -158,7 +176,7 @@ def _storage(store):
                  exports="Rendered clips and job reports. Kept.", transcripts="Saved speech transcripts. Kept.",
                  temporary=f"Staged uploads, render progress and {leftovers} folder(s) of failed or cancelled jobs. "
                            "Candidates for cleanup only.",
-                 models="Speech and selector models. Kept." if models.is_dir() else "No models folder on this computer.",
+                 models="Speech and selector models. Kept." if models else "No models folder on this computer.",
                  caches="Provider routing and stage caches.")
     return dict(categories=[dict(key=key, label=labels[key], bytes=value[0], files=value[1], disposable=key == "temporary",
                                  note=notes[key]) for key, value in sizes.items()],

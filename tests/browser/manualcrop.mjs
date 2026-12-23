@@ -1,9 +1,9 @@
-// Reproduction, not a registered suite: does the quick preview follow the Manual crop position slider?
+// UIX-062, suite `manualcrop`: does the quick preview follow the Manual crop position slider?
 // Part A reads the preview <video>'s computed object-position / object-fit in the highlight editor and in the story
 // editor on the generated 16:9 fixture. Part B uses a second generated source whose luma is a left-to-right ramp
 // (40+180*x/width), so the horizontal position of what is shown can be measured: in a screenshot of the highlight
-// preview and in the exported MP4. Run against a sandbox started with `tests/run_browser_regression.py --serve`,
-// with the "Suite environment" variables it prints. No provider request; generated footage only.
+// preview and in the exported MP4. Run with `python tests/run_browser_regression.py manualcrop`, or against a sandbox
+// started with `--serve`, with the "Suite environment" variables it prints. No provider request; generated footage only.
 import {execFileSync} from "node:child_process";
 import {readdirSync, readFileSync, writeFileSync} from "node:fs";
 import {join} from "node:path";

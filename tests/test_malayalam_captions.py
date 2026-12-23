@@ -75,7 +75,7 @@ class ExportTests(unittest.TestCase):
         program = source + "\nconst samples = JSON.parse(process.argv[1]);\nconsole.log(JSON.stringify(samples.map(malayalamDisplay)));"
         import json
         try:
-            output = subprocess.run(["node", "-e", program, json.dumps(samples)], capture_output=True, text=True, timeout=30, check=True).stdout
+            output = subprocess.run(["node", "-e", program, json.dumps(samples)], capture_output=True, encoding="utf-8", timeout=30, check=True).stdout
         except (FileNotFoundError, subprocess.CalledProcessError) as exc:
             self.skipTest(f"node unavailable: {exc}")
         self.assertEqual(json.loads(output), [ml.display(s) for s in samples])

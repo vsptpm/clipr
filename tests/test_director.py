@@ -18,6 +18,7 @@ from engine.editorial_review import STORY_RUBRIC, evaluate_review, review_sheet
 from engine.media import rendered_streams
 from engine.routing import Router
 from test_story import fixture
+from tests.studio_support import temporary_studio
 
 ID = "iZtwPJCZzws"
 
@@ -86,7 +87,7 @@ class DirectorTests(unittest.TestCase):
         from studio.store import database, root
         from studio.worker import work
 
-        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ,{
+        with temporary_studio() as temp, patch.dict(os.environ,{
             "CLIPR_STATE_DIR":str(Path(temp)/"ai"),"CLIPR_STUDIO_DIR":str(Path(temp)/"studio"),
             "CLIPR_GEMINI_DAILY_REQUESTS":"10",
         }), patch("engine.youtube.client") as client, redirect_stdout(StringIO()), TestClient(app) as api:

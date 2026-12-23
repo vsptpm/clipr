@@ -3,9 +3,11 @@ import datetime
 import json
 import os
 import sqlite3
+import sys
 import tempfile
 import time
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -107,8 +109,15 @@ class ExpiryTests(unittest.TestCase):
         target = Path(self.temp.name)/"elsewhere"
         target.mkdir()
         (target/"keep.txt").write_text("keep")
-        (self.base/"link").symlink_to(target)
-        (self.base/"linkdir").symlink_to(target, target_is_directory=True)
+        try:
+            (self.base/"link").symlink_to(target)
+            (self.base/"linkdir").symlink_to(target, target_is_directory=True)
+        except OSError as exc:
+            if sys.platform != "win32" or getattr(exc, "winerror", None) != 1314:
+                raise
+            # TST-013: only this case is skipped; a Windows account that may create links still runs the test.
+            self.skipTest("Windows: this account lacks the privilege to create symbolic links (WinError 1314); "
+                          "the refusal of links cannot be set up")
         report = self.run_expiry("2027-01-09", evidence=(
             ("storage/studio", "2027-01-01", "owner projects"),
             ("storage/validation/../studio/studio.sqlite3", "2027-01-01", "escape"),
@@ -133,7 +142,7 @@ class ExpiryTests(unittest.TestCase):
                 db.commit()
         report = self.run_expiry("2026-12-20", evidence=(), stores=("storage/dev/studio/discover.sqlite3",))
         self.assertEqual(len(report), 1, report)
-        with sqlite3.connect(store) as db:
+        with closing(sqlite3.connect(store)) as db:     # closed, so Windows can remove the temporary folder
             self.assertEqual([row[0] for row in db.execute("SELECT video FROM watch")], ["bbbbbbbbbbb"])
             self.assertEqual([row[0] for row in db.execute("SELECT text FROM notes")], ["my note"])
 

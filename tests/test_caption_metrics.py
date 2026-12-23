@@ -189,7 +189,7 @@ class PreviewParityTests(unittest.TestCase):
         script = (f"import * as m from {json.dumps(MODULE.as_uri())}; import {{readFileSync}} from 'node:fs';"
                   f"const table = JSON.parse(readFileSync({json.dumps(str(WEB_TABLE))}, 'utf8'));"+body)
         result = subprocess.run(["node", "--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", script],
-                                capture_output=True, text=True, timeout=120)
+                                capture_output=True, encoding="utf-8", timeout=120)   # UTF-8 on Windows too (TST-013)
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
 

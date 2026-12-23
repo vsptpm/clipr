@@ -6,6 +6,7 @@ import struct
 import tempfile
 import unittest
 from argparse import Namespace
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 from types import SimpleNamespace
@@ -13,6 +14,7 @@ from types import SimpleNamespace
 from engine import editorial, story_selection
 from engine.director import EditingDirector
 from engine.media import letterbox, probe, render
+from engine.routing import Router
 from engine.youtube import CLIP_FIELDS, SCHEMA, editorial_clips
 
 try:
@@ -116,11 +118,21 @@ class StudioUsabilityTests(unittest.TestCase):
         self.assertNotIn("{",explain({"code":418,"type":"Odd"}))
 
     def test_analysis_failure_is_readable_in_project_status(self):
+        # TST-012: admission reads local Gemini configuration (a key and the discovery catalogue). The test brings its
+        # own placeholder key and catalogue, so it does not depend on the developer's .env or storage/ai. The engine
+        # process is replaced below and no client is built, so the placeholder is never sent anywhere.
         with (
             tempfile.TemporaryDirectory() as tmp,
-            patch.dict(os.environ,{"CLIPR_STUDIO_DIR":tmp}),
+            patch.dict(os.environ,{"CLIPR_STUDIO_DIR":tmp,"CLIPR_STATE_DIR":str(Path(tmp)/"ai"),
+                                   "GEMINI_API_KEY":"placeholder-not-a-key","CLIPR_GEMINI_FREE_PROJECT":"1"}),
+            patch("engine.routing.client",side_effect=AssertionError("No provider client may be built")),
             TestClient(app) as client,
         ):
+            os.environ.pop("CLIPR_ROUTER_CONFIG",None)      # the shipped engine/router.json; restored by patch.dict
+            catalogue = Router()
+            with closing(catalogue.db), catalogue.db:
+                for number,label in enumerate(catalogue.policy["profiles"]):
+                    catalogue.db.execute("INSERT INTO models VALUES(?,?,1,'[]')",(f"models/test-{number}",label))
             project = client.post("/api/projects",json={"url":"https://youtu.be/OHOpb2fS-cM","duration":60}).json()
             route = "/api/projects/"+project["id"]
             client.post(route+"/analysis",json={"consent":True}).raise_for_status()
@@ -218,6 +230,15 @@ class StudioUsabilityTests(unittest.TestCase):
             ready, detail = launcher.gemini_status()
         self.assertFalse(ready)
         self.assertIn("GEMINI_API_KEY",detail)
+
+    def test_gemini_status_names_a_missing_package_instead_of_raising(self):
+        # BUG-004: with no `google` package at all, find_spec("google.genai") raises instead of returning None.
+        for missing in (ModuleNotFoundError("No module named 'google'"),None):
+            with patch("studio.__main__.importlib.util.find_spec",side_effect=missing,return_value=None), \
+                    patch.dict(os.environ,{"GEMINI_API_KEY":"placeholder","CLIPR_GEMINI_FREE_PROJECT":"1"}):
+                ready, detail = launcher.gemini_status()
+            self.assertFalse(ready)
+            self.assertIn("google-genai is missing",detail)
 
 
 if __name__=="__main__":

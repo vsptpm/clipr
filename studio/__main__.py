@@ -52,7 +52,11 @@ def gemini_status():
     """Describe the local configuration only. No provider request is made."""
     from engine.routing import load_settings
     load_settings()
-    if importlib.util.find_spec("google.genai") is None:
+    try:
+        installed = importlib.util.find_spec("google.genai") is not None
+    except ModuleNotFoundError:   # BUG-004: no `google` package at all, so the parent cannot be imported
+        installed = False
+    if not installed:
         return False,"google-genai is missing. Run: python -m pip install -r requirements-app.txt"
     if not os.getenv("GEMINI_API_KEY"):
         return False,"GEMINI_API_KEY is not set in .env. Gemini analysis is unavailable; local transcription, manual clips, editing and export still work."

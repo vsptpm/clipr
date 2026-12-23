@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -47,7 +48,10 @@ SUITES = {
     "captionfit":"browser/captionfit.mjs",
     "originalurl":"browser/originalurl.mjs",
     "publishing":"browser/publishing.mjs",
+    "manualcrop":"browser/manualcrop.mjs",
 }
+# TST-010: seconds one suite may run before its process tree is stopped and it is marked failed.
+SUITE_TIMEOUT = int(os.getenv("CLIPR_BROWSER_SUITE_TIMEOUT","900"))
 
 
 # Saved publishing answers (PUB-003), keyed by output language, in the shape of engine.publishing.SCHEMA. Every
@@ -148,6 +152,35 @@ def stop(children):
             child.kill()
 
 
+def kill_tree(child):
+    """Stop a process and everything it started (a suite's node process starts the browser)."""
+    if child.poll() is None:
+        if os.name=="nt":
+            subprocess.run(["taskkill","/PID",str(child.pid),"/T","/F"],capture_output=True)
+        else:
+            try:
+                os.killpg(child.pid,signal.SIGKILL)   # the suite runs in its own session, so its group is its tree
+            except OSError:
+                child.kill()
+    try:
+        child.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        child.kill()
+
+
+def run_suite(command, folder, environment, timeout):
+    """Run one suite. Returns its exit code, or "timeout" after stopping its process tree (TST-010)."""
+    child = subprocess.Popen(command,cwd=folder,env=environment,start_new_session=os.name!="nt")
+    try:
+        return child.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        kill_tree(child)
+        return "timeout"
+    except BaseException:
+        kill_tree(child)   # Ctrl+C: do not leave the suite and its browser running
+        raise
+
+
 def fetch(url):
     with urlopen(url,timeout=5) as response:
         return json.loads(response.read())
@@ -158,11 +191,14 @@ def main():
     parser.add_argument("suites",nargs="*",help="Suites to run: "+", ".join(SUITES)+". Default: all")
     parser.add_argument("--serve",action="store_true",help="Start the sandbox and leave it running until Ctrl+C")
     parser.add_argument("--keep",action="store_true",help="Keep the sandbox folder after a passing run")
-    parser.add_argument("--timeout",type=int,default=600,help="Seconds allowed per suite")
+    parser.add_argument("--timeout",type=int,default=SUITE_TIMEOUT,
+                        help="Seconds allowed per suite (default 900, or CLIPR_BROWSER_SUITE_TIMEOUT)")
     options = parser.parse_args()
     unknown = [name for name in options.suites if name not in SUITES]
     if unknown:
         parser.error("Unknown suite: "+", ".join(unknown))
+    if options.timeout<=0:
+        parser.error("--timeout must be a positive number of seconds")
     for port in (API_PORT,WEB_PORT,CHROME_PORT):
         with socket.socket() as check:
             if os.name!="nt":
@@ -235,17 +271,15 @@ def main():
             raise SystemExit("A sandbox service stopped")
         for name in options.suites or list(SUITES):
             started = time.time()
-            try:
-                code = subprocess.run([shutil.which("node"),str(ROOT/"tests"/SUITES[name])],cwd=ROOT,env=environment,
-                                      timeout=options.timeout).returncode
-            except subprocess.TimeoutExpired:
-                code = "timeout"
+            code = run_suite([shutil.which("node"),str(ROOT/"tests"/SUITES[name])],ROOT,environment,options.timeout)
+            if code=="timeout":
+                print(f"FAIL  {name}: timed out after {options.timeout} s; its processes were stopped",flush=True)
             results.append((name,code,time.time()-started))
         usage = fetch(f"http://127.0.0.1:{API_PORT}/api/usage")
         spent = bool(usage["calls"]) or usage["youtubeSecondsReserved"]>0
         print("\nSuite results")
         for name,code,seconds in results:
-            print(f"  {'PASS' if code==0 else 'FAIL'}  {name:<10} {seconds:6.1f} s" + ("" if code==0 else f"  (exit {code})"))
+            print(f"  {'PASS' if code==0 else 'FAIL'}  {name:<10} {seconds:6.1f} s" + ("" if code==0 else f"  (timed out after {options.timeout} s)" if code=="timeout" else f"  (exit {code})"))
         print(f"  Sandbox provider usage: {json.dumps(usage['calls'])}, {usage['youtubeSecondsReserved']} YouTube seconds")
         failed = spent or any(code!=0 for _,code,_ in results)
         if spent:

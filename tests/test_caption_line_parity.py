@@ -76,8 +76,10 @@ def export_lines(text, size):
 
 
 def node(script):
-    return subprocess.run(["node", "--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", script],
-                          capture_output=True, text=True, timeout=120)
+    # The script goes in on standard input, as UTF-8: Windows limits a command line to about 32,000 characters and
+    # reads a pipe in the system code page unless told otherwise (TST-013).
+    return subprocess.run(["node", "--experimental-strip-types", "--no-warnings", "--input-type=module"],
+                          input=script, capture_output=True, encoding="utf-8", timeout=120)
 
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is needed to run the preview's rule")

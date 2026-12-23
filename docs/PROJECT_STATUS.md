@@ -1,9 +1,16 @@
 # Clipr project status
 
-Updated December 18, 2026 (Phase 0 of the Adaptive Visual and Music Intelligence initiative: benchmark and reference validation; no production code change).
+Updated December 23, 2026 (Windows maintenance: pending defects fixed and the backend suite passing on Windows; no Studio start, no provider request).
 
 ## Current checkpoint
 
+- **December 23, 2026 · Windows maintenance (owner request; Studio not started, no provider request).**
+  - **Fixed:** Manual crop position in the highlight preview (UIX-062); review key lost during a save (UIX-060); database snapshot tool on Windows (INF-023); self-contained Gemini status test (TST-012); Windows backend suite (TST-013).
+  - **Built, to be checked in a real release on the Mac:** release identity in backups (INF-022), model total in the System panel (UIX-056). Browser suites now stop after 900 s (TST-010).
+  - **Tests:** Backend on Windows with the project's `.venv`: 890 tests, 0 failures, 0 errors, 13 skipped (889 before the BUG-004 test was added, run twice) (before, on `6eb8296`: 877 tests, 2 failures, 61 errors, 6 skipped). TypeScript clean. Browser suite on the isolated sandbox (8011/3012): 20 of 20 suites, 235 checks, 0 failed, run twice in full (the second time on the final tree); `polish` and `manualcrop` twice more, 8 of 8 and 6 of 6 each time. Sandbox provider usage none.
+  - **Run the backend suite with the project's `.venv`** (`.venv\Scripts\python.exe -m unittest discover -s tests`): the system Python on this computer lacks the packages.
+  - **Not live:** the Studio on this computer is stopped; the changes take effect at its next start.
+  - **New:** INF-024 and PLT-014 (pending); BUG-004 (fixed).
 - **December 18, 2026 · Adaptive Visual and Music Intelligence, Phase 0 (benchmark and reference validation; owner approved; no production code changed).**
   - **Benchmark:** manifest with hashes, a reference set read from frames by hand, a scoring script and prototype scripts, all in the repository; media outside Git.
   - **Clipr today on the Eastern film:** Automatic shows the whole picture over a blur for the entire clip (42% of the screen height; RFM-021). A centre Manual crop keeps the lead wholly in frame on 99.3% of frames; the original reference export 99.7%. No existing layout gives a full-screen subject and whole lyric words together.

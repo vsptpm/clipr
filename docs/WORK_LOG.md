@@ -2,6 +2,7 @@
 
 ## Resume here
 
+- **Latest (December 23, Windows):** five pending defects fixed and the backend suite passes on Windows; see the entry below. Next: the owner's acceptance test of Publishing Package V1, then PUB-007; on the Mac, INF-021 and a check of INF-022 and UIX-056 in a real release.
 - **Tasks and priorities:** [ROADMAP.md](ROADMAP.md) holds every open task with its status and acceptance criteria. Start there, then read the entries below for history.
 - **Next checkpoint (Adaptive Visual and Music Intelligence):** Phase 0 is done and waits for the owner's choice of implementation sequence at the end of [MUSIC_BENCHMARK_PHASE0.md](MUSIC_BENCHMARK_PHASE0.md). Recommended first steps: EVD-037 and AUD-006. No production code before approval. Listening checks, the holdout and Windows runs are all still pending.
 - **Earlier next checkpoint (Publishing Package V1):** the Studio runs `1adb952`. During the owner's acceptance test, run PUB-007: one live generation on a Malayalam interview clip and one on a documentary clip, and read the output.
@@ -15,6 +16,35 @@
 - **Local setup:** [STUDIO.md](STUDIO.md) lists the API, worker and frontend commands. Local uploads, model files, secrets, databases and exports are ignored by Git. Establish the required environment separately on a new machine. Existing verified outputs and quota observations are described in [BENCHMARKS.md](BENCHMARKS.md).
 - **Known constraints:** Independent editorial ratings, multilingual ASR and alignment accuracy, and cross-platform performance remain pending. Agentic and batched visual paths remain experimental. Keep the free-tier and local CPU defaults.
 
+
+## December 23, 2026 · Windows maintenance: pending defects and the Windows test suite (Windows, owner request)
+
+**Tasks:** UIX-062, UIX-060, TST-010, INF-023, INF-022, UIX-056, TST-012, TST-013, BUG-004. New: INF-024, BUG-004, PLT-014.
+
+**Request:** work through pending items until 10:00, with approval given and several agents allowed. Three agents worked on separate files; the combined tree was reviewed and verified afterwards.
+
+**Changes:**
+- `apps/web/app/highlight-editor.tsx`: the preview passes the framing to the crop calculation for a Manual crop, not only when keyframes exist (UIX-062).
+- `apps/web/app/studio.tsx`: the latest A or R pressed while a decision is saving is kept and applied once when the save ends; it is dropped on leaving the project or tab, on moving the preview, after 10 s or when the save fails (UIX-060). Only the latest key is kept.
+- `tests/run_browser_regression.py`: `manualcrop` registered; a suite's process tree is stopped after 900 s (`--timeout`, `CLIPR_BROWSER_SUITE_TIMEOUT`), was 600 s with only the node process stopped (TST-010).
+- `studio/backup.py`: read connections closed, so the snapshot's `.part` file can be renamed on Windows; each `.part` file removed separately on failure (INF-023). Registry lines record environment, release, revision and code hash (INF-022).
+- `studio/system_status.py`: the model total covers the folders the Studio uses, each once (UIX-056).
+- `studio/worker.py`: `close_reader()` added for tests; no product code calls it.
+- Tests: `tests/studio_support.py` (a temporary Studio folder that closes the worker's connection first); Node output read as UTF-8; the caption parity script sent on stdin; 7 POSIX-only tests skipped on Windows with reasons; `test_validation` brings its own Gemini setup (TST-012).
+
+**Verification:**
+- Backend on Windows with the project's `.venv`: 890 tests, 0 failures, 0 errors, 13 skipped (889 before the BUG-004 test was added, run twice) (before, on `6eb8296`: 877 tests, 2 failures, 61 errors, 6 skipped).
+- TypeScript clean (`npx tsc --noEmit`).
+- Browser suite on the isolated sandbox (8011/3012): 20 of 20 suites, 235 checks, 0 failed, run twice in full (the second time on the final tree); `polish` and `manualcrop` twice more, 8 of 8 and 6 of 6 each time. Sandbox provider usage none.
+- The snapshot command against a temporary Studio folder: integrity ok, 16 table hashes match, 0 `.part` files; from a simulated release folder the registry line carries the release and revision.
+- TST-012: It passed alone in a copy of the tracked files with no `.env` and no `storage/ai`, and with the real setup hidden by the environment (the original test body failed there with 409).
+- Provider usage: none. No Gemini or YouTube request, no download, no model, no dependency. The Studio was not started and `storage/studio` was not touched.
+
+**Not verified:** anything on macOS or Linux (the POSIX branch of the timeout, the stdin delivery of the parity script, a real release folder); the timeout inside a real hung run; UIX-060 with auto-advance on.
+
+**Found:** the stage-process orphan check never matches on Windows (INF-024); the Gemini status raised when the `google` package is absent (BUG-004, fixed in `studio/__main__.py` with a test); named environments cannot work on Windows as written (PLT-014).
+
+**Next:** the owner's acceptance test of Publishing Package V1, then PUB-007.
 
 ## December 18, 2026 · Adaptive Visual and Music Intelligence, Phase 0: benchmark and reference validation (Mac, owner approved)
 
